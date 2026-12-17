@@ -1,0 +1,22 @@
+@solve(input:S)S{
+    balances:Dict<I>=dict();
+    rejected:=0;
+    for line in split(input,"\n") {
+        let fields=split(line," ");
+        let key=fields[0];
+        let old=getOr(balances,key,0);
+        let amount=old+int(fields[1]);
+        if amount<0 {
+            rejected+=1;
+            balances=put(balances,key,old);
+        } else {
+            balances=put(balances,key,amount);
+        }
+    }
+    parts:[S]=[];
+    parts=push(parts,str(rejected));
+    for name in sortStrings(keys(balances)) {
+        parts=push(parts,name+"="+str(getOr(balances,name,0)));
+    }
+    join(parts," ")
+}

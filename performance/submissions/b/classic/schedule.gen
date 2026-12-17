@@ -1,0 +1,18 @@
+fn solve(input: Str) -> Str {
+    let fields = split(input, " ");
+    let n = int(fields[0]);
+    var x = int(fields[1]);
+    // Encode total and count together so one unit of value outweighs any count.
+    let base = n + 1;
+    var previous = 0;
+    var best = 0;
+    var i = 0;
+    while i < n {
+        x = (x * 16807) % 2147483647;
+        let take = previous + (x % 31) * base + 1;
+        previous = best;
+        best = max(best, take);
+        i += 1;
+    }
+    str(best / base) + " " + str(best % base)
+}

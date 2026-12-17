@@ -1,0 +1,12 @@
+fn solve(input: Str) -> Str {
+    let fields = split(input, " ");
+    var remaining = int(fields[0]);
+    var x = int(fields[1]);
+    while remaining > 0 {
+        x = xor32(x, shl32(x, 13));
+        x = xor32(x, shr32(x, 17));
+        x = xor32(x, shl32(x, 5));
+        remaining -= 1;
+    }
+    str(x)
+}

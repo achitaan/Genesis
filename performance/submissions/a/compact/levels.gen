@@ -1,0 +1,24 @@
+@solve(input:S)S{
+    let fields=split(input," ");
+    let threshold=int(fields[0]);
+    start:=-1;
+    best:=0;
+    run:=0;
+    excess:=0;
+    i:=1;
+    while i<len(fields) {
+        let delta=int(fields[i])-threshold;
+        if delta>0 {
+            excess+=delta;
+            run+=1;
+            if run>best {
+                best=run;
+                start=i-run;
+            }
+        } else {
+            run=0;
+        }
+        i+=1;
+    }
+    str(start)+" "+str(best)+" "+str(excess)
+}

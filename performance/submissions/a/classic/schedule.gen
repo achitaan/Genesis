@@ -1,0 +1,22 @@
+fn solve(input: Str) -> Str {
+    let fields = split(input, " ");
+    var remaining = int(fields[0]);
+    var x = int(fields[1]);
+    var previousTotal = 0;
+    var previousCount = 0;
+    var total = 0;
+    var count = 0;
+    while remaining > 0 {
+        x = (x * 16807) % 2147483647;
+        let takeTotal = previousTotal + (x % 31);
+        let takeCount = previousCount + 1;
+        previousTotal = total;
+        previousCount = count;
+        if takeTotal > total || (takeTotal == total && takeCount > count) {
+            total = takeTotal;
+            count = takeCount;
+        }
+        remaining -= 1;
+    }
+    str(total) + " " + str(count)
+}

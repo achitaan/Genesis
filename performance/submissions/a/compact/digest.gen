@@ -1,0 +1,12 @@
+@solve(input:S)S{
+    let fields=split(input," ");
+    remaining:=int(fields[0]);
+    x:=int(fields[1]);
+    while remaining>0 {
+        x=xor32(x,shl32(x,13));
+        x=xor32(x,shr32(x,17));
+        x=xor32(x,shl32(x,5));
+        remaining-=1;
+    }
+    str(x)
+}

@@ -1,0 +1,24 @@
+fn solve(input: Str) -> Str {
+    let fields = split(input, " ");
+    let threshold = int(fields[0]);
+    var bestStart = -1;
+    var bestLength = 0;
+    var excess = 0;
+    var runLength = 0;
+    var i = 1;
+    while i < len(fields) {
+        let delta = int(fields[i]) - threshold;
+        if delta > 0 {
+            excess += delta;
+            runLength += 1;
+            if runLength > bestLength {
+                bestLength = runLength;
+                bestStart = i - runLength;
+            }
+        } else {
+            runLength = 0;
+        }
+        i += 1;
+    }
+    str(bestStart) + " " + str(bestLength) + " " + str(excess)
+}

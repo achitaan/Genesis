@@ -1,0 +1,85 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { fail, type Build } from "./project.js";
+import type { Diagnostic } from "../compiler/ast.js";
+
+export function executable(code:string, browser=false) {
+  if(browser) return code;
+  return code + `
+if (process.argv[1] && (await import('node:url')).pathToFileURL(process.argv[1]).href === import.meta.url) {
+  if (typeof $g_main === "function") await $g_main();
+}
+`;
+}
+
+function tempModule(code:string) {
+  const dir = mkdtempSync(join(tmpdir(),"genesis-"));
+  const file = join(dir,"program.mjs");
+  writeFileSync(file,code);
+  return {file,href:pathToFileURL(file).href,dispose(){ unlinkSync(file); rmdirSync(dir); }};
+}
+
+export async function run(build:Build,entry:string,args:string[],capture:boolean,timeout:number) {
+  const main = build.decls.find(d=>d.kind==="fn" && d.name==="main");
+  if(!main || main.kind!=="fn" || main.params.length) fail("E_MAIN","Run requires a function named main with no parameters");
+  const temp=tempModule(build.code);
+  try {
+    if(capture) {
+      const cmd="const {main}=await import("+JSON.stringify(temp.href)+"); await main();";
+      const child=spawnSync(process.execPath,["--input-type=module","-e",cmd,entry,...args],
+        {encoding:"utf8",timeout,killSignal:"SIGKILL",maxBuffer:8*1024*1024});
+      const diagnostics:Diagnostic[]=child.status===0?[]:[{code:"E_RUN",message:child.error?.message||child.stderr||"Exit status "+child.status}];
+      return {status:child.status,stdout:child.stdout,stderr:child.stderr,diagnostics};
+    }
+    // Keep stdio and signals attached for long-lived services and interactive tools.
+    process.argv=[process.execPath,entry,...args];
+    const mod=await import(temp.href);
+    await mod.main();
+    return {status:0};
+  } finally { temp.dispose(); }
+}
+
+type Result = {name:string;kind:string;ok:boolean;error?:string;checks?:number};
+
+// A separate channel keeps test output and machine-readable results distinct.
+// Run the full suite in one bounded process to contain hangs and exits.
+export function test(build:Build,verify:boolean,timeout:number,selected?:string[]) {
+  const temp=tempModule(build.code);
+  const script=`
+import { writeFileSync } from "node:fs";
+const { $tests=[], $verify=[] } = await import(${JSON.stringify(temp.href)});
+const selected = ${JSON.stringify(selected??null)};
+const results=[];
+for (const [kind,suite] of [["test",$tests],["property",${verify?"$verify":"[]"}]]) {
+  for (const item of suite) {
+    if(selected && !selected.includes(item.name)) continue;
+    try {
+      const n=await item.run();
+      results.push({kind,name:item.name,ok:true,checks:kind==="property" && typeof n==="number"?n:undefined});
+    } catch(e) {
+      results.push({kind,name:item.name,ok:false,error:e?.message??String(e)});
+    }
+  }
+}
+writeFileSync(3,JSON.stringify(results));`;
+  try {
+    const child=spawnSync(process.execPath,["--input-type=module","-e",script],{
+      encoding:"utf8",timeout,killSignal:"SIGKILL",maxBuffer:8*1024*1024,stdio:["ignore","pipe","pipe","pipe"]
+    });
+    const diagnostics:Diagnostic[]=[];
+    const results:Result[]=[];
+    if(child.status!==0 || !child.output[3]) diagnostics.push({
+      code:"E_RUNNER",message:child.error?.message || child.stderr || "Test process exited before returning results"
+    });
+    else results.push(...JSON.parse(child.output[3]));
+    for (const row of results) if(!row.ok) diagnostics.push({
+      code:row.kind==="test"?"E_TEST":"E_PROPERTY",symbol:row.name,message:row.name+": "+row.error
+    });
+    const passed=results.filter(r=>r.ok).length;
+    return {results,passed,failed:results.length-passed,diagnostics,
+      ...(child.stdout?{stdout:child.stdout}:{}),...(child.stderr?{stderr:child.stderr}:{})};
+  } finally { temp.dispose(); }
+}

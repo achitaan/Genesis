@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Genesis Playground</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1d2b29;--jade:#008564;--deep:#00694f;--mint:#dff6eb;--muted:#64716c;--line:#d9dfd9;--paper:#fffefa;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;color:var(--ink);background:#f3f5f0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+body{margin:0}button,select,input,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button{background:transparent;border:none;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:550;gap:8px;border-radius:7px;padding:9px 12px;white-space:nowrap}
+button:hover{background:#e9eee9}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #73cfb8;outline-offset:3px}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,.brand,.actions,.right,.toolbar,.tabs,.bar,.status,.row,.editor-foot,.foot,.head-right{display:flex;align-items:center}
+header,.toolbar,.bar,.editor-foot,.foot,.row{justify-content:space-between}
+header{background:var(--paper);border-bottom:1px solid var(--line);height:72px;padding:0 3.5%}
+.brand{gap:10px;font-size:21px;letter-spacing:-.8px}
+.brand svg{width:35px;height:35px;color:var(--jade);fill:currentColor;stroke:none}
+.brand strong{font-weight:720}
+.brand .sub{font-size:17px;font-weight:460;letter-spacing:-.45px;border-left:1px solid #cfd7d2;padding-left:16px;margin-left:6px}
+.version{color:var(--muted);font:11px var(--mono);letter-spacing:0;padding:4px 6px;border-radius:4px;background:#edeFEA}
+.head-right{gap:17px}.head-right button{padding-right:4px}
+.status{font-size:12px;color:var(--muted);gap:8px}
+.dot{width:7px;height:7px;background:#09ae78;border-radius:10px;box-shadow:0 0 0 3px #d5f7ea}
+main{width:93%;max-width:1680px;margin:auto}
+.toolbar{padding:23px 0 19px;gap:18px}
+.chooser{display:flex;align-items:center;position:relative;background:var(--paper);border:1px solid #ccd5ce;border-radius:8px;box-shadow:0 1px 2px #17382a07}
+.chooser svg{position:absolute;left:14px;color:var(--muted);pointer-events:none}
+.chooser svg:last-child{left:auto;right:12px}
+select{appearance:none;background:none;border:0;border-radius:8px;padding:10px 44px 10px 43px;font-size:14px;font-weight:550;min-width:250px}
+.actions{gap:9px}
+#run{background:var(--jade);color:white;box-shadow:0 2px 3px #17553d17;font-size:14px;padding:11px 17px;margin-left:7px}
+#run:hover{background:var(--deep)}
+#run svg{width:14px;height:14px;fill:currentColor;stroke:none}
+kbd{font:11px var(--mono);letter-spacing:0;color:#e6fff5;padding-left:12px;border-left:1px solid #ffffff63;margin-left:6px}
+.workspace{display:grid;grid-template-columns:55% 45%;height:clamp(620px,calc(100dvh - 215px),1200px);border:1px solid #cfd8d1;border-radius:13px;background:var(--paper);overflow:hidden;box-shadow:0 3px 7px #152e2010,0 1px 2px #21382405}
+.panel{display:flex;flex-direction:column;min-width:0;min-height:0}
+.editor{border-right:1px solid var(--line)}
+.bar{height:53px;flex:none;border-bottom:1px solid #e0e6e0;padding:0 18px;background:#fbfcf8}
+.file{font:600 13px var(--mono);gap:9px;display:flex;align-items:center}
+.file svg{color:var(--jade)}
+.icon{padding:6px;color:var(--muted)}.copymsg{color:var(--deep);font-size:12px;margin-right:5px}
+.codearea{position:relative;flex:1;overflow:hidden;background:#fffefa}
+#numbers,#paint,#source{position:absolute;margin:0;border:0;padding:21px 17px 40px 8px;font:14px/24px var(--mono);font-variant-ligatures:none;white-space:pre;tab-size:4;inset:0;overflow:hidden}
+#numbers{text-align:right;color:#99a29d;font-size:12px;width:53px;user-select:none}
+#paint,#source{left:55px;letter-spacing:0}
+#paint{color:#2f4145;pointer-events:none}
+#source{width:calc(100% - 55px);height:100%;resize:none;overflow:auto;background:transparent;outline:none;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--deep)}
+#source::selection{background:#58d8ac4d}
+#paint .kw{color:#7645b5}#paint .type{color:#006a88}#paint .lit{color:#b04518}#paint .name{color:#00775e}#paint .comment{color:#78837b;font-style:italic}
+.editor-foot,.foot{font-size:12px;color:var(--muted)}
+.editor-foot{padding:10px 17px;border-top:1px solid #e8ebe5;font:11px var(--mono)}
+#dirty{font:12px -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#91602b}
+.tabs{gap:21px;overflow-x:auto;min-width:0;height:100%}
+.tabs button{padding:0;height:100%;color:var(--muted);border-radius:0;position:relative}
+.tabs button:hover{background:none;color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--deep)}
+.tabs button[aria-selected=true]:after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--jade)}
+#output{flex:1;overflow:auto;min-height:0;padding:21px 23px 24px}
+.resultline{display:flex;align-items:center;gap:8px;color:var(--deep);font-size:13px;font-weight:550}
+.resultline i{display:inline-grid;place-items:center;background:var(--mint);border-radius:50%;width:19px;height:19px;font-style:normal}
+.resultline.error,.error{color:#b44720}.error i{background:#fff1dd}
+.elapsed{margin-left:auto;font:12px var(--mono);color:var(--muted)}
+pre{margin:0;font:13px/1.65 var(--mono);white-space:pre}
+.console{font:15px/1.55 var(--mono);padding:22px 0 0;overflow:auto}
+.console.art{font:clamp(13px,1.35vw,20px)/1.03 "DejaVu Sans Mono",monospace;letter-spacing:.3px;color:#00805f;text-align:center;padding:35px 0 25px}
+.tests{margin-top:21px;border-top:1px solid var(--line);padding-top:18px}
+.smallcap{font-size:11px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:1.3px;margin-bottom:13px}
+.tests .smallcap span{color:var(--deep);letter-spacing:0;text-transform:none;font-weight:500;font-size:12px}
+.check{display:flex;gap:10px;align-items:baseline;font:13px/2 var(--mono);overflow-wrap:anywhere}
+.check b{color:var(--jade);font:700 15px Arial}
+.check.error b{color:inherit}
+.symbol,.diagnostic{display:block;text-align:left;width:100%;border:1px solid var(--line);margin:12px 0;padding:13px 14px;font:13px/1.5 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap}
+.symbol small,.diagnostic small{display:block;font:12px Arial;color:var(--muted);margin-bottom:8px}
+.diagnostic{border-left:3px solid #c66338}
+.note{color:var(--muted);font-size:13px}
+.foot{padding:15px 0 20px;gap:16px;flex-wrap:wrap}.foot span{display:flex;gap:7px;align-items:center}
+.foot svg{width:14px;height:14px}
+dialog{border:1px solid #dde4de;border-radius:14px;max-width:min(570px,94vw);background:var(--paper);padding:22px 28px;color:var(--ink);box-shadow:0 16px 45px #152e2020}
+dialog::backdrop{background:#102f2c50}dialog h2{font-size:22px;letter-spacing:-.8px;margin:0}dialog h3{font-size:14px;margin:18px 0 7px}dialog pre{background:#eef4ee;border-radius:7px;padding:11px;overflow:auto}
+@media(max-width:1040px){.workspace{grid-template-columns:53% 47%}.tabs{gap:14px}.head-right{gap:11px}.bar{padding:0 13px}}
+@media(max-width:800px){
+header{height:61px}.brand{font-size:18px;gap:6px}.brand svg{width:28px;height:28px}.brand .sub{font-size:15px;margin-left:4px;padding-left:9px}.version,.head-right .status,kbd,.actions .action-label{display:none}
+.toolbar{gap:6px;padding:13px 0}.actions{gap:2px}.actions button{padding:8px}.chooser{min-width:0;flex:1;max-width:245px}select{width:100%;min-width:0;padding:10px 25px 10px 10px;font-size:13px}.chooser svg:first-child{display:none}.chooser svg:last-child{right:6px}
+.workspace{height:auto;display:block}.editor{height:55dvh;min-height:355px;border-right:0;border-bottom:1px solid var(--line)}.bar{height:47px}
+#run{padding:10px 13px;margin-left:4px}.console.art{font-size:clamp(11px,2.65vw,17px)}#output{padding:16px;max-height:570px;min-height:210px}.tabs{gap:14px}.tabs button{font-size:12px}
+#numbers{width:36px;padding-right:10px}#paint,#source{left:36px;font-size:13px}#source{width:calc(100% - 36px)}.foot{font-size:11px}
+}
+@media(max-width:475px){.head-right button{padding:6px}.head-right span{display:none}.foot span:last-child{display:none}.bar{padding:0 11px}#run{padding:10px}#source,#paint{font-size:12px}}
+@media(forced-colors:active){#paint{display:none}#source{color:CanvasText;-webkit-text-fill-color:CanvasText}}
+#opt {accent-color:var(--deep);margin:0;cursor:pointer}
+.speed {cursor:pointer;display:flex;align-items:center;gap:6px;color:var(--deep);font:12px Arial,sans-serif}
+.perf{font:12px/1.6 var(--mono);background:#eff5ee;border-radius:8px;margin-top:20px;padding:13px 15px}
+.perf div{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.perf small{display:block;color:var(--muted);font:12px/1.5 Arial,sans-serif;margin-top:7px}
+@media(max-width:520px){#length{display:none}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 1 35 10 18 19 1 10Z"/><path d="m1 17 4-2.2L18 22l13-7.2 4 2.2-17 9Z" opacity=".76"/><path d="m1 24 4-2.2L18 29l13-7.2 4 2.2-17 9Z" opacity=".51"/></svg><strong>Genesis</strong><span class="sub">Playground</span><span class="version">v0.4.0</span></div>
+<div class="head-right"><div class="status"><span class="dot"></span>Local compiler</div><button id="guide" aria-label="Language guide"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Language guide</span></button></div>
+</header>
+<main>
+<div class="toolbar">
+<div class="chooser"><svg viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg><select id="example" aria-label="Load example"></select><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+<div class="actions">
+<button id="reset" title="Reset example" aria-label="Reset example"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a8.5 8.5 0 1 1 1 8"/></svg><span class="action-label">Reset</span></button>
+<button id="save" title="Download main.gen" aria-label="Download main.gen"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span class="action-label">Download</span></button>
+<button id="run"><svg viewBox="0 0 16 16"><path d="M2 1.8q0-1 1-.5l11 6q1 .6 0 1.2L3 14.6q-1 .6-1-.5Z"/></svg>Run<kbd id="shortcut">Ctrl ↵</kbd></button>
+</div>
+</div>
+<div class="workspace">
+<section class="panel editor" aria-label="Source editor">
+<div class="bar"><div class="file"><svg viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-3-4 18"/></svg>main.gen <span id="dirty"></span></div><div class="right"><span id="copymsg" class="copymsg"></span><button id="copy" class="icon" title="Copy code" aria-label="Copy code"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16H3V3h13v1"/></svg></button></div></div>
+<div class="codearea"><pre id="numbers" aria-hidden="true"></pre><pre id="paint" aria-hidden="true"></pre><textarea id="source" maxlength="262144" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Genesis source"></textarea></div>
+<div class="editor-foot"><span id="pos"></span><label class="speed" title="Rerun with or without the local collection optimization"><input type="checkbox" id="opt" checked>Optimize collections</label><span id="length"></span></div>
+</section>
+<section class="panel" aria-label="Run results">
+<div class="bar"><div class="tabs" role="tablist" aria-label="Result view">
+<button role="tab" aria-selected="true">Output</button>
+<button role="tab" aria-selected="false">Diagnostics</button>
+<button role="tab" aria-selected="false">Symbols</button>
+<button role="tab" aria-selected="false" title="Generated JavaScript">JavaScript</button>
+</div></div>
+<div id="output" role="tabpanel" aria-live="polite"></div>
+</section>
+</div>
+<div class="foot"><span><svg viewBox="0 0 24 24"><path d="M4 5h16v12H4zM2 20h20"/></svg>Code runs in your browser. Download to keep edits.</span><span>Single file · 3 second limit</span></div>
+</main>
+<dialog id="help"><div class="row"><h2>Language guide</h2><button id="close" aria-label="Close guide">✕</button></div>
+<p>Choose an example, edit the code, then press <b>Run</b> or Ctrl / ⌘ + Enter. Each example keeps its edits until you close the page. Reset restores the selected example.</p>
+<h3>Functions and effects</h3><pre>fn double(n: Int) -&gt; Int { n * 2 }
+
+fn main() -&gt; Unit effects(io) {
+    print(double(21));
+}</pre>
+<h3>Variables and collections</h3><pre>let xs = [1, 2, 3];
+var total = 0;
+for x in xs { total += x; }
+let squares = map(xs, |x| x * x);</pre>
+<h3>Compare execution times</h3>
+<p>Choose Collection speed and toggle Optimize collections under the editor. Each change runs the program again. Timing covers the call to main, including printing. The comparison checks the printed output. A three-second timeout applies to the complete run.</p>
+<h3>Types and tests</h3><pre>type Point { x: Int, y: Int }
+test "doubling" { assertEq(double(4), 8); }</pre>
+<p>Use <code>requires</code> and <code>ensures</code> to check function contracts at runtime. A final expression supplies the return value. Use double quotes around strings.</p>
+<p>This playground runs single-file programs with pure functions, printing and embedded tests. The full CLI supports imports and system effects. A fresh worker handles each run.</p>
+</dialog>
+<script>
+/*GENESIS_WORKER_BUNDLE*/
+const examples = [
+["Fractal triangle",`// Triple the pattern at each level.
+fn triangle(level: Int) -> List<Str>
+    requires level >= 0 && level <= 8
+{
+    if level == 0 { return ["▲"]; }
+
+    let rows = triangle(level - 1);
+    let p = repeat(" ", len(rows));
+    let top = map(rows, |s: Str| p + s + p);
+    let row = map(rows, |s: Str| s + " " + s);
+    concat(top, row)
+}
+
+fn main() -> Unit effects(io) {
+    print(join(triangle(4), "\\n"));
+}
+
+test "One peak at level zero" {
+    assertEq(triangle(0), ["▲"]);
+}
+
+test "Height doubles each level" {
+    assertEq(len(triangle(4)), 16);
+}`],
+["Collection speed",`// Toggle Optimize collections below the editor.
+// Both modes must print the same result.
+fn build(n: Int) -> List<Int> {
+    var xs: List<Int> = [];
+    for i in range(0, n) {
+        xs = push(xs, i);
+    }
+    xs
+}
+
+fn main() -> Unit effects(io) {
+    let xs = build(15000);
+    let even = filter(xs, |x| x % 2 == 0);
+    print("Rows    " + str(len(xs)));
+    print("Evens   " + str(len(even)));
+    print("Sum     " + str(sum(even)));
+}
+
+test "Historical values survive" {
+    var xs = [1];
+    let before = xs;
+    xs = push(xs, 2);
+    assertEq(before, [1]);
+    assertEq(xs, [1, 2]);
+}`],
+["Traffic by region",`fn main() -> Unit effects(io) {
+    let sites = ["NY", "SF", "NY", "LA", "NY", "LA"];
+    let counts = countBy(sites, |city| city);
+    let cities = sortStrings(keys(counts));
+    let ranked = sortBy(cities, |s| -getOr(counts, s, 0));
+    for city in ranked {
+        print(city + "   " + str(getOr(counts, city, 0)));
+    }
+}
+
+test "Preserve ties" {
+    assertEq(sortBy(["ny", "la"], |s| len(s)), ["ny", "la"]);
+}`],
+["Checked withdrawal",`// Try withdrawing more than the balance.
+fn withdraw(cents: Int, amount: Int) -> Int
+    requires amount > 0
+    requires amount <= cents
+    ensures result >= 0
+{
+    cents - amount
+}
+
+fn main() -> Unit effects(io) {
+    let remaining = withdraw(2500, 750);
+    print("Balance: " + str(remaining) + " cents");
+}
+
+test "Exact withdrawal" {
+    assertEq(withdraw(500, 500), 0);
+}`],
+["Records and lists",`type City { name: Str, temperature: Int }
+
+fn main() -> Unit effects(io) {
+    let cities = [
+        City { name: "Tokyo", temperature: 21 },
+        City { name: "Toronto", temperature: 12 },
+        City { name: "Lagos", temperature: 31 }
+    ];
+    let warm = filter(cities, |c: City| c.temperature > 20);
+    for city in warm {
+        print(city.name + "  " + str(city.temperature) + "°C");
+    }
+}`],
+["Pattern matching",`enum Delivery { Delayed(Int), Delivered, InTransit }
+
+fn label(state: Delivery) -> Str {
+    match state {
+        Delayed(days) => str(days) + " days late",
+        Delivered => "Delivered",
+        InTransit => "On the way"
+    }
+}
+
+fn main() -> Unit effects(io) {
+    print(label(InTransit));
+    print(label(Delayed(2)));
+    print(label(Delivered));
+}
+
+test "Delayed order" {
+    assertEq(label(Delayed(3)), "3 days late");
+}`],
+["Fix a type error",`// Remove the quotes around 42 and run again.
+fn answer() -> Int {
+    "42"
+}
+
+fn main() -> Unit effects(io) {
+    print(answer());
+}`],
+["Hello, Genesis",`fn main() -> Unit effects(io) {
+    print("Hello, Genesis!");
+}`]
+];
+const get=id=>document.getElementById(id), source=get('source'), example=get('example'), output=get('output');
+const tabs=[...document.querySelectorAll('[role=tab]')], drafts=examples.map(x=>x[1]);
+let timings={}, current=0, tab=0, result=null, elapsed=0, previous='', active=null, timer, copiedTimer;
+function el(tag,cls,text,parent=output){
+    const item=document.createElement(tag); item.className=cls; item.textContent=text; parent.append(item); return item;
+}
+function position(){
+    const prefix=source.value.slice(0,source.selectionStart);
+    get('pos').textContent='Ln '+prefix.split('\n').length+', Col '+(prefix.length-prefix.lastIndexOf('\n'));
+}
+function scroll(){
+    get('numbers').scrollTop=source.scrollTop;
+    get('paint').scrollTop=source.scrollTop;
+    get('paint').scrollLeft=source.scrollLeft;
+}
+function highlight(){
+    const code=source.value, lines=code.split('\n').length;
+    drafts[current]=code;
+    get('numbers').textContent=Array.from({length:lines},(_,i)=>i+1).join('\n');
+    get('length').textContent=lines+' lines  ·  '+new TextEncoder().encode(code).length+' bytes';
+    get('dirty').textContent=code===previous?'':'Edited';
+    const rx=/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\.)*"?|\b(?:fn|let|var|async|await|match|if|else|for|in|break|continue|while|type|enum|effects|requires|ensures|return|test|true|false)\b|\b[A-Z]\w*|\b\d+(?:\.\d+)?|\b[a-z_]\w*(?=\s*\()/g;
+    const paint=get('paint');paint.replaceChildren();
+    let last=0;
+    for(const token of code.matchAll(rx)){
+        const s=token[0];
+        paint.append(code.slice(last,token.index));
+        el('span',s[0]==='/'?'comment':/^["0-9]/.test(s)?'lit':/^[A-Z]/.test(s)?'type':/^\s*\(/.test(code.slice(token.index+s.length)) && s!=='effects'?'name':'kw',s,paint);
+        last=token.index+s.length;
+    }
+    paint.append(code.slice(last)+'\n');position();scroll();
+}
+function jump(line){
+    if(previous!==source.value || !line) return;
+    const start=source.value.split('\n').slice(0,line-1).join('\n').length+(line>1?1:0);
+    const end=source.value.indexOf('\n',start);
+    source.focus();source.setSelectionRange(start,end<0?source.value.length:end);source.scrollTop=Math.max(0,(line-4)*24);position();
+}
+function display(i){
+    tab=i;
+    tabs.forEach((b,n)=>b.setAttribute('aria-selected',n===i));
+    output.replaceChildren();output.scrollTop=0;
+    if(!result){el('div','note','Compiling and running…');return}
+    const {ok,diagnostics=[],symbols=[],code,tests=[]}=result;
+    if(i===0){
+        const info=el('div','resultline'+(ok?'':' error'),'');
+        el('i','',ok?'✓':'!',info);
+        el('span','',ok?'Run successful':'Run failed',info);
+        el('span','elapsed',elapsed+' ms',info);
+        if(result.output){
+            const text=result.output.replace(/\n$/,'');
+            el('pre','console'+(/^[ ▲\n]+$/.test(text)?' art':''),text);
+        } else if(ok) el('p','note','No printed output.');
+        if(ok && (examples[current][0]==='Collection speed' || timings[false])){
+            const stats=el('section','perf','');
+            for(const mode of [true,false]){
+                const row=el('div','',mode?'Optimized':'Copy on update',stats);
+                const elapsed=timings[mode]?.mainTime;
+                el('span','',elapsed==null?'—':elapsed<0.1?'<0.1 ms':elapsed.toFixed(1)+' ms',row);
+            }
+            const both=timings[true] && timings[false];
+            el('small','',both?(timings[true].output===timings[false].output?'Printed outputs match.':'Printed outputs differ.')+' Times cover main only.':'Toggle Optimize collections to compare main execution times.',stats);
+        }
+        if(tests.length){
+            const section=el('div','tests','');
+            const heading=el('div','smallcap row','Tests',section);
+            el('span','',tests.filter(t=>t.ok).length+' / '+tests.length+' passed',heading);
+            for(const t of tests){
+                const row=el('div','check'+(t.ok?'':' error'),'',section);
+                el('b','',t.ok?'✓':'×',row);
+                el('span','',t.name.replace(/^.*?test:/,'')+(t.error?' — '+t.error:''),row);
+            }
+        }
+        if(!ok) el('button','diagnostic','View diagnostics →').onclick=()=>display(1);
+    } else if(i===1){
+        if(!diagnostics.length) el('div','resultline','✓  No diagnostics');
+        for(const d of diagnostics){
+            const card=el('button','diagnostic','');
+            el('small','',d.code+(d.line?'   ·   Line '+d.line+', column '+(d.column||1):''),card);
+            card.append(d.message);
+            if(d.suggestions?.length) card.append('\nTry '+d.suggestions.join(', '));
+            card.onclick=()=>jump(d.line);
+        }
+    } else if(i===2){
+        if(!symbols.length) el('p','note','No symbols available.');
+        for(const s of symbols){
+            const card=el('button','symbol','');
+            el('small','',s.kind+'   ·   Line '+s.line,card);
+            card.append(s.signature||s.name);
+            if(s.deps?.length) el('div','note','Uses '+s.deps.join(', '),card);
+            card.onclick=()=>jump(s.line);
+        }
+    } else if(code) el('pre','',code);
+    else el('p','note','Fix the diagnostics and run again to generate JavaScript.');
+}
+function run(){
+    clearTimeout(timer);active?.terminate();
+    if(previous!==source.value)timings={};
+    previous=source.value; get('dirty').textContent='';
+    const start=performance.now();result=null;display(0);
+    let worker;
+    function finish(data){
+        if(active!==worker) return;
+        clearTimeout(timer);worker?.terminate();active=null;
+        elapsed=Math.round(performance.now()-start);result=data;
+        if(result.ok)timings[result.optimized]=result;
+        display(result.ok?0:1);
+    }
+    const fail=message=>finish({ok:false,diagnostics:[{code:'PLAYGROUND',message}]});
+    active=undefined;
+    try{
+        const url=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
+        try {worker=new Worker(url);active=worker} finally {URL.revokeObjectURL(url)}
+        worker.onmessage=e=>finish(e.data);
+        worker.onerror=e=>fail(e.message||'Could not load compiler worker.');
+        timer=setTimeout(()=>fail('Stopped after 3 seconds. Check loops and recursion.'),3000);
+        worker.postMessage({source:previous,optimize:get("opt").checked});
+    }catch(e){fail(e.message)}
+}
+function load(){
+    timings={};get('opt').checked=true;
+    current=Number(example.value);
+    source.value=drafts[current];source.setSelectionRange(0,0);source.scrollTop=0;source.scrollLeft=0;
+    highlight();run();
+}
+examples.forEach(([name],i)=>example.add(new Option(name,i)));
+example.onchange=load;
+source.oninput=highlight;source.onscroll=scroll;source.onselectionchange=position;
+source.onkeydown=e=>{
+    if(e.key==='Tab'&&!e.shiftKey){
+        e.preventDefault();source.setRangeText('    ',source.selectionStart,source.selectionEnd,'end');highlight();
+    }else if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey){
+        const before=source.value.slice(0,source.selectionStart).split('\n').pop();
+        const indent=before.match(/^\s*/)[0]+(before.trimEnd().endsWith('{')?'    ':'');
+        if(indent){e.preventDefault();source.setRangeText('\n'+indent,source.selectionStart,source.selectionEnd,'end');highlight();}
+    }
+};
+document.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();run()}};
+if(/Mac|iPhone/.test(navigator.platform))get('shortcut').textContent='⌘ ↵';
+tabs.forEach((b,i)=>b.onclick=()=>display(i));
+get('run').onclick=run;
+get('opt').onchange=run;
+get('guide').onclick=()=>get('help').showModal();
+get('close').onclick=()=>get('help').close();
+get('reset').onclick=()=>{drafts[current]=examples[current][1];load()};
+get('save').onclick=()=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([source.value],{type:'text/plain'}));
+    a.download='main.gen';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+get('copy').onclick=async()=>{
+    let ok=true;
+    try{await navigator.clipboard.writeText(source.value)}
+    catch{source.select();ok=document.execCommand('copy')}
+    get('copymsg').textContent=ok?'Copied':'Select and copy';
+    clearTimeout(copiedTimer);copiedTimer=setTimeout(()=>get('copymsg').textContent='',1700);
+};
+load();
+</script>
+</body>
+</html>

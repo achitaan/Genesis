@@ -1,0 +1,2 @@
+import "./stats.gen"
+@main!io{print(measure(join(args(),",")))}

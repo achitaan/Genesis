@@ -1,0 +1,51 @@
+import "./stats.gen"
+
+@render(s:S)!dom{
+    let result=measure(s)
+    if result.is_err {
+        setText("notice",result.error)
+        for key in ["count","median","p95","peak"] {setText(key,"–")}
+        for i:0..8 {setAttr("bar"+str(i),"style","height:0%"); setText("label"+str(i),"")}
+        return
+    }
+    let m=result.value
+    setText("notice","Ready to save")
+    setText("count",str(m.count))
+    setText("median",str(m.median))
+    setText("p95",str(m.p95))
+    setText("peak",str(m.peak))
+    let ceiling=fold(m.bins,1,|a,b|max(a,b))
+    for i:0..8 {
+        setAttr("bar"+str(i),"style","height:"+str(100*m.bins[i]/ceiling)+"%")
+        setText("label"+str(i),str(m.bins[i]))
+    }
+}
+
+async @history!net,dom{
+    let response=await tryRequest("GET","/runs","")
+    if response.is_err { setText("runs","Cannot load saved runs");return }
+    let rows=parseJson(response.value)
+    lines:[S]=[]
+    for row in rows {
+        lines=push(lines,slice(str(row.ts),0,19)+" UTC     "+str(row.count)+" samples     p95 "+str(row.p95)+" ms")
+    }
+    if len(lines)==0 {setText("runs","No runs saved yet.");return}
+    setText("runs",join(lines,"\n"))
+}
+
+async @save!net,dom{
+    let data=value("samples")
+    if measure(data).is_err {render(data);return}
+    setText("notice","Saving…")
+    let response=await tryRequest("POST","/runs",data)
+    if response.is_err {setText("notice","Could not save this run");return}
+    setText("notice","Saved locally")
+    await history()
+}
+
+async @main!dom,net{
+    onInput("samples",render)
+    onClickAsync("save",save)
+    render(value("samples"))
+    await history()
+}

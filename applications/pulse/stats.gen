@@ -1,0 +1,28 @@
+// The browser, local server and standalone CLI all use this function.
+type Metrics { count:Int, median:Int, p95:Int, peak:Int, bins:List<Int> }
+
+@measure(raw:S)Result<Metrics,S> {
+    if len(raw) > 250000 { return Err("Input is too large") }
+    values:[I]=[]
+    bins:=fill(8,0)
+    for token in split(replace(trim(raw),"\n",","),",") {
+        let n=parseIntOpt(trim(token))
+        if n.is_none || n.value<0 || n.value>60000 {return Err("Use whole numbers from 0 to 60000 ms")}
+        let x=n.value
+        let slot=min(7,x/50)
+        bins[slot]=bins[slot]+1
+        values=push(values,x)
+    }
+    let ns=sortInts(values)
+    let size=len(ns)
+    Ok(Metrics{count:size,median:ns[(size-1)/2],p95:ns[(95*size-1)/100],peak:ns[size-1],bins:bins})
+}
+
+test "nearest ranks and overflow bin" {
+    let report=measure("10, 20,50,350,1200").value
+    assertEq(report.bins,[2,1,0,0,0,0,0,2])
+    assertEq(report.median,50)
+    assertEq(report.p95,1200)
+    assert(measure("").is_err)
+    assert(measure("1,-2").is_err)
+}

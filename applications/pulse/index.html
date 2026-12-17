@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulse · Latency explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#172925;font:16px/1.5 system-ui,sans-serif}main{max-width:990px;margin:0 auto;padding:28px 24px 60px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header{border-bottom:1px solid #ced5cf;padding:0 0 18px;margin-bottom:36px}header strong{font-size:22px;letter-spacing:-1px;display:flex;align-items:center;gap:8px}small,.meta,label,dt{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#48605b}h1{font-weight:560;font-size:clamp(32px,6vw,54px);line-height:1.1;letter-spacing:-.055em;margin:0}p{color:#47605c;margin:9px 0 27px}dl{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 14px}dl div,section{background:white;border:1px solid #dae0d9;border-radius:14px;padding:20px}dd{margin:2px 0;font-size:32px;font-weight:560;letter-spacing:-.045em;font-variant-numeric:tabular-nums}dl div:nth-child(3){background:#153e35;color:white}dl div:nth-child(3) dt{color:#a3e8cf}h2{font-size:19px;letter-spacing:-.035em;margin:0}section{margin-bottom:14px;padding:24px}.grid{margin:35px 0 10px;display:grid;grid-template-columns:repeat(8,1fr);gap:clamp(3px,1.7vw,22px);background:repeating-linear-gradient(0deg,#e8ece7,#e8ece7 1px,transparent 1px,transparent 40px)}.column{display:flex;height:160px;align-items:end;position:relative}.bar{width:100%;background:#328572;position:relative;border-radius:6px 6px 1px 1px;min-height:1px;transition:height .2s ease}.column:nth-last-child(-n+3) .bar{background:#db784c}.bar b,.column span{position:absolute;left:50%;transform:translateX(-50%);font:500 13px ui-monospace,monospace}.bar b{top:-22px}.column span{bottom:-23px;color:#53695e;font-size:12px}.chart{padding-bottom:40px}textarea{font:15px/1.6 ui-monospace,monospace;padding:12px;margin:8px 0 13px;background:#f6f8f5;border:1px solid #c7d7ce;border-radius:8px;width:100%;resize:vertical;color:inherit}button{background:#163e35;font:600 15px system-ui;color:white;padding:12px 26px;border:0;border-radius:30px;cursor:pointer}button:hover{background:#296852}#notice{font-size:14px;color:#46675e}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.9 ui-monospace,monospace;color:#43655c}footer{color:#5e756c;font-size:13px;margin:26px 0} @media(max-width:600px){main{padding:16px}dl{grid-template-columns:repeat(2,1fr)}dl div,section{padding:14px}dd{font-size:26px}.column span{font-size:10px}.row{gap:10px}small{font-size:10px}}
+</style>
+<main>
+<header><strong><svg width="35" height="30" viewBox="0 0 38 30" aria-hidden="true"><path d="M1 17h9L15 4l7 22 5-14 4 5h6" stroke="#217160" stroke-linejoin="round" stroke-width="3" fill="none"/></svg>Pulse</strong><small>Local latency explorer</small></header>
+<h1>Response times</h1>
+<p>Paste request durations in milliseconds. The chart updates as you type.</p>
+<dl><div><dt>Samples</dt><dd id="count">–</dd></div><div><dt>Median · ms</dt><dd id="median">–</dd></div><div><dt>P95 · ms</dt><dd id="p95">–</dd></div><div><dt>Peak · ms</dt><dd id="peak">–</dd></div></dl>
+<section class="chart"><div class="row"><h2>Latency distribution</h2><small>Bin start · ms</small></div>
+<div class="grid">
+<div class="column"><div class="bar" id="bar0"><b id="label0"></b></div><span>0</span></div>
+<div class="column"><div class="bar" id="bar1"><b id="label1"></b></div><span>50</span></div>
+<div class="column"><div class="bar" id="bar2"><b id="label2"></b></div><span>100</span></div>
+<div class="column"><div class="bar" id="bar3"><b id="label3"></b></div><span>150</span></div>
+<div class="column"><div class="bar" id="bar4"><b id="label4"></b></div><span>200</span></div>
+<div class="column"><div class="bar" id="bar5"><b id="label5"></b></div><span>250</span></div>
+<div class="column"><div class="bar" id="bar6"><b id="label6"></b></div><span>300</span></div>
+<div class="column"><div class="bar" id="bar7"><b id="label7"></b></div><span>350+</span></div>
+</div></section>
+<section>
+<label for="samples">Samples · comma or newline separated</label>
+<textarea id="samples" rows="3" spellcheck="false">18,35,44,50,50,63,66,72,73,84,86,89,91,104,107,109,122,127,144,146,153,162,184,195,203,211,235,260,285,304,392</textarea>
+<div class="row"><button id="save">Save run</button><span id="notice" role="status"></span></div>
+</section>
+<section><h2>Recent runs</h2><pre id="runs">Loading…</pre></section>
+<footer>Calculated with Genesis and WebAssembly. Only summary statistics are saved in SQLite.</footer>
+</main>
+<script type="module">import {main} from "./ui.mjs";await main()</script>
+</html>

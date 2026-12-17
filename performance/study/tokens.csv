@@ -1,0 +1,13 @@
+wave,language,brief_tokens,source_tokens,bytes,auto_compact_tokens
+a,classic,1071,628,2238,454
+a,compact,1073,540,1932,452
+a,cpp,669,761,2837,
+a,python,662,400,1419,
+a,rust,671,575,2035,
+a,typescript,681,555,2105,
+b,classic,1071,621,2148,433
+b,compact,1073,515,1810,418
+b,cpp,669,676,2484,
+b,python,662,421,1521,
+b,rust,671,609,2180,
+b,typescript,681,561,2131,

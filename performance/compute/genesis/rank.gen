@@ -1,0 +1,20 @@
+fn solve(input: Str) -> Str {
+    let parts = split(input, " ");
+    let n = int(parts[0]);
+    var x = int(parts[1]);
+    var values: List<Int> = [];
+    var i = 0;
+    while i < n {
+        x = (x * 48271) % 2147483647;
+        values = push(values, x);
+        i += 1;
+    }
+    let sorted = sortInts(values);
+    var total = 0;
+    i = 0;
+    while i < n {
+        total = (total + (i + 1) * sorted[i]) % 1000000007;
+        i += 1;
+    }
+    str(total)
+}

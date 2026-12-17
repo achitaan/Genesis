@@ -1,0 +1,29 @@
+fn solve(input: Str) -> Str {
+    let parts = split(input, " ");
+    let width = int(parts[0]);
+    let height = int(parts[1]);
+    let seed = int(parts[2]);
+    var dp: List<Int> = [];
+    var c = 0;
+    var left = 0;
+    while c < width {
+        left += 1 + ((c * 3571 + seed) % 1021);
+        dp = push(dp, left);
+        c += 1;
+    }
+    var r = 1;
+    while r < height {
+        let base = r * 1237 + seed;
+        let step = 3571 + r;
+        left = dp[0] + 1 + (base % 1021);
+        dp[0] = left;
+        c = 1;
+        while c < width {
+            left = min(left, dp[c]) + 1 + ((base + c * step) % 1021);
+            dp[c] = left;
+            c += 1;
+        }
+        r += 1;
+    }
+    str(left)
+}

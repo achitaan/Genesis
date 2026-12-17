@@ -1,0 +1,31 @@
+fn solve(input: Str) -> Str {
+    let n = int(input);
+    var composite: List<Bool> = [];
+    var i = 0;
+    while i <= n {
+        composite = push(composite, false);
+        i += 1;
+    }
+    var p = 2;
+    while p * p <= n {
+        if !composite[p] {
+            var multiple = p * p;
+            while multiple <= n {
+                composite[multiple] = true;
+                multiple += p;
+            }
+        }
+        p += 1;
+    }
+    var count = 0;
+    var total = 0;
+    i = 2;
+    while i <= n {
+        if !composite[i] {
+            count += 1;
+            total += i;
+        }
+        i += 1;
+    }
+    join([str(count), str(total)], " ")
+}

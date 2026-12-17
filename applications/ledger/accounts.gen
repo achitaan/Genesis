@@ -1,0 +1,48 @@
+type Account { id: Str, currency: Str, cents: Int }
+type Receipt { from: Account, to: Account, amount: Int }
+enum Transfer { Approved(Receipt), Rejected(Str) }
+
+fn adjust(account: Account, delta: Int) -> Account
+    requires account.cents + delta >= 0
+    ensures result.cents == account.cents + delta
+{
+    Account { id: account.id, currency: account.currency, cents: account.cents + delta }
+}
+
+fn post(source: Account, target: Account, amount: Int) -> Receipt
+    requires amount > 0
+    requires source.cents >= amount
+    requires target.cents >= 0
+    requires source.id != target.id
+    requires source.currency == target.currency
+    ensures result.from.cents + result.to.cents == source.cents + target.cents
+    ensures result.to.cents == target.cents + amount
+{
+    Receipt { from: adjust(source, -amount), to: adjust(target, amount), amount: amount }
+}
+
+fn transfer(source: Account, target: Account, amount: Int) -> Transfer {
+    if source.id == target.id {
+        return Rejected("same account");
+    }
+    if source.currency != target.currency {
+        return Rejected("currency mismatch");
+    }
+    if amount <= 0 {
+        return Rejected("invalid amount");
+    }
+    if target.cents < 0 {
+        return Rejected("invalid balance");
+    }
+    if source.cents < amount {
+        return Rejected("insufficient funds");
+    }
+    Approved(post(source, target, amount))
+}
+
+fn report(tx: Transfer) -> Str {
+    match tx {
+        Approved(r) => json(r),
+        Rejected(reason) => "Rejected: " + reason
+    }
+}

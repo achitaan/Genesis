@@ -1,0 +1,27 @@
+import "./accounts.gen"
+
+fn main() -> Unit effects(io) {
+    let argv = args();
+    if len(argv) != 3 {
+        print("Usage: SOURCE_CENTS TARGET_CENTS AMOUNT_CENTS");
+        return;
+    }
+    let balance = parseIntOpt(argv[0]);
+    let destination = parseIntOpt(argv[1]);
+    let amount = parseIntOpt(argv[2]);
+    if balance.is_none || destination.is_none || amount.is_none {
+        print("Rejected: expected integer cents");
+        return;
+    }
+    let source = Account { id: "checking", currency: "CAD", cents: balance.value };
+    let target = Account { id: "savings", currency: "CAD", cents: destination.value };
+    print(report(transfer(source, target, amount.value)));
+}
+
+test "money is conserved" {
+    let a = Account { id: "A", currency: "CAD", cents: 400 };
+    let b = Account { id: "B", currency: "CAD", cents: 10 };
+    assertEq(post(a, b, 400).to.cents, 410);
+    assertEq(report(transfer(a, b, 401)), "Rejected: insufficient funds");
+    assertEq(report(transfer(a, a, 10)), "Rejected: same account");
+}

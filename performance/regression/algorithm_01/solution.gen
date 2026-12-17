@@ -1,0 +1,19 @@
+fn solve(input: Str) -> Str {
+    let parts = split(input, ";");
+    let target = int(parts[0]);
+    let numbers = split(parts[1], ",");
+    let n = len(numbers);
+    var best = n + 1;
+    for i in range(0, n) {
+        var total = 0;
+        for j in range(i, n) {
+            total = total + int(numbers[j]);
+            if total >= target {
+                best = min(best, j - i + 1);
+                break;
+            }
+        }
+    }
+    if best > n { return "-1"; }
+    return str(best);
+}

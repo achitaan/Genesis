@@ -1,0 +1,23 @@
+fn solve(input: Str) -> Str {
+    var quoted = false;
+    var out = "";
+    var i = 0;
+    while i < len(input) {
+        let c = input[i];
+        i = i + 1;
+        if c == "\"" {
+            if quoted && i < len(input) {
+                if input[i] == "\"" {
+                    out = out + "\"";
+                    i = i + 1;
+                    continue;
+                }
+            }
+            quoted = !quoted;
+        } else {
+            if c == "," && !quoted { out = out + "|"; }
+            else { out = out + c; }
+        }
+    }
+    return out;
+}

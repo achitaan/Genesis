@@ -1,0 +1,75 @@
+type Hold { a: Int, b: Int, deadline: Int }
+
+fn solve(input: Str) -> Str {
+    let parts = split(input, "|");
+    let capacity = split(parts[0], ",");
+    var freeA = int(capacity[0]);
+    var freeB = int(capacity[1]);
+    let emptyHold = Hold { a: 0, b: 0, deadline: 0 };
+    var holds = [emptyHold, emptyHold, emptyHold, emptyHold, emptyHold];
+    var times = [-4, -4, -4, -4, -4, -4];
+    var outcomes = ["", "", "", "", "", ""];
+    var reports: List<Str> = [];
+
+    for event in split(parts[1], ";") {
+        let fields = split(event, ",");
+        let now = int(fields[0]);
+        let id = indexOf("abcdef", fields[1]);
+        for i in range(0, 5) {
+            let held = holds[i];
+            if held.deadline <= now {
+                freeA = freeA + held.a;
+                freeB = freeB + held.b;
+                holds[i] = emptyHold;
+            }
+        }
+        if now >= times[id] + 4 {
+            var pending = holds;
+            var a = freeA;
+            var b = freeB;
+            var result = "S";
+            for command in split(fields[2], "+") {
+                let action = command[0];
+                let k = indexOf("pqrst", command[1]);
+                let old = pending[k];
+                if action == "H" {
+                    a = a + old.a - int(command[2]);
+                    b = b + old.b - int(command[3]);
+                    if a < 0 || b < 0 {
+                        result = "F";
+                        break;
+                    }
+                    pending[k] = Hold { a: int(command[2]), b: int(command[3]), deadline: now + int(command[4]) };
+                } else {
+                    if old.deadline == 0 {
+                        result = "M";
+                        break;
+                    }
+                    if action == "R" {
+                        let j = indexOf("pqrst", command[2]);
+                        if pending[j].deadline != 0 {
+                            result = "B";
+                            break;
+                        }
+                        pending[j] = old;
+                    }
+                    if action == "C" {
+                        a = a + old.a;
+                        b = b + old.b;
+                    }
+                    // Payment removes the hold without returning capacity.
+                    pending[k] = emptyHold;
+                }
+            }
+            if result == "S" {
+                holds = pending;
+                freeA = a;
+                freeB = b;
+            }
+            times[id] = now;
+            outcomes[id] = result;
+        }
+        reports = push(reports, outcomes[id] + str(freeA) + str(freeB));
+    }
+    return join(reports, ",");
+}

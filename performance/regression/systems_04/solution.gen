@@ -1,0 +1,18 @@
+fn solve(input: Str) -> Str {
+    let p = split(input, ";");
+    let quantum = int(p[0]);
+    let durations = split(p[1], ",");
+    var out: List<Str> = [];
+    // A round preserves the input order of all surviving jobs.
+    var elapsed = 0;
+    while len(out) < len(durations) {
+        for i in range(0, len(durations)) {
+            let duration = int(durations[i]);
+            if duration > elapsed && duration <= elapsed + quantum {
+                out = push(out, str(i));
+            }
+        }
+        elapsed = elapsed + quantum;
+    }
+    return join(out, ",");
+}

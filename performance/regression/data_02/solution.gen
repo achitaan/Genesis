@@ -1,0 +1,22 @@
+fn solve(input: Str) -> Str {
+    var times: Dict<Int> = dict();
+    var amounts: Dict<Int> = dict();
+    for entry in split(input, ",") {
+        if entry == "" { continue; }
+        let parts = split(entry, ":");
+        let key = parts[0];
+        let time = int(parts[1]);
+        let old = lookup(times, key);
+        if old.is_some {
+            if old.value > time { continue; }
+        }
+        times = put(times, key, time);
+        amounts = put(amounts, key, int(parts[2]));
+    }
+    var total = 0;
+    for name in keys(amounts) {
+        let item = lookup(amounts, name);
+        if item.is_some { total = total + item.value; }
+    }
+    return str(total);
+}

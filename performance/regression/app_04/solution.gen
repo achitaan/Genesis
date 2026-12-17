@@ -1,0 +1,23 @@
+fn solve(input: Str) -> Str {
+    let parts = split(input, ";");
+    let window = split(parts[0], ",");
+    var candidate = int(window[0]);
+    let limit = int(window[1]) - int(window[2]);
+    let duration = int(window[2]);
+    let bookings = split(parts[1], ",");
+    while candidate <= limit {
+        var later = candidate;
+        for booking in bookings {
+            if booking == "-" { continue; }
+            let bounds = split(booking, ":");
+            let a = int(bounds[0]);
+            let b = int(bounds[1]);
+            if a < b && a < candidate + duration && b > candidate {
+                later = max(later, b);
+            }
+        }
+        if later == candidate { return str(candidate); }
+        candidate = later;
+    }
+    return "-1";
+}

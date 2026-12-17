@@ -1,0 +1,21 @@
+fn solve(input: Str) -> Str {
+    var totals: Dict<Int> = dict();
+    for entry in split(input, ",") {
+        if entry == "" { continue; }
+        let parts = split(entry, ":");
+        let name = lower(parts[0]);
+        let old = lookup(totals, name);
+        var amount = int(parts[1]);
+        if old.is_some { amount = amount + old.value; }
+        totals = put(totals, name, amount);
+    }
+    var out: List<Str> = [];
+    for key in sortStrings(keys(totals)) {
+        let item = lookup(totals, key);
+        if item.is_some {
+            if item.value != 0 { out = push(out, key + ":" + str(item.value)); }
+        }
+    }
+    if len(out) == 0 { return "-"; }
+    return join(out, ",");
+}

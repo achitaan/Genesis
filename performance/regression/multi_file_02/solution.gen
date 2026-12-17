@@ -1,0 +1,10 @@
+import "./helper.gen"
+
+fn solve(input: Str) -> Str {
+    let levels = split(input, ",");
+    var best = 0;
+    for i in range(1, len(levels)) {
+        if severity(levels[i]) > severity(levels[best]) { best = i; }
+    }
+    return str(best);
+}

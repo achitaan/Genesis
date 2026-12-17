@@ -1,0 +1,13 @@
+fn solve(input: Str) -> Str {
+    var path: List<Str> = [];
+    for part in split(input, "/") {
+        if part == "" || part == "." { continue; }
+        if part == ".." {
+            if len(path) == 0 { return "invalid"; }
+            path = slice(path, 0, len(path) - 1);
+        } else {
+            path = push(path, part);
+        }
+    }
+    return "/" + join(path, "/");
+}

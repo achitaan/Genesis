@@ -1,0 +1,5 @@
+fn points(rank: Str) -> Int {
+    if rank == "A" { return 11; }
+    if contains("23456789", rank) { return int(rank); }
+    return 10;
+}

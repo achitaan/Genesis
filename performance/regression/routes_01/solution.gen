@@ -1,0 +1,68 @@
+type Ride { origin: Str, destination: Str, line: Str, depart: Int, arrive: Int, fare: Int }
+type Plan { target: Str, budget: Int, limit: Int, rides: List<Ride> }
+type Trip { stop: Str, line: Str, minute: Int, cost: Int, changes: Int, used: Bool, ids: Str }
+
+fn better(candidate: Trip, best: Trip) -> Bool {
+    if candidate.minute != best.minute { return candidate.minute < best.minute; }
+    if candidate.cost != best.cost { return candidate.cost < best.cost; }
+    return candidate.changes < best.changes;
+}
+
+fn search(plan: Plan, current: Trip, previousBest: Trip) -> Trip {
+    if current.stop == plan.target {
+        if better(current, previousBest) { return current; }
+        return previousBest;
+    }
+
+    // Depth-first traversal in ID order visits tied journeys in lexical order.
+    // Each ride strictly advances time, so it can never be used again.
+    var best = previousBest;
+    for i in range(0, len(plan.rides)) {
+        let ride = plan.rides[i];
+        if ride.origin != current.stop || ride.depart < current.minute { continue; }
+        if ride.arrive > best.minute { continue; }
+        var cost = current.cost;
+        var changes = current.changes;
+        var used = current.used;
+        if ride.line != current.line {
+            cost = cost + ride.fare;
+            if current.line != "" {
+                changes = changes + 1;
+                if ride.depart - current.minute < 3 {
+                    if used { continue; }
+                    used = true;
+                    cost = cost + 2;
+                }
+            }
+        }
+        if cost > plan.budget || changes > plan.limit { continue; }
+        var ids = current.ids;
+        if ids != "" { ids = ids + ","; }
+        let nextTrip = Trip {
+            stop: ride.destination, line: ride.line, minute: ride.arrive,
+            cost: cost, changes: changes, used: used, ids: ids + str(i + 1)
+        };
+        best = search(plan, nextTrip, best);
+    }
+    return best;
+}
+
+fn solve(input: Str) -> Str {
+    let records = split(input, ";");
+    let header = split(records[0], ",");
+    var rides: List<Ride> = [];
+    for i in range(1, len(records)) {
+        let fields = split(records[i], ",");
+        let ride = Ride {
+            origin: fields[0], destination: fields[1], line: fields[2],
+            depart: int(fields[3]), arrive: int(fields[4]), fare: int(fields[5])
+        };
+        rides = push(rides, ride);
+    }
+    let plan = Plan { target: header[1], budget: int(header[3]), limit: int(header[4]), rides: rides };
+    let initial = Trip { stop: header[0], line: "", minute: int(header[2]), cost: 0, changes: 0, used: false, ids: "" };
+    let missing = Trip { stop: "", line: "", minute: 101, cost: 0, changes: 0, used: false, ids: "" };
+    let best = search(plan, initial, missing);
+    if best.minute == 101 { return "-"; }
+    return str(best.minute) + "," + str(best.cost) + "," + str(best.changes) + ";" + best.ids;
+}

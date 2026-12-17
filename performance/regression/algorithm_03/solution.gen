@@ -1,0 +1,17 @@
+fn solve(input: Str) -> Str {
+    let parts = split(input, ";");
+    let pattern = parts[0];
+    let text = parts[1];
+    let size = len(pattern);
+    if size > len(text) { return "0"; }
+    var count = 0;
+    for i in range(0, len(text) - size + 1) {
+        var differences = 0;
+        for j in range(0, size) {
+            if pattern[j] != text[i + j] { differences = differences + 1; }
+            if differences > 1 { break; }
+        }
+        if differences == 1 { count = count + 1; }
+    }
+    return str(count);
+}

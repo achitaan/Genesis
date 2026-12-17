@@ -1,0 +1,17 @@
+import "./helper.gen"
+
+fn solve(input: Str) -> Str {
+    var total = 0;
+    var aces = 0;
+    for i in range(0, len(input)) {
+        let rank = input[i];
+        total = total + points(rank);
+        if rank == "A" { aces = aces + 1; }
+    }
+    while total > 21 && aces > 0 {
+        total = total - 10;
+        aces = aces - 1;
+    }
+    if total > 21 { return "bust"; }
+    return str(total);
+}

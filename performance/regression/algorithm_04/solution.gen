@@ -1,0 +1,15 @@
+fn solve(input: Str) -> Str {
+    let unreachable = 10 * len(input);
+    var older = unreachable;
+    var previous = 0;
+    for i in range(1, len(input)) {
+        var cost = unreachable;
+        if input[i] != "X" {
+            cost = min(unreachable, min(older, previous) + int(input[i]));
+        }
+        older = previous;
+        previous = cost;
+    }
+    if previous == unreachable { return "-1"; }
+    return str(previous);
+}

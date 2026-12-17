@@ -1,0 +1,20 @@
+fn solve(input: Str) -> Str {
+    let n = len(input);
+    if n < 2 { return "0"; }
+    var costs: List<Int> = [];
+    for k in range(0, n) { costs = push(costs, 0); }
+    // Each pass extends the left end of the substring by one.
+    for i in reverse(range(0, n - 1)) {
+        var inner = 0;
+        for j in range(i + 1, n) {
+            let previous = costs[j];
+            if input[i] == input[j] {
+                costs[j] = inner;
+            } else {
+                costs[j] = 1 + min(previous, costs[j - 1]);
+            }
+            inner = previous;
+        }
+    }
+    return str(costs[n - 1]);
+}

@@ -1,0 +1,104 @@
+type Value { number: Int, problem: Str }
+
+fn success(n: Int) -> Value {
+    return Value { number: n, problem: "" };
+}
+
+fn failure(reason: Str) -> Value {
+    return Value { number: 0, problem: reason };
+}
+
+fn evaluate(s: Str, formulas: List<Str>, path: Str) -> Value {
+    let size = len(s);
+    if size == 1 {
+        if contains("ABCDEFGH", s) {
+            if contains(path, s) { return failure("CYCLE"); }
+            let formula = formulas[indexOf("ABCDEFGH", s)];
+            if formula == "" { return failure("REF"); }
+            return evaluate(formula, formulas, path + s);
+        }
+        return success(int(s));
+    }
+
+    // The rightmost operator of lowest precedence gives left association.
+    var depth = 0;
+    var additive = -1;
+    var product = -1;
+    var firstComma = -1;
+    var lastComma = -1;
+    var previous = "";
+    for i in range(0, size) {
+        let token = s[i];
+        if token == "(" { depth = depth + 1; }
+        if token == ")" { depth = depth - 1; }
+        if depth == 0 {
+            if token == "+" || token == "-" {
+                if i > 0 && contains("0123456789ABCDEFGH)", previous) {
+                    additive = i;
+                }
+            }
+            if token == "*" || token == "/" { product = i; }
+        }
+        if depth == 1 && token == "," {
+            if firstComma < 0 { firstComma = i; }
+            lastComma = i;
+        }
+        previous = token;
+    }
+    var pos = additive;
+    if pos < 0 { pos = product; }
+    if pos >= 0 {
+        let left = evaluate(slice(s, 0, pos), formulas, path);
+        if left.problem != "" { return left; }
+        let right = evaluate(slice(s, pos + 1, size), formulas, path);
+        if right.problem != "" { return right; }
+        let op = s[pos];
+        if op == "+" { return success(left.number + right.number); }
+        if op == "-" { return success(left.number - right.number); }
+        if op == "*" { return success(left.number * right.number); }
+        if right.number == 0 { return failure("DIV"); }
+        return success(left.number / right.number);
+    }
+
+    if s[0] == "-" {
+        let inner = evaluate(slice(s, 1, size), formulas, path);
+        if inner.problem != "" { return inner; }
+        return success(0 - inner.number);
+    }
+    if s[0] == "(" {
+        return evaluate(slice(s, 1, size - 1), formulas, path);
+    }
+    if startsWith(s, "try(") {
+        let attempt = evaluate(slice(s, 4, firstComma), formulas, path);
+        if attempt.problem == "" { return attempt; }
+        return evaluate(slice(s, firstComma + 1, size - 1), formulas, path);
+    }
+    if startsWith(s, "ifz(") {
+        let condition = evaluate(slice(s, 4, firstComma), formulas, path);
+        if condition.problem != "" { return condition; }
+        if condition.number == 0 {
+            return evaluate(slice(s, firstComma + 1, lastComma), formulas, path);
+        }
+        return evaluate(slice(s, lastComma + 1, size - 1), formulas, path);
+    }
+    return success(int(s));
+}
+
+fn solve(input: Str) -> Str {
+    let parts = split(input, "|");
+    var formulas = ["", "", "", "", "", "", "", ""];
+    for definition in split(parts[0], ";") {
+        let index = indexOf("ABCDEFGH", definition[0]);
+        formulas[index] = slice(definition, 2, len(definition));
+    }
+    var answers: List<Str> = [];
+    for query in split(parts[1], ",") {
+        let value = evaluate(query, formulas, "");
+        if value.problem == "" {
+            answers = push(answers, str(value.number));
+        } else {
+            answers = push(answers, value.problem);
+        }
+    }
+    return join(answers, ",");
+}

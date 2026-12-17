@@ -1,0 +1,5 @@
+fn solve(input: Str) -> Str {
+    let extra = int(input) - 15;
+    if extra <= 0 { return "0"; }
+    return str(min(18, ((extra + 59) / 60) * 3));
+}

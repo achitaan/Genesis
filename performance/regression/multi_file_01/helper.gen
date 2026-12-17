@@ -1,0 +1,5 @@
+fn rate(zone: Str) -> Int {
+    if zone == "A" { return 5; }
+    if zone == "C" { return 15; }
+    return 10;
+}

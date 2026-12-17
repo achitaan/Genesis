@@ -1,0 +1,10 @@
+fn solve(input: Str) -> Str {
+    if input == "" { return "0"; }
+    let prices = reverse(sortInts(map(split(input, ","), |s: Str| int(s))));
+    var total = 0;
+    for i in range(0, len(prices)) {
+        if i % 3 != 2 { total = total + prices[i]; }
+    }
+    if total >= 1000 { total = total - total / 10; }
+    return str(total);
+}

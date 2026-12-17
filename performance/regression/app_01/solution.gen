@@ -1,0 +1,22 @@
+fn solve(input: Str) -> Str {
+    let parts = split(input, ";");
+    let capacity = int(parts[0]);
+    var booked: List<Str> = [];
+    for event in split(parts[1], ",") {
+        if len(event) == 0 { continue; }
+        let name = slice(event, 1, len(event));
+        if event[0] == "+" {
+            if len(booked) < capacity && !contains(booked, name) {
+                booked = push(booked, name);
+            }
+        } else {
+            var remaining: List<Str> = [];
+            for person in booked {
+                if person != name { remaining = push(remaining, person); }
+            }
+            booked = remaining;
+        }
+    }
+    if len(booked) == 0 { return "-"; }
+    return join(booked, ",");
+}

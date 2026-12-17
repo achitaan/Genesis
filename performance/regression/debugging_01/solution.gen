@@ -1,0 +1,9 @@
+fn solve(input: Str) -> Str {
+    let p = split(input, ",");
+    let a = int(p[0]);
+    let b = int(p[1]);
+    let t = int(p[2]);
+    if a <= b && t >= a && t < b { return "yes"; }
+    if a > b && (t >= a || t < b) { return "yes"; }
+    return "no";
+}

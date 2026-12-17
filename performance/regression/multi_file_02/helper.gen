@@ -1,0 +1,6 @@
+fn severity(level: Str) -> Int {
+    if level == "fatal" { return 3; }
+    if level == "error" { return 2; }
+    if level == "warn" { return 1; }
+    return 0;
+}

@@ -1,0 +1,9 @@
+fn solve(input: Str) -> Str {
+    var total = 0;
+    var weight = 3;
+    for i in reverse(range(0, len(input))) {
+        total = total + weight * int(slice(input, i, i+1));
+        weight = 4 - weight;
+    }
+    return str((10 - total % 10) % 10);
+}

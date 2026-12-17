@@ -1,0 +1,19 @@
+fn solve(input: Str) -> Str {
+    let p = split(input, ";");
+    let capacity = int(p[0]);
+    let requests = p[1];
+    if capacity == 0 { return str(len(requests)); }
+    var cache = "";
+    var misses = 0;
+    for i in range(0, len(requests)) {
+        let item = requests[i];
+        if contains(cache, item) {
+            cache = replace(cache, item, "");
+        } else {
+            misses = misses + 1;
+            if len(cache) == capacity { cache = slice(cache, 1, len(cache)); }
+        }
+        cache = cache + item;
+    }
+    return str(misses);
+}

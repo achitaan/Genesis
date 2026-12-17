@@ -1,0 +1,11 @@
+fn solve(input: Str) -> Str {
+    let bytes = split(input, ",");
+    let last = len(bytes) - 1;
+    if int(bytes[0]) != last - 1 { return "length"; }
+    var total = 0;
+    for i in range(0, last) {
+        total = (total + int(bytes[i])) % 256;
+    }
+    if total != int(bytes[last]) { return "checksum"; }
+    return "ok";
+}

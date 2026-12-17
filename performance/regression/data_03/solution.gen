@@ -1,0 +1,16 @@
+fn solve(input: Str) -> Str {
+    let readings = split(input, ",");
+    var previous = int(readings[0]);
+    var increase = 0;
+    var resets = 0;
+    for i in range(1, len(readings)) {
+        let current = int(readings[i]);
+        if current < previous {
+            previous = 0;
+            resets = resets + 1;
+        }
+        increase = increase + (current - previous);
+        previous = current;
+    }
+    return str(increase) + "," + str(resets);
+}

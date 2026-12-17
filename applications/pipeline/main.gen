@@ -1,0 +1,79 @@
+// Input is a headerless, unquoted stream of account,quantity,unit_cents.
+type Sale { account: Str, units: Int, cents: Int }
+type Summary { rows: List<Sale>, rejectedLines: List<Int> }
+
+fn validNumber(text: Str) -> Bool {
+    if len(text) == 0 || len(text) > 6 {
+        return false;
+    }
+    for digit in split(text, "") {
+        if !contains("0123456789", digit) {
+            return false;
+        }
+    }
+    true
+}
+
+fn parseRow(row: Str) -> Option<Sale> {
+    let fields = split(row, ",");
+    if len(fields) != 3 {
+        return None;
+    }
+    let account = trim(fields[0]);
+    let quantity = trim(fields[1]);
+    let price = trim(fields[2]);
+    if account == "" || !validNumber(quantity) || !validNumber(price) {
+        return None;
+    }
+    let units = int(quantity);
+    if units == 0 {
+        return None;
+    }
+    Some(Sale { account: account, units: units, cents: units * int(price) })
+}
+
+fn summarize(data: Str) -> Summary {
+    var totals: List<Sale> = [];
+    var rejected: List<Int> = [];
+    var lineNo = 0;
+    for row in split(data, "\n") {
+        lineNo = lineNo + 1;
+        if trim(row) == "" {
+            continue;
+        }
+        let item = parseRow(row);
+        if item.is_none {
+            rejected = push(rejected, lineNo);
+            continue;
+        }
+        let sale = item.value;
+        var accepted = false;
+        for i in range(0, len(totals)) {
+            let before = totals[i];
+            if before.account == sale.account {
+                totals[i] = Sale { account: before.account, units: before.units + sale.units, cents: before.cents + sale.cents };
+                accepted = true;
+                break;
+            }
+        }
+        if !accepted {
+            totals = push(totals, sale);
+        }
+    }
+    Summary { rows: totals, rejectedLines: rejected }
+}
+
+fn main() -> Unit effects(io) {
+    let argv = args();
+    if len(argv) != 1 {
+        print("Usage: SALES_FILE");
+        return;
+    }
+    print(json(summarize(readFile(argv[0]))));
+}
+
+test "keeps invalid row numbers" {
+    let summary = summarize("A,1,30\nB,-1,20\nA,2,15\n");
+    assertEq(summary.rows[0].cents, 60);
+    assertEq(summary.rejectedLines[0], 2);
+}

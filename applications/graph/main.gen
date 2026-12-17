@@ -1,0 +1,85 @@
+// Dependencies use "target = dependency dependency". One target per line.
+type Module { name: Str, needs: List<Str> }
+
+fn order(data: Str) -> Result<List<Str>, Str> {
+    var modules: List<Module> = [];
+    var names: List<Str> = [];
+    for row in split(data, "\n") {
+        if trim(row) == "" {
+            continue;
+        }
+        let sides = split(row, "=");
+        if len(sides) != 2 {
+            return Err("invalid declaration: " + row);
+        }
+        let name = trim(sides[0]);
+        if name == "" || contains(name, " ") {
+            return Err("invalid target: " + name);
+        }
+        if contains(names, name) {
+            return Err("duplicate target: " + name);
+        }
+        var needs: List<Str> = [];
+        for dep in split(trim(sides[1]), " ") {
+            if dep != "" {
+                needs = push(needs, dep);
+            }
+        }
+        names = push(names, name);
+        modules = push(modules, Module { name: name, needs: needs });
+    }
+    for item in modules {
+        for dep in item.needs {
+            if !contains(names, dep) {
+                return Err(item.name + " needs missing target " + dep);
+            }
+        }
+    }
+    var ordered: List<Str> = [];
+    while len(ordered) < len(modules) {
+        let before = len(ordered);
+        var blocked: List<Str> = [];
+        for item in modules {
+            if contains(ordered, item.name) {
+                continue;
+            }
+            var ready = true;
+            for dep in item.needs {
+                if !contains(ordered, dep) {
+                    ready = false;
+                    break;
+                }
+            }
+            if ready {
+                ordered = push(ordered, item.name);
+            } else {
+                blocked = push(blocked, item.name);
+            }
+        }
+        if before == len(ordered) {
+            return Err("cycle blocks " + join(blocked, ", "));
+        }
+    }
+    Ok(ordered)
+}
+
+fn describe(data: Str) -> Str {
+    match order(data) {
+        Ok(names) => join(names, " -> "),
+        Err(reason) => "Error: " + reason
+    }
+}
+
+fn main() -> Unit effects(io) {
+    let argv = args();
+    if len(argv) != 1 {
+        print("Usage: DEPENDENCIES_FILE");
+        return;
+    }
+    print(describe(readFile(argv[0])));
+}
+
+test "diamond and disconnected cycle" {
+    assertEq(describe("app = x y\nx = z\ny = z\nz ="), "z -> x -> y -> app");
+    assertEq(describe("a = b\nb = a\nc ="), "Error: cycle blocks a, b");
+}

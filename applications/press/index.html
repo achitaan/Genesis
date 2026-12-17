@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contour Press • Landscape prints</title>
+  <style>
+    *{box-sizing:border-box}
+    :root{color:#242728;background:#faf9f5;font-family:Arial,sans-serif;--line:#d9d7ce;--muted:#6c6c64;--accent:#c14122}
+    body,h1{margin:0}
+    button,input,a{font:inherit;color:inherit}
+    button,a{cursor:pointer}
+    button{background:transparent;border:0;padding:0}
+    :focus-visible{outline:3px solid #bb573d;outline-offset:4px}
+    header,.brand,.controls,.bottom,.row,.export{display:flex;align-items:center}
+    header{height:78px;padding:0 5%;justify-content:space-between;border-bottom:1px solid var(--line)}
+    .brand{gap:12px;font-size:20px;letter-spacing:-.7px;font-weight:700}
+    .logo{background:#ef7046;border-radius:50%;display:block}
+    .export{gap:9px;font-size:14px;background:#222829;color:white;text-decoration:none;padding:13px 20px;border-radius:8px}
+    .export:hover{background:#414646}
+    main{display:grid;grid-template-columns:57% 43%;min-height:calc(100svh - 78px)}
+    .proof{display:grid;place-items:center;padding:64px 6%;background:radial-gradient(#cecac1 .8px,transparent .8px) 50% 50% / 15px 15px,#eae8df;border-right:1px solid var(--line);position:relative}
+    .proof img{display:block;width:min(85%,56vh);min-width:270px;background:#fffbef;box-shadow:0 21px 35px -8px #20251e44,0 4px 12px #28251110}
+    .label,.eyebrow,output{font:12px/1.4 monospace;letter-spacing:1px}
+    .label{position:absolute;bottom:22px;text-transform:uppercase;font-size:10px;letter-spacing:1.7px;color:#736f64}
+    .controls{justify-content:center;padding:38px 8%}
+    .panel{max-width:400px;width:100%}
+    .eyebrow{color:var(--accent);text-transform:uppercase;font-weight:bold;font-size:11px;letter-spacing:1.9px}
+    h1{font:normal clamp(38px,4vw,62px)/1.1 Georgia,serif;letter-spacing:-2.1px;margin:8px 0 29px}
+    label,legend{font-size:14px;font-weight:600}
+    #title{display:block;width:100%;padding:13px 15px;border-radius:7px;border:1px solid #c8c6bc;margin-top:9px;background:#fff}
+    fieldset{border:0;border-block:1px solid var(--line);padding:20px 0 24px;margin:23px 0}
+    legend{float:left;padding:0 0 15px}
+    .choices{clear:both;display:grid;gap:13px;grid-template-columns:repeat(4,1fr)}
+    .choices button{font-size:12px;color:#4e504d}
+    .choices button:before{content:"";display:block;background:linear-gradient(120deg,var(--a) 30%,var(--b) 30% 60%,var(--c) 60%);height:37px;margin:3px 3px 9px;border-radius:5px}
+    .choices button[aria-pressed="true"]:before{outline:2px solid #272e29;outline-offset:2px}
+    .choices button[aria-pressed="true"]{font-weight:700;color:#232724}
+    .row,.bottom{justify-content:space-between}
+    output{color:var(--muted);font-weight:bold}
+    input[type=range]{display:block;accent-color:#242728;width:100%;height:6px;margin:14px 0 23px;cursor:pointer}
+    .bottom{padding-top:17px;gap:23px}
+    #shuffle{font-size:14px;font-weight:600;border:1px solid #454742;border-radius:7px;padding:12px;flex:1}
+    #shuffle:hover{background:#eae8df}
+    #reset{font-size:14px;text-decoration:underline;text-underline-offset:4px;color:#575a54;padding:8px 4px}
+    @media(max-width:740px){
+      header{height:66px}.brand{font-size:17px;gap:9px}.logo{width:28px;height:28px}.export{padding:11px 14px;font-size:13px}
+      main{display:block}.proof{padding:28px 0 48px;border:0;border-bottom:1px solid var(--line)}
+      .proof img{width:min(48vw,28vh);min-width:180px}.label{bottom:17px}.controls{padding:30px 7% 50px}.panel{max-width:520px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><svg class="logo" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path d="M-1 16Q6 24 17 15T38 15M-1 21Q6 29 17 20T38 20M-1 26Q6 34 17 25T38 25" stroke="#faf9f5" stroke-width="2" fill="none"/></svg>Contour Press</div>
+    <a id="save" class="export" download="contour.svg"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6l4 4 4-4M2 11v3h12v-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Save SVG</a>
+  </header>
+  <main>
+    <section class="proof" aria-label="Print preview"><img id="preview" width="720" style="height:auto" alt="Layered contour lines forming hills below a setting sun"><span class="label">Print preview · 720 × 912</span></section>
+    <section class="controls">
+      <div class="panel">
+        <div class="eyebrow">Print series / 01</div>
+        <h1>Landscape study</h1>
+        <label for="title">Print title</label>
+        <input id="title" maxlength="19" autocomplete="off" value="Painted Hills">
+        <input id="palette" type="hidden">
+        <fieldset><legend>Ink palette</legend><div class="choices">
+          <button id="Ember" style="--a:#fac88f;--b:#dc5232;--c:#582734">Ember</button>
+          <button id="Alpine" style="--a:#c0dcd7;--b:#428d83;--c:#123239">Alpine</button>
+          <button id="Indigo" style="--a:#eed7b0;--b:#7468bd;--c:#1f1a42">Indigo</button>
+          <button id="Mist" style="--a:#dad9d3;--b:#777c7b;--c:#22282b">Mist</button>
+        </div></fieldset>
+        <div class="row"><label for="height">Elevation</label><output id="amount" for="height"></output></div>
+        <input id="height" type="range" min="10" max="120" value="61">
+        <div class="row"><label for="sun">Sun position</label><output id="sunx" for="sun"></output></div>
+        <input id="sun" type="range" min="140" max="580" value="470">
+        <div class="row"><label for="spacing">Line spacing</label><output id="space" for="spacing"></output></div>
+        <input id="spacing" type="range" min="5" max="24" value="11">
+        <div class="bottom"><button id="shuffle">Vary landscape</button><button id="reset">Reset</button></div>
+      </div>
+    </section>
+  </main>
+  <script type="module">import { main } from "./print.mjs"; main();</script>
+</body>
+</html>

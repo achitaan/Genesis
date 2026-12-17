@@ -1,0 +1,68 @@
+import "./print.gen"
+
+fn renderPrint() -> Unit effects(dom) {
+    let scene = Scene { title: value("title"), palette: value("palette"), height: int(value("height")), sun: int(value("sun")), spacing: int(value("spacing")) };
+    let url = "data:image/svg+xml;charset=utf-8," + encodeUriComponent(poster(scene));
+    setAttr("preview", "src", url);
+    setAttr("save", "href", url);
+    setText("amount", str(scene.height));
+    setText("sunx", str(scene.sun));
+    setText("space", str(scene.spacing));
+    for palette in ["Ember", "Alpine", "Indigo", "Mist"] {
+        setAttr(palette, "aria-pressed", str(palette == scene.palette));
+    }
+}
+
+fn palette(name: Str) -> Unit effects(dom) {
+    setValue("palette", name);
+    renderPrint();
+}
+
+fn redraw(ignored: Str) -> Unit effects(dom) {
+    renderPrint();
+}
+
+fn ember() -> Unit effects(dom) {
+    palette("Ember");
+}
+
+fn alpine() -> Unit effects(dom) {
+    palette("Alpine");
+}
+
+fn indigo() -> Unit effects(dom) {
+    palette("Indigo");
+}
+
+fn mist() -> Unit effects(dom) {
+    palette("Mist");
+}
+
+fn vary() -> Unit effects(dom) {
+    setValue("height", str(10 + (int(value("height")) * 5 + 31) % 111));
+    setValue("sun", str(140 + (int(value("sun")) * 11 + 5) % 441));
+    setValue("spacing", str(5 + (int(value("spacing")) + 2) % 20));
+    renderPrint();
+}
+
+fn defaults() -> Unit effects(dom) {
+    setValue("title", "Painted Hills");
+    setValue("height", "61");
+    setValue("sun", "470");
+    setValue("spacing", "11");
+    ember();
+}
+
+fn main() -> Unit effects(dom) {
+    onInput("title", redraw);
+    onInput("height", redraw);
+    onInput("sun", redraw);
+    onInput("spacing", redraw);
+    onClick("Ember", ember);
+    onClick("Alpine", alpine);
+    onClick("Indigo", indigo);
+    onClick("Mist", mist);
+    onClick("shuffle", vary);
+    onClick("reset", defaults);
+    defaults();
+}

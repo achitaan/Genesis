@@ -1,0 +1,55 @@
+// Minimal local notes service. All SQL parameters are bound, never interpolated.
+type Response { status: Int, body: Str }
+
+fn validNote(text: Str) -> Bool {
+    let size = len(trim(text));
+    size >= 1 && size <= 500
+}
+
+test "note length is bounded" {
+    assert(!validNote(" "));
+    assert(validNote(repeat("a", 500)));
+    assert(!validNote(repeat("b", 501)));
+}
+
+fn handle(method: Str, path: Str, body: Str) -> Response effects(db, io) {
+    let db = args()[1];
+    if path == "/notes" {
+        if method == "GET" {
+            let rows = dbQuery(db, "SELECT id, text FROM notes ORDER BY id", []);
+            return Response { status: 200, body: json(rows) };
+        }
+        if method == "POST" {
+            let text = trim(body);
+            if !validNote(text) {
+                return Response { status: 422, body: json("Use 1 to 500 characters") };
+            }
+            dbExec(db, "INSERT INTO notes (text) VALUES (?)", [text]);
+            return Response { status: 201, body: json(text) };
+        }
+        return Response { status: 405, body: json("Use GET or POST") };
+    }
+    if method == "DELETE" && startsWith(path, "/notes/") {
+        let key = slice(path, 7, len(path));
+        let deleted = dbExec(db, "DELETE FROM notes WHERE CAST(id AS TEXT) = ?", [key]);
+        if deleted == 1 {
+            return Response { status: 200, body: json("deleted") };
+        }
+    }
+    Response { status: 404, body: json("Not found") }
+}
+
+fn main() -> Unit effects(net, db, io) {
+    let argv = args();
+    if len(argv) != 2 {
+        print("Usage: PORT PATH_TO_SQLITE_DB");
+        return;
+    }
+    let port = parseIntOpt(argv[0]);
+    if port.is_none || port.value < 1 || port.value > 65535 {
+        print("Port must be an integer between 1 and 65535.");
+        return;
+    }
+    dbExec(argv[1], "CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL)", []);
+    serve(port.value, handle);
+}

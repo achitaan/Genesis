@@ -1,0 +1,35 @@
+{
+  "name": "genesis-agent-lang",
+  "version": "0.4.0",
+  "type": "module",
+  "bin": {
+    "genesis": "dist/cli/main.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "dist",
+    "docs/agent.md",
+    "docs/library.md",
+    "docs/design.md",
+    "docs/optimizer.md",
+    "docs/native.md",
+    "native",
+    "docs/cli.md",
+    "applications",
+    "README.md",
+    "docs/targets.md",
+    "docs/compact.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('dist/cli/main.js',0o755)\"",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "24.5.2"
+  },
+  "description": "Typed programming for coding agents, with native executables, WebAssembly and JavaScript hosts"
+}

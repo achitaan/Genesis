@@ -1,0 +1,12 @@
+node_modules/
+__pycache__/
+*.pyc
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+
+.genesis-cache/
+out/
+*.sqlite

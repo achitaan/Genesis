@@ -16,3 +16,6 @@ out/
 
 /v08/genesis
 /v08/runtime.o
+
+/v09/genesis
+/v09/runtime.o

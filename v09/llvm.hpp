@@ -1,0 +1,416 @@
+#pragma once
+#include "verify.hpp"
+// Functions uniformly pass i64. Immutable strings, lists and records use
+// opaque runtime handles. Scalars stay in SSA after mem2reg.
+struct IR {
+  Verify &v;
+  explicit IR(Verify &v) : v(v) {}
+  struct Value {
+    string t, x;
+  };
+  using Scope = map<string, Value>;
+  string globals, code, allocas;
+  int seq = 0;
+  map<string, size_t> external;
+  string label() { return "b" + to_string(++seq); }
+  string reg() { return "%r" + to_string(++seq); }
+  void emit(string s) { code += "  " + s + "\n"; }
+  void mark(string l) { code += l + ":\n"; }
+  string assign(string s) {
+    auto r = reg();
+    emit(r + " = " + s);
+    return r;
+  }
+  string slot() {
+    auto r = reg();
+    allocas += "  " + r + " = alloca i64\n";
+    return r;
+  }
+  void store(string p, string x) { emit("store i64 " + x + ", ptr " + p); }
+  string load(string p) { return assign("load i64, ptr " + p); }
+  string boolean(string x) { return assign("icmp ne i64 " + x + ", 0"); }
+  string cmp(string op, string x, string y) {
+    auto bit = assign("icmp " + op + " i64 " + x + ", " + y);
+    return assign("zext i1 " + bit + " to i64");
+  }
+  void branch(string cond, string y, string n) {
+    auto b = boolean(cond);
+    emit("br i1 " + b + ", label %" + y + ", label %" + n);
+  }
+  void jump(string l) { emit("br label %" + l); }
+  string call(string k, vector<string> args, bool runtime = true) {
+    if (runtime) {
+      need(!external.count(k) || external.at(k) == args.size(),
+           "runtime signature " + k);
+      external[k] = args.size();
+    }
+    string c = "call i64 @" + string(runtime ? "rt_" : "fn_") + k + "(";
+    for (size_t i = 0; i < args.size(); ++i)
+      c += (i ? ", i64 " : "i64 ") + args[i];
+    return assign(c + ")");
+  }
+  string literal(string s) {
+    string bytes;
+    char hex[5];
+    int len = 0;
+    for (size_t i = 1; i + 1 < s.size(); i++) {
+      unsigned char c = s[i];
+      if (c == '\\') {
+        c = s[++i];
+        if (c == 'n')
+          c = '\n';
+        if (c == 't')
+          c = '\t';
+        if (c == 'r')
+          c = '\r';
+      }
+      snprintf(hex, sizeof hex, "\\%02X", c);
+      bytes += hex;
+      ++len;
+    }
+    auto id = "@str" + to_string(++seq);
+    globals += id + " = private constant [" + to_string(len + 1) +
+               " x i8] c\"" + bytes + "\\00\"\n";
+    return call("text", {"ptrtoint (ptr " + id + " to i64)", to_string(len)});
+  }
+  string indexof(string t, string k) {
+    int i = 0;
+    for (auto &[f, _] : v.records.at(t)) {
+      if (k == f)
+        return to_string(i);
+      i++;
+    }
+    fail("invalid field");
+  }
+  Value expr(Scope &e, const Node &n) {
+    auto &op = n.op;
+    auto &a = n.a;
+    auto arg = [&](size_t i) { return expr(e, a.at(i)); };
+    if (op[0] == '#') {
+      auto s = op.substr(1);
+      if (s[0] == '"')
+        return {"S", literal(s)};
+      return {"I", to_string(stoll(s))};
+    }
+    if (op[0] == '$') {
+      if (op == "$true" || op == "$false")
+        return {"B", op == "$true" ? "1" : "0"};
+      auto var = e.at(op.substr(1));
+      return {var.t, load(var.x)};
+    }
+    if (op == "list" || op == "record") {
+      bool record = op == "record";
+      string t = record ? a[0].op : "L";
+      auto p = call("tuple", {to_string(a.size() - record)});
+      for (size_t j = record; j < a.size(); j++) {
+        auto i = record ? indexof(t, a[j].op) : to_string(j);
+        auto x = record ? expr(e, a[j].a.at(0)) : arg(j);
+        call("init", {p, i, x.x});
+      }
+      return {t, p};
+    }
+    if (op == "field") {
+      auto z = arg(0);
+      auto i = indexof(z.t, a[1].op);
+      return {v.records.at(z.t).at(stoi(i)).second, call("at", {z.x, i})};
+    }
+    if (op == "index") {
+      auto l = arg(0), i = arg(1);
+      return {"I", call("at", {l.x, i.x})};
+    }
+    if (op[0] == '@' || op[0] == '~') {
+      auto k = op.substr(1);
+      if (k == "unwrapOr" && !v.fns.count(k)) {
+        auto s = expr(e, a[0].a[0]);
+        auto d = arg(1);
+        return {"I", call("decimal", {s.x, d.x})};
+      }
+      vector<string> args;
+      string ts;
+      for (auto &ch : a) {
+        auto z = expr(e, ch);
+        args.push_back(z.x);
+        ts += z.t;
+      }
+      if (v.fns.count(k))
+        return {v.fns.at(k).ret, call(k, args, false)};
+      if (k == "min" || k == "max") {
+        auto b = assign(string("icmp ") + (k == "min" ? "slt" : "sgt") +
+                        " i64 " + args[0] + ", " + args[1]);
+        return {"I", assign("select i1 " + b + ", i64 " + args[0] + ", i64 " +
+                            args[1])};
+      }
+      if (k == "print")
+        return {"U", call("print" + ts, args)};
+      if (k == "assertEq") {
+        auto x = ts == "SS" ? call("equal", args) : cmp("eq", args[0], args[1]);
+        return {"U", call("assert", {x})};
+      }
+      if (k == "len")
+        k += ts;
+      static map<string, string> types = {{"assert", "U"},
+                                          {"numbers", "L"},
+                                          {"pack", "S"},
+                                          {"sortInts", "L"},
+                                          {"fill", "L"},
+                                          {"push", "L"},
+                                          {"reverse", "L"},
+                                          {"concat", "L"},
+                                          {"prefix", "L"},
+                                          {"diff", "L"},
+                                          {"runs", "L"},
+                                          {"str", "S"},
+                                          {"readBytesOrEmpty", "L"},
+                                          {"readTextOr", "S"},
+                                          {"tryWriteText", "B"}};
+      string type = types.count(k) ? types.at(k) : "I";
+      if (v.extraTypes.count(k))
+        type = v.extraTypes.at(k);
+      return {type, call(k, args)};
+    }
+    auto x = arg(0);
+    if (op == "u-")
+      return {"I", assign("sub i64 0, " + x.x)};
+    if (op == "u!")
+      return {"B", cmp("eq", x.x, "0")};
+    if (op == "&&" || op == "||" || op == "=>") {
+      auto p = slot(), rhs = label(), end = label();
+      store(p, op == "&&" ? "0" : "1");
+      if (op == "||")
+        branch(x.x, end, rhs);
+      else
+        branch(x.x, rhs, end);
+      mark(rhs);
+      store(p, arg(1).x);
+      jump(end);
+      mark(end);
+      return {"B", load(p)};
+    }
+    auto y = arg(1);
+    if (x.t == "S") {
+      if (op == "+")
+        return {"S", call("join", {x.x, y.x})};
+      auto eq = call("equal", {x.x, y.x});
+      return {"B", op == "==" ? eq : cmp("eq", eq, "0")};
+    }
+    static map<string, string> ops = {
+        {"+", "add"}, {"-", "sub"}, {"*", "mul"}, {"/", "sdiv"}, {"%", "srem"}};
+    if (ops.count(op))
+      return {"I", assign(ops.at(op) + " i64 " + x.x + ", " + y.x)};
+    static map<string, string> comparisons = {{">", "sgt"},  {"<", "slt"},
+                                              {">=", "sge"}, {"<=", "sle"},
+                                              {"==", "eq"},  {"!=", "ne"}};
+    return {"B", cmp(comparisons.at(op), x.x, y.x)};
+  }
+  // Streaming is valid only for loops whose effects can be rolled back.
+  // Use an allowlist so new node kinds default to the ordinary list path.
+  bool scalarBody(const Scope &e, const Node &n) {
+    auto &op = n.op;
+    if (op.starts_with("$")) {
+      auto it = e.find(op.substr(1));
+      return it == e.end() || it->second.t == "I" || it->second.t == "B";
+    }
+    if (op.starts_with("#"))
+      return op.size() > 1 && op[1] != '"';
+    static const set<string> allowed = {
+        "block", "if", "=",  ":=", "+=",   "-=",   "+",   "-",  "*",
+        "/",     "%",  "u-", "u!", "&&",   "||",   "=>",  "==", "!=",
+        ">",     ">=", "<",  "<=", "@min", "@max", "@abs"};
+    if (!allowed.count(op) || (op[0] == '@' && v.fns.count(op.substr(1))))
+      return false;
+    for (auto &child : n.a)
+      if (!scalarBody(e, child))
+        return false;
+    return true;
+  }
+  void scanLoop(Scope e, const Node &n) {
+    auto &a = n.a;
+    auto text = expr(e, a[2].a[0]);
+    auto data =
+        assign("inttoptr i64 " + call("scanBegin", {text.x}) + " to ptr");
+    vector<pair<string, string>> original;
+    for (auto &[k, var] : e)
+      if (var.t == "I" || var.t == "B")
+        original.emplace_back(var.x, load(var.x));
+    auto i = slot(), x = slot(), next = label(), test = label(), body = label(),
+         finish = label(), rollback = label(), end = label();
+    store(i, "0");
+    e[a[0].op] = {"I", i};
+    e[a[1].op] = {"I", x};
+    jump(next);
+    mark(next);
+    auto base = load(i);
+    auto count = call("scanNext", {});
+    branch(cmp("sgt", count, "0"), test, finish);
+    mark(test);
+    auto j = load(i);
+    auto offset = assign("sub i64 " + j + ", " + base);
+    branch(cmp("slt", offset, count), body, next);
+    mark(body);
+    store(x,
+          load(assign("getelementptr i64, ptr " + data + ", i64 " + offset)));
+    need(!block(e, a[4], false), "invalid scan body");
+    store(i, assign("add i64 " + j + ", 1"));
+    jump(test);
+    mark(finish);
+    branch(cmp("slt", count, "0"), rollback, end);
+    mark(rollback);
+    for (auto &[p, value] : original)
+      store(p, value);
+    jump(end);
+    mark(end);
+  }
+  bool block(Scope e, const Node &b, bool tail) {
+    for (auto &n : b.a) {
+      auto &op = n.op;
+      auto &a = n.a;
+      bool last = tail && &n == &b.a.back();
+      if (op == "expr" || op == "return") {
+        auto r = expr(e, a[0]);
+        if (op == "return" || last) {
+          emit("ret i64 " + r.x);
+          return true;
+        }
+        continue;
+      }
+      if (op == "if") {
+        auto y = label(), no = label(), end = label();
+        branch(expr(e, a[0]).x, y, no);
+        mark(y);
+        bool r = block(e, a[1], last);
+        if (!r)
+          jump(end);
+        mark(no);
+        bool s = block(e, a[2], last);
+        if (!s)
+          jump(end);
+        if (r && s)
+          return true;
+        mark(end);
+        continue;
+      }
+      if (op == "while") {
+        auto h = label(), body = label(), end = label();
+        jump(h);
+        mark(h);
+        branch(expr(e, a[0]).x, body, end);
+        mark(body);
+        if (!block(e, a[3], false))
+          jump(h);
+        mark(end);
+        continue;
+      }
+      if (op == "for") {
+        auto lo = expr(e, a[1]), hi = expr(e, a[2]);
+        auto count =
+            call("max", {"0", assign("sub i64 " + hi.x + ", " + lo.x)});
+        auto &st = a[3].a[0];
+        auto &f = st.a[1];
+        string delta;
+        if (f.op == "$" + a[0].op) {
+          auto one = assign("sub i64 " + count + ", 1");
+          auto z = assign("mul i64 " + count + ", " + one);
+          delta = assign("sdiv i64 " + z + ", 2");
+        } else
+          delta = assign("mul i64 " + count + ", " + expr(e, f).x);
+        auto p = e.at(st.a[0].op.substr(1)).x;
+        store(p, assign(string(st.op == "+=" ? "add" : "sub") + " i64 " +
+                        load(p) + ", " + delta));
+        continue;
+      }
+      if (op == "each") {
+        if (a[2].op == "@numbers" && !v.fns.count("numbers") &&
+            scalarBody(e, a[4])) {
+          scanLoop(e, n);
+          continue;
+        }
+        auto xs = expr(e, a[2]);
+        auto len = call("len" + xs.t, {xs.x});
+        string data;
+        if (xs.t == "L")
+          data = assign("inttoptr i64 " + call("data", {xs.x}) + " to ptr");
+        auto i = slot(), x = slot(), h = label(), body = label(), end = label();
+        store(i, "0");
+        jump(h);
+        mark(h);
+        auto j = load(i);
+        branch(cmp("slt", j, len), body, end);
+        mark(body);
+        if (xs.t == "L") {
+          auto ptr = assign("getelementptr i64, ptr " + data + ", i64 " + j);
+          store(x, load(ptr));
+        } else
+          store(x, call("word", {xs.x, j}));
+        auto local = e;
+        local[a[0].op] = {"I", i};
+        local[a[1].op] = {xs.t == "T" ? "S" : "I", x};
+        if (!block(local, a[4], false)) {
+          store(i, assign("add i64 " + j + ", 1"));
+          jump(h);
+        }
+        mark(end);
+        continue;
+      }
+      auto rhs = expr(e, a[1]);
+      auto k = a[0].op.substr(1);
+      if (op == ":=") {
+        auto p = slot();
+        store(p, rhs.x);
+        e[k] = {rhs.t, p};
+        continue;
+      }
+      if (a[0].op == "index") {
+        auto p = e.at(a[0].a[0].op.substr(1)).x;
+        auto i = expr(e, a[0].a[1]);
+        store(p, call("set", {load(p), i.x, rhs.x}));
+        continue;
+      }
+      auto p = e.at(k).x;
+      if (op != "=")
+        rhs.x = assign(string(op == "+=" ? "add" : "sub") + " i64 " + load(p) +
+                       ", " + rhs.x);
+      store(p, rhs.x);
+    }
+    return false;
+  }
+  string module(bool test) {
+    string defs;
+    for (auto &[name, f] : v.fns) {
+      code = allocas = "";
+      Scope e;
+      string sig;
+      for (auto &[k, t] : f.params) {
+        auto p = slot(), x = reg();
+        if (!sig.empty())
+          sig += ", ";
+        sig += "i64 " + x;
+        store(p, x);
+        e[k] = {t, p};
+      }
+      if (!block(e, f.body, f.ret != "U"))
+        emit("ret i64 0");
+      defs += "define internal i64 @fn_" + name + "(" + sig + ") {\nentry:\n" +
+              allocas + code + "}\n";
+    }
+    code = "";
+    if (test) {
+      for (auto &[k, f] : v.fns)
+        if (!f.test.empty())
+          call(k, {}, false);
+    } else if (v.fns.count("main"))
+      call("main", {}, false);
+    else if (v.fns.count("http"))
+      call("serve", {"ptrtoint (ptr @fn_http to i64)"});
+    else if (v.fns.count("solve"))
+      call("output", {call("solve", {call("input", {})}, false)});
+    emit("ret i32 0");
+    defs += "define i32 @gen_entry() {\nentry:\n" + code + "}\n";
+    for (auto &[name, size] : external) {
+      globals += "declare i64 @rt_" + name + "(";
+      for (size_t i = 0; i < size; ++i)
+        globals += i ? ",i64" : "i64";
+      globals += ")\n";
+    }
+    return "target triple = \"x86_64-pc-linux-gnu\"\n" + globals + defs;
+  }
+};

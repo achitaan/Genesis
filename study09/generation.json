@@ -1,0 +1,34 @@
+{
+  "seconds": {
+    "genesis": [
+      10.018963947,
+      10.993411889,
+      9.591271907
+    ],
+    "python": [
+      12.012667638,
+      11.625259551,
+      10.898549253
+    ]
+  },
+  "cases_passed": {
+    "a/genesis/load": 10,
+    "a/genesis/invoices": 10,
+    "a/genesis/tickets": 10,
+    "a/python/load": 10,
+    "a/python/invoices": 10,
+    "a/python/tickets": 10,
+    "b/genesis/load": 10,
+    "b/genesis/invoices": 10,
+    "b/genesis/tickets": 10,
+    "b/python/load": 10,
+    "b/python/invoices": 10,
+    "b/python/tickets": 10,
+    "c/genesis/load": 10,
+    "c/genesis/invoices": 10,
+    "c/genesis/tickets": 10,
+    "c/python/load": 10,
+    "c/python/invoices": 10,
+    "c/python/tickets": 10
+  }
+}

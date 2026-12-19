@@ -1,0 +1,63 @@
+// Numbers on the wire are bounded before entering the calculations.
+@rank(n:I)I requires n>0 && n<=4294967295 ensures result>=0 && result<n {(95*n-1)/100}
+@over(errors:I,n:I,bps:I)B
+ requires errors>=0 && errors<=4294967295 && n>=0 && n<=4294967295 && bps>=0 && bps<=10000
+ ensures result==(errors*10000>n*bps)
+{errors*10000>n*bps}
+@analyze(log:S,lat:I,bps:I)S requires bps>=0 && bps<=10000 {
+ let times=table();let errors=table();let clients=table()
+ rejected:="";count:=0;failed:=0
+ for i,line in split(replace(log,"\r\n","\n"),"\n")
+ invariant count>=0 && count<=i
+ invariant failed>=0 && failed<=count {
+  if trim(line)!="" {
+   let parts=split(line,"\t")
+   let route=trim(item(parts,0));let status=item(parts,1);let delay=item(parts,2)
+   let code=bounded(status,100,599,-1);let ms=bounded(delay,0,86400000,-1)
+   if len(parts)!=3 || route=="" || len(status)!=3 || !digits(status) || !digits(delay) || code<0 || ms<0 {
+    if rejected!="" {rejected=rejected+","}
+    rejected=rejected+str(i+1)
+   } else {
+    count+=1;collect(times,route,ms)
+    if code>=500 {collect(errors,route,1);failed+=1}
+    if code>=400 && code<500 {collect(clients,route,1)}
+   }
+  }
+ }
+ let groups=table();breached:=0
+ for j,key in sortedKeys(times) invariant breached>=0 && breached<=j {
+  let xs=sortInts(column(times,key));let n=len(xs)
+  let bad=len(column(errors,key));let client=len(column(clients,key))
+  if n>0 {
+   let peak=xs[n-1];let p95=xs[rank(n)]
+   total:=0
+   for k,ms in xs {total=satAdd(total,ms)}
+   flags:="";weight:=0
+   if p95>lat {flags="\"p95Ms\"";weight=1}
+   if over(bad,n,bps) {
+    if weight>0 {flags=flags+","}
+    flags=flags+"\"serverErrorBps\"";weight+=1
+   }
+   if weight>0 {breached+=1}
+   let row="{\"route\":"+quote(key)+",\"requests\":"+str(n)+",\"clientErrors\":"+str(client)+",\"serverErrors\":"+str(bad)+",\"meanMs\":"+str(total/n)+",\"p95Ms\":"+str(p95)+",\"maxMs\":"+str(peak)+",\"breaches\":["+flags+"]}"
+   let id=str(weight);put(groups,id,lookup(groups,id)+row+",")
+  }
+ }
+ let rows=lookup(groups,"2")+lookup(groups,"1")+lookup(groups,"0")
+ "{\"budget\":{\"p95Ms\":"+str(lat)+",\"serverErrorBps\":"+str(bps)+"},\"requests\":"+str(count)+",\"serverErrors\":"+str(failed)+",\"breachedRoutes\":"+str(breached)+",\"rejectedLines\":["+rejected+"],\"routes\":["+slice(rows,0,len(rows)-1)+"]}"
+}
+@report()S!io{
+ let n=argc()
+ if n!=1 && n!=3 {return "{\"error\":\"Usage: FILE [P95_MS SERVER_ERROR_BPS]\"}"}
+ latency:=250;errors:=100
+ if n==3 {
+  latency=bounded(arg(1),0,86400000,-1)
+  errors=bounded(arg(2),0,10000,-1)
+  if !digits(arg(1)) || !digits(arg(2)){latency=-1}
+ }
+ if latency<0 || errors<0 {return "{\"error\":\"Expected integer milliseconds 0..86400000 and basis points 0..10000\"}"}
+ if !exists(arg(0)) {return "{\"error\":\"Log file does not exist\"}"}
+ analyze(readTextOr(arg(0),""),latency,errors)
+}
+@main!io{print(report())}
+test "nearest rank" {assertEq(rank(20),18);assert(over(1,20,499));assert(!over(1,20,500))}

@@ -245,15 +245,17 @@ class Parser {
     if (!this.compact) this.expect("fn");
     this.shorten=!external;
     if (this.shorten) head.short="@";
-    const name = this.name();
+    // Anonymous filters have a stable public interface for pipelines.
+    const filter=this.compact&&!async&&["{","="].includes(this.peek().text);
+    const name = filter?"solve":this.name();
     const generics = this.accept("<", "openType") ? this.separated(">", () => this.name()) : [];
-    const params = this.compact && this.peek().text!=="(" ? [] : this.parameters();
+    const params = filter?[{name:"s",type:"Str"}]:this.compact && this.peek().text!=="(" ? [] : this.parameters();
     const arrow=this.peek();
     if (!this.compact || arrow.text==="->") {
       this.expect("->");
       if(this.shorten) arrow.short="";
     }
-    const ret = this.compact && ["{","!","=","effects","requires","ensures"].includes(this.peek().text) ? "Unit" : this.type();
+    const ret = filter?"Str":this.compact && ["{","!","=","effects","requires","ensures"].includes(this.peek().text) ? "Unit" : this.type();
     if (external) {
       this.expect("from");
       const module=this.string(),member=this.string();

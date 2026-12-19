@@ -203,9 +203,13 @@ export function prepare(project:Project, build:Build, patch:Patch) {
       const header=sources[original.file].slice(original.start,original.end)
         .replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,s=>" ".repeat(s.length));
       const match=/^(?:extern\s+)?(?:async\s*)?(?:fn\s+|@\s*)([A-Za-z_][A-Za-z0-9_]*)/.exec(header);
-      if(!match || match[1]!==original.name) fail("E_EDIT","Cannot locate declaration name safely");
-      const end=original.start+match[0].length;
-      replace({file:original.file,start:end-original.name.length,end},name);
+      if(!match&&original.name==="solve"&&/^@\s*[{=]/.test(header)){
+        replace({file:original.file,start:original.start,end:original.start+1},"@"+name+"(s:S)S");
+      }else{
+        if(!match || match[1]!==original.name) fail("E_EDIT","Cannot locate declaration name safely");
+        const end=original.start+match[0].length;
+        replace({file:original.file,start:end-original.name.length,end},name);
+      }
       for(const ref of original.refs) {
         if(sources[ref.file].slice(ref.start,ref.end)!==original.name)
           fail("E_EDIT","Cannot locate a reference safely");

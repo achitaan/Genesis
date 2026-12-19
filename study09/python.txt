@@ -1,0 +1,1 @@
+Write load.py and invoices.py with def solve(s: str) -> str, tickets.py with def handle(method, path, body, db) taking four strings (db is the database path) returning (integer_status, JSON_text). Harness handles transport, imports allowed.

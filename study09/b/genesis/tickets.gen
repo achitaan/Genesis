@@ -1,0 +1,15 @@
+@http(method:S,path:S,body:S)S!io{
+  let db=arg(1);
+  if path=="/tickets" && method=="POST" {
+    let title=trim(body);
+    if len(title)==0 || len(title)>100 {
+      return "422\napplication/json\nnull"
+    }
+    let n=execSQL(db,"INSERT INTO tickets(title) VALUES(?)",title);
+    return "201\napplication/json\n"+quote(title)
+  }
+  if path=="/tickets" && method=="GET" {
+    return "200\napplication/json\n"+query(db,"SELECT id,title FROM tickets WHERE ?='' ORDER BY id ASC","")
+  }
+  return "404\napplication/json\nnull"
+}

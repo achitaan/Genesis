@@ -1,0 +1,5 @@
+@[backlog,peak,high]{
+  backlog=max(0,backlog+x-20);
+  peak=max(peak,backlog);
+  if backlog>1000 {high+=1}
+}

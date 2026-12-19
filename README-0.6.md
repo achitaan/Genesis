@@ -15,19 +15,19 @@ Open [Genesis.html](playground/Genesis.html) locally in a modern browser. Choose
 The source kit includes the compiled CLI. Node 24 or newer is sufficient for the checker, JavaScript target and proof replay.
 
 ```sh
-./genesis check applications/certified
-./genesis prove applications/samples
-./genesis test applications/verified
-printf '100000' | ./genesis run applications/tiered
+./genesis06 check applications/certified
+./genesis06 prove applications/samples
+./genesis06 test applications/verified
+printf '100000' | ./genesis06 run applications/tiered
 npm run proof
 ```
 
 The tiered billing example prints `9900005`. For native output, install Rust with `rustc` on PATH or set `RUSTC`. For mixed WebAssembly builds also install the `wasm32-unknown-unknown` target.
 
 ```sh
-./genesis build applications/pairs --native -o out/pairs
+./genesis06 build applications/pairs --native -o out/pairs
 printf '10000000' | ./out/pairs
-./genesis build applications/tiered --wasm price -o out/tiered.mjs
+./genesis06 build applications/tiered --wasm price -o out/tiered.mjs
 ```
 
 ## Specify what success means
@@ -51,8 +51,8 @@ The compiler checks safety even without an `ensures` clause. To prove a business
 [The transfer example](applications/certified/main.gen) uses two invariants and a decreasing integer to prove termination and the exact result for every allowed input. [The measurements example](applications/samples/main.gen) proves bounds while scanning a list. Genesis can also replace certain proved sums with a constant number of arithmetic operations.
 
 ```sh
-./genesis prove applications/certified -o out/demo.gproof
-./genesis prove applications/certified --input out/demo.gproof --json
+./genesis06 prove applications/certified -o out/demo.gproof
+./genesis06 prove applications/certified --input out/demo.gproof --json
 ```
 
 Use a fresh output path. Replay reconstructs the obligations from the current project and validates the arithmetic evidence. Genesis uses its own exact integer checker. The [proof guide](docs/proofs.md) explains the trusted code, limits and diagnostics. These are source-level guarantees about specified behavior. Generated machine code and the host runtime remain trusted.

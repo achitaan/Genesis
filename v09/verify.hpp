@@ -27,6 +27,19 @@ struct Verify {
   map<string, Z> measures;
   int seq = 0, count = 0, budget = 0;
   bool io = false, spec = false;
+  vector<string> inferred;
+  // Candidate bounds are mathematical expressions over the incoming value
+  // and the iteration count. They never become machine arithmetic.
+  struct Bound {
+    string key;
+    Z base;
+    int slope;
+    bool upper;
+    Z holds(const State&q,Z index)const{
+      Z value=q.vars.at(key).z;
+      return upper?value<=base+index*slope:value>=base-index*slope;
+    }
+  };
   string where;
   Z absz(Z x) { return z3::ite(x >= 0, x, -x); }
   Z maxz(Z x, Z y) { return z3::ite(x >= y, x, y); }
@@ -269,6 +282,12 @@ struct Verify {
       if ((k == "satAdd" || k == "satMul") && ts == "II") {
         auto z = k == "satAdd" ? vs[0].z + vs[1].z : vs[0].z * vs[1].z;
         return {"I", z3::ite(z > limit, limit, z3::ite(z < -limit, -limit, z))};
+      }
+      if(k=="nat"&&ts=="SI"){
+        need(!spec,"abstract parsing in specification");
+        auto result=input(s,"I");
+        s.path=s.path&&(result.z==-1||(result.z>=0&&result.z<=vs[1].z));
+        return result;
       }
       if (k == "len" && ts == "T")
         return {"I", vs[0].n};
@@ -577,26 +596,89 @@ struct Verify {
             visit(child);
         };
         visit(a[4]);
+        int sourceLine=b.a[j].line;
+        vector<Bound> bounds;
+        // Houdini inference for unannotated scans. Initial values are
+        // immutable Z3 expressions in the pre-loop environment.
+        if(a[3].a.empty()){
+          set<int> caps={0};
+          function<void(const Node&)> constants=[&](const Node& n){
+            if(n.op.starts_with("#")&&n.op.size()>1&&n.op.size()<11&&
+                n.op.find_first_not_of("0123456789",1)==string::npos)
+              caps.insert(stoi(n.op.substr(1)));
+            for(auto &child:n.a) constants(child);
+          };
+          constants(a[4]);
+          for(auto &key:changes){
+            auto &val=s.vars.at(key);
+            if(val.t!="I")continue;
+            auto z=val.z.simplify();
+            for(int slope:{0,1,2,1000,100000,100000000,200000000,500000000})
+              for(bool upper:{false,true})bounds.push_back({key,z,slope,upper});
+            if(z.is_numeral()&&caps.size()<=16)
+              for(int cap:caps){
+                if((z<cap).simplify().is_true())bounds.push_back({key,ctx.int_val(cap),0,true});
+                if((z>cap).simplify().is_true())bounds.push_back({key,ctx.int_val(cap),0,false});
+              }
+          }
+        }
+        need(bounds.size()<=1024,"inference budget exhausted, supply invariants");
+        Z base=ctx.bool_val(true);
+        for(auto& b:bounds) base=base&&b.holds(s,zero);
+        if(!bounds.empty())check(s.path,base,"inferred initial bounds");
         for (auto &key : changes) {
           auto &val = s.vars.at(key);
           val = input(s, val.t);
         }
-        State step = s;
         auto j = fresh(ctx.int_sort());
-        step.path = step.path && j >= 0 && j < seq.n;
-        step.vars.at(i).z = j;
-        inv(step, true);
-        auto item = input(step, seq.t == "L" ? "I" : "S");
-        if (seq.t == "L")
-          step.path = step.path && absz(item.z) <= seq.m;
-        step.vars.emplace(x, item);
-        step.fixed.insert(x);
-        block(step, a[4], "U");
-        need(!step.ret, "return inside iteration");
-        step.vars.at(i).z = j + 1;
-        inv(step, false);
+        for(;;){
+          State step = s;
+          step.path = step.path && j >= 0 && j < seq.n;
+          step.vars.at(i).z = j;
+          inv(step, true);
+          for(auto& b:bounds)step.path=step.path&&b.holds(step,j);
+          auto item = input(step, seq.t == "L" ? "I" : "S");
+          if (seq.t == "L")
+            step.path = step.path && absz(item.z) <= seq.m;
+          step.vars.emplace(x, item);
+          step.fixed.insert(x);
+          size_t checkpoint=inferred.size();
+          block(step, a[4], "U");
+          need(!step.ret, "return inside iteration");
+          step.vars.at(i).z = j + 1;
+          inv(step, false);
+          if(bounds.empty())break;
+          // Eliminate non-inductive candidates. Rerun the complete body
+          // after any weakening, including all safety and assertion checks.
+          auto previous=bounds.size();
+          z3::solver solver(ctx);
+          solver.set("timeout",2000u);
+          solver.add(step.path);
+          while(!bounds.empty()){
+            Z preserve=ctx.bool_val(true);
+            for(auto &b:bounds)preserve=preserve&&b.holds(step,j+1);
+            solver.push(); solver.add(!preserve);
+            count++;
+            auto status=solver.check();
+            if(status==z3::unsat){solver.pop();break;}
+            need(status==z3::sat,"E_UNPROVED inconclusive inferred invariant");
+            auto model=solver.get_model();
+            auto size=bounds.size();
+            erase_if(bounds,[&](auto&b){return model.eval(b.holds(step,j+1),true).is_false();});
+            need(size>bounds.size(),"E_UNPROVED cannot refine bounds");
+            solver.pop();
+          }
+          if(bounds.size()==previous)break;
+          inferred.resize(checkpoint);
+        }
         s.vars.at(i).z = seq.n;
         inv(s, true);
+        for(auto& b:bounds){
+          s.path=s.path&&b.holds(s,seq.n);
+          // Only display the tightest slope for each intercept.
+          if(any_of(bounds.begin(),bounds.end(),[&](auto&other){return other.key==b.key&&other.upper==b.upper&&other.slope<b.slope&&z3::eq(other.base,b.base);}))continue;
+          inferred.push_back(stack.back()+" line "+to_string(sourceLine)+" "+b.key+(b.upper?" <= ":" >= ")+b.base.to_string()+(b.upper?" + ":" - ")+to_string(b.slope)+"*"+i);
+        }
         s.vars.erase(i);
         s.fixed.erase(i);
         continue;

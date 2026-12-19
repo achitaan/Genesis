@@ -89,6 +89,7 @@ int main(int argc, char **argv) {
       return 0;
     }
     if (cmd == "check" || cmd == "prove") {
+      if(cmd=="prove")for(auto&line:v.inferred)cout<<"inferred "<<line<<"\n";
       cout << "PROVED " << v.fns.size() << " declarations, " << v.count
            << " obligations\n";
       return 0;

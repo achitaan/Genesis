@@ -1,0 +1,9 @@
+# Genesis 0.5 timing pilot
+
+Freeze the compiler, task text, oracle and language guides before starting. Run three waves of five GPT-6.3 Astra agents, each with fresh context and medium reasoning. Dispatch the first wave Genesis first, reverse the order in B and start with Rust in C. Monitor prompt opens and file saves via the Linux inotify observer inherited from 0.4. Each agent receives this instruction with its own directory substituted.
+
+> Timed coding benchmark. Your first action must be to run cat DIR/PROMPT.md. Write all five requested files there in a single attempt within 15 minutes. Only use file or shell tools for reading that prompt and writing those five files. Do not inspect other files, compile, run, test, use the network, or consult agents. Reply only with count submitted and any missing tasks.
+
+Writing time spans first prompt open to final save, including reasoning and tool time. Report medians of the three sessions, source and prompt tokens separately. These are proxies for visible work, with no billing or decoder telemetry. Keep failures. Each program has 101 small tests and seven process launches at the stated size limit with a five second timeout. Rotate order at scale. Use the 0.4 harness for comparison builds and exact output grading. Genesis uses the same Rust driver and optimization level as Rust. Also cross-check Genesis on Node. No repair passes or exclusions.
+
+The execution target is lower total process time than Rust. Also report solve time and cold build separately. Sum per-task medians within a wave before taking medians across waves. Require every program in a condition to pass for an overall runtime win. Python is the primary writing comparator. All tasks were designed by the implementer and favor integer and text processing. This is a development pilot. Separately rerun the older four tasks with unchanged 0.4 submissions to distinguish library benefits from compiler changes.

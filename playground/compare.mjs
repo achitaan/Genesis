@@ -14,11 +14,12 @@ try {
     const choices=await menu.locator('option').allTextContents()
     for(const name of choices){
       await menu.selectOption({label:name})
-      await p.locator(name==='Fix a type error'?'.diagnostic':'.resultline').first().waitFor()
+      const error=name==='Fix a type error'?'E_TYPE':name==='Find the counterexample'?'E_UNPROVED':''
+      await p.locator(error?'.diagnostic':'.resultline').first().waitFor()
       const text=await p.locator('#output').innerText()
-      assert.ok(text.includes(name==='Fix a type error'?'E_TYPE':'Run successful'),name+' '+text)
-      if(name==='Collection speed'){
-        assert.ok(text.includes('15000'))
+      assert.ok(text.includes(error||'Run successful'),name+' '+text)
+      if(name==='Loop speed'){
+        assert.ok(text.includes('3000005'))
         await p.locator('#opt').uncheck()
         await p.getByText(/Printed outputs match/).waitFor()
         assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))

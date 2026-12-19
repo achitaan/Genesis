@@ -33,6 +33,7 @@ async function run(source, optimize = true) {
     }
     response.diagnostics = policy(result.decls);
     if (response.diagnostics.length) return response;
+    response.proofs=result.proofs.map(p=>({name:p.name,obligations:p.obligations,steps:p.steps.length}));
     response.code = result.code;
     // Keep the compiler output intact for display. The executable copy also
     // blocks host calls reached indirectly from callbacks and embedded tests.

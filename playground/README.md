@@ -2,9 +2,11 @@
 
 Open **Genesis.html** directly in a recent desktop browser. The single file contains the compiler, worker, runtime, editor and examples. It needs no server or internet access.
 
-The playground runs single-file programs, a zero-argument `main` if present and embedded tests. Use `effects(io)` to print. Use the CLI for imports, disk, network, database, clock or DOM effects. The runner caps the source at 262,144 UTF-16 units and printed output at 65,536. Resource-intensive programs can still exhaust browser resources. Run code you trust.
+Every run uses the Genesis 0.6 checker. The playground accepts a single file, runs a zero-argument `main` if present and checks embedded tests. Use `!io` to print. Try **Find the counterexample** to see a failed proof and edit the highlighted function. Use the CLI to import modules or replay saved evidence.
 
-The **Collection speed** example includes 15,000 rows. Toggle **Optimize collections** under the editor to compile the same file with the optimization switched off and on. The comparison uses the time spent inside main and printed output from each run. The overall run time also includes worker startup, compilation and tests. Timings vary across machines and runs. Larger inputs may exceed the three-second limit in copy mode.
+In **Loop speed**, toggle **Fold loops** to compare the arithmetic replacement with the original loop. Both modes require the same proof. The comparison times the main function and checks that printed outputs agree. Worker startup, compilation and tests contribute to the overall time. Performance varies by machine.
+
+Each worker has a three-second timeout. Source and printed output are capped at 262,144 and 65,536 UTF-16 units respectively. Trust the code you run. Resource-intensive programs can exhaust browser resources.
 
 ## Rebuild
 

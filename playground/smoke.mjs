@@ -32,7 +32,7 @@ try {
     worker.onerror = event => { cleanup(); reject(Error(event.message)); };
     worker.postMessage({source});
   }), [bundle,source]);
-  const definition = 'fn double(value: Int) -> Int { value * 2 }';
+  const definition = 'fn double(value: Int) -> Int requires value>=0 && value<=1000 { value * 2 }';
   const success = await run(definition + '\nfn main() -> Unit effects(io) { let args = double(21); print(args); print("</script>"); }\ntest "ok" { assertEq(double(3), 6) }');
   assert.equal(success.ok, true, JSON.stringify(success.diagnostics));
   assert.equal(success.output, '42\n</script>\n');
@@ -40,11 +40,11 @@ try {
   assert.equal(success.tests[0].ok, true);
   const cases = [
     ['fn bad() -> Int { "x" }', 'E_TYPE'],
-    ['test "bad" { assertEq(2, 3) }', 'E_TEST'],
+    ['test "bad" { assertEq(2, 3) }', 'E_UNPROVED'],
     ['import "./elsewhere.gen"', 'E_LOAD'],
-    ['fn main() -> Unit effects(io) { print(readFile("missing")) }', 'E_RUNTIME'],
-    ['fn main() -> Unit effects(io) { print(repeat("x", 99999)) }', 'E_RUNTIME'],
-    ['test "no host" { let response = await fetchText("https://example.org") }', 'E_TEST'],
+    ['fn main() -> Unit effects(io) { print(readFile("missing")) }', 'E_PROOF_FRAGMENT'],
+    ['fn main() -> Unit effects(io) { print(repeat("x", 99999)) }', 'E_PROOF_FRAGMENT'],
+    ['test "no host" { let response = await fetchText("https://example.org") }', 'E_PROOF_FRAGMENT'],
   ];
   for (const [source, code] of cases) {
     const result = await run(source);

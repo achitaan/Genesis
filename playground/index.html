@@ -100,7 +100,7 @@ header{height:61px}.brand{font-size:18px;gap:6px}.brand svg{width:28px;height:28
 </head>
 <body>
 <header>
-<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 1 35 10 18 19 1 10Z"/><path d="m1 17 4-2.2L18 22l13-7.2 4 2.2-17 9Z" opacity=".76"/><path d="m1 24 4-2.2L18 29l13-7.2 4 2.2-17 9Z" opacity=".51"/></svg><strong>Genesis</strong><span class="sub">Playground</span><span class="version">v0.5.0</span></div>
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 1 35 10 18 19 1 10Z"/><path d="m1 17 4-2.2L18 22l13-7.2 4 2.2-17 9Z" opacity=".76"/><path d="m1 24 4-2.2L18 29l13-7.2 4 2.2-17 9Z" opacity=".51"/></svg><strong>Genesis</strong><span class="sub">Playground</span><span class="version">v0.6.0</span></div>
 <div class="head-right"><div class="status"><span class="dot"></span>Local compiler</div><button id="guide" aria-label="Language guide"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Language guide</span></button></div>
 </header>
 <main>
@@ -116,7 +116,7 @@ header{height:61px}.brand{font-size:18px;gap:6px}.brand svg{width:28px;height:28
 <section class="panel editor" aria-label="Source editor">
 <div class="bar"><div class="file"><svg viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-3-4 18"/></svg>main.gen <span id="dirty"></span></div><div class="right"><span id="copymsg" class="copymsg"></span><button id="copy" class="icon" title="Copy code" aria-label="Copy code"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16H3V3h13v1"/></svg></button></div></div>
 <div class="codearea"><pre id="numbers" aria-hidden="true"></pre><pre id="paint" aria-hidden="true"></pre><textarea id="source" maxlength="262144" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Genesis source"></textarea></div>
-<div class="editor-foot"><span id="pos"></span><label class="speed" title="Rerun with or without the local collection optimization"><input type="checkbox" id="opt" checked>Optimize collections</label><span id="length"></span></div>
+<div class="editor-foot"><span id="pos"></span><label class="speed" title="Rerun with or without the proved loop optimization"><input type="checkbox" id="opt" checked>Fold loops</label><span id="length"></span></div>
 </section>
 <section class="panel" aria-label="Run results">
 <div class="bar"><div class="tabs" role="tablist" aria-label="Result view">
@@ -132,147 +132,74 @@ header{height:61px}.brand{font-size:18px;gap:6px}.brand svg{width:28px;height:28
 </main>
 <dialog id="help"><div class="row"><h2>Language guide</h2><button id="close" aria-label="Close guide">✕</button></div>
 <p>Choose an example, edit the code, then press <b>Run</b> or Ctrl / ⌘ + Enter. Each example keeps its edits until you close the page. Reset restores the selected example.</p>
-<h3>Functions and effects</h3><pre>fn double(n: Int) -&gt; Int { n * 2 }
-
-fn main() -&gt; Unit effects(io) {
-    print(double(21));
-}</pre>
-<h3>Variables and collections</h3><pre>let xs = [1, 2, 3];
-var total = 0;
-for x in xs { total += x; }
-let squares = map(xs, |x| x * x);</pre>
-<h3>Compare execution times</h3>
-<p>Choose Collection speed and toggle Optimize collections under the editor. Each change runs the program again. Timing covers the call to main, including printing. The comparison checks the printed output. A three-second timeout applies to the complete run.</p>
-<h3>Types and tests</h3><pre>type Point { x: Int, y: Int }
-test "doubling" { assertEq(double(4), 8); }</pre>
-<p>Use <code>requires</code> and <code>ensures</code> to check function contracts at runtime. A final expression supplies the return value. Use double quotes around strings.</p>
-<p>This playground runs single-file programs with pure functions, printing and embedded tests. The full CLI supports imports and system effects. A fresh worker handles each run.</p>
+<h3>Proof before execution</h3>
+<p>Genesis checks arithmetic bounds, function calls, assertions and every postcondition before running the program. Select the counterexample and fix its return value. A failed proof produces no executable.</p>
+<pre>@double(n:I)I
+  requires n&gt;=0 &amp;&amp; n&lt;=1000
+  ensures result==n+n
+{n*2}</pre>
+<h3>Induction and speed</h3>
+<p>Every while loop needs an invariant and a strictly decreasing nonnegative measure. Choose Loop speed and toggle Fold loops to compare a proved closed form with the original checked loop. Both paths require proofs. Timing covers main only.</p>
+<p>The 0.6 preview supports a restricted subset of 0.5. Use the CLI to export and replay proof records. This offline worker has a three-second limit.</p>
 </dialog>
 <script>
 /*GENESIS_WORKER_BUNDLE*/
 const examples = [
-["Fractal triangle",`// Triple the pattern at each level.
-fn triangle(level: Int) -> List<Str>
-    requires level >= 0 && level <= 8
+["Checked withdrawal",`@debit(balance:I,amount:I)I
+  requires balance>=0 && amount>=0
+  ensures result>=0 && result<=balance
+  ensures amount<=balance => result==balance-amount
+  ensures amount>balance => result==balance
 {
-    if level == 0 { return ["▲"]; }
-
-    let rows = triangle(level - 1);
-    let p = repeat(" ", len(rows));
-    let top = map(rows, |s: Str| p + s + p);
-    let row = map(rows, |s: Str| s + " " + s);
-    concat(top, row)
+  if amount>balance {return balance}
+  balance-amount
 }
 
-fn main() -> Unit effects(io) {
-    print(join(triangle(4), "\\n"));
-}
-
-test "One peak at level zero" {
-    assertEq(triangle(0), ["▲"]);
-}
-
-test "Height doubles each level" {
-    assertEq(len(triangle(4)), 16);
-}`],
-["Collection speed",`// Toggle Optimize collections below the editor.
-// Both modes must print the same result.
-fn build(n: Int) -> List<Int> {
-    var xs: List<Int> = [];
-    for i in range(0, n) {
-        xs = push(xs, i);
-    }
-    xs
-}
-
-fn main() -> Unit effects(io) {
-    let xs = build(15000);
-    let even = filter(xs, |x| x % 2 == 0);
-    print("Rows    " + str(len(xs)));
-    print("Evens   " + str(len(even)));
-    print("Sum     " + str(sum(even)));
-}
-
-test "Historical values survive" {
-    var xs = [1];
-    let before = xs;
-    xs = push(xs, 2);
-    assertEq(before, [1]);
-    assertEq(xs, [1, 2]);
-}`],
-["Traffic by region",`fn main() -> Unit effects(io) {
-    let sites = ["NY", "SF", "NY", "LA", "NY", "LA"];
-    let counts = countBy(sites, |city| city);
-    let cities = sortStrings(keys(counts));
-    let ranked = sortBy(cities, |s| -getOr(counts, s, 0));
-    for city in ranked {
-        print(city + "   " + str(getOr(counts, city, 0)));
-    }
-}
-
-test "Preserve ties" {
-    assertEq(sortBy(["ny", "la"], |s| len(s)), ["ny", "la"]);
-}`],
-["Checked withdrawal",`// Try withdrawing more than the balance.
-fn withdraw(cents: Int, amount: Int) -> Int
-    requires amount > 0
-    requires amount <= cents
-    ensures result >= 0
+@main!io{print(debit(2500,750))}
+test "overdraft" {assertEq(debit(500,700),500)}`],
+["Loop speed",`// A billing filter. Invalid decimal input gets the zero-usage price.
+// The prepayment covers up to ten million units.
+@price(units:I)I
+  requires units>=0 && units<=10000000
+  ensures result==5+units*3
+  ensures result>=5 && result<=30000005
 {
-    cents - amount
+  cents:=5
+  for i:0..units {cents+=3}
+  cents
+}
+@main!io{print(price(1000000))}`],
+["Loop induction",`// One induction proof covers every permitted n, including zero.
+@redistribute(n:I)I
+  requires n>=0
+  ensures result==n
+{
+  left:=n
+  right:=0
+  while left>0
+    invariant left>=0 && right>=0
+    invariant left==n-right
+    decreases left
+  {
+    left-=1
+    right+=1
+  }
+  right
 }
 
-fn main() -> Unit effects(io) {
-    let remaining = withdraw(2500, 750);
-    print("Balance: " + str(remaining) + " cents");
-}
-
-test "Exact withdrawal" {
-    assertEq(withdraw(500, 500), 0);
+@main!io{print(redistribute(123))}`],
+["Checked index",`@pick(xs:[I],i:I)I
+  requires i>=0 && i<len(xs)
+{xs[i]}
+@main!io{print(pick([3,9,1],1))}`],
+["Find the counterexample",`// Replace 1 with x to make the proof succeed.
+@identity(x:I)I ensures result==x {
+  if x==123456 {return 1}
+  x
 }`],
-["Records and lists",`type City { name: Str, temperature: Int }
-
-fn main() -> Unit effects(io) {
-    let cities = [
-        City { name: "Tokyo", temperature: 21 },
-        City { name: "Toronto", temperature: 12 },
-        City { name: "Lagos", temperature: 31 }
-    ];
-    let warm = filter(cities, |c: City| c.temperature > 20);
-    for city in warm {
-        print(city.name + "  " + str(city.temperature) + "°C");
-    }
-}`],
-["Pattern matching",`enum Delivery { Delayed(Int), Delivered, InTransit }
-
-fn label(state: Delivery) -> Str {
-    match state {
-        Delayed(days) => str(days) + " days late",
-        Delivered => "Delivered",
-        InTransit => "On the way"
-    }
-}
-
-fn main() -> Unit effects(io) {
-    print(label(InTransit));
-    print(label(Delayed(2)));
-    print(label(Delivered));
-}
-
-test "Delayed order" {
-    assertEq(label(Delayed(3)), "3 days late");
-}`],
-["Fix a type error",`// Remove the quotes around 42 and run again.
-fn answer() -> Int {
-    "42"
-}
-
-fn main() -> Unit effects(io) {
-    print(answer());
-}`],
-["Hello, Genesis",`fn main() -> Unit effects(io) {
-    print("Hello, Genesis!");
-}`]
+["Fix a type error",`@answer()I{"42"}
+@main!io{print(answer())}`],
+["Hello, Genesis",`@main!io{print("Hello, Genesis!")}`]
 ];
 const get=id=>document.getElementById(id), source=get('source'), example=get('example'), output=get('output');
 const tabs=[...document.querySelectorAll('[role=tab]')], drafts=examples.map(x=>x[1]);
@@ -295,7 +222,7 @@ function highlight(){
     get('numbers').textContent=Array.from({length:lines},(_,i)=>i+1).join('\n');
     get('length').textContent=lines+' lines  ·  '+new TextEncoder().encode(code).length+' bytes';
     get('dirty').textContent=code===previous?'':'Edited';
-    const rx=/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\.)*"?|\b(?:fn|let|var|async|await|match|if|else|for|in|break|continue|while|type|enum|effects|requires|ensures|return|test|true|false)\b|\b[A-Z]\w*|\b\d+(?:\.\d+)?|\b[a-z_]\w*(?=\s*\()/g;
+    const rx=/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\.)*"?|\b(?:fn|let|var|async|await|match|if|else|for|in|break|continue|while|type|enum|effects|requires|ensures|invariant|decreases|return|test|true|false)\b|\b[A-Z]\w*|\b\d+(?:\.\d+)?|\b[a-z_]\w*(?=\s*\()/g;
     const paint=get('paint');paint.replaceChildren();
     let last=0;
     for(const token of code.matchAll(rx)){
@@ -327,15 +254,24 @@ function display(i){
             const text=result.output.replace(/\n$/,'');
             el('pre','console'+(/^[ ▲\n]+$/.test(text)?' art':''),text);
         } else if(ok) el('p','note','No printed output.');
-        if(ok && (examples[current][0]==='Collection speed' || timings[false])){
+        if(ok && (examples[current][0]==='Loop speed' || timings[false])){
             const stats=el('section','perf','');
             for(const mode of [true,false]){
-                const row=el('div','',mode?'Optimized':'Copy on update',stats);
+                const row=el('div','',mode?'Optimized':'Original loop',stats);
                 const elapsed=timings[mode]?.mainTime;
                 el('span','',elapsed==null?'—':elapsed<0.1?'<0.1 ms':elapsed.toFixed(1)+' ms',row);
             }
             const both=timings[true] && timings[false];
-            el('small','',both?(timings[true].output===timings[false].output?'Printed outputs match.':'Printed outputs differ.')+' Times cover main only.':'Toggle Optimize collections to compare main execution times.',stats);
+            el('small','',both?(timings[true].output===timings[false].output?'Printed outputs match.':'Printed outputs differ.')+' Times cover main only.':'Toggle Fold loops to compare main execution times.',stats);
+        }
+        if(ok && result.proofs?.length){
+            const section=el('div','tests','');
+            el('div','smallcap row','Genesis proofs',section);
+            for(const p of result.proofs){
+                const row=el('div','check','',section);
+                el('b','','✓',row);
+                el('span','',p.name+' · '+p.obligations+' obligations · '+p.steps+' certificates',row);
+            }
         }
         if(tests.length){
             const section=el('div','tests','');

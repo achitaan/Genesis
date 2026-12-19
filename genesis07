@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ ! -x "$dir/v07/genesis" ]; then
+  make -C "$dir/v07" genesis >&2
+fi
+exec "$dir/v07/genesis" "$@"

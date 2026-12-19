@@ -13,3 +13,6 @@ out/
 /v07/genesis
 /v07/embedded.inc
 /v07/.deps/
+
+/v08/genesis
+/v08/runtime.o

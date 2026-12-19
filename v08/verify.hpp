@@ -1,0 +1,687 @@
+#pragma once
+#include "parse.hpp"
+#include <z3++.h>
+using Z = z3::expr;
+struct V {
+  string t, c;
+  Z z, n, m;
+  map<string, V> fields;
+  V(string t, string c, Z z)
+      : t(t), c(c), z(z), n(z.ctx().int_val(0)), m(z.ctx().int_val(0)) {}
+  V(string c, Z z, Z n, Z m) : t("L"), c(c), z(z), n(n), m(m) {}
+};
+using Env = map<string, V>;
+struct State {
+  Env vars;
+  Z path;
+  string code;
+  optional<V> ret;
+  set<string> fixed;
+};
+struct Verify {
+  z3::context ctx;
+  Z zero = ctx.int_val(0), limit = ctx.int_val("9007199254740991");
+  map<string, Fn> fns;
+  map<string, vector<pair<string, string>>> records;
+  vector<string> order;
+  vector<string> stack;
+  map<string, Z> measures;
+  int seq = 0, count = 0, budget = 0;
+  bool io = false, spec = false;
+  string where;
+  Z absz(Z x) { return z3::ite(x >= 0, x, -x); }
+  Z maxz(Z x, Z y) { return z3::ite(x >= y, x, y); }
+  Z fresh(z3::sort sort) {
+    return ctx.constant(("x" + to_string(++seq)).c_str(), sort);
+  }
+  void check(Z p, Z goal, string why) {
+    count++;
+    Z bad = (p && !goal).simplify();
+    if (bad.is_false())
+      return;
+    z3::solver solver(ctx);
+    solver.set("timeout", 2000u);
+    solver.add(bad);
+    auto r = solver.check();
+    if (r == z3::sat)
+      fail("E_UNPROVED " + why + " " + solver.get_model().to_string());
+    need(r == z3::unsat,
+         "E_UNPROVED inconclusive " + why + " " + goal.to_string());
+  }
+  // Derive a rectangle using only proved operand bounds. A bilinear
+  // product takes both extrema at corners of that rectangle.
+  Z product(State &s, Z a, Z b) {
+    a = a.simplify();
+    b = b.simplify();
+    Z z = a * b;
+    if (a.is_numeral() || b.is_numeral())
+      return z;
+    auto interval = [&](Z x) -> optional<pair<Z, Z>> {
+      z3::optimize opt(ctx);
+      z3::params params(ctx);
+      params.set("timeout", 150u);
+      opt.set(params);
+      opt.add(s.path);
+      auto maxOf = [&](Z v) -> optional<Z> {
+        opt.push();
+        auto h = opt.maximize(v);
+        if (opt.check() != z3::sat) {
+          opt.pop();
+          return {};
+        }
+        auto m = opt.upper(h);
+        opt.pop();
+        if (!m.is_numeral())
+          return {};
+        z3::solver test(ctx);
+        test.set("timeout", 150u);
+        test.add(s.path && v > m);
+        if (test.check() != z3::unsat)
+          return {};
+        return m;
+      };
+      auto lo = maxOf(-x), hi = maxOf(x);
+      if (!lo || !hi)
+        return {};
+      return pair<Z, Z>{-(*lo), *hi};
+    };
+    auto x = interval(a), y = interval(b);
+    if (x && y) {
+      auto [l, h] = *x;
+      auto [r, t] = *y;
+      auto upper = maxz(maxz(l * r, l * t), maxz(h * r, h * t)).simplify();
+      auto lower = -maxz(maxz(-l * r, -l * t), maxz(-h * r, -h * t)).simplify();
+      s.path = s.path && z >= lower && z <= upper;
+    }
+    return z;
+  }
+  void safe(State &s, Z x) {
+    check(s.path, x >= -limit && x <= limit, "integer range");
+  }
+  V input(State &s, string t, string c) {
+    if (t == "I") {
+      auto x = fresh(ctx.int_sort());
+      s.path = s.path && x >= -limit && x <= limit;
+      return {t, c, x};
+    }
+    if (t == "B")
+      return {t, c, fresh(ctx.bool_sort())};
+    if (t == "S")
+      return {t, c, fresh(ctx.string_sort())};
+    if (records.count(t)) {
+      V v(t, c, zero);
+      for (auto &[name, type] : records.at(t))
+        v.fields.emplace(name, input(s, type, c + ".f_" + name));
+      return v;
+    }
+    need(t == "L", "unsupported input");
+    auto n = fresh(ctx.int_sort());
+    s.path = s.path && n >= 0 && n <= ctx.int_val("4294967295");
+    return {c, fresh(ctx.array_sort(ctx.int_sort(), ctx.int_sort())), n, limit};
+  }
+  V typed(V v, string t) {
+    need(v.t == t, "expected " + t + " got " + v.t);
+    return v;
+  }
+  V unit(string c = "") { return {"U", c, zero}; }
+  V merge(Z c, V a, V b, string name) {
+    typed(a, b.t);
+    if (records.count(a.t)) {
+      V v(a.t, name, zero);
+      for (auto &[k, value] : a.fields)
+        v.fields.emplace(k, merge(c, value, b.fields.at(k), name + ".f_" + k));
+      return v;
+    }
+    if (a.t == "L")
+      return {name, z3::ite(c, a.z, b.z), z3::ite(c, a.n, b.n),
+              z3::ite(c, a.m, b.m)};
+    return {a.t, name, z3::ite(c, a.z, b.z)};
+  }
+  V eval(State &s, const Node &x) {
+    need(++budget < 30000, "proof budget exhausted");
+    auto op = x.op;
+    auto &a = x.a;
+    auto get = [&](int i, string t) { return typed(eval(s, a.at(i)), t); };
+    if (op == "record") {
+      V v(a[0].op, a[0].op + "{", zero);
+      for (size_t i = 1; i < a.size(); i++) {
+        need(v.fields.emplace(a[i].op, eval(s, a[i].a.at(0))).second,
+             "duplicate record field");
+      }
+      auto &schema = records.at(v.t);
+      need(schema.size() == v.fields.size(), "record shape");
+      for (auto &[key, type] : schema) {
+        need(v.fields.count(key), "missing field " + key);
+        v.c += typed(v.fields.at(key), type).c + ",";
+      }
+      v.c += "}";
+      return v;
+    }
+    if (op == "field") {
+      auto r = eval(s, a[0]);
+      auto k = a[1].op;
+      need(r.fields.count(k), "unknown field " + k);
+      auto v = r.fields.at(k);
+      v.c = "(" + r.c + ").f_" + k;
+      return v;
+    }
+    if (op[0] == '#') {
+      auto text = op.substr(1);
+      if (text[0] == '"') {
+        string v;
+        for (size_t i = 1; i + 1 < text.size(); i++) {
+          char c = text[i];
+          if (c == '\\') {
+            c = text[++i];
+            if (c == 'n')
+              c = '\n';
+            if (c == 't')
+              c = '\t';
+            if (c == 'r')
+              c = '\r';
+          }
+          v += c;
+        }
+        return {"S", "S(" + text + ")", ctx.string_val(v.data(), v.size())};
+      }
+      need(text.find_first_not_of("0123456789") == string::npos, "bad integer");
+      Z v = ctx.int_val(text.c_str());
+      safe(s, v);
+      return {"I", "I(" + v.to_string() + ")", v};
+    }
+    if (op[0] == '$') {
+      auto n = op.substr(1);
+      if (n == "true" || n == "false")
+        return {"B", n, ctx.bool_val(n == "true")};
+      need(s.vars.count(n), "unknown " + n);
+      return s.vars.at(n);
+    }
+    if (op == "list") {
+      auto z = z3::const_array(ctx.int_sort(), zero);
+      auto m = zero;
+      string c = "L{";
+      int j = 0;
+      for (auto &e : a) {
+        V v = typed(eval(s, e), "I");
+        z = z3::store(z, ctx.int_val(j++), v.z);
+        m = maxz(m, absz(v.z));
+        c += v.c + ",";
+      }
+      return {c + "}", z, ctx.int_val(j), m};
+    }
+    if (op == "index") {
+      auto v = get(0, "L"), i = get(1, "I");
+      check(s.path, i.z >= 0 && i.z < v.n, "index bounds");
+      auto z = z3::select(v.z, i.z);
+      s.path = s.path && absz(z) <= v.m;
+      return {"I", "(" + v.c + ")[" + i.c + "]", z};
+    }
+    if (op == "u-") {
+      auto v = get(0, "I");
+      return {"I", "(-" + v.c + ")", -v.z};
+    }
+    if (op == "u!") {
+      auto v = get(0, "B");
+      return {"B", "(!" + v.c + ")", !v.z};
+    }
+    if (op[0] == '@' || op[0] == '~') {
+      string k = op.substr(1);
+      bool awaited = op[0] == '~';
+      need(!awaited || (fns.count(k) && !spec),
+           "await requires an async function");
+      vector<V> vs;
+      string args;
+      if (k == "unwrapOr" && !fns.count(k) && a.size() == 2 &&
+          a[0].op == "@parseIntOpt" && !fns.count("parseIntOpt") &&
+          a[0].a.size() == 1) {
+        auto u = typed(eval(s, a[0].a[0]), "S"), d = get(1, "I");
+        string c = "decimal(" + u.c + "," + d.c + ")";
+        if (u.z.is_string_value()) {
+          // Z3_get_string renders escapes. Decimal parsing needs the original
+          // bytes.
+          unsigned size = 0;
+          const char *bytes = Z3_get_lstring(ctx, u.z, &size);
+          need(bytes != nullptr, "cannot decode literal");
+          I n = decimal(string(bytes, size), LIMIT + 1);
+          return {"I", c, n == LIMIT + 1 ? d.z : ctx.int_val(n)};
+        }
+        need(!spec, "abstract parsing in specification");
+        return input(s, "I", c);
+      }
+      for (auto &e : a) {
+        auto v = eval(s, e);
+        if (!vs.empty())
+          args += ",";
+        args += v.c;
+        vs.push_back(v);
+      }
+      if (fns.count(k)) {
+        auto &f = fns.at(k);
+        need(!f.io || (io && !spec), "io effect required");
+        need(awaited == f.async, "async call requires await");
+        string call = "g_" + k + "(" + args + ")";
+        if (awaited)
+          call =
+              "std::async(std::launch::async,[&]{return " + call + ";}).get()";
+        return invoke(s, f, vs, call, false);
+      }
+      string c = k + "(" + args + ")", ts;
+      for (auto &v : vs)
+        ts += v.t;
+      need(!vs.empty(), "unknown call " + k);
+      auto u = vs[0];
+      auto z = u.z;
+      if (k == "print" && vs.size() == 1 && u.t.size() == 1 && u.t != "U" &&
+          io && !spec)
+        return unit("gprint(" + args + ")");
+      if (k == "assert" && ts == "B") {
+        check(s.path, z, "assertion");
+        return unit("gassert(" + args + ")");
+      }
+      if (k == "assertEq" && vs.size() == 2 && u.t == vs[1].t &&
+          u.t.size() == 1 && u.t != "U" && u.t != "L") {
+        check(s.path, z == vs[1].z, "assertEq");
+        return unit("gassert(" + u.c + "==" + vs[1].c + ")");
+      }
+      if (ts == "II" && (k == "min" || k == "max"))
+        return {"I", c, k == "min" ? -maxz(-z, -vs[1].z) : maxz(z, vs[1].z)};
+      if (ts == "I" && k == "abs")
+        return {"I", c, absz(z)};
+      if (ts == "I" && k == "str")
+        return {"S", "to_string(" + args + ")",
+                z3::ite(z < 0, z3::concat(ctx.string_val("-"), (-z).itos()),
+                        z.itos())};
+      if (ts == "S" && k == "numbers") {
+        need(!spec, "abstract list in specification");
+        auto v = input(s, "L", c);
+        v.m = ctx.int_val(100000000);
+        s.path = s.path && v.n <= 10000000;
+        return v;
+      }
+      if (k == "fill" && ts == "II") {
+        check(s.path, z >= 0 && z <= 10000000, "allocation bounds");
+        return {"L(" + args + ")", z3::const_array(ctx.int_sort(), vs[1].z), z,
+                absz(vs[1].z)};
+      }
+      if (k == "push" && ts == "LI") {
+        check(s.path, u.n < ctx.int_val("4294967295"), "list size");
+        return {c, z3::store(u.z, u.n, vs[1].z), u.n + 1,
+                maxz(u.m, absz(vs[1].z))};
+      }
+      if (k == "concat" && ts == "LL" && !spec) {
+        auto n = u.n + vs[1].n;
+        check(s.path, n <= ctx.int_val("4294967295"), "list size");
+        return {c, fresh(z.get_sort()), n, maxz(u.m, vs[1].m)};
+      }
+      if (ts == "SS" && k == "readTextOr" && io && !spec)
+        return input(s, "S", c);
+      if (ts == "SS" && k == "tryWriteText" && io && !spec)
+        return input(s, "B", c);
+      if (ts == "S" && k == "readBytesOrEmpty" && io && !spec) {
+        auto v = input(s, "L", c);
+        v.m = ctx.int_val(255);
+        s.path = s.path && v.n <= 10000000;
+        return v;
+      }
+      if (ts == "L") {
+        if (k == "len")
+          return {"I", "I((" + args + ").size())", u.n};
+        if (k == "pack") {
+          need(!spec, "abstract pack in specification");
+          return input(s, "S", c);
+        }
+        if (k == "sum") {
+          need(!spec, "abstract sum in specification");
+          safe(s, u.n * u.m);
+          auto v = input(s, "I", c);
+          s.path = s.path && absz(v.z) <= u.n * u.m;
+          return v;
+        }
+        if (k == "argmax" || k == "argmin") {
+          need(!spec, "abstract extreme in specification");
+          auto v = input(s, "I", c);
+          s.path =
+              s.path && z3::ite(u.n == 0, v.z == -1, v.z >= 0 && v.z < u.n);
+          return v;
+        }
+        if (set<string>{"sortInts", "reverse", "diff", "prefix", "runs"}.count(
+                k)) {
+          need(!spec, "abstract operation in specification");
+          auto m = k == "diff"     ? 2 * u.m
+                   : k == "prefix" ? u.n * u.m
+                   : k == "runs"   ? u.n
+                                   : u.m;
+          safe(s, m);
+          auto n = k == "diff" ? maxz(zero, u.n - 1) : u.n;
+          if (k == "runs") {
+            n = fresh(ctx.int_sort());
+            s.path = s.path && n <= u.n && n >= 0;
+          }
+          return {c, fresh(z.get_sort()), n, m};
+        }
+      }
+      fail("unsupported call " + k + "(" + ts + ")");
+    }
+    auto l = eval(s, a.at(0));
+    if (op == "&&" || op == "||" || op == "=>") {
+      typed(l, "B");
+      State q = s;
+      auto cond = op == "||" ? !l.z : l.z;
+      q.path = q.path && cond;
+      auto r = typed(eval(q, a.at(1)), "B");
+      s.path = s.path && z3::implies(cond, q.path);
+      if (op == "=>")
+        return {"B", "(!(" + l.c + ")||" + r.c + ")", z3::implies(l.z, r.z)};
+      return {"B", "(" + l.c + op + r.c + ")",
+              op == "&&" ? l.z && r.z : l.z || r.z};
+    }
+    auto r = get(1, l.t);
+    string c = "(" + l.c + " " + op + " " + r.c + ")";
+    auto a0 = l.z, b = r.z;
+    if ((op == "==" || op == "!=") && l.t.size() == 1 && l.t != "U" &&
+        l.t != "L")
+      return {"B", c, op == "==" ? a0 == b : a0 != b};
+    if (l.t == "S" && op == "+")
+      return {"S", c, z3::concat(a0, b)};
+    typed(l, "I");
+    if (op == "<" || op == "<=" || op == ">" || op == ">=")
+      return {"B", c,
+              op == "<"    ? a0 < b
+              : op == "<=" ? a0 <= b
+              : op == ">"  ? a0 > b
+                           : a0 >= b};
+    Z v = zero;
+    if (op == "/" || op == "%") {
+      check(s.path, b != 0, "zero divisor");
+      Z q = absz(a0) / absz(b);
+      q = z3::ite((a0 < 0) != (b < 0), -q, q);
+      v = op == "/" ? q : a0 - b * q;
+    } else if (op == "+")
+      v = a0 + b;
+    else if (op == "-")
+      v = a0 - b;
+    else if (op == "*")
+      v = product(s, a0, b);
+    else
+      fail("unknown operator");
+    safe(s, v);
+    return {"I", c, v.simplify()};
+  }
+  Z predicate(State &s, const Node &x, string t = "B") {
+    bool old = spec;
+    spec = true;
+    auto v = typed(eval(s, x), t);
+    spec = old;
+    return v.z;
+  }
+  void block(State &s, Node b, string ret) {
+    for (size_t j = 0; j < b.a.size(); j++) {
+      auto x = b.a[j];
+      auto &a = x.a;
+      auto op = x.op;
+      where = stack.back() + " line " + to_string(x.line);
+      bool last = j + 1 == b.a.size();
+      if (op == "return" || (last && op == "expr" && ret != "U")) {
+        auto v = typed(eval(s, a[0]),
+                       op == "return" ? fns.at(stack.back()).ret : ret);
+        need(last, "unreachable statement");
+        s.ret = v;
+        s.code += "return " + v.c + ";";
+        return;
+      }
+      if (op == "expr") {
+        auto v = eval(s, a[0]);
+        s.code += v.c + ";";
+        continue;
+      }
+      if (op == "if") {
+        auto c = typed(eval(s, a[0]), "B");
+        State y = s, n = s;
+        y.code = n.code = "";
+        y.path = y.path && c.z;
+        n.path = n.path && !c.z;
+        block(y, a[1], last ? ret : "U");
+        block(n, a[2], last ? ret : "U");
+        s.code += "if(" + c.c + "){" + y.code + "}else{" + n.code + "}";
+        if (y.ret && n.ret) {
+          need(last, "unreachable branch");
+          s.ret = merge(c.z, *y.ret, *n.ret, "");
+        } else if (y.ret || n.ret) {
+          auto &live = y.ret ? n : y;
+          auto done = y.ret ? y : n;
+          need(!last, "missing return");
+          Node rest("block", vector<Node>(b.a.begin() + j + 1, b.a.end()));
+          State tail = s;
+          tail.code = "";
+          tail.path = live.path;
+          for (auto &[k, v] : tail.vars)
+            v = live.vars.at(k);
+          block(tail, rest, ret);
+          need(tail.ret.has_value(), "missing return");
+          s.code += tail.code;
+          s.ret = merge(c.z, y.ret ? *y.ret : *tail.ret,
+                        n.ret ? *n.ret : *tail.ret, "");
+          s.path = done.path || tail.path;
+          return;
+        }
+        s.path = y.path || n.path;
+        for (auto &[k, v] : s.vars)
+          v = merge(c.z, y.vars.at(k), n.vars.at(k), v.c);
+        continue;
+      }
+      if (op == "for") {
+        auto lo = typed(eval(s, a[1]), "I"), hi = typed(eval(s, a[2]), "I");
+        need(a[3].a.size() == 1, "expected additive reduction");
+        auto st = a[3].a[0];
+        need(st.op == "+=" || st.op == "-=", "unsupported reduction");
+        string name = st.a[0].op.substr(1);
+        need(st.a[0].op.starts_with("$") && s.vars.count(name) &&
+                 name != a[0].op,
+             "bad accumulator");
+        need(!s.fixed.count(name), "immutable accumulator");
+        auto &acc = s.vars.at(name);
+        typed(acc, "I");
+        auto factor = st.a[1];
+        auto n = maxz(zero, hi.z - lo.z);
+        check(s.path, n <= 10000000, "range limit");
+        string code = "{I gLo=" + lo.c + ", gHi=" + hi.c +
+                      ", gN=max(I(0),gHi-gLo);" + acc.c + st.op;
+        Z amount = zero;
+        if (factor.op == "$" + a[0].op) {
+          check(s.path, lo.z == 0, "series lower bound");
+          amount = n * (n - 1) / 2;
+          code += "gN*(gN-1)/2";
+        } else {
+          need((factor.op.starts_with("$") || factor.op.starts_with("#")) &&
+                   factor.op != "$" + name,
+               "stride must be invariant");
+          auto v = typed(eval(s, factor), "I");
+          amount = product(s, n, v.z);
+          code += "gN*" + v.c;
+        }
+        safe(s, amount);
+        acc.z = (st.op == "+=" ? acc.z + amount : acc.z - amount).simplify();
+        safe(s, acc.z);
+        s.code += code + ";}";
+        continue;
+      }
+      if (op == "while") {
+        need(!spec, "loop abstraction unavailable in contracts");
+        auto invariants = [&](State &q, bool assume) {
+          for (auto &e : a[1].a) {
+            auto z = predicate(q, e);
+            if (!assume)
+              check(q.path, z, "invariant");
+            q.path = q.path && z;
+          }
+        };
+        invariants(s, false);
+        function<void(const Node &)> havoc = [&](const Node &x) {
+          if (x.op == "=" || x.op == "+=" || x.op == "-=") {
+            auto dst = x.a[0];
+            if (dst.op == "index")
+              dst = dst.a[0];
+            auto k = dst.op.substr(1);
+            if (s.vars.count(k)) {
+              auto &v = s.vars.at(k);
+              typed(v, "I");
+              v = input(s, "I", v.c);
+            }
+          }
+          for (auto &child : x.a)
+            havoc(child);
+        };
+        havoc(a[3]);
+        invariants(s, true);
+        auto cond = typed(eval(s, a[0]), "B");
+        State body = s;
+        body.code = "";
+        body.path = body.path && cond.z;
+        auto rank = predicate(body, a[2], "I");
+        check(body.path, rank >= 0, "negative measure");
+        block(body, a[3], "U");
+        need(!body.ret, "loop return");
+        invariants(body, false);
+        auto after = predicate(body, a[2], "I");
+        check(body.path, after < rank, "nondecreasing measure");
+        s.path = s.path && !cond.z;
+        s.code += "while(" + cond.c + "){" + body.code + "}";
+        continue;
+      }
+      auto lhs = a[0];
+      auto v = eval(s, a[1]);
+      if (a.size() > 2 && !a[2].op.empty())
+        typed(v, a[2].op);
+      if (op != ":=") {
+        auto name = lhs.op == "index" ? lhs.a[0].op : lhs.op;
+        need(!s.fixed.count(name.substr(1)), "immutable binding");
+      }
+      if (a.size() > 3 && a[3].op == "let")
+        s.fixed.insert(lhs.op.substr(1));
+      need(v.t != "U", "unit binding");
+      if (lhs.op == "index") {
+        need(op == "=" && lhs.a[0].op.starts_with("$"), "invalid update");
+        auto &u = s.vars.at(lhs.a[0].op.substr(1));
+        typed(u, "L");
+        typed(v, "I");
+        auto idx = typed(eval(s, lhs.a[1]), "I");
+        check(s.path, idx.z >= 0 && idx.z < u.n, "write bounds");
+        u.z = z3::store(u.z, idx.z, v.z);
+        u.m = maxz(u.m, absz(v.z));
+        s.code += u.c + "[" + idx.c + "]=" + v.c + ";";
+        continue;
+      }
+      need(lhs.op.starts_with("$"), "bad binding");
+      auto k = lhs.op.substr(1);
+      need(k != "true" && k != "false" && k != "result", "reserved name");
+      if (op == ":=") {
+        need(!s.vars.count(k), "shadowing " + k);
+        s.code += v.t + " v_" + k + "=" + v.c + ";";
+        v.c = "v_" + k;
+        s.vars.emplace(k, v);
+      } else {
+        auto &u = s.vars.at(k);
+        typed(v, u.t);
+        s.code += u.c + op + v.c + ";";
+        if (op == "=") {
+          v.c = u.c;
+          u = v;
+        } else {
+          typed(u, "I");
+          u.z = op == "+=" ? u.z + v.z : u.z - v.z;
+          safe(s, u.z);
+        }
+      }
+    }
+  }
+
+  V invoke(State &parent, Fn &f, vector<V> args, string c, bool root) {
+    need(stack.size() < 64 && args.size() == f.params.size(),
+         "arity or depth " + f.name);
+    State q{{}, parent.path, "", {}, {}};
+    for (size_t i = 0; i < args.size(); i++) {
+      auto [name, t] = f.params[i];
+      need(name != "result" && name != "true" && name != "false" &&
+               !q.vars.count(name),
+           "invalid parameter");
+      q.vars.emplace(name, typed(args[i], t));
+      q.fixed.insert(name);
+    }
+    auto old = where;
+    auto previous = io;
+    io = f.io;
+    bool recursive = find(stack.begin(), stack.end(), f.name) != stack.end();
+    need(!recursive ||
+             (!spec && stack.back() == f.name && measures.count(f.name) &&
+              f.ret == "I" && !f.post.empty()),
+         "recursion needs an integer result, postcondition and decreasing "
+         "measure");
+    stack.push_back(f.name);
+    for (auto &e : f.pre) {
+      auto z = predicate(q, e);
+      if (!root)
+        check(q.path, z, "precondition " + f.name);
+      q.path = q.path && z;
+    }
+    if (root && !f.pre.empty()) {
+      z3::solver sol(ctx);
+      sol.set("timeout", 2000u);
+      sol.add(q.path);
+      need(sol.check() == z3::sat, "uninhabited precondition");
+    }
+    auto original = q.vars;
+    if (!f.rank.op.empty()) {
+      auto z = predicate(q, f.rank, "I");
+      check(q.path, z >= 0, "negative recursion measure");
+      if (recursive)
+        check(q.path, z < measures.at(f.name), "recursive call must decrease");
+      else
+        measures.emplace(f.name, z);
+    }
+    V v = unit();
+    if (recursive)
+      v = input(q, "I", c);
+    else {
+      block(q, f.body, f.ret);
+      need(q.ret || f.ret == "U", "missing result " + f.name);
+      if (q.ret)
+        v = typed(*q.ret, f.ret);
+    }
+    q.vars = original;
+    q.vars.emplace("result", v);
+    for (auto &e : f.post) {
+      auto z = predicate(q, e);
+      if (!recursive)
+        check(q.path, z, "postcondition " + f.name);
+      q.path = q.path && z;
+    }
+    if (!recursive)
+      measures.erase(f.name);
+    parent.path = q.path;
+    io = previous;
+    stack.pop_back();
+    where = old;
+
+    v.c = c;
+    return v;
+  }
+  map<string,string> extraTypes;
+  void certify(bool test){
+    for(auto&[k,f]:fns){
+      where=k;budget=0;State s{{},ctx.bool_val(true),"",{},{}};
+      vector<V> args;
+      for(auto&[n,t]:f.params)args.push_back(input(s,t,"v_"+n));
+      invoke(s,f,args,"",true);
+    }
+    if(test)return;
+    if(fns.count("main")){
+      auto&f=fns.at("main");need(f.pre.empty()&&f.params.empty(),"unconditional main required");
+    }else if(fns.count("http")){
+      auto&f=fns.at("http");
+      need(f.pre.empty()&&f.params.size()==3&&f.ret=="S"&&f.io,"http signature");
+      for(auto&p:f.params)need(p.second=="S","http params");
+    }else if(fns.count("solve")){
+      auto&f=fns.at("solve");need(f.pre.empty()&&f.params.size()==1&&f.params[0].second=="S"&&f.ret=="S","unconditional solve required");
+    }
+  }
+};

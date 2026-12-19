@@ -202,6 +202,64 @@ struct IR {
                                               {"==", "eq"},  {"!=", "ne"}};
     return {"B", cmp(comparisons.at(op), x.x, y.x)};
   }
+  // Streaming is valid only for loops whose effects can be rolled back.
+  // Use an allowlist so new node kinds default to the ordinary list path.
+  bool scalarBody(const Scope &e, const Node &n) {
+    auto &op = n.op;
+    if (op.starts_with("$")) {
+      auto it = e.find(op.substr(1));
+      return it == e.end() || it->second.t == "I" || it->second.t == "B";
+    }
+    if (op.starts_with("#"))
+      return op.size() > 1 && op[1] != '"';
+    static const set<string> allowed = {
+        "block", "if", "=",  ":=", "+=",   "-=",   "+",   "-",  "*",
+        "/",     "%",  "u-", "u!", "&&",   "||",   "=>",  "==", "!=",
+        ">",     ">=", "<",  "<=", "@min", "@max", "@abs"};
+    if (!allowed.count(op) || (op[0] == '@' && v.fns.count(op.substr(1))))
+      return false;
+    for (auto &child : n.a)
+      if (!scalarBody(e, child))
+        return false;
+    return true;
+  }
+  void scanLoop(Scope e, const Node &n) {
+    auto &a = n.a;
+    auto text = expr(e, a[2].a[0]);
+    auto data =
+        assign("inttoptr i64 " + call("scanBegin", {text.x}) + " to ptr");
+    vector<pair<string, string>> original;
+    for (auto &[k, var] : e)
+      if (var.t == "I" || var.t == "B")
+        original.emplace_back(var.x, load(var.x));
+    auto i = slot(), x = slot(), next = label(), test = label(), body = label(),
+         finish = label(), rollback = label(), end = label();
+    store(i, "0");
+    e[a[0].op] = {"I", i};
+    e[a[1].op] = {"I", x};
+    jump(next);
+    mark(next);
+    auto base = load(i);
+    auto count = call("scanNext", {});
+    branch(cmp("sgt", count, "0"), test, finish);
+    mark(test);
+    auto j = load(i);
+    auto offset = assign("sub i64 " + j + ", " + base);
+    branch(cmp("slt", offset, count), body, next);
+    mark(body);
+    store(x,
+          load(assign("getelementptr i64, ptr " + data + ", i64 " + offset)));
+    need(!block(e, a[4], false), "invalid scan body");
+    store(i, assign("add i64 " + j + ", 1"));
+    jump(test);
+    mark(finish);
+    branch(cmp("slt", count, "0"), rollback, end);
+    mark(rollback);
+    for (auto &[p, value] : original)
+      store(p, value);
+    jump(end);
+    mark(end);
+  }
   bool block(Scope e, const Node &b, bool tail) {
     for (auto &n : b.a) {
       auto &op = n.op;
@@ -261,6 +319,11 @@ struct IR {
         continue;
       }
       if (op == "each") {
+        if (a[2].op == "@numbers" && !v.fns.count("numbers") &&
+            scalarBody(e, a[4])) {
+          scanLoop(e, n);
+          continue;
+        }
         auto xs = expr(e, a[2]);
         auto len = call("len" + xs.t, {xs.x});
         string data;

@@ -33,7 +33,29 @@ T &tokens(I p) { return *reinterpret_cast<T *>(p); }
 Dict &dict(I p) { return *reinterpret_cast<Dict *>(p); }
 int argc_;
 char **argv_;
+// Only leaf scalar loop bodies can use this scratch space. They cannot
+// reenter the scanner, call user code or expose partially parsed data.
+struct Scanner {
+  const char *cursor;
+  const char *end;
+  I count;
+  I values[chunkSize];
+};
+static thread_local Scanner scan;
 extern "C" {
+I rt_scanBegin(I input) {
+  const S &s = str(input);
+  scan.cursor = s.data();
+  scan.end = s.data() + s.size();
+  scan.count = 0;
+  return I(scan.values);
+}
+I rt_scanNext() {
+  I n = readNumbers(scan.cursor, scan.end, scan.values, chunkSize);
+  scan.count += n;
+  return scan.count > maxNumbers ? -1 : n;
+}
+
 I rt_data(I xs) { return I(vec(xs).data()); }
 I rt_text(I p, I n) { return keep(S((char *)p, n)); }
 I rt_input() {

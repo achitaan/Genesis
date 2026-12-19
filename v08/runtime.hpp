@@ -45,11 +45,11 @@ I decimal(const S &s, I fallback) {
   return end == e && err == errc{} && n >= -LIMIT && n <= LIMIT ? n : fallback;
 }
 
-L numbers(const S &s) {
-  L r;
-  r.reserve(min<size_t>(s.size() / 3 + 1, 10000000));
-  auto p = s.data(), e = p + s.size();
-  while (p != e) {
+// A malformed token invalidates the entire sequence, even after a full batch.
+constexpr I chunkSize = 1024, maxNumbers = 10000000;
+I readNumbers(const char *&p, const char *e, I *dest, I capacity) {
+  I count = 0;
+  while (p != e && count < capacity) {
     while (p != e && space(*p))
       p++;
     if (p == e)
@@ -57,7 +57,7 @@ L numbers(const S &s) {
     bool neg = *p == '-';
     p += neg || *p == '+';
     if (p == e || unsigned(*p - '0') >= 10)
-      return {};
+      return -1;
     unsigned n = 0;
     // On little-endian x86, test eight bytes together. Only combine
     // lanes after all eight bytes are known to be decimal digits.
@@ -76,12 +76,25 @@ L numbers(const S &s) {
     while (p != e && unsigned(*p - '0') < 10) {
       n = n * 10 + unsigned(*p++ - '0');
       if (n > 100000000)
-        return {};
+        return -1;
     }
-    if (r.size() == 10000000 || (p != e && !space(*p)))
-      return {};
+    if ((p != e && !space(*p)))
+      return -1;
     I mask = -I(neg);
-    r.push_back((I(n) ^ mask) - mask);
+    dest[count++] = (I(n) ^ mask) - mask;
+  }
+  return count;
+}
+L numbers(const S &s) {
+  L r;
+  r.reserve(min<size_t>(s.size() / 3 + 1, maxNumbers));
+  auto p = s.data(), e = p + s.size();
+  I batch[chunkSize];
+  while (p != e) {
+    I n = readNumbers(p, e, batch, chunkSize);
+    if (n < 0 || I(r.size()) + n > maxNumbers)
+      return {};
+    r.insert(r.end(), batch, batch + n);
   }
   return r;
 }

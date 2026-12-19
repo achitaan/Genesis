@@ -95,3 +95,29 @@ with tempfile.TemporaryDirectory() as dir:
     for text in ['bad', '1234567x9', '00000000100000001', '12345678x', '1é345678','123456789','1:345678' ,'-','+++1','100000001','-100000001','1 2 3x','+','--1','']:
         assert sp.check_output([tmp/'values'],text=True,input=text)==''
     print('imports, file effects, decimal parser and buffered output passed')
+    # Compare speculative scalar scans against materialized lists. A bad
+    # final token must discard completed batches, including boolean changes.
+    loop='''total:=7;last:=0;positive:=false
+    for i,x in numbers(s)
+    invariant total>=7-i*100000000 && total<=7+i*100000000
+    invariant last>=0 && last<=i {
+      total+=x; last=i+1;positive=x>0
+    }
+    if positive {total-=1}
+    pack([total,last])'''
+    for mode in ['scan','materialized']:
+        body=loop if mode=='scan' else 'let xs=numbers(s);'+loop.replace('numbers(s)','xs')
+        source.write_text('@{'+body+'}')
+        assert ('@rt_scanNext' in invoke('ir',source))==(mode=='scan')
+        invoke('build',source,'-o',mode)
+    for n in (0,1,1023,1024,1025,2048,10001):
+        xs=[rng.randint(-100000000,100000000) for _ in range(n)]
+        text=' '.join(map(str,xs))
+        for suffix in ('','  ',' x',' 100000001'):
+            expected='7 0' if suffix.strip() else f'{7+sum(xs)-int(bool(xs) and xs[-1]>0)} {n}'
+            for mode in ('scan','materialized'):
+                assert sp.check_output([tmp/mode],input=text+suffix,text=True)==expected
+    assert sp.check_output([tmp/'scan'],input=b'1 '*10000001)==b'7 0'
+    source.write_text('@main!io{for i,x in numbers("1 2 invalid"){print(x)}}')
+    assert '@rt_scanNext' not in invoke('ir',source) and not invoke('run',source)
+    print('streaming and fallback semantics passed')

@@ -1,0 +1,14 @@
+import "./report.gen"
+@http(method:S,path:S,body:S)S!io{
+ let db=arg(1)
+ if path!="/imports" {return "404\napplication/json\nnull"}
+ if method=="GET" {
+   return "200\napplication/json\n"+query(db,"SELECT id,summary FROM imports ORDER BY id","")
+ }
+ if method!="POST" {return "404\napplication/json\nnull"}
+ let value=report(body)
+ if execSQL(db,"INSERT INTO imports(summary) VALUES(?)",value)!=1 {
+   return "500\napplication/json\nnull"
+ }
+ "201\napplication/json\n"+quote(value)
+}

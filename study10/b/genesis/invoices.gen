@@ -1,0 +1,22 @@
+@{
+  accepted:=0;
+  rejected:=0;
+  units:=0;
+  revenue:=0;
+  for i,line in split(s,"\n"){
+    if len(trim(line))>0 {
+      let f=split(line,",");
+      let account=trim(item(f,0));
+      let u=nat(trim(item(f,1)),9999);
+      let p=nat(trim(item(f,2)),9999);
+      if len(f)==3 && len(account)>0 && u>=1 && p>=0 {
+        accepted+=1;
+        units=satAdd(units,u);
+        revenue=satAdd(revenue,u*p)
+      } else {
+        rejected+=1
+      }
+    }
+  }
+  pack([accepted,rejected,units,revenue])
+}

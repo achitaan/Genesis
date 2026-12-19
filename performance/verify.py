@@ -54,3 +54,13 @@ for name,values in cases.items():
     confirm(results[name],list(xs),list(ys))
 print('Verified',sum(map(len,cases.values())),'saved example results.')
 
+
+print('Checking the 0.5 compiler, timings and post-pilot replay.',flush=True)
+for script in ['v05/report.py','v05/tuning.py']:
+    sp.run([sys.executable,'-B',root/script],check=True)
+current=json.loads((root/'v05/regression.json').read_text())
+assert set(current)==set(cases)
+for name,values in cases.items():
+    xs,ys=zip(*values)
+    confirm(current[name],list(xs),list(ys))
+print('Genesis 0.5 passed all',sum(map(len,cases.values())),'archived examples.')

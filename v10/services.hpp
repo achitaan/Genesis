@@ -67,8 +67,8 @@ I rt_arguments() {
 }
 I rt_argc() { return argc_; }
 I rt_exists(I p) {
-  error_code ec;
-  return filesystem::exists(S(str(p)), ec);
+  return str(p).find('\0') == View::npos &&
+         access(S(str(p)).c_str(), F_OK) == 0;
 }
 I rt_lenS(I s) { return min<I>(LIMIT, str(s).size()); }
 I rt_lenT(I s) { return tokens(s).size(); }
@@ -96,6 +96,12 @@ static inline View trimmed(View v) {
 I rt_trimLocal(I slot, I p) {
   static_assert(sizeof(View) <= 16 && alignof(View) <= 8);
   return I(new (reinterpret_cast<void *>(slot)) View(trimmed(str(p))));
+}
+I rt_nonblank(I p) {
+  for (char c : str(p))
+    if (!space(c))
+      return 1;
+  return 0;
 }
 I rt_trim(I p) {
   auto v = trimmed(str(p));
@@ -135,12 +141,108 @@ I rt_replace(I p, I a, I b) {
   }
   return keep(move(s));
 }
+// Input rows may be reused only in non-escaping reductions. Save the
+// arena high water marks at loop entry and reclaim temporaries per row.
+struct Reader {
+  FILE *file;
+  char buf[32768];
+  View pending;
+  S spill;
+  bool eof = false;
+  size_t nv = textViews.size(), ns = strings.size(), nw = words.size(),
+         np = spans.size();
+  explicit Reader(FILE *f) : file(f) {
+    if (!file)
+      throw runtime_error("cannot open line input");
+  }
+  ~Reader() {
+    if (file != stdin)
+      fclose(file);
+  }
+  bool next(View &row) {
+    while (textViews.size() > nv)
+      textViews.pop_back();
+    while (strings.size() > ns)
+      strings.pop_back();
+    while (spans.size() > np)
+      spans.pop_back();
+    while (words.size() > nw)
+      words.pop_back();
+    if (eof)
+      return false;
+    spill.clear();
+    for (;;) {
+      if (pending.empty()) {
+        ssize_t n;
+        do {
+          n = read(fileno(file), buf, sizeof buf);
+        } while (n < 0 && errno == EINTR);
+        if (n < 0)
+          throw runtime_error("line read failed");
+        if (!n) {
+          row = spill;
+          eof = true;
+          return true;
+        }
+        pending = View(buf, n);
+      }
+      auto pos = pending.find('\n');
+      if (pos == View::npos) {
+        spill.append(pending);
+        pending = {};
+        continue;
+      }
+      row = pending.substr(0, pos);
+      pending.remove_prefix(pos + 1);
+      if (!spill.empty()) {
+        spill.append(row);
+        row = spill;
+      }
+      if (file != stdin && !row.empty() && row.back() == '\r')
+        row.remove_suffix(1);
+      return true;
+    }
+  }
+};
+static FILE *openLines(I path) {
+  if (str(path).find('\0') != View::npos)
+    throw runtime_error("invalid path");
+  return fopen(S(str(path)).c_str(), "rb");
+}
+// Materialize a stable snapshot when the body can retain references.
+I rt_lines(I path) {
+  deque<S> stable;
+  Reader reader(openLines(path));
+  View row;
+  while (reader.next(row)) {
+    if (stable.size() >= UINT32_MAX)
+      throw length_error("sequence too long");
+    stable.emplace_back(row);
+  }
+  T result;
+  for (auto &text : stable) {
+    strings.push_back(move(text));
+    result.emplace_back(strings.back());
+  }
+  return keep(move(result));
+}
 struct Cursor {
   View rest, delimiter, current;
   bool done;
+  Reader *reader = nullptr;
 };
 static_assert(sizeof(Cursor) <= 64 && alignof(Cursor) <= 8);
+I rt_fileCursor(I p, I path, I) {
+  auto c = new (reinterpret_cast<void *>(p)) Cursor{};
+  c->reader = new Reader(openLines(path));
+  return p;
+}
 I rt_cursor(I p, I input, I sep) {
+  if (!input) {
+    auto c = new (reinterpret_cast<void *>(p)) Cursor{};
+    c->reader = new Reader(stdin);
+    return p;
+  }
   auto slot =
       new (reinterpret_cast<void *>(p)) Cursor{str(input), str(sep), {}, false};
   slot->done = slot->delimiter.empty() && slot->rest.empty();
@@ -148,6 +250,17 @@ I rt_cursor(I p, I input, I sep) {
 }
 I rt_nextField(I p, I index) {
   auto &c = *reinterpret_cast<Cursor *>(p);
+  if (c.reader) {
+    if (!c.reader->next(c.current)) {
+      delete c.reader;
+      c.reader = nullptr;
+      c.done = true;
+      return 0;
+    }
+    if (index >= UINT32_MAX)
+      throw length_error("sequence too long");
+    return I(&c.current);
+  }
   if (c.done)
     return 0;
   if (index >= UINT32_MAX)
@@ -279,6 +392,21 @@ I rt_column(I p, I k) {
   auto &d = dict(p).rows;
   auto it = d.find(str(k));
   return keep(it == d.end() ? L{} : it->second.values);
+}
+// A builder's backing bytes stay private. Consumers always get snapshots.
+I rt_append(I p, I key, I text) {
+  dict(p).ensure(str(key)).buffer.append(str(text));
+  return 0;
+}
+I rt_built(I p, I key) {
+  auto &rows = dict(p).rows;
+  auto it = rows.find(str(key));
+  return keep(it == rows.end() ? S{} : it->second.buffer);
+}
+I rt_sortedColumn(I p, I key) {
+  auto &rows = dict(p).rows;
+  auto it = rows.find(str(key));
+  return keep(it == rows.end() ? L{} : sortInts(it->second.values));
 }
 I rt_getInt(I p, I i, I d) {
   return i >= 0 && size_t(i) < vec(p).size() ? vec(p)[i] : d;

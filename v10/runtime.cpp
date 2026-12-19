@@ -1,5 +1,12 @@
 #include "runtime.hpp"
-#include <bits/stdc++.h>
+#include <climits>
+#include <ctime>
+#include <deque>
+#include <memory>
+#include <signal.h>
+#include <span>
+#include <stdexcept>
+#include <unordered_map>
 using namespace std;
 // All byte ranges point into immutable owned strings or program literals.
 // Containers copy view descriptors only. Arena addresses stay stable until
@@ -10,15 +17,19 @@ using Fields = span<const View>;
 struct Entry {
   L values;
   View value = "";
+  S buffer;
 };
 struct Dict {
   unordered_map<View, Entry> rows;
   T keys;
+  deque<S> owned;
   Entry &ensure(View key) {
-    auto [it, inserted] = rows.try_emplace(key);
-    if (inserted)
-      keys.push_back(key);
-    return it->second;
+    if (auto it = rows.find(key); it != rows.end())
+      return it->second;
+    // A streaming key may refer into the reusable line buffer.
+    owned.emplace_back(key);
+    keys.emplace_back(owned.back());
+    return rows.try_emplace(keys.back()).first->second;
   }
 };
 deque<S> strings;
@@ -113,7 +124,8 @@ I rt_input() {
   return borrow(View(stdinStorage.get(), used));
 }
 I rt_output(I p) {
-  cout << str(p);
+  auto s = str(p);
+  fwrite(s.data(), 1, s.size(), stdout);
   return 0;
 }
 I rt_printS(I p) {
@@ -183,7 +195,7 @@ int main(int argc, char **argv) {
   try {
     return gen_entry();
   } catch (exception &e) {
-    cerr << e.what() << "\n";
+    fprintf(stderr, "%s\n", e.what());
     return 1;
   }
 }

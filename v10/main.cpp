@@ -117,11 +117,14 @@ int main(int argc, char **argv) {
     need(pid >= 0, "fork");
     if (!pid) {
       vector<string> link = {
-          "cc", src, runtime.string(), "-Wl,--gc-sections", "-lstdc++", "-lm"};
+          "cc",           src,        runtime.string(), "-Wl,--gc-sections",
+          "-Wl,-Bstatic", "-lstdc++", "-Wl,-Bdynamic",  "-lgcc_s",
+          "-lm"};
       if (code.find("@rt_gzip(") != string::npos ||
           code.find("@rt_gunzip(") != string::npos)
         link.push_back("-lz");
       if (code.find("@rt_query(") != string::npos ||
+          code.find("@rt_prefixedQuery(") != string::npos ||
           code.find("@rt_execSQL(") != string::npos)
         link.push_back("-l:libsqlite3.so.0");
       link.insert(link.end(), {"-o", bin});

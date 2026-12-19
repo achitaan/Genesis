@@ -3,19 +3,20 @@
 #include <cctype>
 #include <charconv>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <iostream>
+#include <fcntl.h>
 #include <numeric>
 #include <string>
 #include <string_view>
+#include <unistd.h>
 #include <vector>
 using std::abs;
-using std::cin;
-using std::cout;
+
 using std::errc;
 using std::from_chars;
-using std::ios;
+
 using std::max;
 using std::min;
 using std::move;
@@ -168,14 +169,17 @@ I argmax(const L &a) {
 I argmin(const L &a) {
   return a.empty() ? -1 : min_element(a.begin(), a.end()) - a.begin();
 }
-template <class T> void gprint(const T &x) { cout << x << '\n'; }
-void gprint(const L &x) { gprint(pack(x)); }
-void gprint(B x) { gprint(x ? "true" : "false"); }
+void gprint(std::string_view text) {
+  fwrite(text.data(), 1, text.size(), stdout);
+  putchar('\n');
+}
+void gprint(const L &xs) { gprint(pack(xs)); }
+void gprint(I x) { gprint(to_string(x)); }
+void gprint(B x) { puts(x ? "true" : "false"); }
 void gassert(bool b) {
   if (!b)
     abort();
 }
-#include <fstream>
 #include <sys/stat.h>
 
 L push(L xs, I x) {
@@ -189,26 +193,32 @@ L concat(L xs, const L &ys) {
 S readTextOr(const S &path, const S &fallback) {
   if (path.find('\0') != S::npos)
     return fallback;
-  std::ifstream in(path, std::ios::binary);
-  if (!in)
+  FILE *f = fopen(path.c_str(), "rb");
+  if (!f)
     return fallback;
-  S s;
-  // Reserve once for regular files. Continue enforcing the cap while
-  // reading in case the file grows, and retain streaming behavior for pipes.
   struct stat info{};
-  if (::stat(path.c_str(), &info) == 0 && S_ISREG(info.st_mode) &&
+  S data;
+  if (fstat(fileno(f), &info) == 0 && S_ISREG(info.st_mode) &&
       info.st_size > 0) {
-    if (info.st_size > 10000000)
+    if (info.st_size > 10000000) {
+      fclose(f);
       return fallback;
-    s.reserve(info.st_size);
+    }
+    data.reserve(info.st_size);
   }
-  char block[65536];
-  while (in.read(block, sizeof block) || in.gcount()) {
-    s.append(block, in.gcount());
-    if (s.size() > 10000000)
+  char buf[65536];
+  while (size_t n = fread(buf, 1, sizeof buf, f)) {
+    if (n > 10000000 - data.size()) {
+      fclose(f);
       return fallback;
+    }
+    data.append(buf, n);
   }
-  return in.bad() ? fallback : s;
+  bool ok = !ferror(f);
+  fclose(f);
+  if (!ok)
+    return fallback;
+  return data;
 }
 L readBytesOrEmpty(const S &path) {
   auto s = readTextOr(path, "");
@@ -221,8 +231,9 @@ L readBytesOrEmpty(const S &path) {
 bool tryWriteText(const S &path, const S &text) {
   if (path.find('\0') != S::npos)
     return false;
-  std::ofstream out(path, std::ios::binary);
-  out << text;
-  out.close();
-  return bool(out);
+  FILE *f = fopen(path.c_str(), "wb");
+  if (!f)
+    return false;
+  auto n = fwrite(text.data(), 1, text.size(), f);
+  return fclose(f) == 0 && n == text.size();
 }

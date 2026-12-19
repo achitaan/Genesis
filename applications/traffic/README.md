@@ -28,4 +28,4 @@ The optional pair of integer arguments specifies p95 milliseconds (0–86,400,00
 
 The p95 uses the nearest-rank definition, taking the item at rank ceil(0.95 × count) in ascending order. The mean rounds down to whole milliseconds. Routes with more breaches sort first, then ties sort by route label in byte order.
 
-The program streams the file and retains per-route measurements for sorting in memory. It treats the supplied file as one reporting period. It does no timestamp filtering or route normalization. Inspect `error` in the JSON for invalid arguments or a missing path. These responses exit normally. Other read failures propagate as runtime errors. Numeric aggregates must fit the Genesis safe integer range.
+The program streams the file and retains per-route measurements and selects the percentile on a temporary copy. It treats the supplied file as one reporting period. It does no timestamp filtering or route normalization. Inspect `error` in the JSON for invalid arguments or a missing path. These responses exit normally. Other read failures propagate as runtime errors. Numeric aggregates must fit the Genesis safe integer range.

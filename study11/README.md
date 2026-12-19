@@ -1,6 +1,6 @@
 # Genesis 1.1 measurements
 
-Genesis used less wall time on eight of ten cases by pooled median and less peak resident memory on all ten. The two losses were durable SQLite inserts. In the separate five-language generation test, Genesis finished third. This is a development benchmark on one shared Linux x86-64 host. The workloads informed the optimizations.
+Genesis had lower median wall time in both passes on seven of ten cases and lower peak resident memory on all ten. Rust won the larger queue scan and larger SQLite insert in both passes. The small GET changed winners. In the separate five-language generation test, Genesis finished third. This is a development benchmark on one shared Linux x86-64 host. The workloads informed the optimizations.
 
 ## Generation on four Evals tasks
 
@@ -16,7 +16,40 @@ Ten fresh GPT-6.3 Astra Medium sessions each wrote four independent command-line
 
 The private replay compared 40 programs with the site's actual TypeScript modules. Each batch had seven reservation cases, twenty unit selection and job partition cases, eleven paired metric comparisons and five attempt history audits. Synthetic inputs reached 20,000 cost rows, 10,000 paired units and 50,000 state events. The history task checks allowed edges. The comparison task assumes compatible evaluation settings. These tools cover bounded parts of the application. The work to integrate and test the UI was outside the generation timer.
 
-The first Genesis compiler rejected one nested early return in the selection tool. The verifier was fixed and the frozen source replayed unchanged. The 430 passing checks therefore describe the corrected toolchain. A fresh, locked-compiler study would be needed to estimate first-attempt success. Only aggregate timings are included here. The private replay kit holds task briefs, source hashes, submissions and the adapters to the Evals repository.
+The first Genesis compiler rejected one nested early return in the selection tool. The verifier was fixed and the frozen source replayed unchanged. The 430 passing checks therefore describe the corrected toolchain. A fresh, locked-compiler study would be needed to estimate first-attempt success. Only summary measurements are included here. The private replay kit holds task briefs, source hashes, submissions and the adapters to the Evals repository.
+
+## Native execution of the generated Evals tools
+
+The standard suite and generated code tell different stories. Against the
+unmodified Rust submissions built with the tuned flags, the final Genesis
+submissions had lower median time in three of eight comparisons. Rust used
+less peak memory in all eight. Both selection differences were small.
+
+Each row uses the longest input by byte count for that task in the replay
+corpus, requiring successful selection for the plan task. Each program runs
+once for validation, then twelve times for timing and six more for peak RSS.
+Language order alternates and every output is checked against the site.
+The two batches are different implementations of the same four tasks.
+
+| Task | Wave | Genesis ms | Rust ms | Genesis KiB | Rust KiB | Earlier Genesis KiB |
+|---|---|---:|---:|---:|---:|---:|
+| Reservation | A | 14.379 | 29.769 | 3,320 | 1,408 | 15,152 |
+| Reservation | B | 13.681 | 12.626 | 3,316 | 1,408 | 15,154 |
+| Selection | A | 2.233 | 2.306 | 1,428 | 1,028 | 1,428 |
+| Selection | B | 2.236 | 2.346 | 1,428 | 1,024 | 1,428 |
+| Paired metrics | A | 35.510 | 6.589 | 17,296 | 3,316 | 17,296 |
+| Paired metrics | B | 33.554 | 6.234 | 17,294 | 3,314 | 17,288 |
+| Attempt history | A | 24.953 | 19.533 | 4,180 | 1,920 | 11,476 |
+| Attempt history | B | 27.652 | 18.490 | 4,180 | 1,920 | 11,476 |
+
+The first native replay exposed temporary strings and lists that lived for
+the entire process. The compiler now permits more row-local helpers and
+copies values saved beyond a streamed row. This cut reservation RSS by 78%
+and history RSS by 64% on the same sources. The optimization was developed
+using these cases. Paired metrics remain expensive. Both generated programs
+materialize the input and keep counts, statuses and values in separate tables.
+The next experiment should measure more compact table storage and lifetimes
+for nonstreaming loops on fresh tasks.
 
 ## Tuned Rust comparison
 
@@ -24,51 +57,51 @@ Each pass uses 24 timing samples and 12 separate peak RSS samples per language p
 
 | ms | Pass A G / R | Pass B G / R | Pooled G / R | Change |
 |---|---:|---:|---:|---:|
-| load-50000 | 2.104 / 2.709 | 2.341 / 2.915 | 2.196 / 2.798 | -21.5% |
-| load-250000 | 5.788 / 5.940 | 5.816 / 6.022 | 5.798 / 5.964 | -2.8% |
-| invoices-20000 | 3.424 / 4.011 | 3.367 / 4.183 | 3.408 / 4.079 | -16.5% |
-| invoices-100000 | 11.314 / 12.617 | 11.241 / 12.510 | 11.251 / 12.617 | -10.8% |
-| traffic-20000 | 3.848 / 4.533 | 4.146 / 4.807 | 4.010 / 4.721 | -15.1% |
-| traffic-80000 | 10.935 / 11.962 | 11.818 / 12.541 | 11.210 / 12.259 | -8.6% |
-| http-get-100 | 0.356 / 0.392 | 0.327 / 0.365 | 0.341 / 0.371 | -8.2% |
-| http-get-2500 | 1.033 / 1.209 | 0.884 / 1.146 | 0.977 / 1.169 | -16.4% |
-| http-post-100 | 1.364 / 1.280 | 1.235 / 1.227 | 1.265 / 1.252 | +1.1% |
-| http-post-2500 | 1.404 / 1.439 | 1.252 / 1.190 | 1.322 / 1.266 | +4.4% |
+| load-50000 | 2.073 / 2.563 | 2.085 / 2.640 | 2.085 / 2.599 | -19.8% |
+| load-250000 | 5.615 / 5.539 | 5.708 / 5.642 | 5.620 / 5.581 | +0.7% |
+| invoices-20000 | 3.189 / 3.958 | 3.223 / 3.741 | 3.213 / 3.860 | -16.7% |
+| invoices-100000 | 11.251 / 11.846 | 10.848 / 11.508 | 11.026 / 11.609 | -5.0% |
+| traffic-20000 | 3.720 / 4.428 | 3.783 / 4.439 | 3.744 / 4.434 | -15.6% |
+| traffic-80000 | 10.551 / 11.485 | 10.507 / 11.907 | 10.527 / 11.629 | -9.5% |
+| http-get-100 | 0.382 / 0.378 | 0.311 / 0.336 | 0.339 / 0.350 | -3.2% |
+| http-get-2500 | 0.948 / 1.153 | 0.920 / 1.070 | 0.931 / 1.129 | -17.6% |
+| http-post-100 | 1.123 / 1.153 | 1.131 / 1.173 | 1.125 / 1.154 | -2.5% |
+| http-post-2500 | 1.251 / 1.229 | 1.180 / 1.166 | 1.207 / 1.218 | -0.9% |
 
-A lower on 9/10. Geometric mean change -9.6%.
+A lower on 7/10. Geometric mean change -8.8%.
 
-B lower on 8/10. Geometric mean change -10.4%.
+B lower on 8/10. Geometric mean change -9.2%.
 
-Pooled lower on 8/10. Geometric mean change -9.8%.
+Pooled lower on 9/10. Geometric mean change -9.3%.
 
 | kib | Pass A G / R | Pass B G / R | Pooled G / R | Change |
 |---|---:|---:|---:|---:|
 | load-50000 | 660 / 896 | 660 / 896 | 660 / 896 | -26.3% |
 | load-250000 | 660 / 896 | 660 / 896 | 660 / 896 | -26.3% |
-| invoices-20000 | 660 / 896 | 660 / 834 | 660 / 896 | -26.3% |
-| invoices-100000 | 660 / 770 | 660 / 770 | 660 / 770 | -14.3% |
-| traffic-20000 | 1036 / 1176 | 1036 / 1172 | 1036 / 1172 | -11.6% |
-| traffic-80000 | 1164 / 1580 | 1164 / 1552 | 1164 / 1560 | -25.4% |
-| http-get-100 | 1948 / 1994 | 1948 / 1992 | 1948 / 1994 | -2.3% |
-| http-get-2500 | 2076 / 2256 | 2076 / 2310 | 2076 / 2256 | -8.0% |
-| http-post-100 | 1932 / 2196 | 1932 / 2214 | 1932 / 2206 | -12.4% |
-| http-post-2500 | 1932 / 2198 | 1932 / 2198 | 1932 / 2198 | -12.1% |
+| invoices-20000 | 660 / 896 | 660 / 896 | 660 / 896 | -26.3% |
+| invoices-100000 | 660 / 896 | 660 / 896 | 660 / 896 | -26.3% |
+| traffic-20000 | 1036 / 1168 | 1036 / 1172 | 1036 / 1170 | -11.5% |
+| traffic-80000 | 1164 / 1586 | 1164 / 1560 | 1164 / 1566 | -25.7% |
+| http-get-100 | 1948 / 1980 | 1948 / 1994 | 1948 / 1986 | -1.9% |
+| http-get-2500 | 2072 / 2238 | 2076 / 2280 | 2076 / 2244 | -7.5% |
+| http-post-100 | 1932 / 2184 | 1932 / 2202 | 1932 / 2184 | -11.5% |
+| http-post-2500 | 1932 / 2184 | 1932 / 2210 | 1932 / 2206 | -12.4% |
 
-A lower on 10/10. Geometric mean change -17.0%.
+A lower on 10/10. Geometric mean change -18.1%.
 
-B lower on 10/10. Geometric mean change -16.5%.
+B lower on 10/10. Geometric mean change -18.3%.
 
-Pooled lower on 10/10. Geometric mean change -16.9%.
+Pooled lower on 10/10. Geometric mean change -18.1%.
 
 CLI timings include process launch and I/O. The queue case uses valid signed numbers. The invoice case includes malformed rows. The traffic CLI checks JSON against an independent percentile and error-budget calculation. The Rust programs use streaming I/O, partial selection, reusable buffers and optimized native compilation. They implement the benchmark input domain. The queue comparator assumes well-formed numeric input. Genesis links eligible CLI programs statically, while Rust uses its normal Linux C library linkage. Startup costs and shared pages contribute to the measurements.
 
 HTTP timings include a local Python client, new TCP connection and response read. Each warm server has a separate SQLite database starting with the indicated number of rows. Both reuse the connection and two prepared statements. Writes precede reads, so tables grow during each series. Both use WAL and full synchronous writes on this host. The harness checks response codes, payloads and persisted data. The memory test starts a fresh process for each run and sends twelve requests of the indicated kind. A small C supervisor measures process high-water RSS with wait4, excluding the client. RSS includes shared pages, excludes filesystem cache outside the process and does not measure total allocated bytes.
 
-The compiler used LLVM 19 with O3 and Rust 1.88 used -O, native CPU targeting, one codegen unit, fat LTO and panic abort. Timings were collected with CPU affinity to two logical CPUs. Other tests ran on the shared machine. CPU quotas, scheduling and filesystem sync latency can easily affect small differences. A later verifier-only change simplified proved nonnegative loop extents. The backend and runtime were unchanged.
+The compiler used LLVM 19 with O3 and Rust 1.88 used -O, native CPU targeting, one codegen unit, fat LTO and panic abort. Timings were collected with CPU affinity to two logical CPUs. Other tests ran on the shared machine. CPU quotas, scheduling and filesystem sync latency can easily affect small differences. The per-pass medians are the primary comparison. Pooling gives nine wins, including the larger SQLite insert where Genesis lost both passes individually. Different latency distributions can reverse a median comparison on pooling. We count only seven repeat wins. The [earlier two passes](initial/) had eight pooled time wins and ten memory wins before the row lifetime change. Run report.py with study11/initial to inspect them.
 
 ## Additional workloads
 
-Six timed and six memory runs per language used unreplicated local files. Each tool's output had to match the Python reference. [Input metadata, hashes and samples](large.json) are included.
+These additional measurements preceded the final row lifetime optimization. Six timed and six memory runs per language used unreplicated local files. Each tool's output had to match the Python reference. [Input metadata, hashes and samples](large.json) are included.
 
 | Inventory | Lines | Genesis ms | Rust ms | Genesis KiB | Rust KiB |
 |---|---:|---:|---:|---:|---:|

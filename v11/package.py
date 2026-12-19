@@ -18,7 +18,10 @@ files = {
         "v11/Makefile",
         "applications/README.md",
         "applications/traffic/README.md",
-        "study11/results.json",
+        "study11/pass1.json",
+        "study11/pass2.json",
+        "study11/README.md",
+        "v11/validation.txt",
     )
 }
 for pattern in (

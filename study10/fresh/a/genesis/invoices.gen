@@ -1,0 +1,1 @@
+@[a,b,c,d] rows(","){let u=num(1,9999);let p=num(2,9999);if len(cols)==3 && cell(0)!="" && u>=1 && p>=0 {a+=1;c=satAdd(c,u);d=satAdd(d,u*p)}else{b+=1}}

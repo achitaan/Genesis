@@ -1,0 +1,9 @@
+@[accepted,rejected,units,revenue] rows(","){
+  let u=num(1,9999);
+  let p=num(2,9999);
+  if len(cols)==3 && cell(0)!="" && u>=1 && p>=0 {
+    accepted+=1;
+    units=satAdd(units,u);
+    revenue=satAdd(revenue,u*p)
+  }else{rejected+=1}
+}

@@ -7,12 +7,14 @@ from traffic import fixture, root, here
 
 
 def sample(exe, log, output):
-    ms,kib=sp.check_output([exe.parent/'measure',exe,log,output],text=True,timeout=15).split()
-    return float(ms),int(kib)
+    ms, kib = sp.check_output(
+        [exe.parent / "measure", exe, log, output], text=True, timeout=15
+    ).split()
+    return float(ms), int(kib)
 
 
 def measure(d):
-    sp.run(["cc",here/"measure.c","-o",d/"measure"],check=True)
+    sp.run(["cc", here / "measure.c", "-o", d / "measure"], check=True)
     programs = {
         "v08": here / "baseline/traffic.gen",
         "v09": root / "applications/traffic",

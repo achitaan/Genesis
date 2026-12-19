@@ -1,6 +1,6 @@
 // Standard-library streaming reductions. Compile separately with --cfg invoices.
 #[cfg(invoices)]
-fn solve(data: &str) -> String {
+pub fn solve(data: &str) -> String {
     fn number(token: &str) -> Option<u64> {
         let s = token.trim();
         if !s.bytes().all(|b| b.is_ascii_digit()) { return None; }
@@ -26,7 +26,7 @@ fn solve(data: &str) -> String {
     format!("{accepted} {rejected} {count} {total}")
 }
 #[cfg(not(invoices))]
-fn solve(data: &str) -> String {
+pub fn solve(data: &str) -> String {
     let (mut queue, mut peak, mut high) = (0i64,0,0);
     for word in data.split(' ') {
         queue = (queue + word.parse::<i64>().unwrap() - 20).max(0);
@@ -35,6 +35,7 @@ fn solve(data: &str) -> String {
     }
     format!("{queue} {peak} {high}")
 }
+#[cfg(not(warehouse))]
 fn main() {
     let text = std::io::read_to_string(std::io::stdin()).unwrap();
     print!("{}",solve(&text));

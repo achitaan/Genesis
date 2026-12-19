@@ -2,6 +2,8 @@
 // ASCII, a healthy database, and Content-Length requests without pipelining.
 use std::{env,ffi::{c_char,c_int,c_void,CStr,CString},io::{BufRead,BufReader,Read,Write},
           net::{TcpListener,TcpStream},ptr::null_mut};
+#[cfg(warehouse)]
+mod filters;
 type P = *mut c_void;
 #[link(name="libsqlite3.so.0",kind="dylib",modifiers="+verbatim")]
 extern "C" {
@@ -14,6 +16,13 @@ extern "C" {
     fn sqlite3_close(db:P)->c_int;
 }
 fn query(path:&CStr, title:Option<&str>) -> Vec<u8> {
+    #[cfg(warehouse)]
+    let sql=if title.is_some(){
+        c"INSERT INTO imports(summary) VALUES(?) RETURNING json_quote(summary)"
+    } else {
+        c"SELECT json_group_array(json_object('id',id,'summary',summary)) FROM (SELECT id,summary FROM imports ORDER BY id)"
+    };
+    #[cfg(not(warehouse))]
     let sql=if title.is_some() {
         c"INSERT INTO tickets(title) VALUES(?) RETURNING json_quote(title)"
     } else {
@@ -54,8 +63,17 @@ fn handle(socket:TcpStream,db:&CStr)->std::io::Result<()>{
     if n>1000000{return Ok(())}
     let mut data=vec![0;n];
     stream.read_exact(&mut data)?;
-    let title=std::str::from_utf8(&data).unwrap_or("").trim();
+    let text=std::str::from_utf8(&data).unwrap_or("");
+    #[cfg(not(warehouse))]
+    let title=text.trim();
     let mut req=request.split_ascii_whitespace();
+    #[cfg(warehouse)]
+    let (status,body)=match (req.next(),req.next()){
+        (Some("GET"),Some("/imports"))=>(200,query(db,None)),
+        (Some("POST"),Some("/imports"))=>(201,query(db,Some(&filters::solve(text)))),
+        _=>(404,b"null".to_vec())
+    };
+    #[cfg(not(warehouse))]
     let (status,body)=match (req.next(),req.next()) {
         (Some("GET"),Some("/tickets"))=>(200,query(db,None)),
         (Some("POST"),Some("/tickets")) if !title.is_empty()&&title.len()<=100=>(201,query(db,Some(title))),

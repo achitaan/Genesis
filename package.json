@@ -1,6 +1,6 @@
 {
   "name": "genesis-agent-lang",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "bin": {
     "genesis": "dist/cli/main.js"
@@ -20,10 +20,14 @@
     "applications",
     "README.md",
     "docs/targets.md",
-    "docs/compact.md"
+    "docs/compact.md",
+    "docs/proofs.md",
+    "proofs",
+    "lean-toolchain"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('dist/cli/main.js',0o755)\"",
+    "proof": "node proofs/check.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
     "prepack": "npm run build"
   },

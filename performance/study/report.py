@@ -19,7 +19,14 @@ def validate(r,case):
     assert r['input_sha256']==sha(json.dumps(ins,ensure_ascii=False,separators=(',',':')))
     assert r['expected_sha256']==sha(json.dumps(ys))
     return r['passed']==len(ins) and r['status']=='passed'
-for path in [perf/'compiler.sha256',root/'inputs.sha256']:
+# The working tree now holds a newer compiler. Check the exact archived
+# version used in this study, without extracting files onto the host.
+import tarfile
+with tarfile.open(perf/'genesis-04.tgz') as archive:
+    for line in (perf/'compiler.sha256').read_text().splitlines():
+        expected,name=line.split('  ')
+        assert hashlib.sha256(archive.extractfile(name).read()).hexdigest()==expected,name
+for path in [root/'inputs.sha256']:
     for line in path.read_text().splitlines():
         expected,name=line.split('  ')
         assert digest(perf.parent/name)==expected,name

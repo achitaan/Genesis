@@ -27,7 +27,7 @@ I keep(T a) {
   words.push_back(move(a));
   return I(&words.back());
 }
-S &str(I p) { return *reinterpret_cast<S *>(p); }
+const S &str(I p) { return *reinterpret_cast<const S *>(p); }
 L &vec(I p) { return *reinterpret_cast<L *>(p); }
 T &tokens(I p) { return *reinterpret_cast<T *>(p); }
 Dict &dict(I p) { return *reinterpret_cast<Dict *>(p); }
@@ -57,7 +57,12 @@ I rt_scanNext() {
 }
 
 I rt_data(I xs) { return I(vec(xs).data()); }
-I rt_text(I p, I n) { return keep(S((char *)p, n)); }
+I rt_text(I p, I n) {
+  // Only emitted for immutable globals. References survive rehash.
+  static unordered_map<I, S> literals;
+  return I(&literals.try_emplace(p, reinterpret_cast<const char *>(p), n)
+                .first->second);
+}
 I rt_input() {
   S s;
   char buf[65536];

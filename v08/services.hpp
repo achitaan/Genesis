@@ -67,14 +67,24 @@ I rt_exists(I p) {
 }
 I rt_lenS(I s) { return min<I>(LIMIT, str(s).size()); }
 I rt_lenT(I s) { return tokens(s).size(); }
-I rt_word(I p, I i) { return keep(tokens(p).at(i)); }
+// Token snapshots are immutable. The deque owns the vector and its
+// element addresses until the request (or process) ends.
+I rt_word(I p, I i) { return I(&tokens(p).at(i)); }
 I rt_item(I p, I i) {
   auto &t = tokens(p);
-  return keep(i >= 0 && size_t(i) < t.size() ? t[i] : "");
+  static const S empty;
+  return i >= 0 && size_t(i) < t.size() ? I(&t[i]) : I(&empty);
 }
-I rt_trim(I p) { return keep(trimText(str(p))); }
+I rt_trim(I p) {
+  auto &s = str(p);
+  if (s.empty() || (!space(s.front()) && !space(s.back())))
+    return p;
+  return keep(trimText(s));
+}
 I rt_digits(I p) {
-  return !str(p).empty() && str(p).find_first_not_of("0123456789") == S::npos;
+  auto &s = str(p);
+  return !s.empty() && all_of(s.begin(), s.end(),
+                              [](char ch) { return unsigned(ch - '0') < 10; });
 }
 I rt_contains(I p, I q) { return str(p).find(str(q)) != S::npos; }
 I rt_startsWith(I p, I q) { return str(p).starts_with(str(q)); }
@@ -91,8 +101,10 @@ I rt_slice(I p, I i, I j) {
   return keep(s.substr(i, max<I>(0, j - i)));
 }
 I rt_replace(I p, I a, I b) {
-  auto s = str(p);
   auto &u = str(a);
+  if (u.empty() || str(p).find(u) == S::npos)
+    return p;
+  auto s = str(p);
   auto &w = str(b);
   if (!u.empty()) {
     size_t i = 0;
@@ -107,7 +119,18 @@ I rt_split(I p, I sep) {
   auto &s = str(p);
   auto &delim = str(sep);
   T t;
-  if (delim.empty()) {
+  if (delim.size() == 1) {
+    char sep = delim[0];
+    t.reserve(1 + count(s.begin(), s.end(), sep));
+    size_t a = 0;
+    for (;;) {
+      size_t b = s.find(sep, a);
+      t.emplace_back(s, a, b - a);
+      if (b == S::npos)
+        break;
+      a = b + 1;
+    }
+  } else if (delim.empty()) {
     for (auto c : s)
       t.emplace_back(1, c);
   } else {

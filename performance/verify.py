@@ -1,6 +1,6 @@
 """Verify the saved source and workload identities and recreate benchmark tables."""
 from pathlib import Path
-import json,subprocess as sp,sys
+import json,subprocess as sp,sys,hashlib,tarfile
 from workloads.grade import sha
 
 if not __debug__:raise SystemExit('Remove -O to run the validation checks')
@@ -56,11 +56,24 @@ print('Verified',sum(map(len,cases.values())),'saved example results.')
 
 
 print('Checking the 0.5 compiler, timings and post-pilot replay.',flush=True)
-for script in ['v05/report.py','v05/tuning.py']:
-    sp.run([sys.executable,'-B',root/script],check=True)
+sp.run([sys.executable,'-B',root/'v05/report.py'],check=True)
+# The new proof checker changes the working tree. Check the frozen final
+# compiler against its original manifest before replaying its saved grades.
+with tarfile.open(root/'v05/final.tgz') as archive:
+    for line in (root/'v05/final.sha256').read_text().splitlines():
+        expected,path=line.split('  ')
+        assert hashlib.sha256(archive.extractfile(path).read()).hexdigest()==expected,path
+        if path.startswith('performance/'):
+            assert digest(root.parent/path)==expected,path
+sp.run([sys.executable,'-B','-c',
+    "import tuning; tuning.freeze(); tuning.verify(tuning.root/'tuned')"],
+    cwd=root/'v05',check=True)
 current=json.loads((root/'v05/regression.json').read_text())
 assert set(current)==set(cases)
 for name,values in cases.items():
     xs,ys=zip(*values)
     confirm(current[name],list(xs),list(ys))
 print('Genesis 0.5 passed all',sum(map(len,cases.values())),'archived examples.')
+
+print('Checking 0.6 source hashes and timing samples.',flush=True)
+sp.run([sys.executable,'-B',root/'v06/bench.py'],check=True)

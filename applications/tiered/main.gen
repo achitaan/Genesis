@@ -1,0 +1,19 @@
+// Volume pricing. Each full 100000 units discounts the rate by one cent.
+// The lowest permitted unit price is five cents.
+@price(units:I,rate:I)I
+  requires units>=0 && units<=10000000
+  requires rate>=5 && rate<=100
+  ensures result==5+units*rate
+  ensures result>=5 && result<=1000000005
+{
+  cents:=5
+  for i:0..units {cents+=rate}
+  cents
+}
+@solve(s:S)S{
+  qty:=unwrapOr(parseIntOpt(s),0)
+  n:=min(10000000,max(0,qty))
+  str(price(n,100-min(95,n/100000)))
+}
+test "first tier" {assertEq(solve("100000"),"9900005")}
+test "cap" {assertEq(solve("10000001"),"50000005")}

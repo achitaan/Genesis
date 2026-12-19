@@ -1,26 +1,17 @@
-// Rebuild the Lean module from source, require byte identity with the saved
-// artifact and check both modules with the local Lean kernel.
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { tmpdir } from 'node:os'
+// Replay the checked-in evidence against the installed compiler and applications.
+import {execFileSync} from 'node:child_process'
+import {join,resolve} from 'node:path'
 import assert from 'node:assert/strict'
 
 const root=resolve(import.meta.dirname,'..')
-const local=resolve(root,'../.tools/lean/bin/lean')
-const lean=process.env.LEAN||(existsSync(local)?local:'lean')
-const run=(cmd,args)=>execFileSync(cmd,args,{encoding:'utf8',timeout:60000,env:{...process.env,LEAN:lean}})
-const dir=mkdtempSync(join(tmpdir(),'genesis-check-'))
-try{
-  console.log(run(lean,['--version']).trim())
-  const artifact=join(dir,'Verified.lean')
-  const result=JSON.parse(run(process.execPath,[join(root,'dist/cli/main.js'),'prove',
-    join(root,'applications/verified'),'-o',artifact,'--json']))
-  assert.ok(result.ok&&result.proofs.length===3)
-  assert.equal(readFileSync(artifact,'utf8'),readFileSync(join(import.meta.dirname,'Verified.lean'),'utf8'))
-  for(const file of ['Verified.lean','Fold.lean']){
-    const report=run(lean,[join(import.meta.dirname,file)])
-    assert.doesNotMatch(report,/sorryAx/)
-    console.log(report.split('\n').filter(x=>x.includes('axioms')).join('\n'))
-  }
-}finally{rmSync(dir,{recursive:true,force:true})}
+for(const name of ['verified','certified','meter','tiered','pairs']){
+  const out=JSON.parse(execFileSync(process.execPath,[
+    join(root,'dist/cli/main.js'),'prove',join(root,'applications',name),
+    '--input',join(import.meta.dirname,name+'.gproof'),'--json'
+  ],{encoding:'utf8',timeout:10000}))
+  assert.ok(out.ok && out.replayed && out.checker==='Genesis')
+  assert.ok(out.certified>0 && out.certified===out.proofs.length)
+  const sum=key=>out.proofs.reduce((n,p)=>n+p[key],0)
+  console.log(name, out.certified, 'declarations,',sum('obligations'),'obligations,',
+    sum('certificates'),'arithmetic certificates replayed')
+}

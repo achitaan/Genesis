@@ -1,0 +1,18 @@
+// A billing filter. Invalid decimal input gets the zero-usage price.
+// The prepayment covers up to ten million units.
+@price(units:I)I
+  requires units>=0 && units<=10000000
+  ensures result==5+units*3
+  ensures result>=5 && result<=30000005
+{
+  cents:=5
+  for i:0..units {cents+=3}
+  cents
+}
+@solve(s:S)S{
+  qty:=unwrapOr(parseIntOpt(s),0)
+  str(price(min(10000000,max(0,qty))))
+}
+test "minimum" {assertEq(solve("-1"),"5")}
+test "typical" {assertEq(solve("123"),"374")}
+test "cap" {assertEq(solve("9007199254740991"),"30000005")}

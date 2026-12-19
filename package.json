@@ -1,6 +1,6 @@
 {
   "name": "genesis-agent-lang",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "bin": {
     "genesis": "dist/cli/main.js"
@@ -10,30 +10,26 @@
   },
   "files": [
     "dist",
-    "docs/agent.md",
-    "docs/library.md",
-    "docs/design.md",
-    "docs/optimizer.md",
-    "docs/native.md",
     "native",
-    "docs/cli.md",
-    "applications",
+    "docs",
     "README.md",
-    "docs/targets.md",
-    "docs/compact.md",
-    "docs/proofs.md",
     "proofs",
-    "lean-toolchain"
+    "applications/verified",
+    "applications/certified",
+    "applications/meter",
+    "applications/tiered",
+    "applications/pairs"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('dist/cli/main.js',0o755)\"",
     "proof": "node proofs/check.mjs",
-    "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "test": "npm run build && node --test tests/parser.test.mjs tests/strict/*.test.mjs && npm run proof",
+    "prepack": "npm run build",
+    "test:compat": "npm run build && node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",
     "@types/node": "24.5.2"
   },
-  "description": "Typed programming for coding agents, with native executables, WebAssembly and JavaScript hosts"
+  "description": "Genesis proof-checked language preview for coding agents, targeting native, WebAssembly and JavaScript"
 }

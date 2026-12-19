@@ -1,0 +1,39 @@
+// One induction proof covers every permitted n, including zero.
+@redistribute(n:I)I
+  requires n>=0
+  ensures result==n
+{
+  left:=n
+  right:=0
+  while left>0
+    invariant left>=0 && right>=0
+    invariant left==n-right
+    decreases left
+  {
+    left-=1
+    right+=1
+  }
+  right
+}
+
+// The compiler proves the range and accumulator bounds, then folds the loop.
+@charge(n:I)I
+  requires n>=0 && n<=10000000
+  ensures result==5+3*n
+{
+  total:=5
+  for i:0..n {total+=3}
+  total
+}
+
+@pick(xs:[I],k:I)I
+  requires k>=0 && k<len(xs)
+{
+  xs[k]
+}
+
+@main!io{print(charge(10000000))}
+test "transfers" {
+  assertEq(charge(4),17)
+  assertEq(pick([5,7],1),7)
+}

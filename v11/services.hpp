@@ -149,6 +149,7 @@ struct Reader {
   View pending;
   S spill;
   bool eof = false;
+  uint64_t version = arenaVersion;
   size_t nv = textViews.size(), ns = strings.size(), nw = words.size(),
          np = spans.size(), nl = lists.size();
   explicit Reader(FILE *f) : file(f) {
@@ -160,16 +161,19 @@ struct Reader {
       fclose(file);
   }
   bool next(View &row) {
-    while (lists.size() > nl)
-      lists.pop_back();
-    while (textViews.size() > nv)
-      textViews.pop_back();
-    while (strings.size() > ns)
-      strings.pop_back();
-    while (spans.size() > np)
-      spans.pop_back();
-    while (words.size() > nw)
-      words.pop_back();
+    if (version != arenaVersion) {
+      while (lists.size() > nl)
+        lists.pop_back();
+      while (textViews.size() > nv)
+        textViews.pop_back();
+      while (strings.size() > ns)
+        strings.pop_back();
+      while (spans.size() > np)
+        spans.pop_back();
+      while (words.size() > nw)
+        words.pop_back();
+      version = arenaVersion;
+    }
     if (eof)
       return false;
     spill.clear();
@@ -361,6 +365,11 @@ static inline I natural(View s, I hi) {
   return n;
 }
 I rt_nat(I p, I hi) { return natural(str(p), hi); }
+I rt_numberField(I fields, I index, I limit) {
+  auto &items = tokens(fields);
+  return uint64_t(index) < items.size() ? natural(trimmed(items[index]), limit)
+                                        : -1;
+}
 I rt_trimmedNat(I p, I hi) { return natural(trimmed(str(p)), hi); }
 I rt_bounded(I p, I lo, I hi, I d) {
   auto n = decimal(str(p), d);
@@ -386,14 +395,65 @@ I rt_sortedKeys(I p) {
   sort(t.begin(), t.end());
   return keep(move(t));
 }
+I rt_ceilMulDiv(I a, I b, I d) {
+  if (a < 0 || b < 0 || d <= 0)
+    return -1;
+  return sat((__int128(a) * b + d - 1) / d);
+}
+static Entry *entry(I p, I k) {
+  auto &rows = dict(p).rows;
+  auto it = rows.find(str(k));
+  return it == rows.end() ? nullptr : &it->second;
+}
+I rt_bump(I p, I k, I v) {
+  auto &r = dict(p).ensure(str(k));
+  r.counter = sat(__int128(r.counter) + v);
+  return 0;
+}
+I rt_tally(I p, I k) {
+  auto r = entry(p, k);
+  return r ? r->counter : 0;
+}
+I rt_columnSize(I p, I k) {
+  auto r = entry(p, k);
+  return r ? r->count() : 0;
+}
+I rt_columnRank(I p, I k, I i, I fallback) {
+  auto r = entry(p, k);
+  if (!r || i < 0 || size_t(i) >= r->count())
+    return fallback;
+  auto pick = [i](auto xs) -> I {
+    nth_element(xs.begin(), xs.begin() + i, xs.end());
+    return xs[i];
+  };
+  return r->values.empty() ? pick(r->small) : pick(r->values);
+}
+I rt_columnMax(I p, I k, I fallback) {
+  auto r = entry(p, k);
+  if (!r || !r->count())
+    return fallback;
+  return r->values.empty() ? I(*max_element(r->small.begin(), r->small.end()))
+                           : *max_element(r->values.begin(), r->values.end());
+}
+I rt_columnSum(I p, I k) {
+  auto r = entry(p, k);
+  if (!r)
+    return 0;
+  if (r->values.empty())
+    return sat(accumulate(r->small.begin(), r->small.end(), uint64_t(0)));
+  I total = 0;
+  for (I x : r->values)
+    total = sat(__int128(total) + x);
+  return total;
+}
 I rt_collect(I p, I k, I v) {
-  dict(p).ensure(str(k)).values.push_back(v);
+  dict(p).ensure(str(k)).add(v);
   return 0;
 }
 I rt_column(I p, I k) {
   auto &d = dict(p).rows;
   auto it = d.find(str(k));
-  return keep(it == d.end() ? L{} : it->second.values);
+  return keep(it == d.end() ? L{} : it->second.snapshot());
 }
 // A builder's backing bytes stay private. Consumers always get snapshots.
 I rt_append(I p, I key, I text) {
@@ -408,7 +468,7 @@ I rt_built(I p, I key) {
 I rt_sortedColumn(I p, I key) {
   auto &rows = dict(p).rows;
   auto it = rows.find(str(key));
-  return keep(it == rows.end() ? L{} : sortInts(it->second.values));
+  return keep(it == rows.end() ? L{} : sortInts(it->second.snapshot()));
 }
 I rt_getInt(I p, I i, I d) {
   return i >= 0 && size_t(i) < vec(p).size() ? vec(p)[i] : d;

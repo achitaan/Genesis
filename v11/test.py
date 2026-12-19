@@ -36,6 +36,8 @@ with tempfile.TemporaryDirectory() as dir:
     source.write_text(r'test "parse" {assertEq(unwrapOr(parseIntOpt("\n5"),0),5)}')
     assert invoke("test", source) == "1 passed\n"
     negative = [
+        "@f(x:I)I ensures result==x {if x>0 {if x==7 {return 6}} x}",
+        "@f(xs:[I])I {for i,x in xs {if x>0 {return x}} 0}",
         "@f(xs:[I])I {n:=0 for i,x in xs invariant n==i {n+=2} n}",
         "@f(xs:[I])I {n:=0 for i,x in xs {n+=x} n}",
         "type Row { n:Int } @f(x:I)Row requires x>=0 ensures result.n>=0 decreases x {f(x)}",
@@ -178,6 +180,14 @@ with tempfile.TemporaryDirectory() as dir:
     assert sp.check_output([tmp / "scan"], input=b"1 " * 10000001) == b"7 0"
     source.write_text('@main!io{for i,x in numbers("1 2 invalid"){print(x)}}')
     assert "@rt_scanNext" not in invoke("ir", source) and not invoke("run", source)
+    for offset in range(16378, 16388):
+        for end, want in [
+            (b"-13 +002 0 999", b"994 4"),
+            (b"+", b"7 0"),
+            (b"-1x", b"7 0"),
+        ]:
+            assert sp.check_output([tmp / "scan"], input=b" " * offset + end) == want
+    assert sp.check_output([tmp / "scan"], input=b"1 -" + b"0" * 42000 + b"2") == b"6 2"
     print("streaming and fallback semantics passed")
     source.write_text(
         "@[total,positive,peak]{total+=x;if x>0 {positive+=1} peak=max(x,peak)}"
@@ -335,3 +345,47 @@ with tempfile.TemporaryDirectory() as dir:
     assert "@rt_fileCursor" not in invoke("ir", source)
     assert invoke("run", source) == "a\n"
     print("nested reader arenas and escaping helper arguments passed")
+    source.write_text(r"""@checked(x:I)I ensures result==x {
+        if x>0 {if x==7 {return 7} if x==9 {return 9}}
+        x
+    }
+    @main!io{
+      let t=table()
+      print(checked(7));print(checked(9));print(checked(-9))
+      bump(t,"a",9007199254740991);bump(t,"a",1);bump(t,"a",-3)
+      print(tally(t,"a"));print(tally(t,"missing"))
+      collect(t,"a",65535);collect(t,"a",1)
+      print(columnRank(t,"a",0,9));print(columnSum(t,"a"))
+      collect(t,"a",65536);collect(t,"a",-8)
+      print(columnSize(t,"a"));print(columnMax(t,"a",0))
+      print(columnRank(t,"a",1,9));print(columnRank(t,"a",4,9))
+      print(pack(column(t,"a")));print(columnSum(t,"a"))
+      print(ceilMulDiv(9007199254740991,9007199254740990,9007199254740991))
+      print(ceilMulDiv(9007199254740991,2,1))
+      print(ceilMulDiv(2,4,3));print(ceilMulDiv(2,2,0));print(ceilMulDiv(-1,1,1))
+      let v="quoted\"";print("first"+v+"middle"+v+"end")
+    }""")
+    assert invoke("run", source).splitlines() == [
+        "7",
+        "9",
+        "-9",
+        "9007199254740988",
+        "0",
+        "1",
+        "65536",
+        "4",
+        "65536",
+        "1",
+        "9",
+        "65535 1 65536 -8",
+        "131064",
+        "9007199254740990",
+        "9007199254740991",
+        "3",
+        "-1",
+        "-1",
+        'firstquoted"middlequoted"end',
+    ]
+    print(
+        "nested exits, counters, rank snapshots, rounded products and string joins passed"
+    )

@@ -15,6 +15,7 @@ DRIVER
 chmod +x "$tmp/cc"
 g++ -std=c++20 -O1 -g -fPIC -ffunction-sections -fdata-sections \
     -fsanitize=address,undefined -fno-omit-frame-pointer -c "$dir/runtime.cpp" -o "$tmp/v11/runtime.o"
+export GENESIS_DYNAMIC_LIBC=1
 export PATH="$tmp:$PATH"
 export UBSAN_OPTIONS=halt_on_error=1
 python3 -B "$tmp/v11/test.py"

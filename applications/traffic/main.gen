@@ -21,19 +21,18 @@
     append(issues,"bad",str(i+1)+",")
    } else {
     count+=1;collect(times,route,ms)
-    if serverError(code) {collect(errors,route,1);failed+=1}
-    if code>=400 && code<500 {collect(clients,route,1)}
+    if serverError(code) {bump(errors,route,1);failed+=1}
+    if code>=400 && code<500 {bump(clients,route,1)}
    }
   }
  }
  let groups=table();breached:=0
  for j,key in sortedKeys(times) invariant breached>=0 && breached<=j {
-  let xs=sortedColumn(times,key);let n=len(xs)
-  let bad=len(column(errors,key));let client=len(column(clients,key))
+  let n=columnSize(times,key)
+  let bad=max(0,min(4294967295,tally(errors,key)));let client=tally(clients,key)
   if n>0 {
-   let peak=xs[n-1];let p95=xs[rank(n)]
-   total:=0
-   for k,ms in xs {total=satAdd(total,ms)}
+   let peak=columnMax(times,key,0);let p95=columnRank(times,key,rank(n),0)
+   let total=columnSum(times,key)
    flags:="";weight:=0
    if p95>lat {flags="\"p95Ms\"";weight=1}
    if over(bad,n,bps) {

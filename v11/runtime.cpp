@@ -15,7 +15,27 @@ using View = string_view;
 using T = vector<View>;
 using Fields = span<const View>;
 struct Entry {
+  I counter = 0;
+  // Preserve insertion order. Widen once if a signed or large value arrives.
+  vector<uint16_t> small;
   L values;
+  size_t count() const { return values.empty() ? small.size() : values.size(); }
+  L snapshot() const {
+    return values.empty() ? L(small.begin(), small.end()) : values;
+  }
+  void add(I x) {
+    if (count() >= UINT32_MAX)
+      throw length_error("sequence too long");
+    if (values.empty() && uint64_t(x) <= UINT16_MAX) {
+      small.push_back(x);
+      return;
+    }
+    if (!small.empty()) {
+      values.assign(small.begin(), small.end());
+      vector<uint16_t>().swap(small);
+    }
+    values.push_back(x);
+  }
   View value = "";
   S buffer;
 };
@@ -38,7 +58,10 @@ deque<L> lists;
 deque<T> words;
 deque<Fields> spans;
 deque<Dict> maps;
+// Used to skip five deque size calculations on allocation-free rows.
+static uint64_t arenaVersion = 0;
 I borrow(View v) {
+  ++arenaVersion;
   textViews.push_back(v);
   return I(&textViews.back());
 }
@@ -47,12 +70,14 @@ I keep(S s) {
   return borrow(strings.back());
 }
 I keep(L a) {
+  ++arenaVersion;
   if (a.size() > UINT32_MAX)
     throw length_error("sequence too long");
   lists.push_back(move(a));
   return I(&lists.back());
 }
 I keep(T a) {
+  ++arenaVersion;
   if (a.size() > UINT32_MAX)
     throw length_error("sequence too long");
   words.push_back(move(a));
@@ -73,11 +98,112 @@ struct Scanner {
   I count;
   I values[chunkSize];
 };
-static thread_local Scanner scan;
+static Scanner scan;
+// A filter consuming stdin once needs no full input string. Retain parser
+// state across arbitrary read boundaries, including a lone sign or leading
+// zeros. On invalid input drain the pipe before LLVM rolls back the reduction.
+struct NumberStream {
+  char buf[16384];
+  size_t pos = 0, end = 0;
+  int readMore() {
+    ssize_t n;
+    do {
+      n = read(STDIN_FILENO, buf, sizeof buf);
+    } while (n < 0 && errno == EINTR);
+    if (n < 0)
+      throw runtime_error("stdin read failed");
+    pos = 0;
+    end = n;
+    return n;
+  }
+  I invalid() {
+    while (readMore()) {
+    }
+    return -1;
+  }
+  I next() {
+    I n = 0;
+    // Consume complete short tokens directly from the current block. The
+    // general path handles long tokens and tokens crossing a read boundary.
+    if (pos == end && !readMore())
+      return 0;
+    auto p = buf + pos;
+    auto e = buf + end;
+    while (n < chunkSize && e - p >= 5) {
+      auto q = p;
+      while (q != e && space(*q))
+        ++q;
+      if (e - q < 5) {
+        p = q;
+        break;
+      }
+      bool neg = *q == '-';
+      q += neg | (*q == '+');
+      unsigned value = unsigned(q[0] - '0');
+      if (value > 9)
+        return invalid();
+      unsigned b = unsigned(q[1] - '0'), c = unsigned(q[2] - '0');
+      bool two = b <= 9, three = two & (c <= 9);
+      value = two ? value * 10 + b : value;
+      value = three ? value * 10 + c : value;
+      q += 1 + two + three;
+      if (!space(*q))
+        break;
+      scan.values[n++] = neg ? -I(value) : I(value);
+      p = q + 1;
+    }
+    pos = p - buf;
+    if (scan.count + n > maxNumbers)
+      return invalid();
+    while (n < chunkSize) {
+      while (true) {
+        while (pos < end && space(buf[pos]))
+          ++pos;
+        if (pos < end)
+          break;
+        if (!readMore())
+          return n;
+        if (n)
+          return n;
+      }
+      bool neg = buf[pos] == '-';
+      if (neg || buf[pos] == '+')
+        ++pos;
+      unsigned value = 0;
+      bool digits = false;
+      for (;;) {
+        size_t start = pos;
+        while (pos < end && unsigned(buf[pos] - '0') < 10) {
+          value = value * 10 + (buf[pos++] - '0');
+          if (value > 100000000)
+            return invalid();
+        }
+        digits |= pos != start;
+        if (pos < end) {
+          if (!space(buf[pos]))
+            return invalid();
+          break;
+        }
+        if (!readMore())
+          break;
+      }
+      if (!digits || scan.count + n >= maxNumbers)
+        return invalid();
+      scan.values[n++] = neg ? -I(value) : I(value);
+    }
+    return n;
+  }
+};
+static NumberStream numberStream;
 // One stdin read per filter process. Views may survive until stdout is written.
 static unique_ptr<char[]> stdinStorage;
 extern "C" {
 I rt_scanBegin(I input) {
+  if (!input) {
+    scan.cursor = nullptr;
+    scan.count = 0;
+    return I(scan.values);
+  }
   auto &s = str(input);
   scan.cursor = s.data();
   scan.end = s.data() + s.size();
@@ -85,7 +211,9 @@ I rt_scanBegin(I input) {
   return I(scan.values);
 }
 I rt_scanNext() {
-  I n = readNumbers(scan.cursor, scan.end, scan.values, chunkSize);
+  I n = !scan.cursor
+            ? numberStream.next()
+            : readNumbers(scan.cursor, scan.end, scan.values, chunkSize);
   scan.count += n;
   return scan.count > maxNumbers ? -1 : n;
 }
@@ -157,6 +285,21 @@ I rt_at(I p, I i) { return vec(p).at(i); }
 I rt_set(I p, I i, I x) { return rt_init(keep(vec(p)), i, x); }
 I rt_decimal(I p, I d) { return decimal(str(p), d); }
 I rt_equal(I p, I q) { return str(p) == str(q); }
+I rt_joinMany(I address, I count) {
+  auto args = reinterpret_cast<const I *>(address);
+  S result;
+  size_t total = 0;
+  for (I i = 0; i < count; i++) {
+    size_t n = str(args[i]).size();
+    if (n > result.max_size() - total)
+      throw length_error("combined string too long");
+    total += n;
+  }
+  result.reserve(total);
+  for (I i = 0; i < count; i++)
+    result.append(str(args[i]));
+  return keep(move(result));
+}
 I rt_join(I p, I q) {
   S result;
   result.reserve(str(p).size() + str(q).size());

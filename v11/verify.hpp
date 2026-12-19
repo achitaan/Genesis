@@ -72,7 +72,7 @@ struct Verify {
     auto interval = [&](Z x) -> optional<pair<Z, Z>> {
       z3::optimize opt(ctx);
       z3::params params(ctx);
-      params.set("timeout", 150u);
+      params.set("timeout", 1000u);
       opt.set(params);
       opt.add(s.path);
       auto maxOf = [&](Z v) -> optional<Z> {
@@ -87,7 +87,7 @@ struct Verify {
         if (!m.is_numeral())
           return {};
         z3::solver test(ctx);
-        test.set("timeout", 150u);
+        test.set("timeout", 1000u);
         test.add(s.path && v > m);
         if (test.check() != z3::unsat)
           return {};
@@ -314,6 +314,12 @@ struct Verify {
         auto z = k == "satAdd" ? vs[0].z + vs[1].z : vs[0].z * vs[1].z;
         return {"I", z3::ite(z > limit, limit, z3::ite(z < -limit, -limit, z))};
       }
+      if (k == "ceilMulDiv" && ts == "III") {
+        auto a = vs[0].z, b = vs[1].z, d = vs[2].z;
+        auto q = (a * b + d - 1) / d;
+        return {"I", z3::ite(a < 0 || b < 0 || d <= 0, ctx.int_val(-1),
+                             z3::ite(q > limit, limit, q))};
+      }
       if (k == "nat" && ts == "SI") {
         need(!spec, "abstract parsing in specification");
         auto result = input(s, "I");
@@ -347,6 +353,9 @@ struct Verify {
           {"put", {"DSS", "U"}},       {"lookup", {"DS", "S"}},
           {"has", {"DS", "B"}},        {"keys", {"D", "T"}},
           {"sortedKeys", {"D", "T"}},  {"collect", {"DSI", "U"}},
+          {"tally", {"DS", "I"}},      {"bump", {"DSI", "U"}},
+          {"columnSize", {"DS", "I"}}, {"columnRank", {"DSII", "I"}},
+          {"columnMax", {"DSI", "I"}}, {"columnSum", {"DS", "I"}},
           {"column", {"DS", "L"}},     {"sortedColumn", {"DS", "L"}},
           {"append", {"DSS", "U"}},    {"built", {"DS", "S"}},
           {"getInt", {"LII", "I"}},    {"and32", {"II", "I"}},
@@ -368,7 +377,7 @@ struct Verify {
         if (type == "U")
           return unit();
         auto value = input(s, type);
-        if (k == "and32" || k == "xor32" || k == "mul32")
+        if (k == "columnSize" || k == "and32" || k == "xor32" || k == "mul32")
           s.path =
               s.path && value.z >= 0 && value.z <= ctx.int_val("4294967295");
         if (k == "argc")
@@ -520,7 +529,10 @@ struct Verify {
     spec = old;
     return v.z;
   }
-  void block(State &s, Node b, string ret) {
+  // A function collects path-qualified early exits. Loop checks use no
+  // accumulator, so an exit can never bypass an induction obligation.
+  using Exits = vector<pair<Z, V>>;
+  void block(State &s, Node b, string ret, Exits *exits = nullptr) {
     for (size_t j = 0; j < b.a.size(); j++) {
       auto x = b.a[j];
       auto &a = x.a;
@@ -543,26 +555,20 @@ struct Verify {
         State y = s, n = s;
         y.path = y.path && c.z;
         n.path = n.path && !c.z;
-        block(y, a[1], last ? ret : "U");
-        block(n, a[2], last ? ret : "U");
+        block(y, a[1], last ? ret : "U", exits);
+        block(n, a[2], last ? ret : "U", exits);
         if (y.ret && n.ret) {
           need(last, "unreachable branch");
           s.ret = merge(c.z, *y.ret, *n.ret);
         } else if (y.ret || n.ret) {
           auto &live = y.ret ? n : y;
           auto done = y.ret ? y : n;
-          need(!last, "missing return");
-          Node rest("block", vector<Node>(b.a.begin() + j + 1, b.a.end()));
-          State tail = s;
-          tail.path = live.path;
-          for (auto &[k, v] : tail.vars)
+          need(exits != nullptr, "return inside loop");
+          exits->emplace_back(done.path, *done.ret);
+          s.path = live.path;
+          for (auto &[k, v] : s.vars)
             v = live.vars.at(k);
-          block(tail, rest, ret);
-          need(tail.ret.has_value(), "missing return");
-          s.ret = merge(c.z, y.ret ? *y.ret : *tail.ret,
-                        n.ret ? *n.ret : *tail.ret);
-          s.path = done.path || tail.path;
-          return;
+          continue;
         }
         s.path = y.path || n.path;
         for (auto &[k, v] : s.vars)
@@ -878,10 +884,17 @@ struct Verify {
     if (recursive)
       v = input(q, f.ret);
     else {
-      block(q, f.body, f.ret);
+      Exits exits;
+      block(q, f.body, f.ret, &exits);
       need(q.ret || f.ret == "U", "missing result " + f.name);
       if (q.ret)
         v = typed(*q.ret, f.ret);
+      for (auto &[path, returned] : exits) {
+        auto r = typed(returned, f.ret);
+        if (f.ret != "U")
+          v = merge(path, r, v);
+        q.path = q.path || path;
+      }
     }
     q.vars = original;
     q.vars.emplace("result", v);

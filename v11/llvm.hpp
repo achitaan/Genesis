@@ -95,6 +95,33 @@ struct IR {
     auto &op = n.op;
     auto &a = n.a;
     auto arg = [&](size_t i) { return expr(e, a.at(i)); };
+    // Collapse a left-associated text chain. Evaluate each operand exactly
+    // once, in source order, and never flatten numeric subexpressions.
+    if (op == "+" && a[0].op == "+") {
+      vector<const Node *> parts;
+      const Node *first = &n;
+      while (first->op == "+") {
+        parts.push_back(&first->a[1]);
+        first = &first->a[0];
+      }
+      if (first->op.starts_with("#\"") ||
+          (first->op.starts_with("$") && e.count(first->op.substr(1)) &&
+           e.at(first->op.substr(1)).t == "S")) {
+        parts.push_back(first);
+        auto ptr = reg(), count = to_string(parts.size());
+        allocas += "  " + ptr + " = alloca i64, i64 " + count + "\n";
+        size_t i = 0;
+        for (auto it = parts.rbegin(); it != parts.rend(); ++it) {
+          auto value = expr(e, **it);
+          need(value.t == "S", "expected text concatenation");
+          store(assign("getelementptr i64, ptr " + ptr + ", i64 " +
+                       to_string(i++)),
+                value.x);
+        }
+        return {"S", call("joinMany",
+                          {assign("ptrtoint ptr " + ptr + " to i64"), count})};
+      }
+    }
     if (op[0] == '#') {
       auto s = op.substr(1);
       if (s[0] == '"')
@@ -142,7 +169,13 @@ struct IR {
       }
       if (k == "nat" && !v.fns.count(k) && a[0].op == "@trim" &&
           !v.fns.count("trim")) {
-        auto text = expr(e, a[0].a[0]);
+        auto &cell = a[0].a[0];
+        if (cell.op == "@item" && !v.fns.count("item")) {
+          auto fields = expr(e, cell.a[0]), index = expr(e, cell.a[1]),
+               limit = arg(1);
+          return {"I", call("numberField", {fields.x, index.x, limit.x})};
+        }
+        auto text = expr(e, cell);
         auto limit = arg(1);
         return {"I", call("trimmedNat", {text.x, limit.x})};
       }
@@ -276,6 +309,8 @@ struct IR {
     return true;
   }
   void scanLoop(Scope e, const Node &n) {
+    if (&n == stdinLoop)
+      lazyInput = true;
     auto &a = n.a;
     auto text = expr(e, a[2].a[0]);
     auto data =
@@ -391,10 +426,11 @@ struct IR {
         return false;
     } else if (op.starts_with("@")) {
       static const set<string> safe = {
-          "@nat",    "@len",        "@trim",     "@item",   "@split",
-          "@satAdd", "@satMul",     "@min",      "@max",    "@abs",
-          "@digits", "@str",        "@collect",  "@append", "@has",
-          "@slice",  "@startsWith", "@contains", "@bounded"};
+          "@nat",      "@len",    "@trim", "@item",  "@split",
+          "@satAdd",   "@satMul", "@min",  "@max",   "@abs",
+          "@digits",   "@str",    "@bump", "@tally", "@ceilMulDiv",
+          "@collect",  "@append", "@has",  "@slice", "@startsWith",
+          "@contains", "@bounded"};
       auto fn = v.fns.find(op.substr(1));
       if (fn == v.fns.end() ? !safe.count(op) : !isolated(fn->second))
         return false;
@@ -635,12 +671,16 @@ struct IR {
       }
       if (!test && name == "solve" && f.params.size() == 1) {
         auto input = "$" + f.params[0].first;
-        if (refs(f.body, input) == 1)
+        if (refs(f.body, input) == 1) {
           for (auto &n : f.body.a)
-            if (n.op == "each" && n.a[2].op == "@split" &&
-                n.a[2].a.size() == 2 && n.a[2].a[0].op == input &&
-                n.a[2].a[1].op == "#\"\\n\"")
+            if (n.op == "each" && n.a[2].op == "@numbers" &&
+                n.a[2].a.size() == 1 && n.a[2].a[0].op == input)
               stdinLoop = &n;
+            else if (n.op == "each" && n.a[2].op == "@split" &&
+                     n.a[2].a.size() == 2 && n.a[2].a[0].op == input &&
+                     n.a[2].a[1].op == "#\"\\n\"")
+              stdinLoop = &n;
+        }
       }
       if (!block(e, f.body, f.ret != "U"))
         emit("ret i64 0");

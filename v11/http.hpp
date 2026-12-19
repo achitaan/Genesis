@@ -7,6 +7,9 @@ struct sqlite3;
 struct sqlite3_stmt;
 int sqlite3_open(const char *, sqlite3 **);
 int sqlite3_close(sqlite3 *);
+int sqlite3_open_v2(const char *, sqlite3 **, int, const char *);
+int sqlite3_reset(sqlite3_stmt *);
+int sqlite3_clear_bindings(sqlite3_stmt *);
 int sqlite3_get_autocommit(sqlite3 *);
 int sqlite3_exec(sqlite3 *, const char *,
                  int (*)(void *, int, char **, char **), void *, char **);
@@ -29,9 +32,35 @@ long long sqlite3_column_int64(sqlite3_stmt *, int);
 struct Connection {
   sqlite3 *db = nullptr;
   S path;
+  struct Plan {
+    S sql;
+    sqlite3_stmt *stmt = nullptr;
+  };
+  Plan plans[2];
+  unsigned next = 0;
+  sqlite3_stmt *prepare(View sql) {
+    for (auto &plan : plans)
+      if (plan.stmt && plan.sql == sql)
+        return plan.stmt;
+    auto &plan = plans[next++ % 2];
+    if (plan.stmt)
+      sqlite3_finalize(plan.stmt);
+    plan.stmt = nullptr;
+    plan.sql = sql;
+    if (sqlite3_prepare_v2(db, plan.sql.c_str(), -1, &plan.stmt, nullptr))
+      return nullptr;
+    return plan.stmt;
+  }
   dev_t device{};
   ino_t inode{};
   void close() {
+    for (auto &plan : plans)
+      if (plan.stmt) {
+        sqlite3_finalize(plan.stmt);
+        plan.stmt = nullptr;
+        plan.sql.clear();
+      }
+    next = 0;
     if (db)
       sqlite3_close(db);
     db = nullptr;
@@ -54,7 +83,14 @@ struct Database {
   sqlite3 *db = nullptr;
   sqlite3_stmt *stmt = nullptr;
   ~Database() {
-    if (stmt)
+    if (stmt && db == cache.db) {
+      // Release SQLite's borrowed parameter before the request arena dies.
+      int rc = sqlite3_reset(stmt);
+      if (sqlite3_clear_bindings(stmt) || rc != 0) {
+        cache.close();
+        db = nullptr;
+      }
+    } else if (stmt)
       sqlite3_finalize(stmt);
     if (db && db != cache.db)
       sqlite3_close(db);
@@ -68,7 +104,8 @@ struct Database {
     if (serving && cache.matches(filename))
       db = cache.db;
     else {
-      if (sqlite3_open(filename.c_str(), &db))
+      // READWRITE | CREATE | NOMUTEX. Only one event loop owns this handle.
+      if (sqlite3_open_v2(filename.c_str(), &db, 2 | 4 | 0x8000, nullptr))
         return false;
       struct stat st{};
       if (serving && stat(filename.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
@@ -89,8 +126,11 @@ struct Database {
         cache.db = db;
       }
     }
-    if (sqlite3_prepare_v2(db, S(str(sql)).c_str(), -1, &stmt, nullptr) ||
-        !stmt)
+    if (db == cache.db)
+      stmt = cache.prepare(str(sql));
+    else if (sqlite3_prepare_v2(db, S(str(sql)).c_str(), -1, &stmt, nullptr))
+      return false;
+    if (!stmt)
       return false;
     int n = sqlite3_bind_parameter_count(stmt);
     return n == 0 || (n == 1 && str(data).size() <= INT_MAX &&

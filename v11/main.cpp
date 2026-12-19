@@ -120,6 +120,16 @@ int main(int argc, char **argv) {
           "cc",           src,        runtime.string(), "-Wl,--gc-sections",
           "-Wl,-Bstatic", "-lstdc++", "-Wl,-Bdynamic",  "-lgcc_s",
           "-lm"};
+      // Self-contained CLI builds avoid loading dynamic dependencies at
+      // startup. Services and instrumented builds use the system libc.
+      if (!getenv("GENESIS_DYNAMIC_LIBC") &&
+          code.find("@rt_serve(") == string::npos &&
+          code.find("@rt_query(") == string::npos &&
+          code.find("@rt_prefixedQuery(") == string::npos &&
+          code.find("@rt_execSQL(") == string::npos)
+        link = {
+            "cc",       src,  runtime.string(), "-static", "-Wl,--gc-sections",
+            "-lstdc++", "-lm"};
       if (code.find("@rt_gzip(") != string::npos ||
           code.find("@rt_gunzip(") != string::npos)
         link.push_back("-lz");

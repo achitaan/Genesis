@@ -588,7 +588,17 @@ struct Verify {
         auto &acc = s.vars.at(name);
         typed(acc, "I");
         auto factor = st.a[1];
-        auto n = maxz(zero, hi.z - lo.z);
+        // Avoid putting an unnecessary piecewise term into nonlinear
+        // arithmetic. Only eliminate the empty-range case after a proof.
+        auto extent = (hi.z - lo.z).simplify();
+        auto n = maxz(zero, extent);
+        if (!extent.is_numeral()) {
+          z3::solver order(ctx);
+          order.set("timeout", 150u);
+          order.add(s.path && extent < 0);
+          if (order.check() == z3::unsat)
+            n = extent;
+        }
         check(s.path, n <= 10000000, "range limit");
         Z amount = zero;
         if (factor.op == "$" + a[0].op) {

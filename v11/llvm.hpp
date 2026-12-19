@@ -188,6 +188,8 @@ struct IR {
       }
       if (v.fns.count(k))
         return {v.fns.at(k).ret, call(k, args, false)};
+      if (k == "put" && streamingRow)
+        return {"U", call("putCopy", args)};
       if (k == "min" || k == "max") {
         auto b = assign(string("icmp ") + (k == "min" ? "slt" : "sgt") +
                         " i64 " + args[0] + ", " + args[1]);
@@ -381,15 +383,20 @@ struct IR {
     for (auto &child : n.a)
       shortFields(child, safe);
   }
-  // Leaf helpers may only receive scalars/immutable text and return scalar
-  // summaries. No table arguments, indirect calls, writes or external effects.
+  // Helpers may take scalars or immutable text and sequences. Text results
+  // are consumed within the row. Reject recursive cycles and mutable handles.
+  map<string, bool> isolation;
+  bool streamingRow = false;
   // A nested lines() reader takes its own arena mark after the outer one.
   bool isolated(const Fn &f) {
+    if (isolation.count(f.name))
+      return isolation.at(f.name);
+    isolation[f.name] = false;
     auto scalar = [](const string &t) { return t == "I" || t == "B"; };
     for (auto &[key, t] : f.params)
-      if (!scalar(t) && t != "S")
+      if (!scalar(t) && t != "S" && t != "T")
         return false;
-    if (!scalar(f.ret)) {
+    if (!scalar(f.ret) && f.ret != "S") {
       if (!v.records.count(f.ret))
         return false;
       for (auto &[key, t] : v.records.at(f.ret))
@@ -401,10 +408,12 @@ struct IR {
         return false;
       if (n.op.starts_with("@")) {
         static const set<string> allowed = {
-            "@lines", "@len",        "@abs",      "@min",    "@max",
-            "@trim",  "@startsWith", "@contains", "@satAdd", "@satMul",
-            "@split", "@item",       "@nat",      "@digits", "@bounded"};
-        if (!allowed.count(n.op) || v.fns.count(n.op.substr(1)))
+            "@lines",      "@len",        "@abs",      "@min",    "@max",
+            "@trim",       "@startsWith", "@contains", "@satAdd", "@satMul",
+            "@split",      "@item",       "@nat",      "@digits", "@bounded",
+            "@ceilMulDiv", "@pack",       "@words"};
+        auto fn = v.fns.find(n.op.substr(1));
+        if (fn == v.fns.end() ? !allowed.count(n.op) : !isolated(fn->second))
           return false;
       }
       for (auto &child : n.a)
@@ -412,7 +421,7 @@ struct IR {
           return false;
       return true;
     };
-    return leaf(f.body);
+    return isolation[f.name] = leaf(f.body);
   }
   // No alias into a row or its temporary arena may outlive the iteration.
   // Only scalar writes and calls which copy their arguments are safe.
@@ -426,16 +435,17 @@ struct IR {
         return false;
     } else if (op.starts_with("@")) {
       static const set<string> safe = {
-          "@nat",      "@len",    "@trim", "@item",  "@split",
-          "@satAdd",   "@satMul", "@min",  "@max",   "@abs",
-          "@digits",   "@str",    "@bump", "@tally", "@ceilMulDiv",
-          "@collect",  "@append", "@has",  "@slice", "@startsWith",
-          "@contains", "@bounded"};
+          "@nat",      "@len",     "@trim",  "@item",  "@split",
+          "@satAdd",   "@satMul",  "@min",   "@max",   "@abs",
+          "@digits",   "@str",     "@bump",  "@tally", "@ceilMulDiv",
+          "@collect",  "@append",  "@has",   "@slice", "@startsWith",
+          "@contains", "@bounded", "@words", "@pack",  "@lookup",
+          "@put"};
       auto fn = v.fns.find(op.substr(1));
       if (fn == v.fns.end() ? !safe.count(op) : !isolated(fn->second))
         return false;
     } else if (op.starts_with("~") || op == "return" || op == "each" ||
-               op == "for" || op == "while" || op == "record" || op == "list")
+               op == "for" || op == "while" || op == "record")
       return false;
     for (auto &a : n.a)
       if (!rowBody(e, a))
@@ -453,7 +463,8 @@ struct IR {
   void streamFields(Scope e, const Node &n) {
     auto &a = n.a;
     bool file = a[2].op == "@lines";
-    if (&n == stdinLoop && rowBody(e, a[4]))
+    bool readStdin = &n == stdinLoop && rowBody(e, a[4]);
+    if (readStdin)
       lazyInput = true;
     auto text = expr(e, a[2].a[0]),
          sep = file ? Value{"S", "0"} : expr(e, a[2].a[1]);
@@ -473,7 +484,10 @@ struct IR {
     store(val, item);
     e[a[0].op] = {"I", idx};
     e[a[1].op] = {"S", val};
+    auto outerRow = streamingRow;
+    streamingRow = file || readStdin;
     need(!block(e, a[4], false), "invalid split body");
+    streamingRow = outerRow;
     store(idx, assign("add i64 " + i + ", 1"));
     jump(head);
     mark(done);

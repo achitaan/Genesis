@@ -389,3 +389,24 @@ with tempfile.TemporaryDirectory() as dir:
     print(
         "nested exits, counters, rank snapshots, rounded products and string joins passed"
     )
+    # Let row-local parsing and formatting release intermediate storage while
+    # table values and snapshots survive buffer reuse and dictionary updates.
+    source.write_text(r"""@round(x:I)I{ceilMulDiv(x,13,10)}
+    @render(f:T)S{pack([round(nat(item(f,1),100)),len(f)])}
+    @{
+      let d=table()
+      for i,line in split(s,"\n"){
+        let f=words(line)
+        if len(f)>1 {
+          put(d,item(f,0),render(f))
+          if i==0 {put(d,"old",lookup(d,"k"))}
+        }
+      }
+      lookup(d,"old")+" "+lookup(d,"k")+" "+lookup(d,"z")
+    }""")
+    ir = invoke("ir", source)
+    assert "@rt_input" not in ir and "@rt_putCopy" in ir
+    invoke("build", source, "-o", "stream-table")
+    data = b"k 10\nz 25\n" + b"k 1\n" * 25000 + b"k 2\n"
+    assert sp.check_output([tmp / "stream-table"], input=data) == b"13 2 3 2 33 2"
+    print("streamed text helpers and retained dictionary snapshots passed")

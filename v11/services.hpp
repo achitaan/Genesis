@@ -384,6 +384,17 @@ I rt_put(I p, I k, I v) {
   dict(p).ensure(str(k)).value = str(v);
   return 0;
 }
+// Borrowed field bytes may disappear on the next read. Retain every
+// distinct assignment so snapshots obtained via lookup survive overwrites.
+I rt_putCopy(I p, I k, I v) {
+  auto &d = dict(p);
+  auto &r = d.ensure(str(k));
+  if (r.value != str(v)) {
+    d.owned.emplace_back(str(v));
+    r.value = d.owned.back();
+  }
+  return 0;
+}
 I rt_lookup(I p, I k) {
   auto &d = dict(p).rows;
   auto it = d.find(str(k));

@@ -16,6 +16,7 @@ streamed rows, CRLF, long records, stable table keys and escaping rows passed
 prefixed SQLite responses and failure fallback passed
 nested reader arenas and escaping helper arguments passed
 nested exits, counters, rank snapshots, rounded products and string joins passed
+streamed text helpers and retained dictionary snapshots passed
 1 passed
 api PROVED 3 declarations, 36 obligations
 1 passed

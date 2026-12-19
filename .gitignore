@@ -11,3 +11,5 @@ __pycache__/
 out/
 *.sqlite
 /v07/genesis
+/v07/embedded.inc
+/v07/.deps/

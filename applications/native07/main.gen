@@ -1,0 +1,24 @@
+// Recursive calls rely on the postcondition at a strictly smaller input.
+@count(n:I)I
+  requires n>=0 && n<=1000
+  ensures result==n
+  decreases n
+{
+  if n==0 {return 0}
+  count(n-1)+1
+}
+
+async fn twice(n:Int) -> Int
+  requires n>=0 && n<=1000
+  ensures result==2*n
+{
+  count(n)*2
+}
+
+@main!io{
+  let v=await twice(21)
+  let xs=push(fill(2,1),v)
+  print(xs[2])
+}
+test "induction" {assertEq(count(10),10)}
+test "async" {assertEq(await twice(20),40)}

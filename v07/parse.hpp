@@ -1,75 +1,261 @@
 #pragma once
 #include <bits/stdc++.h>
 using namespace std;
-namespace fs=std::filesystem;
-[[noreturn]] void fail(string why){throw runtime_error(why);}
-void need(bool ok,string msg){if(!ok)fail(msg);}
-struct Node{string op; vector<Node> a;int line; Node(string op="",vector<Node>a={},int line=0):op(op),a(a),line(line){}};
-struct Fn{string name,ret="U",test;bool io=false;vector<pair<string,string>> params;vector<Node> pre,post;Node body,rank;};
-struct Parser{
-string src,t;size_t i=0;int line=1;
-Parser(string src):src(src){next();}
-void next(){
-for(;;){
-while(i<src.size()&&isspace((unsigned char)src[i]))line+=src[i++]=='\n';
-if(src.substr(i,2)!="//")break;
-while(i<src.size()&&src[i]!='\n')i++;
+namespace fs = std::filesystem;
+[[noreturn]] void fail(string why) { throw runtime_error(why); }
+void need(bool ok, string msg) {
+  if (!ok)
+    fail(msg);
 }
-if(i>=src.size()){t="";return;}
-auto b=i;char c=src[i++];
-if(c=='"'){while(i<src.size()&&src[i]!='"'){if(src[i]=='\\'){i++;need(i<src.size()&&string("nrt\"\\").find(src[i])!=string::npos,"bad escape");}need(src[i]>=32,"invalid string");i++;}need(i<src.size(),"unfinished string");i++;}
-else if(isalnum((unsigned char)c)||c=='_'){while(i<src.size()&&(isalnum((unsigned char)src[i])||src[i]=='_'))i++;}
-else {static set<string> ops={":=","+=","-=","==","!=","<=",">=","&&","||","=>","..","->"};if(ops.count(src.substr(b,2)))i++;}
-t=src.substr(b,i-b);
-}
-bool eat(string s){if(t!=s)return false;next();return true;}
-void want(string s){need(eat(s),"expected "+s+", found "+t);}
-string take(){auto r=t;need(!r.empty(),"unexpected EOF");next();return r;}
-string id(){auto r=take();need(isalpha((unsigned char)r[0])||r[0]=='_',"expected name");return r;}
-string type(){if(eat("[")){want("I");want("]");return "L";}auto r=id();if(r=="List"){want("<");want("Int");want(">");return "L";}static map<string,string> names={{"Int","I"},{"Bool","B"},{"Unit","U"},{"Str","S"}};if(names.count(r))r=names.at(r);need(r.size()==1&&string("IBSUL").find(r)!=string::npos,"unknown type");return r;}
-vector<Node> args(string close){vector<Node> v;if(!eat(close)){do{v.push_back(expr());}while(eat(","));want(close);}return v;}
-Node expr(int p=0){
-int l=line;Node n;
-if(eat("(")){n=expr();want(")");}
-else if(eat("["))n={"list",args("]"),l};
-else if(t=="-"||t=="!"){auto op=take();n={"u"+op,{expr(7)},l};}
-else if(t[0]=='"'||isdigit(t[0]))n={"#"+take(),{},l};
-else {auto s=id();if(eat("("))n={"@"+s,args(")"),l};else n={"$"+s,{},l};}
-static map<string,int> prec={{"=>",1},{"||",2},{"&&",3},{"==",4},{"!=",4},{"<",4},{">",4},{"<=",4},{">=",4},{"+",5},{"-",5},{"*",6},{"/",6},{"%",6}};
-while(true){
-if(eat("[")){n={"index",{n,expr()},l};want("]");continue;}
-if(!prec.count(t)||prec.at(t)<p)break;
-auto op=take();n={op,{n,expr(prec.at(op)+(op!="=>"))},l};}
-return n;
-}
-Node block(){
-want("{");Node b("block",{},line);
-while(!eat("}")){
-if(eat(";"))continue;
-int l=line;Node n;
-if(eat("if")){auto c=expr();auto y=block();n={"if",{c,y,eat("else")?block():Node("block")},l};}
-else if(eat("while")){auto c=expr();Node inv("inv");while(eat("invariant"))inv.a.push_back(expr());need(!inv.a.empty(),"missing invariant");want("decreases");auto r=expr();n={"while",{c,inv,r,block()},l};}
-else if(eat("for")){auto v=id();want(":");auto a=expr();want("..");auto z=expr();n={"for",{Node(v),a,z,block()},l};}
-else if(eat("return"))n={"return",{expr()},l};
-else {auto x=expr();if(t==":="||t=="="||t=="+="||t=="-="){auto op=take();n={op,{x,expr()},l};}else n={"expr",{x},l};}
-b.a.push_back(n);}
-return b;
-}
-Fn function(){
-Fn f;
-if(eat("test")){need(t[0]=='"',"test name");f.test=take();f.body=block();f.io=true;return f;}
-bool compact=eat("@");if(!compact)want("fn");
-if(compact&&(t=="{"||t=="=")){f.name="solve";f.params={{"s","S"}};f.ret="S";}
-else{
-f.name=id();
-if(eat("(")){if(!eat(")")){do{auto v=id();want(":");f.params.emplace_back(v,type());}while(eat(","));want(")");}}
-if(eat("->")||(compact&&set<string>{"I","S","B","U","["}.count(t)))f.ret=type();
-if(eat("!")){want("io");f.io=true;}
-else if(eat("effects")){want("(");want("io");want(")");f.io=true;}
-while(eat("requires"))f.pre.push_back(expr());
-while(eat("ensures"))f.post.push_back(expr());
-if(eat("decreases"))f.rank=expr();
-}
-if(eat("="))f.body={"block",{Node("expr",{expr()},line)},line};else f.body=block();
-return f;}
+struct Node {
+  string op;
+  vector<Node> a;
+  int line;
+  Node(string op = "", vector<Node> a = {}, int line = 0)
+      : op(op), a(a), line(line) {}
+};
+struct Fn {
+  string name, ret = "U", test;
+  bool io = false, async = false;
+  vector<pair<string, string>> params;
+  vector<Node> pre, post;
+  Node body, rank;
+};
+struct Parser {
+  string src, t;
+  size_t i = 0;
+  int line = 1;
+  Parser(string src) : src(src) { next(); }
+  void next() {
+    for (;;) {
+      while (i < src.size() && isspace((unsigned char)src[i]))
+        line += src[i++] == '\n';
+      if (src.substr(i, 2) != "//")
+        break;
+      while (i < src.size() && src[i] != '\n')
+        i++;
+    }
+    if (i >= src.size()) {
+      t = "";
+      return;
+    }
+    auto b = i;
+    char c = src[i++];
+    if (c == '"') {
+      while (i < src.size() && src[i] != '"') {
+        if (src[i] == '\\') {
+          i++;
+          need(i < src.size() && string("nrt\"\\").find(src[i]) != string::npos,
+               "bad escape");
+        }
+        need(src[i] >= 32, "invalid string");
+        i++;
+      }
+      need(i < src.size(), "unfinished string");
+      i++;
+    } else if (isalnum((unsigned char)c) || c == '_') {
+      while (i < src.size() &&
+             (isalnum((unsigned char)src[i]) || src[i] == '_'))
+        i++;
+    } else {
+      static set<string> ops = {":=", "+=", "-=", "==", "!=", "<=",
+                                ">=", "&&", "||", "=>", "..", "->"};
+      if (ops.count(src.substr(b, 2)))
+        i++;
+    }
+    t = src.substr(b, i - b);
+  }
+  bool eat(string s) {
+    if (t != s)
+      return false;
+    next();
+    return true;
+  }
+  void want(string s) { need(eat(s), "expected " + s + ", found " + t); }
+  string take() {
+    auto r = t;
+    need(!r.empty(), "unexpected EOF");
+    next();
+    return r;
+  }
+  string id() {
+    auto r = take();
+    need(isalpha((unsigned char)r[0]) || r[0] == '_', "expected name");
+    return r;
+  }
+  string type() {
+    if (eat("[")) {
+      want("I");
+      want("]");
+      return "L";
+    }
+    auto r = id();
+    if (r == "List") {
+      want("<");
+      want("Int");
+      want(">");
+      return "L";
+    }
+    static map<string, string> names = {
+        {"Int", "I"}, {"Bool", "B"}, {"Unit", "U"}, {"Str", "S"}};
+    if (names.count(r))
+      r = names.at(r);
+    need(r.size() == 1 && string("IBSUL").find(r) != string::npos,
+         "unknown type");
+    return r;
+  }
+  vector<Node> args(string close) {
+    vector<Node> v;
+    if (!eat(close)) {
+      do {
+        v.push_back(expr());
+      } while (eat(","));
+      want(close);
+    }
+    return v;
+  }
+  Node expr(int p = 0) {
+    int l = line;
+    Node n;
+    if (eat("await")) {
+      auto name = id();
+      want("(");
+      n = {"~" + name, args(")"), l};
+    } else if (eat("(")) {
+      n = expr();
+      want(")");
+    } else if (eat("["))
+      n = {"list", args("]"), l};
+    else if (t == "-" || t == "!") {
+      auto op = take();
+      n = {"u" + op, {expr(7)}, l};
+    } else if (t[0] == '"' || isdigit(t[0]))
+      n = {"#" + take(), {}, l};
+    else {
+      auto s = id();
+      if (eat("("))
+        n = {"@" + s, args(")"), l};
+      else
+        n = {"$" + s, {}, l};
+    }
+    static map<string, int> prec = {{"=>", 1}, {"||", 2}, {"&&", 3}, {"==", 4},
+                                    {"!=", 4}, {"<", 4},  {">", 4},  {"<=", 4},
+                                    {">=", 4}, {"+", 5},  {"-", 5},  {"*", 6},
+                                    {"/", 6},  {"%", 6}};
+    while (true) {
+      if (eat("[")) {
+        n = {"index", {n, expr()}, l};
+        want("]");
+        continue;
+      }
+      if (!prec.count(t) || prec.at(t) < p)
+        break;
+      auto op = take();
+      n = {op, {n, expr(prec.at(op) + (op != "=>"))}, l};
+    }
+    return n;
+  }
+  Node block() {
+    want("{");
+    Node b("block", {}, line);
+    while (!eat("}")) {
+      if (eat(";"))
+        continue;
+      int l = line;
+      Node n;
+      if (t == "let" || t == "var") {
+        auto decl = take(), name = id();
+        string declared;
+        if (eat(":"))
+          declared = type();
+        want("=");
+        n = {":=", {Node("$" + name), expr(), Node(declared), Node(decl)}, l};
+      } else if (eat("if")) {
+        auto c = expr();
+        auto y = block();
+        n = {"if", {c, y, eat("else") ? block() : Node("block")}, l};
+      } else if (eat("while")) {
+        auto c = expr();
+        Node inv("inv");
+        while (eat("invariant"))
+          inv.a.push_back(expr());
+        need(!inv.a.empty(), "missing invariant");
+        want("decreases");
+        auto r = expr();
+        n = {"while", {c, inv, r, block()}, l};
+      } else if (eat("for")) {
+        auto v = id();
+        want(":");
+        auto a = expr();
+        want("..");
+        auto z = expr();
+        n = {"for", {Node(v), a, z, block()}, l};
+      } else if (eat("return"))
+        n = {"return", {expr()}, l};
+      else {
+        auto x = expr();
+        if (t == ":=" || t == "=" || t == "+=" || t == "-=") {
+          auto op = take();
+          n = {op, {x, expr()}, l};
+        } else
+          n = {"expr", {x}, l};
+      }
+      b.a.push_back(n);
+    }
+    return b;
+  }
+  Fn function() {
+    Fn f;
+    if (eat("test")) {
+      need(t[0] == '"', "test name");
+      f.test = take();
+      f.body = block();
+      f.io = true;
+      return f;
+    }
+    f.async = eat("async");
+    bool compact = eat("@");
+    if (!compact)
+      want("fn");
+    if (compact && (t == "{" || t == "=")) {
+      f.name = "solve";
+      f.params = {{"s", "S"}};
+      f.ret = "S";
+    } else {
+      f.name = id();
+      if (eat("(")) {
+        if (!eat(")")) {
+          do {
+            auto v = id();
+            want(":");
+            f.params.emplace_back(v, type());
+          } while (eat(","));
+          want(")");
+        }
+      }
+      if (eat("->") ||
+          (compact && set<string>{"I", "S", "B", "U", "["}.count(t)))
+        f.ret = type();
+      if (eat("!")) {
+        want("io");
+        f.io = true;
+      } else if (eat("effects")) {
+        want("(");
+        want("io");
+        want(")");
+        f.io = true;
+      }
+      while (eat("requires"))
+        f.pre.push_back(expr());
+      while (eat("ensures"))
+        f.post.push_back(expr());
+      if (eat("decreases"))
+        f.rank = expr();
+    }
+    if (eat("="))
+      f.body = {"block", {Node("expr", {expr()}, line)}, line};
+    else
+      f.body = block();
+    return f;
+  }
 };

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Development checkout launcher. Installed packages use PATH or RUSTC directly.
+set -eu
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -z "${RUSTC:-}" ] && ! command -v rustc >/dev/null 2>&1 && [ -x "$dir/../.tools/rust/bin/rustc" ]; then
+  export RUSTC="$dir/../.tools/rust/bin/rustc"
+fi
+exec node "$dir/dist/cli/main.js" "$@"

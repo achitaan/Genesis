@@ -7,13 +7,17 @@ using namespace std;
 using View = string_view;
 using T = vector<View>;
 using Fields = span<const View>;
-struct Entry { L values; View value=""; };
+struct Entry {
+  L values;
+  View value = "";
+};
 struct Dict {
-  unordered_map<View,Entry> rows;
+  unordered_map<View, Entry> rows;
   T keys;
-  Entry& ensure(View key) {
-    auto [it,inserted]=rows.try_emplace(key);
-    if(inserted)keys.push_back(key);
+  Entry &ensure(View key) {
+    auto [it, inserted] = rows.try_emplace(key);
+    if (inserted)
+      keys.push_back(key);
     return it->second;
   }
 };
@@ -23,7 +27,10 @@ deque<L> lists;
 deque<T> words;
 deque<Fields> spans;
 deque<Dict> maps;
-I borrow(View v){textViews.push_back(v);return I(&textViews.back());}
+I borrow(View v) {
+  textViews.push_back(v);
+  return I(&textViews.back());
+}
 I keep(S s) {
   strings.push_back(move(s));
   return borrow(strings.back());
@@ -38,7 +45,8 @@ I keep(T a) {
   if (a.size() > UINT32_MAX)
     throw length_error("sequence too long");
   words.push_back(move(a));
-  spans.emplace_back(words.back());return I(&spans.back());
+  spans.emplace_back(words.back());
+  return I(&spans.back());
 }
 const View &str(I p) { return *reinterpret_cast<const View *>(p); }
 L &vec(I p) { return *reinterpret_cast<L *>(p); }
@@ -55,6 +63,8 @@ struct Scanner {
   I values[chunkSize];
 };
 static thread_local Scanner scan;
+// One stdin read per filter process. Views may survive until stdout is written.
+static unique_ptr<char[]> stdinStorage;
 extern "C" {
 I rt_scanBegin(I input) {
   auto &s = str(input);
@@ -77,17 +87,30 @@ I rt_text(I p, I n) {
                 .first->second);
 }
 I rt_input() {
-  S s;
-  char buf[65536];
-  while (cin.read(buf, sizeof buf) || cin.gcount()) {
-    // Reserve virtual space only after the first full block to reduce copying.
-    if (s.empty() && cin.gcount() == sizeof buf)
-      s.reserve(4u << 20);
-    s.append(buf, cin.gcount());
+  // Read directly into stable storage. Pages are committed on demand.
+  size_t capacity = 4u << 20, used = 0;
+  auto data = make_unique_for_overwrite<char[]>(capacity);
+  for (;;) {
+    if (used == capacity) {
+      if (capacity > size_t(PTRDIFF_MAX) / 2)
+        throw length_error("input too long");
+      capacity *= 2;
+      auto larger = make_unique_for_overwrite<char[]>(capacity);
+      memcpy(larger.get(), data.get(), used);
+      data = move(larger);
+    }
+    auto n = ::read(STDIN_FILENO, data.get() + used, capacity - used);
+    if (n == 0)
+      break;
+    if (n < 0) {
+      if (errno == EINTR)
+        continue;
+      throw runtime_error("stdin read failed");
+    }
+    used += n;
   }
-  if (cin.bad())
-    throw runtime_error("stdin read failed");
-  return keep(move(s));
+  stdinStorage = move(data);
+  return borrow(View(stdinStorage.get(), used));
 }
 I rt_output(I p) {
   cout << str(p);
@@ -122,7 +145,13 @@ I rt_at(I p, I i) { return vec(p).at(i); }
 I rt_set(I p, I i, I x) { return rt_init(keep(vec(p)), i, x); }
 I rt_decimal(I p, I d) { return decimal(str(p), d); }
 I rt_equal(I p, I q) { return str(p) == str(q); }
-I rt_join(I p, I q) { S result;result.reserve(str(p).size()+str(q).size());result.append(str(p));result.append(str(q));return keep(move(result)); }
+I rt_join(I p, I q) {
+  S result;
+  result.reserve(str(p).size() + str(q).size());
+  result.append(str(p));
+  result.append(str(q));
+  return keep(move(result));
+}
 I rt_abs(I a) { return abs(a); }
 I rt_min(I a, I b) { return min(a, b); }
 I rt_max(I a, I b) { return max(a, b); }
@@ -150,8 +179,7 @@ extern "C" int gen_entry();
 int main(int argc, char **argv) {
   argc_ = argc - 1;
   argv_ = argv + 1;
-  ios::sync_with_stdio(false);
-  cin.tie(nullptr);
+
   try {
     return gen_entry();
   } catch (exception &e) {

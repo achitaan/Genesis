@@ -144,7 +144,7 @@ L sortInts(L a) {
   if (a.size() >= 128) {
     auto bounds = minmax_element(a.begin(), a.end());
     I lo = *bounds.first, width = *bounds.second - lo + 1;
-    if (width <= 262144 && size_t(width) <= a.size()*4) {
+    if (width <= 262144 && size_t(width) <= a.size() * 4) {
       vector<size_t> count(width);
       for (I x : a)
         count[x - lo]++;
@@ -176,6 +176,7 @@ void gassert(bool b) {
     abort();
 }
 #include <fstream>
+#include <sys/stat.h>
 
 L push(L xs, I x) {
   xs.push_back(x);
@@ -192,7 +193,16 @@ S readTextOr(const S &path, const S &fallback) {
   if (!in)
     return fallback;
   S s;
-  char block[16384];
+  // Reserve once for regular files. Continue enforcing the cap while
+  // reading in case the file grows, and retain streaming behavior for pipes.
+  struct stat info{};
+  if (::stat(path.c_str(), &info) == 0 && S_ISREG(info.st_mode) &&
+      info.st_size > 0) {
+    if (info.st_size > 10000000)
+      return fallback;
+    s.reserve(info.st_size);
+  }
+  char block[65536];
   while (in.read(block, sizeof block) || in.gcount()) {
     s.append(block, in.gcount());
     if (s.size() > 10000000)

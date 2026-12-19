@@ -8,8 +8,8 @@ LLVM ?= -l:libLLVM.so.19.1
 all: genesis runtime.o
 genesis: main.cpp parse.hpp verify.hpp llvm.hpp object.hpp runtime.hpp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) main.cpp -o $@ $(LIBS) $(LLVM)
-runtime.o: runtime.cpp runtime.hpp services.hpp http.hpp
-	$(CXX) $(CXXFLAGS) -O3 -ffunction-sections -fdata-sections -fPIC -c runtime.cpp -o $@
+runtime.o: Makefile runtime.cpp runtime.hpp services.hpp http.hpp
+	$(CXX) $(CXXFLAGS) -O3 -fno-semantic-interposition -ffunction-sections -fdata-sections -fPIC -c runtime.cpp -o $@
 test: all
 	python3 test.py
 .PHONY: all test apps browser

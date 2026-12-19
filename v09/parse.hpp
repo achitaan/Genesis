@@ -247,21 +247,28 @@ struct Parser {
       want("fn");
     // @[total,peak] { total+=x; peak=max(peak,x) }
     // Expand to the ordinary checked language before verification.
-    if(compact&&eat("[")){
-      int l=line;
-      f.name="solve";f.params={{"s","S"}};f.ret="S";f.body=Node("block");
+    if (compact && eat("[")) {
+      int l = line;
+      f.name = "solve";
+      f.params = {{"s", "S"}};
+      f.ret = "S";
+      f.body = Node("block");
       Node fields("list");
-      do{
-        auto key=Node("$"+id());
-        auto init=eat("=")?expr():Node("#0");
-        f.body.a.emplace_back(":=",vector<Node>{key,init},l);
+      do {
+        auto key = Node("$" + id());
+        auto init = eat("=") ? expr() : Node("#0");
+        f.body.a.emplace_back(":=", vector<Node>{key, init}, l);
         fields.a.push_back(key);
-      }while(eat(","));
+      } while (eat(","));
       want("]");
-      auto body=block();
-      f.body.a.push_back({"each",{Node("i"),Node("x"),Node("@numbers",{Node("$s")}),Node("inv"),body},l});
-      if(eat("->"))fields=expr();
-      f.body.a.push_back({"expr",{Node("@pack",{fields})},l});
+      auto body = block();
+      f.body.a.push_back({"each",
+                          {Node("i"), Node("x"), Node("@numbers", {Node("$s")}),
+                           Node("inv"), body},
+                          l});
+      if (eat("->"))
+        fields = expr();
+      f.body.a.push_back({"expr", {Node("@pack", {fields})}, l});
       return f;
     }
     if (compact && (t == "{" || t == "=")) {

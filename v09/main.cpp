@@ -89,7 +89,9 @@ int main(int argc, char **argv) {
       return 0;
     }
     if (cmd == "check" || cmd == "prove") {
-      if(cmd=="prove")for(auto&line:v.inferred)cout<<"inferred "<<line<<"\n";
+      if (cmd == "prove")
+        for (auto &line : v.inferred)
+          cout << "inferred " << line << "\n";
       cout << "PROVED " << v.fns.size() << " declarations, " << v.count
            << " obligations\n";
       return 0;
@@ -114,9 +116,20 @@ int main(int argc, char **argv) {
     pid_t pid = fork();
     need(pid >= 0, "fork");
     if (!pid) {
-      execlp("cc", "cc", src.c_str(), runtime.c_str(), "-Wl,--gc-sections",
-             "-lstdc++", "-lm", "-lz", "-l:libsqlite3.so.0", "-o", bin.c_str(),
-             nullptr);
+      vector<string> link = {
+          "cc", src, runtime.string(), "-Wl,--gc-sections", "-lstdc++", "-lm"};
+      if (code.find("@rt_gzip(") != string::npos ||
+          code.find("@rt_gunzip(") != string::npos)
+        link.push_back("-lz");
+      if (code.find("@rt_query(") != string::npos ||
+          code.find("@rt_execSQL(") != string::npos)
+        link.push_back("-l:libsqlite3.so.0");
+      link.insert(link.end(), {"-o", bin});
+      vector<char *> args;
+      for (auto &word : link)
+        args.push_back(word.data());
+      args.push_back(nullptr);
+      execvp(args[0], args.data());
       _exit(127);
     }
     int status;

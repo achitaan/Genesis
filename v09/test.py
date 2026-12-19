@@ -179,3 +179,63 @@ with tempfile.TemporaryDirectory() as dir:
     source.write_text('@main!io{for i,x in numbers("1 2 invalid"){print(x)}}')
     assert "@rt_scanNext" not in invoke("ir", source) and not invoke("run", source)
     print("streaming and fallback semantics passed")
+    source.write_text(
+        "@[total,positive,peak]{total+=x;if x>0 {positive+=1} peak=max(x,peak)}"
+    )
+    explanation = invoke("prove", source)
+    assert (
+        "positive <= 0 + 1*i" in explanation
+        and "total >= 0 - 100000000*i" in explanation
+    )
+    invoke("build", source, "-o", "inferred")
+    assert sp.check_output([tmp / "inferred"], input=b"5 -10 15 1") == b"11 3 15"
+    for bad in [
+        "@[a=9007199254740991]{a+=1}",
+        "@[n]{n+=1;assert(n<2)}",
+        "@[a]{a+=x*x}",
+        "@[n]{if i==9000 {n=1/0}}",
+        "@f(xs:[I])I ensures result==0 {n:=0 for i,x in xs {n+=1} n}",
+        "@[a]{a+=1} @bad(n:I)I=n/0",
+    ]:
+        source.write_text(bad)
+        assert "E_UNPROVED" in invoke("build", source, "-o", "invalid", ok=False)
+        assert not (tmp / "invalid").exists()
+    print("inference and 6 additional rejection checks passed")
+    source.write_text(r"""@main!io{
+      let d=table()
+      for i,row in split("a,b\nc,d\ne,f,g,h,i,j,k,l","\n"){
+        let cols=split(row,",")
+        let key=item(cols,0)
+        put(d,key,item(cols,1))
+        print(len(cols))
+      }
+      print(lookup(d,"a")+lookup(d,"c")+lookup(d,"e"))
+    }""")
+    ir = invoke("ir", source)
+    assert (
+        "@rt_cursor" in ir
+        and "@rt_splitLocal" in ir
+        and "call void @llvm.lifetime.end" in ir
+    )
+    assert invoke("run", source) == "2\n2\n8\nbdf\n"
+    source.write_text(r"""@main!io{
+       kept:=""; fields:=split("",","); title:=""
+       for i,row in split("first,one\nsecond,two","\n"){
+         let parts=split(row,",")
+         let vals=split(row,",")
+         if i==0 {kept=row;fields=parts;title=item(vals,1)}
+       }
+       print(kept);print(item(fields,0));print(title)
+       let d=table();put(d,"x","old");let old=lookup(d,"x");put(d,"x","new");print(old)
+       collect(d,"x",7);let xs=column(d,"x");collect(d,"x",8);print(xs)
+    }""")
+    assert "@rt_cursor" not in invoke("ir", source)
+    assert invoke("run", source) == "first,one\nfirst\none\nold\n7\n"
+    source.write_text(r"""@main!io{
+      for i,x in split("a||b||||","||"){print(x)}
+      for j,y in split("ab",""){print(y)}
+      print(nat("9007199254740992",9007199254740991))
+      print(nat("0009",9))
+    }""")
+    assert invoke("run", source) == "a\nb\n\n\na\nb\n-1\n9\n"
+    print("temporary lifetimes, escaping snapshots and delimiters passed")

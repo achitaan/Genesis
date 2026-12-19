@@ -19,6 +19,7 @@ const char *sqlite3_column_name(sqlite3_stmt *, int);
 const unsigned char *sqlite3_column_text(sqlite3_stmt *, int);
 int sqlite3_column_bytes(sqlite3_stmt *, int);
 int sqlite3_column_type(sqlite3_stmt *, int);
+long long sqlite3_column_int64(sqlite3_stmt *, int);
 }
 struct Database {
   sqlite3 *db = nullptr;
@@ -30,9 +31,11 @@ struct Database {
       sqlite3_close(db);
   }
   bool start(I file, I sql, I data) {
-    if (str(file).find('\0') != S::npos || sqlite3_open(S(str(file)).c_str(), &db))
+    if (str(file).find('\0') != S::npos ||
+        sqlite3_open(S(str(file)).c_str(), &db))
       return false;
-    if (sqlite3_prepare_v2(db, S(str(sql)).c_str(), -1, &stmt, nullptr) || !stmt)
+    if (sqlite3_prepare_v2(db, S(str(sql)).c_str(), -1, &stmt, nullptr) ||
+        !stmt)
       return false;
     int n = sqlite3_bind_parameter_count(stmt);
     return n == 0 || (n == 1 && str(data).size() <= INT_MAX &&
@@ -52,15 +55,32 @@ extern "C" I rt_query(I path, I sql, I value) {
     return keep(S("null"));
   S result = "[";
   int state;
+  vector<S> labels;
   while ((state = sqlite3_step(d.stmt)) == 100) {
+    if (labels.empty()) {
+      for (int i = 0; i < sqlite3_column_count(d.stmt); ++i) {
+        auto name = sqlite3_column_name(d.stmt, i);
+        if (!name)
+          return keep(S("null"));
+        labels.push_back(jsonString(name) + ":");
+      }
+    }
     if (result.size() > 1)
       result += ',';
     result += '{';
-    for (int i = 0; i < sqlite3_column_count(d.stmt); i++) {
+    for (size_t i = 0; i < labels.size(); i++) {
       if (i)
         result += ',';
-      result += jsonString(sqlite3_column_name(d.stmt, i)) + ":";
+      result += labels[i];
       int type = sqlite3_column_type(d.stmt, i);
+      if (type == 1) {
+        char buf[32];
+        auto end =
+            to_chars(buf, buf + sizeof buf, sqlite3_column_int64(d.stmt, i))
+                .ptr;
+        result.append(buf, end);
+        continue;
+      }
       if (type == 5) {
         result += "null";
         continue;
@@ -68,12 +88,15 @@ extern "C" I rt_query(I path, I sql, I value) {
       auto p = sqlite3_column_text(d.stmt, i);
       if (!p)
         return keep(S("null"));
-      S s((const char *)p, sqlite3_column_bytes(d.stmt, i));
-      result += type == 1 ? s : jsonString(s);
+      appendJson(result,
+                 View((const char *)p, sqlite3_column_bytes(d.stmt, i)));
     }
     result += '}';
   }
-  return keep(state == 101 ? result + "]" : "null");
+  if (state != 101)
+    return keep(S("null"));
+  result += ']';
+  return keep(move(result));
 }
 extern "C" I rt_uuid() {
   ifstream f("/proc/sys/kernel/random/uuid");
@@ -169,7 +192,9 @@ extern "C" I rt_serve(I fn) {
     }
     request(fd, reinterpret_cast<Route>(fn));
     close(fd);
-    textViews.clear(); spans.clear();strings.clear();
+    textViews.clear();
+    spans.clear();
+    strings.clear();
     lists.clear();
     words.clear();
     maps.clear();

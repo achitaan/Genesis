@@ -1,0 +1,50 @@
+
+> genesis-agent-lang@0.6.0 test
+> npm run build && node --test tests/parser.test.mjs tests/strict/*.test.mjs && npm run proof
+
+
+> genesis-agent-lang@0.6.0 build
+> tsc -p tsconfig.json && node -e "require('node:fs').chmodSync('dist/cli/main.js',0o755)"
+
+✔ declarations, nested types and exact edit ranges (6.314761ms)
+✔ implication associates right and binds below arithmetic and boolean operators (0.594564ms)
+✔ control-flow braces, index assignments, closures, records, matches and literals (0.702796ms)
+✔ formatter preserves syntax, comments and raw escapes on repeated runs (4.759931ms)
+✔ malformed source produces positioned diagnostics including EOF (1.355376ms)
+✔ kernel checks both forms of evidence and rejects forged multipliers (2.641446ms)
+✔ 1200 random constraint systems checked against exhaustive integer enumeration (84.361743ms)
+✔ functions with no postcondition must still be safe (11.246536ms)
+✔ rare counterexamples and unsatisfiable domains are rejected (3.913421ms)
+✔ short circuit logic and branch-specific overflow checks (3.191058ms)
+✔ callers must discharge preconditions and helpers are checked universally (1.996102ms)
+✔ bounds obligations for parameters and literal lists (3.946293ms)
+✔ induction proves entry, preservation, decrease and exit (51.806897ms)
+✔ folding respects endpoint overflow, empty ranges, negative rates and shadowing (24.699071ms)
+✔ all command paths reject invalid imports before emitting any artifact (815.830813ms)
+✔ proof records replay without external tools and reject mutations and stale sources (451.195468ms)
+✔ edits cannot weaken contracts or commit unproved bodies, and can repair a broken file (711.726393ms)
+✔ all preview applications compile and run their certified tests on Node (1002.704438ms)
+✔ native and WebAssembly execute certified bodies and preserve the rate calculation (4261.226235ms)
+✔ dynamic rates preserve every bounded positive and negative increment (9.335122ms)
+✔ a proof timeout or unsupported construct cannot be turned into acceptance (2.059192ms)
+✔ arithmetic series is equivalent to its loop over the whole small domain (98.606401ms)
+✔ JavaScript boundary snapshots integer lists before proving assumptions are used (3.443663ms)
+✔ proved list operations preserve lengths, values and bounds (37.353126ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7738.684213
+
+> genesis-agent-lang@0.6.0 proof
+> node proofs/check.mjs
+
+verified 4 declarations, 46 obligations, 32 arithmetic certificates replayed
+certified 5 declarations, 56 obligations, 34 arithmetic certificates replayed
+meter 5 declarations, 86 obligations, 27 arithmetic certificates replayed
+tiered 4 declarations, 108 obligations, 46 arithmetic certificates replayed
+pairs 5 declarations, 94 obligations, 33 arithmetic certificates replayed
+samples 5 declarations, 77 obligations, 64 arithmetic certificates replayed

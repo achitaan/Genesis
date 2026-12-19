@@ -70,7 +70,7 @@ To recompute visible token estimates, install the optional tokenizer in a tempor
 ```sh
 export TOKENIZER_DIR=$(mktemp -d)
 npm install --prefix "$TOKENIZER_DIR" --ignore-scripts gpt-tokenizer@3.4.0
-node performance/v05/count.mjs
+node performance/v05/count.mjs --check
 ```
 
 The archived [0.4 evidence](../README.md) remains separate. Timings vary by machine, scheduling and system load. The next study should use independently selected workloads, unfamiliar codebases and a larger sample.

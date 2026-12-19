@@ -18,6 +18,9 @@ for(const wave of ['a','b','c']){
       lang==='genesis'?tokens(texts.map(x=>compact(x))):''].join(','))
   }
 }
-writeFileSync(join(root,'tokens.csv'),rows.join('\n')+'\n')
-console.log(rows.join('\n'))
-
+const file=join(root,'tokens.csv')
+const expected=rows.join('\n')+'\n'
+if(process.argv.includes('--check')){
+  if(readFileSync(file,'utf8')!==expected)throw Error('Token totals differ from saved evidence')
+}else writeFileSync(file,expected)
+console.log(expected.trimEnd())

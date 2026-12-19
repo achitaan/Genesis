@@ -1,0 +1,6 @@
+@amount(quantity:I,price:I)I
+ requires quantity>=1 && quantity<=9999 && price>=0 && price<=9999
+ ensures result==price*quantity
+ ensures result>=0 && result<=99980001
+{quantity*price}
+test "maximum line" {assertEq(amount(9999,9999),99980001)}

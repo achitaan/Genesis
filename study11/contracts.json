@@ -1,0 +1,110 @@
+{
+  "genesis": {
+    "invoice cents": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "net after refund": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "inclusive range": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "units to milliseconds": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "tax plus base": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "delivery plus fee": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "remaining seats": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "two sided transfer": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "square area": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "pair count numerator": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "stock after shrink": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    },
+    "reverse page": {
+      "control": "passed",
+      "mutant": "postcondition rule"
+    }
+  },
+  "runtime_mismatch_counts": {
+    "python": [
+      100000,
+      100000,
+      100001,
+      100000,
+      100000,
+      100001,
+      100001,
+      100001,
+      99999,
+      100000,
+      100000,
+      100001
+    ],
+    "rust": [
+      100000,
+      100000,
+      100001,
+      100000,
+      100000,
+      100001,
+      100001,
+      100001,
+      99999,
+      100000,
+      100000,
+      100001
+    ],
+    "cpp": [
+      100000,
+      100000,
+      100001,
+      100000,
+      100000,
+      100001,
+      100001,
+      100001,
+      99999,
+      100000,
+      100000,
+      100001
+    ],
+    "ts": [
+      100000,
+      100000,
+      100001,
+      100000,
+      100000,
+      100001,
+      100001,
+      100001,
+      99999,
+      100000,
+      100000,
+      100001
+    ]
+  }
+}

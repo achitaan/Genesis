@@ -1,0 +1,107 @@
+[
+  {
+    "app": "verified",
+    "before": "if amount>balance",
+    "after": "if amount>=balance",
+    "blocked": true,
+    "diagnostic": "Genesis rejected debit line 8: E_UNPROVED postcondition debit (define-fun x4 () Int"
+  },
+  {
+    "app": "verified",
+    "before": "distance(x)<=limit",
+    "after": "distance(x)<limit",
+    "blocked": true,
+    "diagnostic": "Genesis rejected available line 23: E_UNPROVED postcondition available (define-fun x2 () Int"
+  },
+  {
+    "app": "meter",
+    "before": "cents+=3",
+    "after": "cents+=2",
+    "blocked": true,
+    "diagnostic": "Genesis rejected price line 10: E_UNPROVED postcondition price (define-fun x1 () Int"
+  },
+  {
+    "app": "tiered",
+    "before": "cents:=5",
+    "after": "cents:=4",
+    "blocked": true,
+    "diagnostic": "Genesis rejected price line 10: E_UNPROVED inconclusive integer range (let ((a!1 (>= (* (ite (>= 0 x1) 0 x1) x2) (- 9007199254740991)))"
+  },
+  {
+    "app": "pairs",
+    "before": "count+=i",
+    "after": "count+=1",
+    "blocked": true,
+    "diagnostic": "Genesis rejected matches line 8: E_UNPROVED postcondition matches (define-fun x1 () Int"
+  },
+  {
+    "app": "certified",
+    "before": "left-=1",
+    "after": "left-=0",
+    "blocked": true,
+    "diagnostic": "Genesis rejected redistribute line 14: E_UNPROVED invariant (define-fun x6 () Int"
+  },
+  {
+    "app": "certified",
+    "before": "right+=1",
+    "after": "right+=2",
+    "blocked": true,
+    "diagnostic": "Genesis rejected redistribute line 14: E_UNPROVED integer range (define-fun x6 () Int"
+  },
+  {
+    "app": "certified",
+    "before": "  xs[k]",
+    "after": "  xs[k+1]",
+    "blocked": true,
+    "diagnostic": "Genesis rejected pick line 32: E_UNPROVED index bounds (define-fun x4 () Int"
+  },
+  {
+    "app": "samples",
+    "before": "out[i]=x",
+    "after": "out[0]=0;out[i]=x",
+    "blocked": true,
+    "diagnostic": "Genesis rejected correct line 10: E_UNPROVED postcondition correct (define-fun x4 () Int"
+  },
+  {
+    "app": "transfer07",
+    "before": "cents:b.cents+amount",
+    "after": "cents:b.cents",
+    "blocked": true,
+    "diagnostic": "Genesis rejected post line 13: E_UNPROVED postcondition post "
+  },
+  {
+    "app": "traffic",
+    "before": "{errors*10000>n*bps}",
+    "after": "{errors*10000>=n*bps}",
+    "blocked": true,
+    "diagnostic": "Genesis rejected over line 6: E_UNPROVED postcondition over (define-fun x6 () Int"
+  },
+  {
+    "app": "traffic",
+    "before": "{(95*n-1)/100}",
+    "after": "{n}",
+    "blocked": true,
+    "diagnostic": "Genesis rejected rank line 2: E_UNPROVED postcondition rank (define-fun x4 () Int"
+  },
+  {
+    "app": "samples",
+    "before": "if xs[i]>0",
+    "after": "if xs[i]>=0",
+    "blocked": true,
+    "diagnostic": "Genesis rejected positives line 42: E_UNPROVED invariant (define-fun x35 () Int"
+  },
+  {
+    "app": "samples",
+    "before": "if value>xs[best]",
+    "after": "if value<xs[best]",
+    "blocked": true,
+    "diagnostic": "Genesis rejected peak line 24: E_UNPROVED iteration invariant (define-fun x9 () Int"
+  },
+  {
+    "app": "traffic",
+    "before": "{code>=500}",
+    "after": "{code>500}",
+    "blocked": true,
+    "diagnostic": "Genesis rejected serverError line 9: E_UNPROVED postcondition serverError (define-fun x4 () Int"
+  }
+]

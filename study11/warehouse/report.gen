@@ -1,0 +1,19 @@
+import "./amount.gen"
+// The server bounds the request to 1 MB. This pure routine also handles
+// arbitrary text by saturating totals outside the HTTP input domain.
+@report(data:S)S{
+ accepted:=0; rejected:=0; units:=0; revenue:=0
+ for i,row in split(data,"\n") {
+   if len(trim(row))>0 {
+     let fields=split(row,",")
+     let account=trim(item(fields,0))
+     let quantity=nat(trim(item(fields,1)),9999)
+     let price=nat(trim(item(fields,2)),9999)
+     if len(fields)==3 && account!="" && quantity>=1 && price>=0 {
+       accepted+=1; units=satAdd(units,quantity)
+       revenue=satAdd(revenue,amount(quantity,price))
+     } else {rejected+=1}
+   }
+ }
+ pack([accepted,rejected,units,revenue])
+}

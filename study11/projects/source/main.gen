@@ -1,0 +1,14 @@
+import "./audit.gen"
+@main!io{
+ count:=0;a:=0;c:=0;m:=0;l:=0;n:=0;w:=0
+ for i,path in lines(arg(0)){
+   if path!="" {
+     let r=inspect(path)
+     count+=1
+     a=satAdd(a,r.active);c=satAdd(c,r.comments)
+     m=satAdd(m,r.imports);l=satAdd(l,r.long)
+     n=satAdd(n,r.notes);w=max(w,r.width)
+   }
+ }
+ print([count,a,c,m,l,n,w])
+}

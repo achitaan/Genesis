@@ -1,0 +1,10 @@
+// Summarize installed paths which merit review when building a minimal image.
+@report(config:D,commands:D,libraries:D,owners:D)S{
+ let out=table()
+ for i,name in sortedKeys(owners){
+   let a=tally(config,name);let b=tally(commands,name)
+   let c=tally(libraries,name)
+   append(out,"report",name+"\t"+pack([a,b,c])+"\n")
+ }
+ built(out,"report")
+}

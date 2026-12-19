@@ -13,8 +13,8 @@
   if trim(line)!="" {
    let parts=split(line,"\t")
    let route=trim(item(parts,0));let status=item(parts,1);let delay=item(parts,2)
-   let code=bounded(status,100,599,-1);let ms=bounded(delay,0,86400000,-1)
-   if len(parts)!=3 || route=="" || len(status)!=3 || !digits(status) || !digits(delay) || code<0 || ms<0 {
+   let code=nat(status,599);let ms=nat(delay,86400000)
+   if len(parts)!=3 || route=="" || len(status)!=3 || code<100 || ms<0 {
     if rejected!="" {rejected=rejected+","}
     rejected=rejected+str(i+1)
    } else {

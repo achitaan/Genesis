@@ -8,6 +8,7 @@
 #include <iostream>
 #include <numeric>
 #include <string>
+#include <string_view>
 #include <vector>
 using std::abs;
 using std::cin;
@@ -29,7 +30,7 @@ using L = vector<I>;
 using U = void;
 constexpr I LIMIT = 9007199254740991LL;
 bool space(char c) { return c == 32 || (c >= 9 && c <= 13); }
-I decimal(const S &s, I fallback) {
+I decimal(std::string_view s, I fallback) {
   I n = 0;
   auto p = s.data(), e = p + s.size();
   while (p != e && space(*p))
@@ -85,7 +86,7 @@ I readNumbers(const char *&p, const char *e, I *dest, I capacity) {
   }
   return count;
 }
-L numbers(const S &s) {
+L numbers(std::string_view s) {
   L r;
   r.reserve(min<size_t>(s.size() / 3 + 1, maxNumbers));
   auto p = s.data(), e = p + s.size();
@@ -140,10 +141,10 @@ L runs(const L &a) {
   return r;
 }
 L sortInts(L a) {
-  if (a.size() > 4096) {
+  if (a.size() >= 128) {
     auto bounds = minmax_element(a.begin(), a.end());
     I lo = *bounds.first, width = *bounds.second - lo + 1;
-    if (width <= 262144 && size_t(width) <= a.size()) {
+    if (width <= 262144 && size_t(width) <= a.size()*4) {
       vector<size_t> count(width);
       for (I x : a)
         count[x - lo]++;

@@ -8,7 +8,7 @@ static S trimText(const S &s) {
     return "";
   return s.substr(i, s.find_last_not_of(" \t\n\r\f\v") - i + 1);
 }
-static S jsonString(const S &s) {
+static S jsonString(View s) {
   S out = "\"";
   for (unsigned char c : s) {
     if (c == '"' || c == '\\')
@@ -25,7 +25,7 @@ static S jsonString(const S &s) {
 static I sat(__int128 x) {
   return x > LIMIT ? LIMIT : x < -LIMIT ? -LIMIT : I(x);
 }
-static S codec(const S &text, bool zip) {
+static S codec(View text, bool zip) {
   if (text.size() > 32000000)
     return "";
   z_stream z{};
@@ -63,23 +63,23 @@ I rt_arguments() {
 I rt_argc() { return argc_; }
 I rt_exists(I p) {
   error_code ec;
-  return filesystem::exists(str(p), ec);
+  return filesystem::exists(S(str(p)), ec);
 }
 I rt_lenS(I s) { return min<I>(LIMIT, str(s).size()); }
 I rt_lenT(I s) { return tokens(s).size(); }
 // Token snapshots are immutable. The deque owns the vector and its
 // element addresses until the request (or process) ends.
-I rt_word(I p, I i) { return I(&tokens(p).at(i)); }
+I rt_word(I p, I i) { return I(&tokens(p)[i]); }
 I rt_item(I p, I i) {
   auto &t = tokens(p);
-  static const S empty;
-  return i >= 0 && size_t(i) < t.size() ? I(&t[i]) : I(&empty);
+  static const View empty="";
+  return i >= 0 && size_t(i) < t.size() ? borrow(t[i]) : I(&empty);
 }
 I rt_trim(I p) {
   auto &s = str(p);
   if (s.empty() || (!space(s.front()) && !space(s.back())))
     return p;
-  return keep(trimText(s));
+  auto v=s;while(!v.empty()&&space(v.front()))v.remove_prefix(1);while(!v.empty()&&space(v.back()))v.remove_suffix(1);return borrow(v);
 }
 I rt_digits(I p) {
   auto &s = str(p);
@@ -89,7 +89,7 @@ I rt_digits(I p) {
 I rt_contains(I p, I q) { return str(p).find(str(q)) != S::npos; }
 I rt_startsWith(I p, I q) { return str(p).starts_with(str(q)); }
 I rt_upper(I p) {
-  auto s = str(p);
+  S s(str(p));
   for (char &c : s)
     c = toupper((unsigned char)c);
   return keep(move(s));
@@ -98,13 +98,13 @@ I rt_quote(I p) { return keep(jsonString(str(p))); }
 I rt_slice(I p, I i, I j) {
   auto &s = str(p);
   i = clamp<I>(i, 0, s.size());
-  return keep(s.substr(i, max<I>(0, j - i)));
+  return borrow(s.substr(i, max<I>(0, j - i)));
 }
 I rt_replace(I p, I a, I b) {
   auto &u = str(a);
   if (u.empty() || str(p).find(u) == S::npos)
     return p;
-  auto s = str(p);
+  S s(str(p));
   auto &w = str(b);
   if (!u.empty()) {
     size_t i = 0;
@@ -115,60 +115,61 @@ I rt_replace(I p, I a, I b) {
   }
   return keep(move(s));
 }
-I rt_split(I p, I sep) {
-  auto &s = str(p);
-  auto &delim = str(sep);
-  T t;
-  if (delim.size() == 1) {
-    char sep = delim[0];
-    t.reserve(1 + count(s.begin(), s.end(), sep));
-    size_t a = 0;
-    for (;;) {
-      size_t b = s.find(sep, a);
-      t.emplace_back(s, a, b - a);
-      if (b == S::npos)
-        break;
-      a = b + 1;
-    }
-  } else if (delim.empty()) {
-    for (auto c : s)
-      t.emplace_back(1, c);
-  } else {
-    size_t a = 0;
-    while (true) {
-      auto b = s.find(delim, a);
-      t.push_back(s.substr(a, b - a));
-      if (b == S::npos)
-        break;
-      a = b + delim.size();
-    }
+I rt_split(I p,I sep) {
+  View s=str(p),delim=str(sep);
+  T out;
+  if(delim.empty()){
+    out.reserve(s.size());
+    for(size_t i=0;i<s.size();i++)out.push_back(s.substr(i,1));
+  }else{
+    if(delim.size()==1)out.reserve(1+count(s.begin(),s.end(),delim.front()));
+    do{
+      size_t b=delim.size()==1?s.find(delim.front()):s.find(delim);
+      out.push_back(s.substr(0,b));
+      if(b==View::npos)break;
+      s.remove_prefix(b+delim.size());
+    }while(true);
   }
-  return keep(move(t));
+  return keep(move(out));
 }
-I rt_words(I p) {
-  istringstream ss(str(p));
-  T t;
-  S word;
-  while (ss >> word)
-    t.push_back(word);
-  return keep(move(t));
+// A short-lived split with a non-escaping span descriptor. Item returns
+// a stable copy of the selected descriptor, even if the caller retains it.
+struct LocalFields { Fields range; View items[7]; };
+static_assert(sizeof(LocalFields)<=128 && alignof(LocalFields)<=8);
+I rt_splitLocal(I storage,I p,I sep){
+ auto slot=new(reinterpret_cast<void*>(storage))LocalFields;
+ View s=str(p),delim=str(sep);
+ if(delim.size()!=1)return rt_split(p,sep);
+ size_t n=0;
+ for(;;){
+   if(n==size(slot->items))return rt_split(p,sep);
+   size_t pos=s.find(delim.front());
+   slot->items[n++]=s.substr(0,pos);
+   if(pos==View::npos)break;
+   s.remove_prefix(pos+1);
+ }
+ slot->range=Fields(slot->items,n);
+ return I(&slot->range);
 }
-I rt_lex(I p) {
-  T t;
-  S w;
-  for (auto c : str(p)) {
-    if (space(c) || c == '(' || c == ')') {
-      if (!w.empty())
-        t.push_back(w);
-      w.clear();
-      if (!space(c))
-        t.emplace_back(1, c);
-    } else
-      w += c;
-  }
-  if (!w.empty())
-    t.push_back(w);
-  return keep(move(t));
+static I tokenize(View text,bool syntax){
+ T out;
+ for(size_t i=0;i<text.size();){
+   if(space(text[i])){++i;continue;}
+   auto start=i++;
+   if(!(syntax&&(text[start]=='('||text[start]==')')))
+     while(i<text.size()&&!space(text[i])&&!(syntax&&(text[i]=='('||text[i]==')')))++i;
+   out.push_back(text.substr(start,i-start));
+ }
+ return keep(move(out));
+}
+I rt_words(I p){return tokenize(str(p),false);}
+I rt_lex(I p){return tokenize(str(p),true);}
+I rt_nat(I p,I hi) {
+ auto s=str(p); if(s.empty()||hi<0)return -1;
+ I n=0;
+ for(char ch:s){unsigned d=unsigned(ch-'0');if(d>=10)return -1;
+ n=n*10+d;if(n>hi)return -1;}
+ return n;
 }
 I rt_bounded(I p, I lo, I hi, I d) {
   auto n = decimal(str(p), d);
@@ -178,34 +179,20 @@ I rt_table() {
   maps.emplace_back();
   return I(&maps.back());
 }
-I rt_has(I p, I k) { return dict(p).data.count(str(k)); }
-I rt_put(I p, I k, I v) {
-  auto &d = dict(p);
-  if (!rt_has(p, k))
-    d.keys.push_back(str(k));
-  d.data[str(k)] = str(v);
-  return 0;
+I rt_has(I p,I k){return dict(p).rows.contains(str(k));}
+I rt_put(I p,I k,I v){dict(p).ensure(str(k)).value=str(v);return 0;}
+I rt_lookup(I p,I k){
+ auto& d=dict(p).rows;
+ auto it=d.find(str(k));
+ return borrow(it==d.end()?View(""):it->second.value);
 }
-I rt_lookup(I p, I k) {
-  auto &d = dict(p);
-  return keep(rt_has(p, k) ? d.data.at(str(k)) : "");
+I rt_keys(I p){return keep(dict(p).keys);}
+I rt_sortedKeys(I p){auto t=dict(p).keys;sort(t.begin(),t.end());return keep(move(t));}
+I rt_collect(I p,I k,I v){dict(p).ensure(str(k)).values.push_back(v);return 0;}
+I rt_column(I p,I k){
+ auto&d=dict(p).rows;auto it=d.find(str(k));
+ return keep(it==d.end()?L{}:it->second.values);
 }
-I rt_keys(I p) { return keep(dict(p).keys); }
-I rt_sortedKeys(I p) {
-  auto t = dict(p).keys;
-  sort(t.begin(), t.end());
-  return keep(move(t));
-}
-I rt_collect(I p, I k, I v) {
-  auto &d = dict(p);
-  if (!rt_has(p, k)) {
-    d.keys.push_back(str(k));
-    d.data[str(k)] = "";
-  }
-  d.values[str(k)].push_back(v);
-  return 0;
-}
-I rt_column(I p, I k) { return keep(dict(p).values[str(k)]); }
 I rt_getInt(I p, I i, I d) {
   return i >= 0 && size_t(i) < vec(p).size() ? vec(p)[i] : d;
 }
@@ -250,7 +237,7 @@ I rt_medianText(I p) {
            "import "
            "statistics,sys;print(statistics.median(map(int,sys.argv[1].split(',"
            "'))))",
-           str(p).c_str(), nullptr);
+           S(str(p)).c_str(), nullptr);
     _exit(127);
   }
   close(pipefd[1]);

@@ -10,6 +10,7 @@ struct IR {
   };
   using Scope = map<string, Value>;
   string globals, code, allocas;
+  map<string,string> literals;
   int seq = 0;
   map<string, size_t> external;
   string label() { return "b" + to_string(++seq); }
@@ -50,6 +51,7 @@ struct IR {
     return assign(c + ")");
   }
   string literal(string s) {
+    if(literals.count(s))return literals.at(s);
     string bytes;
     char hex[5];
     int len = 0;
@@ -71,7 +73,11 @@ struct IR {
     auto id = "@str" + to_string(++seq);
     globals += id + " = private constant [" + to_string(len + 1) +
                " x i8] c\"" + bytes + "\\00\"\n";
-    return call("text", {"ptrtoint (ptr " + id + " to i64)", to_string(len)});
+    // Literals are immutable and independent of control flow.
+    auto result=reg();
+    external["text"]=2;
+    allocas+="  "+result+" = call i64 @rt_text(i64 ptrtoint (ptr "+id+" to i64), i64 "+to_string(len)+")\n";
+    return literals[s]=result;
   }
   string indexof(string t, string k) {
     int i = 0;
@@ -260,7 +266,20 @@ struct IR {
     jump(end);
     mark(end);
   }
+  // Only the intrinsic item (which copies the descriptor), numberList and
+  // len may read the local span. Reject aliases, writes and user overloads.
+  bool localReads(const Node&tree,const string&name){
+    if(tree.op==name)return false;
+    for(size_t i=0;i<tree.a.size();i++){
+      if(i==0&&tree.a[i].op==name&&
+         (tree.op=="@item"||tree.op=="@len"||tree.op=="@numberList")&&
+         !v.fns.count(tree.op.substr(1)))continue;
+      if(!localReads(tree.a[i],name))return false;
+    }
+    return true;
+  }
   bool block(Scope e, const Node &b, bool tail) {
+    vector<string> temporaries;
     for (auto &n : b.a) {
       auto &op = n.op;
       auto &a = n.a;
@@ -351,6 +370,24 @@ struct IR {
         mark(end);
         continue;
       }
+      if(op==":="&&a[1].op=="@split"&&!v.fns.count("split")){
+        bool local=true;
+        for(auto it=&n+1;it!=b.a.data()+b.a.size();++it)
+          if(!localReads(*it,a[0].op)){local=false;break;}
+        if(local){
+          auto storage=reg();
+          allocas+="  "+storage+" = alloca [128 x i8], align 8\n";
+          emit("call void @llvm.lifetime.start.p0(i64 128, ptr "+storage+")");
+          temporaries.push_back(storage);
+          auto text=expr(e,a[1].a[0]);
+          auto sep=expr(e,a[1].a[1]);
+          auto handle=assign("ptrtoint ptr "+storage+" to i64");
+          auto p=slot();
+          store(p,call("splitLocal",{handle,text.x,sep.x}));
+          e[a[0].op.substr(1)]={"T",p};
+          continue;
+        }
+      }
       auto rhs = expr(e, a[1]);
       auto k = a[0].op.substr(1);
       if (op == ":=") {
@@ -371,12 +408,15 @@ struct IR {
                        ", " + rhs.x);
       store(p, rhs.x);
     }
+    for(auto &storage:temporaries)
+      emit("call void @llvm.lifetime.end.p0(i64 128, ptr "+storage+")");
     return false;
   }
   string module(bool test) {
     string defs;
+    globals+="declare void @llvm.lifetime.start.p0(i64 immarg, ptr nocapture)\ndeclare void @llvm.lifetime.end.p0(i64 immarg, ptr nocapture)\n";
     for (auto &[name, f] : v.fns) {
-      code = allocas = "";
+      code = allocas = ""; literals.clear();
       Scope e;
       string sig;
       for (auto &[k, t] : f.params) {

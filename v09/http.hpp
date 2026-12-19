@@ -30,9 +30,9 @@ struct Database {
       sqlite3_close(db);
   }
   bool start(I file, I sql, I data) {
-    if (str(file).find('\0') != S::npos || sqlite3_open(str(file).c_str(), &db))
+    if (str(file).find('\0') != S::npos || sqlite3_open(S(str(file)).c_str(), &db))
       return false;
-    if (sqlite3_prepare_v2(db, str(sql).c_str(), -1, &stmt, nullptr) || !stmt)
+    if (sqlite3_prepare_v2(db, S(str(sql)).c_str(), -1, &stmt, nullptr) || !stmt)
       return false;
     int n = sqlite3_bind_parameter_count(stmt);
     return n == 0 || (n == 1 && str(data).size() <= INT_MAX &&
@@ -138,9 +138,9 @@ static void request(int fd, Route route) {
     return;
   S reply =
       "HTTP/1.1 " + to_string(status) +
-      " Response\r\nConnection: close\r\nContent-Type: " + mime +
+      " Response\r\nConnection: close\r\nContent-Type: " + S(mime) +
       "; charset=utf-8\r\nContent-Length: " + to_string(result.size() - b - 1) +
-      "\r\n\r\n" + result.substr(b + 1);
+      "\r\n\r\n" + S(result.substr(b + 1));
   for (size_t i = 0; i < reply.size();) {
     auto n = send(fd, reply.data() + i, reply.size() - i, MSG_NOSIGNAL);
     if (n <= 0)
@@ -169,7 +169,7 @@ extern "C" I rt_serve(I fn) {
     }
     request(fd, reinterpret_cast<Route>(fn));
     close(fd);
-    strings.clear();
+    textViews.clear(); spans.clear();strings.clear();
     lists.clear();
     words.clear();
     maps.clear();

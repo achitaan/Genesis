@@ -1,19 +1,32 @@
 #include "runtime.hpp"
 #include <bits/stdc++.h>
 using namespace std;
-using T = vector<S>;
+// All byte ranges point into immutable owned strings or program literals.
+// Containers copy view descriptors only. Arena addresses stay stable until
+// one HTTP request (or the process) ends.
+using View = string_view;
+using T = vector<View>;
+using Fields = span<const View>;
+struct Entry { L values; View value=""; };
 struct Dict {
-  unordered_map<S, L> values;
-  unordered_map<S, S> data;
+  unordered_map<View,Entry> rows;
   T keys;
+  Entry& ensure(View key) {
+    auto [it,inserted]=rows.try_emplace(key);
+    if(inserted)keys.push_back(key);
+    return it->second;
+  }
 };
 deque<S> strings;
+deque<View> textViews;
 deque<L> lists;
 deque<T> words;
+deque<Fields> spans;
 deque<Dict> maps;
+I borrow(View v){textViews.push_back(v);return I(&textViews.back());}
 I keep(S s) {
   strings.push_back(move(s));
-  return I(&strings.back());
+  return borrow(strings.back());
 }
 I keep(L a) {
   if (a.size() > UINT32_MAX)
@@ -25,11 +38,11 @@ I keep(T a) {
   if (a.size() > UINT32_MAX)
     throw length_error("sequence too long");
   words.push_back(move(a));
-  return I(&words.back());
+  spans.emplace_back(words.back());return I(&spans.back());
 }
-const S &str(I p) { return *reinterpret_cast<const S *>(p); }
+const View &str(I p) { return *reinterpret_cast<const View *>(p); }
 L &vec(I p) { return *reinterpret_cast<L *>(p); }
-T &tokens(I p) { return *reinterpret_cast<T *>(p); }
+const Fields &tokens(I p) { return *reinterpret_cast<const Fields *>(p); }
 Dict &dict(I p) { return *reinterpret_cast<Dict *>(p); }
 int argc_;
 char **argv_;
@@ -44,7 +57,7 @@ struct Scanner {
 static thread_local Scanner scan;
 extern "C" {
 I rt_scanBegin(I input) {
-  const S &s = str(input);
+  auto &s = str(input);
   scan.cursor = s.data();
   scan.end = s.data() + s.size();
   scan.count = 0;
@@ -59,7 +72,7 @@ I rt_scanNext() {
 I rt_data(I xs) { return I(vec(xs).data()); }
 I rt_text(I p, I n) {
   // Only emitted for immutable globals. References survive rehash.
-  static unordered_map<I, S> literals;
+  static unordered_map<I, View> literals;
   return I(&literals.try_emplace(p, reinterpret_cast<const char *>(p), n)
                 .first->second);
 }
@@ -109,7 +122,7 @@ I rt_at(I p, I i) { return vec(p).at(i); }
 I rt_set(I p, I i, I x) { return rt_init(keep(vec(p)), i, x); }
 I rt_decimal(I p, I d) { return decimal(str(p), d); }
 I rt_equal(I p, I q) { return str(p) == str(q); }
-I rt_join(I p, I q) { return keep(str(p) + str(q)); }
+I rt_join(I p, I q) { S result;result.reserve(str(p).size()+str(q).size());result.append(str(p));result.append(str(q));return keep(move(result)); }
 I rt_abs(I a) { return abs(a); }
 I rt_min(I a, I b) { return min(a, b); }
 I rt_max(I a, I b) { return max(a, b); }
@@ -128,9 +141,9 @@ I rt_runs(I a) { return keep(runs(vec(a))); }
 I rt_push(I p, I x) { return keep(push(vec(p), x)); }
 I rt_fill(I n, I x) { return keep(L(n, x)); }
 I rt_concat(I a, I b) { return keep(concat(vec(a), vec(b))); }
-I rt_readTextOr(I p, I f) { return keep(readTextOr(str(p), str(f))); }
-I rt_tryWriteText(I p, I v) { return tryWriteText(str(p), str(v)); }
-I rt_readBytesOrEmpty(I p) { return keep(readBytesOrEmpty(str(p))); }
+I rt_readTextOr(I p, I f) { return keep(readTextOr(S(str(p)), S(str(f)))); }
+I rt_tryWriteText(I p, I v) { return tryWriteText(S(str(p)), S(str(v))); }
+I rt_readBytesOrEmpty(I p) { return keep(readBytesOrEmpty(S(str(p)))); }
 }
 #include "services.hpp"
 extern "C" int gen_entry();

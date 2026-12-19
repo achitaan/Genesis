@@ -351,6 +351,14 @@ impl<'a> FieldTable<'a>{
     if inclusive && start<=last {checked(last+1)} else {last}
 }
 fn sorted_ints(mut data:Vec<i64>)->Vec<i64>{
+    if let Some((lo,counts))=dense_counts(&data){
+        let mut index=0;
+        for (offset,count) in counts.into_iter().enumerate(){
+            data[index..index+count].fill(lo+offset as i64);
+            index+=count;
+        }
+        return data
+    }
     // Prefer narrow working storage on large nonnegative integer columns.
     // All other ranges sort directly in their original representation.
     if data.len()>=16384 && data.iter().all(|&n| (n as u64)<=u32::MAX as u64){
@@ -377,3 +385,150 @@ fn hex<'a>(xs:&[u8])->S<'a>{
     Cow::Owned(out)
 }
 
+
+// ASCII field boundaries never bisect a UTF-16 unit in our internal encoding.
+#[inline(always)] fn ascii_separator(b:u8)->bool {b==32 || b.wrapping_sub(9)<5}
+fn visit_words<'a>(s:&S<'a>,mut visit:impl FnMut(S<'a>)){
+    let mut start=0;
+    for (i,&b) in s.iter().enumerate(){
+        if ascii_separator(b){
+            if i>start{visit(sub(s,start..i))}
+            start=i+1;
+        }
+    }
+    if start<s.len(){visit(sub(s,start..s.len()))}
+}
+fn words<'a>(s:&S<'a>)->Vec<S<'a>>{
+    let mut out=Vec::new();
+    visit_words(s,|word|out.push(word));
+    out
+}
+fn word_counts<'a>(s:&S<'a>)->D<'a,i64>{
+    let mut out=D::new();
+    out.data.reserve((s.len()/32).min(4096));
+    visit_words(s,|word|{
+        let slot=out.data.entry(word).or_insert_with(||{
+            let i=out.next;
+            out.next+=1;
+            (i,0)
+        });
+        slot.1+=1;
+    });
+    out
+}
+// Short decimal fields fit i64 by construction. Unroll the common
+// path with one length test. No unchecked reads, including the sign
+// and terminating delimiter. Rare wide fields use the checked path.
+#[inline(always)]
+fn short_decimal(s:&[u8])->Option<(i64,usize)>{
+    let neg=s[0]==b'-';
+    let offset=(neg || s[0]==b'+') as usize;
+    let bytes=s.get(offset..offset+9)?;
+    let first=bytes[0].wrapping_sub(b'0');
+    if first>9{return None}
+    let mut n=i64::from(first);
+    macro_rules! digit {
+        ($i:literal) => {{
+            let c=bytes[$i];
+            let d=c.wrapping_sub(b'0');
+            if d>9{
+                if !ascii_separator(c){trap("Expected decimal integer")}
+                return Some((if neg{-n}else{n},offset+$i+1))
+            }
+            n=n*10+i64::from(d);
+        }}
+    }
+    digit!(1);digit!(2);digit!(3);digit!(4);
+    digit!(5);digit!(6);digit!(7);
+    if !ascii_separator(bytes[8]){return None}
+    Some((if neg{-n}else{n},offset+9))
+}
+fn integers(mut s:&[u8])->Vec<i64>{
+    let mut out=Vec::with_capacity((s.len()/4).min(1<<20));
+    while let Some((&b,tail))=s.split_first(){
+        if let Some((n,used))=short_decimal(s){
+            out.push(n);
+            s=&s[used..];
+            continue
+        }
+        if ascii_separator(b){s=tail;continue}
+        if b==b'-'||b==b'+'{s=tail}
+        let mut n=0i64;
+        let before=s.len();
+        while let Some((&c,rest))=s.split_first(){
+            let d=c.wrapping_sub(b'0');
+            if d>9{if !ascii_separator(c){trap("Expected decimal integer")}break}
+            n=n*10+i64::from(d);
+            if n>LIMIT{trap("E_INT_RANGE")}
+            s=rest;
+        }
+        if before==s.len(){trap("Expected decimal integer")}
+        out.push(if b==b'-'{-n}else{n});
+    }
+    out
+}
+// Reuse a fresh numeric column after parsing all fields. Preserve error
+// ordering by completing the parse before starting arithmetic.
+fn scan_owned(mut xs:Vec<i64>,differences:bool)->Vec<i64>{
+    if differences {
+        for i in 1..xs.len(){xs[i-1]=checked(xs[i]-xs[i-1])}
+        xs.pop();
+    }else{
+        let mut acc=0;
+        for x in &mut xs{acc=checked(acc+*x);*x=acc}
+    }
+    xs
+}
+fn pack<'a>(xs:&[i64])->S<'a>{
+    let mut out=Vec::with_capacity(xs.len()*4);
+    for (i,x) in xs.iter().enumerate(){
+        if i>0{out.push(b' ')}
+        write!(out,"{}",x).unwrap();
+    }
+    Cow::Owned(out)
+}
+fn prefix(xs:&[i64])->Vec<i64>{
+    let mut n=0;
+    xs.iter().map(|x|{n=checked(n+x);n}).collect()
+}
+fn runs(xs:&[i64])->Vec<i64>{
+    xs.chunk_by(|x,y|x==y).map(|row|row.len() as i64).collect()
+}
+fn extreme(xs:&[i64],largest:bool)->i64{
+    let Some(&first)=xs.first() else{return -1};
+    let (mut best,mut pos)=(first,0);
+    for (i,&x) in xs.iter().enumerate().skip(1){
+        if if largest{x>best}else{x<best}{best=x;pos=i}
+    }
+    pos as i64
+}
+// Restrict the histogram to dense domains and at most 2 MiB of counters.
+// The difference of two safe integers fits i64, even across zero.
+fn dense_counts(xs:&[i64])->Option<(i64,Vec<usize>)>{
+    if xs.len()<4096{return None}
+    let lo=*xs.iter().min()?;
+    let hi=*xs.iter().max()?;
+    let width=hi-lo+1;
+    if width>xs.len().min(262144) as i64{return None}
+    let mut counts=vec![0;width as usize];
+    for &x in xs{counts[(x-lo) as usize]+=1}
+    Some((lo,counts))
+}
+fn nth(mut xs:Vec<i64>,k:i64)->i64{
+    let i=idx(k);
+    if i>=xs.len(){trap("E_BOUNDS")}
+    if let Some((lo,counts))=dense_counts(&xs){
+        let mut total=0;
+        for (offset,count) in counts.into_iter().enumerate(){
+            total+=count;
+            if total>i{return lo+offset as i64}
+        }
+    }
+    *xs.select_nth_unstable(i).1
+}
+#[inline(always)] fn fold_rem<const K:u32>(x:i64)->i64{
+    let m=(1i64<<K)-1;
+    if x<0{return x%m}
+    let v=(x&m)+(x>>K);
+    if v>=m{v-m}else{v}
+}

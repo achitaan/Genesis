@@ -1,0 +1,614 @@
+{
+  "node": {
+    "source": "88a8f6b6103340c303eb24363932e75645613478302ad92f0b23bed1c05a2e2b",
+    "scale": [
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 167.26,
+        "solve_ms": 94.71,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 180.09,
+        "solve_ms": 107.38,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 239.4,
+        "solve_ms": 157.8,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 174.83,
+        "solve_ms": 103.9,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 169.69,
+        "solve_ms": 100.9,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 176.77,
+        "solve_ms": 113.97,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 177.66,
+        "solve_ms": 109.46,
+        "status": "passed",
+        "examples": []
+      }
+    ],
+    "build_ms": 72.9,
+    "small": {
+      "cases": 101,
+      "passed": 101,
+      "timeout_s": 5,
+      "input_sha256": "929935a2ecfb357661da3428e373763ad3d86720e4a14cb30735f5b2cdb7b87c",
+      "input_bytes": 50938,
+      "expected_sha256": "a1f6110b276b46aa1a329fc213ee443f7ff0f6b19e56b3dba1539b898186f720",
+      "wall_ms": 61.62,
+      "solve_ms": 5.36,
+      "status": "passed",
+      "examples": []
+    }
+  },
+  "genesis": {
+    "source": "88a8f6b6103340c303eb24363932e75645613478302ad92f0b23bed1c05a2e2b",
+    "scale": [
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 10.92,
+        "solve_ms": 6.33,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 12.59,
+        "solve_ms": 6.46,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 11.7,
+        "solve_ms": 7.03,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 12.14,
+        "solve_ms": 6.88,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 11.98,
+        "solve_ms": 6.77,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 11.67,
+        "solve_ms": 6.2,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 12.18,
+        "solve_ms": 6.28,
+        "status": "passed",
+        "examples": []
+      }
+    ],
+    "build_ms": 1127.719,
+    "small": {
+      "cases": 101,
+      "passed": 101,
+      "timeout_s": 5,
+      "input_sha256": "929935a2ecfb357661da3428e373763ad3d86720e4a14cb30735f5b2cdb7b87c",
+      "input_bytes": 50938,
+      "expected_sha256": "a1f6110b276b46aa1a329fc213ee443f7ff0f6b19e56b3dba1539b898186f720",
+      "wall_ms": 3.73,
+      "solve_ms": 0.32,
+      "status": "passed",
+      "examples": []
+    }
+  },
+  "python": {
+    "source": "0671871901f0b5a56adfd85b43c39ab7398927e96965a47d99cf43a81138ec32",
+    "scale": [
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 121.51,
+        "solve_ms": 65.63,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 94.68,
+        "solve_ms": 43.03,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 98.73,
+        "solve_ms": 49.92,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 96.39,
+        "solve_ms": 46.14,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 137.68,
+        "solve_ms": 57.0,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 94.93,
+        "solve_ms": 45.94,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 150.04,
+        "solve_ms": 55.6,
+        "status": "passed",
+        "examples": []
+      }
+    ],
+    "build_ms": 17.472,
+    "small": {
+      "cases": 101,
+      "passed": 101,
+      "timeout_s": 5,
+      "input_sha256": "929935a2ecfb357661da3428e373763ad3d86720e4a14cb30735f5b2cdb7b87c",
+      "input_bytes": 50938,
+      "expected_sha256": "a1f6110b276b46aa1a329fc213ee443f7ff0f6b19e56b3dba1539b898186f720",
+      "wall_ms": 52.19,
+      "solve_ms": 1.38,
+      "status": "passed",
+      "examples": []
+    }
+  },
+  "rust": {
+    "source": "544c39559ea4d268f24559d48c16e8b134384f718f9c192b5b70ea12f562720f",
+    "scale": [
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 12.16,
+        "solve_ms": 5.15,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 10.44,
+        "solve_ms": 5.18,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 8.9,
+        "solve_ms": 4.35,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 9.95,
+        "solve_ms": 5.0,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 14.27,
+        "solve_ms": 4.65,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 9.65,
+        "solve_ms": 4.89,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 12.4,
+        "solve_ms": 5.8,
+        "status": "passed",
+        "examples": []
+      }
+    ],
+    "build_ms": 590.787,
+    "small": {
+      "cases": 101,
+      "passed": 101,
+      "timeout_s": 5,
+      "input_sha256": "929935a2ecfb357661da3428e373763ad3d86720e4a14cb30735f5b2cdb7b87c",
+      "input_bytes": 50938,
+      "expected_sha256": "a1f6110b276b46aa1a329fc213ee443f7ff0f6b19e56b3dba1539b898186f720",
+      "wall_ms": 3.71,
+      "solve_ms": 0.22,
+      "status": "passed",
+      "examples": []
+    }
+  },
+  "cpp": {
+    "source": "dc8d0f9dca6e92aeb40b0fd5697afe44a5e46ef8249b7f1b15c8c7ebf1f40333",
+    "scale": [
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 18.76,
+        "solve_ms": 12.34,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 19.28,
+        "solve_ms": 11.95,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 19.52,
+        "solve_ms": 12.43,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 21.95,
+        "solve_ms": 14.53,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 19.82,
+        "solve_ms": 12.21,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 18.1,
+        "solve_ms": 12.49,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 26.73,
+        "solve_ms": 12.63,
+        "status": "passed",
+        "examples": []
+      }
+    ],
+    "build_ms": 2512.966,
+    "small": {
+      "cases": 101,
+      "passed": 101,
+      "timeout_s": 5,
+      "input_sha256": "929935a2ecfb357661da3428e373763ad3d86720e4a14cb30735f5b2cdb7b87c",
+      "input_bytes": 50938,
+      "expected_sha256": "a1f6110b276b46aa1a329fc213ee443f7ff0f6b19e56b3dba1539b898186f720",
+      "wall_ms": 3.9,
+      "solve_ms": 0.45,
+      "status": "passed",
+      "examples": []
+    }
+  },
+  "typescript": {
+    "source": "9b7bdade9d45e99aa4c44230d679af2f3f0e2d51838741a0ef714855d35ce778",
+    "scale": [
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 125.84,
+        "solve_ms": 55.07,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 102.98,
+        "solve_ms": 35.55,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 124.04,
+        "solve_ms": 53.27,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 112.07,
+        "solve_ms": 36.45,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 105.13,
+        "solve_ms": 36.49,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 138.42,
+        "solve_ms": 46.56,
+        "status": "passed",
+        "examples": []
+      },
+      {
+        "cases": 1,
+        "passed": 1,
+        "timeout_s": 5,
+        "input_sha256": "6df65f7bdebca124101c7a45278f913159925c7313c6ded2aac450229a655131",
+        "input_bytes": 1347304,
+        "expected_sha256": "2229ca20cc389098b401d2e1b5a28830d940c71077c4cb210fe1278eb61f65d0",
+        "wall_ms": 120.34,
+        "solve_ms": 43.47,
+        "status": "passed",
+        "examples": []
+      }
+    ],
+    "build_ms": 778.474,
+    "small": {
+      "cases": 101,
+      "passed": 101,
+      "timeout_s": 5,
+      "input_sha256": "929935a2ecfb357661da3428e373763ad3d86720e4a14cb30735f5b2cdb7b87c",
+      "input_bytes": 50938,
+      "expected_sha256": "a1f6110b276b46aa1a329fc213ee443f7ff0f6b19e56b3dba1539b898186f720",
+      "wall_ms": 51.42,
+      "solve_ms": 1.68,
+      "status": "passed",
+      "examples": []
+    }
+  }
+}

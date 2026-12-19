@@ -1,0 +1,8 @@
+{
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+  "g++": "g++ (Debian 14.2.0-19) 14.2.0",
+  "node": "v24.22.3",
+  "tsc": "Version 5.9.3"
+}

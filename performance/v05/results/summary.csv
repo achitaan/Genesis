@@ -1,0 +1,10 @@
+suite,language,passed,writing_s,source_tokens,brief_tokens,build_ms,wall_ms,solve_ms
+new,genesis,15,8.466,276,726,4122.533,66.77,40.82
+new,python,15,10.8824,401,506,94.605,849.57,604.9
+new,rust,12,18.4358,719,515,1756.08,,
+new,cpp,13,23.3206,818,513,10199.032,,
+new,typescript,14,14.7124,594,525,3402.271,,
+new,node,15,,,,377.842,1017.79,679.38
+legacy,genesis,8,,,,3117.5285,41.51,29.58
+legacy,v04,8,,,,3005.3185,44.81,33.73
+legacy,rust,8,,,,1560.879,45.585,35.11

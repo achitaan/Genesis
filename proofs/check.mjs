@@ -4,7 +4,7 @@ import {join,resolve} from 'node:path'
 import assert from 'node:assert/strict'
 
 const root=resolve(import.meta.dirname,'..')
-for(const name of ['verified','certified','meter','tiered','pairs']){
+for(const name of ['verified','certified','meter','tiered','pairs','samples']){
   const out=JSON.parse(execFileSync(process.execPath,[
     join(root,'dist/cli/main.js'),'prove',join(root,'applications',name),
     '--input',join(import.meta.dirname,name+'.gproof'),'--json'

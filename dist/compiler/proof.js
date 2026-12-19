@@ -2,6 +2,11 @@
 // booleans, concrete strings, abstract text/list lengths or Unit. Every
 // discarded path must carry a checked contradiction.
 import { combine, decide } from './kernel.js';
+function list(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v) || v.text)
+        throw Error('Expected an integer list');
+    return v;
+}
 const L = 9007199254740991n;
 const neg = (x) => x.map(v => -v);
 const sub = (x, y) => combine(x, y, 1n, -1n);
@@ -20,7 +25,7 @@ function bind(p, name, v) {
     return { ...p, env: new Map(p.env).set(name, v) };
 }
 const one = (p, v) => [{ p, v }];
-const supported = new Set(['Int', 'Bool', 'Str', 'List<Int>', 'Unit']);
+const supported = new Set(['Int', 'Bool', 'Str', 'List<Int>', 'List<Never>', 'Unit']);
 export function contracts(build) {
     return build.decls.filter((d) => d.kind === 'fn' && !!(d.ensures.length || d.requires.length));
 }
@@ -190,6 +195,35 @@ class Search {
             values = values.flatMap(t => this.expr(t.p, x).map(q => ({ p: q.p, args: [...t.args, q.v] })));
         return values;
     }
+    bounds(p, x, i, length) {
+        this.require(p, x, i, 'index >= 0');
+        this.require(p, x, minusOne(sub(length, i)), 'index < length');
+    }
+    // A read is stable for an unchanged list at the same symbolic index.
+    // Updates create a distinct list. Unknown aliases lose information.
+    reads = new WeakMap();
+    read(p, x, a, i) {
+        this.bounds(p, x, i, a.length);
+        if (a.fill)
+            return one(p, a.fill);
+        if (a.start)
+            return one(p, this.safe(p, x, combine(a.start, i)));
+        if (a.items)
+            return a.items.flatMap((v, j) => {
+                const n = sub(i, [BigInt(j)]);
+                const q = this.premises(p, n, neg(n));
+                return this.possible(q, x, 'unreachable index') ? one(q, v) : [];
+            });
+        if (a.update && sub(i, a.update.index).every(n => n === 0n))
+            return one(p, a.update.value);
+        if (this.readingPre)
+            fail(x, 'Use list lengths in preconditions');
+        const known = this.reads.get(a) ?? new Map();
+        const value = known.get(i.join()) ?? this.variable(x, 'element');
+        known.set(i.join(), value);
+        this.reads.set(a, known);
+        return one(this.bounded(p, value), value);
+    }
     expr(p, x) {
         this.tick(x);
         const type = this.build.expressionTypes.get(x);
@@ -209,20 +243,14 @@ class Search {
             case 'index':
                 return this.args(p, [x.obj, x.index]).flatMap(t => {
                     const [a, b] = t.args, i = row(b);
-                    if (!a || typeof a !== 'object' || Array.isArray(a) || a.text)
-                        fail(x, 'Expected an integer list');
-                    this.require(t.p, x, i, 'index >= 0');
-                    this.require(t.p, x, minusOne(sub(a.length, i)), 'index < length');
-                    if (a.items)
-                        return a.items.flatMap((v, j) => {
-                            const n = sub(i, [BigInt(j)]);
-                            const q = this.premises(t.p, n, neg(n));
-                            return this.possible(q, x, 'unreachable index') ? one(q, v) : [];
-                        });
-                    if (this.readingPre)
-                        fail(x, 'Use list lengths in preconditions');
-                    const value = this.variable(x, 'element');
-                    return one(this.bounded(t.p, value), value);
+                    if (typeof a === 'string' || a && typeof a === 'object' && !Array.isArray(a) && a.text) {
+                        const len = typeof a === 'string' ? [BigInt(a.length)] : a.length;
+                        this.bounds(t.p, x, i, len);
+                        if (typeof a === 'string' && constant(i))
+                            return one(t.p, a[Number(i[0])]);
+                        return one(t.p, { text: true, length: [1n] });
+                    }
+                    return this.read(t.p, x, list(a), i);
                 });
             case 'unary':
                 if (x.op === '!' || x.op === '-')
@@ -299,6 +327,46 @@ class Search {
                         });
                         case 'print': return one(q, null);
                         case 'len': return this.length(q, x, a);
+                        case 'fill': {
+                            const length = row(a);
+                            this.require(q, x, length, 'nonnegative allocation');
+                            this.require(q, x, sub([10000000n], length), 'allocation limit');
+                            return one(q, { length, fill: row(b) });
+                        }
+                        case 'range': {
+                            const length = sub(row(b), row(a));
+                            this.require(q, x, sub([10000000n], length), 'range length <= 10000000');
+                            return this.split(q, x, length).map(t => ({ p: t.p, v: { length: t.v ? length : [0n], start: row(a) } }));
+                        }
+                        case 'push':
+                        case 'concat': {
+                            const seq = list(a), length = combine(seq.length, n === 'push' ? [1n] : list(b).length);
+                            this.require(q, x, sub([4294967295n], length), 'maximum list length');
+                            if (n === 'push')
+                                return one(q, { length, update: { index: seq.length, value: row(b) } });
+                            return one(q, { length });
+                        }
+                        case 'sortInts':
+                        case 'reverse': return one(q, { length: list(a).length });
+                        case 'argmin':
+                        case 'argmax': {
+                            if (this.readingPre)
+                                fail(x, 'Use list lengths in preconditions');
+                            const length = list(a).length;
+                            return this.split(q, x, minusOne(length)).flatMap(t => {
+                                if (!t.v)
+                                    return one(t.p, [-1n]);
+                                const i = this.variable(x, n);
+                                return one(this.premises(t.p, i, minusOne(sub(length, i))), i);
+                            });
+                        }
+                        case 'nth': {
+                            if (this.readingPre)
+                                fail(x, 'Use list lengths in preconditions');
+                            this.bounds(q, x, row(b), list(a).length);
+                            const value = this.variable(x, 'nth');
+                            return one(this.bounded(q, value), value);
+                        }
                         case 'str': {
                             if (typeof a === 'string' || typeof a === 'boolean')
                                 return one(q, String(a));
@@ -330,6 +398,21 @@ class Search {
         return fail(x, 'Expected a list or text');
     }
     loop(p, s) {
+        if (s.iter.kind === 'list') {
+            if (p.env.has(s.name))
+                fail(s, 'Use a distinct loop variable');
+            this.proof.loops++;
+            return this.expr(p, s.iter).flatMap(t => {
+                let paths = [t.p];
+                for (const item of list(t.v).items) {
+                    paths = paths.flatMap(q => q.exit !== undefined ? [q] :
+                        this.block([bind(q, s.name, item)], s.body, false).map(out => ({
+                            ...out, env: new Map([...q.env.keys()].map(k => [k, out.env.get(k)]))
+                        })));
+                }
+                return paths;
+            });
+        }
         const plan = strideLoop(s);
         if (!plan || p.env.has('range') || this.build.decls.some(d => d.kind === 'fn' && d.name === 'range'))
             fail(s, 'Use a single constant-stride accumulator or a while loop with an invariant');
@@ -378,8 +461,11 @@ class Search {
         const writes = new Set();
         const collect = (body) => {
             for (const st of body) {
-                if (st.kind === 'assign' && st.target.kind === 'id' && p.env.has(st.target.name))
-                    writes.add(st.target.name);
+                if (st.kind === 'assign') {
+                    const dst = st.target.kind === 'index' ? st.target.obj : st.target;
+                    if (dst.kind === 'id' && p.env.has(dst.name))
+                        writes.add(dst.name);
+                }
                 if (st.kind === 'if') {
                     collect(st.then);
                     collect(st.else);
@@ -430,8 +516,16 @@ class Search {
                         return this.expr(p, s.value).map(t => bind(t.p, s.name, t.v));
                     case 'assign': {
                         const target = s.target;
+                        if (target.kind === 'index' && target.obj.kind === 'id') {
+                            const name = target.obj.name, seq = list(p.env.get(name));
+                            return this.args(p, [target.index, s.value]).map(t => {
+                                const index = row(t.args[0]);
+                                this.bounds(t.p, target, index, seq.length);
+                                return bind(t.p, name, { length: seq.length, update: { index, value: row(t.args[1]) } });
+                            });
+                        }
                         if (target.kind !== 'id')
-                            fail(s, 'Only scalar and whole-value assignments are supported');
+                            fail(s, 'Unsupported assignment target');
                         return this.expr(p, s.value).map(t => bind(t.p, target.name, t.v));
                     }
                     case 'expr': return this.expr(p, s.expr).map(t => last ? { ...t.p, exit: t.v } : t.p);

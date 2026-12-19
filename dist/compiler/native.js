@@ -690,7 +690,7 @@ class Native {
         const solve = this.fns.get('solve');
         const entry = solve?.params.length === 1 && solve.params[0].type === 'Str' && solve.ret === 'Str';
         if (entry)
-            code += 'pub(super) fn invoke(stdin:&str)->String{output(g_solve(input(stdin)))}\n';
+            code += 'pub(super) fn invoke(stdin:&str)->String{if stdin.len()>u32::MAX as usize && stdin.encode_utf16().count()>u32::MAX as usize{trap("E_INPUT")}output(g_solve(input(stdin)))}\n';
         if (mode === 'test')
             code += `pub(super) fn start(){${tests.join('')}println!("${tests.length} passed");}\n`;
         else if (mode === 'program') {

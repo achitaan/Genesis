@@ -1,0 +1,46 @@
+// Correct one measurement without changing the input list.
+@correct(xs:[I],i:I,x:I)[I]
+  requires i>=0 && i<len(xs)
+  ensures len(result)==len(xs)
+  ensures result[i]==x
+{
+  out:=xs
+  out[i]=x
+  out
+}
+
+// A nonempty series always has a valid peak position.
+@peak(xs:[I])I
+  requires len(xs)>0
+  ensures result>=0 && result<len(xs)
+{
+  argmax(xs)
+}
+
+@positives(xs:[I])I
+  ensures result>=0 && result<=len(xs)
+{
+  i:=0
+  n:=0
+  while i<len(xs)
+    invariant i>=0 && i<=len(xs)
+    invariant n>=0 && n<=i
+    decreases len(xs)-i
+  {
+    if xs[i]>0 {n+=1}
+    i+=1
+  }
+  n
+}
+
+test "correction" {
+  xs:=[5,7,2]
+  ys:=correct(xs,1,19)
+  assertEq(xs[1],7)
+  assertEq(ys[1],19)
+}
+@main!io{
+  xs:=correct([1,-4,3],1,14)
+  print(peak(xs))
+  print(positives(xs))
+}

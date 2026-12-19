@@ -18,7 +18,8 @@
     "applications/certified",
     "applications/meter",
     "applications/tiered",
-    "applications/pairs"
+    "applications/pairs",
+    "applications/samples"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('dist/cli/main.js',0o755)\"",

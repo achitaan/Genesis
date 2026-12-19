@@ -188,7 +188,7 @@ test('edits cannot weaken contracts or commit unproved bodies, and can repair a 
 })
 
 test('all preview applications compile and run their certified tests on Node',()=>{
-  for(const app of ['verified','meter','certified','tiered','pairs']){
+  for(const app of ['verified','meter','certified','tiered','pairs','samples']){
     const path=join(root,'applications',app)
     const output=execFileSync(process.execPath,[join(root,'dist/cli/main.js'),'test',path,'--json'])
     assert.ok(JSON.parse(output).passed)
@@ -201,7 +201,7 @@ const hasRust=spawnSync(rustc,['--version']).status===0
 test('native and WebAssembly execute certified bodies and preserve the rate calculation',{skip:!hasRust},()=>{
   const cli=join(root,'dist/cli/main.js')
   const env={...process.env,RUSTC:rustc}
-  for(const app of ['meter','tiered','certified','verified','pairs']){
+  for(const app of ['meter','tiered','certified','verified','pairs','samples']){
     const r=JSON.parse(execFileSync(process.execPath,[cli,'test',join(root,'applications',app),'--native','--json'],{env}))
     assert.ok(r.passed)
   }
@@ -257,4 +257,40 @@ test('JavaScript boundary snapshots integer lists before proving assumptions are
   assert.equal(m.pick(xs),7)
   assert.throws(()=>m.pick(xs),/E_INPUT/)
   assert.throws(()=>m.pick(Array(2)),/E_INPUT/)
+})
+
+test('proved list operations preserve lengths, values and bounds',async()=>{
+  const src=readFileSync(join(root,'applications/samples/main.gen'),'utf8')
+  const b=accept(src)
+  const m=await import('data:text/javascript;base64,'+Buffer.from(b.code).toString('base64'))
+  for(let n=1;n<=32;n++){
+    const xs=Array.from({length:n},(_,i)=>i%7-3)
+    const baseline=xs.slice()
+    for(let k=0;k<n;k++){
+      const updated=m.correct(xs,k,11)
+      assert.deepEqual(xs,baseline)
+      assert.deepEqual(updated,xs.with(k,11))
+      assert.equal(m.peak(updated),k)
+      assert.equal(m.positives(updated),updated.filter(x=>x>0).length)
+    }
+  }
+  deny(src.replace('out[i]=x','out[i]=1'))
+  deny(src.replace('n+=1','n+=2'))
+  deny(src.replace('len(xs)>0','len(xs)>=0'))
+  deny(src.replace('i<len(xs)','i<=len(xs)'))
+  deny('@f(xs:[I])I {i:=0 ys:=xs while i<len(ys) invariant i>=0 decreases len(ys)-i {ys[i]=2 i+=1} i}','E_PROOF_FRAGMENT')
+  accept('@f(xs:[I])I requires len(xs)>0 ensures result==xs[0] {xs[0]}')
+  deny('@f(xs:[I])I requires len(xs)>1 ensures result==xs[1] {xs[0]}')
+  accept('@f(xs:[I],x:I)[I] requires len(xs)<4294967295 ensures result[len(xs)]==x {push(xs,x)}')
+  deny('@f(xs:[I],x:I)[I] {push(xs,x)}')
+  accept('@f(x:I)I ensures result==x {fill(2,x)[1]}')
+  deny('@f(x:I)I {fill(x,0)[0]}')
+  accept('@f(x:I)I requires x>0 && x<=10 ensures result==x-1 {range(0,x)[x-1]}')
+  accept('@f(xs:[I])I ensures result==len(xs) {len(sortInts(reverse(concat(xs,[]))))}')
+  accept('@f(xs:[I])I requires len(xs)>0 {nth(xs,0)}')
+  deny('@f(xs:[I])I {nth(xs,len(xs))}')
+  accept('@f()I ensures result==6 {n:=0 for i in [1,2,3] {n+=i} n}')
+  deny('@f()I ensures result==5 {n:=0 for i in [1,2,3] {n+=i} n}')
+  accept('@f(s:S,i:I)S requires i>=0 && i<len(s) ensures len(result)==1 {s[i]}')
+  deny('@f(s:S)S {s[0]}')
 })

@@ -1,180 +1,528 @@
-import { span } from './index.js';
-const limit = 9007199254740991;
-const safe = (x) => '((-9007199254740991 : Int) ≤ ' + x + ' ∧ ' + x + ' ≤ 9007199254740991)';
-const and = (xs) => xs.length ? '(' + xs.join(' ∧ ') + ')' : 'True';
-const implies = (a, b) => a === 'True' ? b : '(' + a + ' → ' + b + ')';
-const op = new Map(Object.entries({ '+': '+', '-': '-', '*': '*', '<': '<', '<=': '≤', '>': '>', '>=': '≥',
-    '==': '=', '!=': '≠', '&&': '∧', '||': '∨', '=>': '→' }));
-function reject(at, message) {
-    throw Object.assign(Error(message), { diagnostic: { ...span(at), code: 'E_PROOF_FRAGMENT', message } });
+// Genesis proof checker. Values are affine integer expressions, path-local
+// booleans, concrete strings, abstract text/list lengths or Unit. Every
+// discarded path must carry a checked contradiction.
+import { combine, decide } from './kernel.js';
+const L = 9007199254740991n;
+const neg = (x) => x.map(v => -v);
+const sub = (x, y) => combine(x, y, 1n, -1n);
+const minusOne = (x) => combine(x, [-1n]);
+const constant = (x) => x.slice(1).every(n => n === 0n);
+const row = (v) => {
+    if (!Array.isArray(v))
+        throw Error('Expected symbolic integer');
+    return v;
+};
+function fail(x, reason, code = 'E_PROOF_FRAGMENT') {
+    const { file, line, column, start, end } = x;
+    throw Object.assign(Error(reason), { diagnostic: { file, line, column, start, end, code, message: reason } });
 }
-class Translation {
+function bind(p, name, v) {
+    return { ...p, env: new Map(p.env).set(name, v) };
+}
+const one = (p, v) => [{ p, v }];
+const supported = new Set(['Int', 'Bool', 'Str', 'List<Int>', 'Unit']);
+export function contracts(build) {
+    return build.decls.filter((d) => d.kind === 'fn' && !!(d.ensures.length || d.requires.length));
+}
+// A constant-stride accumulator is monotone. Proving its entry and exit
+// values bound the entire induction. Only rewrite the exact checked shape.
+export function strideLoop(s) {
+    const it = s.iter, st = s.body[0];
+    if (it.kind !== 'call' || it.callee.kind !== 'id' || it.callee.name !== 'range' || it.args.length !== 2 ||
+        s.body.length !== 1 || st.kind !== 'assign' || st.target.kind !== 'id' || st.target.name === s.name)
+        return;
+    const e = st.value;
+    if (e.kind !== 'binary' || !['+', '-'].includes(e.op) || e.left.kind !== 'id' || e.left.name !== st.target.name)
+        return;
+    const factor = e.right;
+    if (factor.kind === 'id') {
+        if (factor.name === st.target.name)
+            return;
+        if (factor.name === s.name && (it.args[0].kind !== 'lit' || it.args[0].value !== 0))
+            return;
+    }
+    else if (factor.kind !== 'lit' || factor.float || typeof factor.value !== 'number')
+        return;
+    return { name: st.target.name, op: e.op, factor, series: factor.kind === 'id' && factor.name === s.name, lo: it.args[0], hi: it.args[1] };
+}
+class Search {
     build;
-    obligations = [];
+    root;
     stack = new Set();
-    literals = new Set([0, 1, -1, limit, -limit]);
-    budget = 16000;
-    remaining = 1000000;
-    constructor(build) {
+    labels = [];
+    limit = 12000;
+    proof;
+    constructor(build, root) {
         this.build = build;
+        this.root = root;
+        this.proof = { name: root.name, kind: root.kind, postconditions: root.kind === 'fn' ? root.ensures.length : 0,
+            obligations: 0, steps: [], loops: 0 };
     }
-    check(guard, claim) {
-        this.remaining -= guard.length + claim.length;
-        if (this.remaining < 0)
-            reject([...this.stack][0], 'Proof expansion limit exceeded');
-        this.obligations.push(implies(guard, claim));
+    tick(x) {
+        if (--this.limit < 0 || this.proof.steps.length > 2048)
+            fail(x, 'Proof search budget exhausted', 'E_PROOF_LIMIT');
     }
-    expr(x, env, guard) {
-        if (--this.budget < 0 || guard.length > 32000)
-            reject(x, 'Proof expansion limit exceeded');
-        const t = this.build.expressionTypes.get(x);
-        if (t !== 'Int' && t !== 'Bool')
-            reject(x, 'Proofs require Int and Bool expressions');
-        const visit = (e, g = guard) => this.expr(e, env, g);
-        switch (x.kind) {
-            case 'lit':
-                if (typeof x.value === 'number' && Number.isSafeInteger(x.value)) {
-                    this.literals.add(x.value);
-                    return '(' + x.value + ' : Int)';
-                }
-                if (typeof x.value === 'boolean')
-                    return x.value ? 'True' : 'False';
-                break;
-            case 'id':
-                if (env.has(x.name))
-                    return env.get(x.name);
-                break;
-            case 'unary':
-                if (x.op === '-' || x.op === '!')
-                    return '(' + (x.op === '!' ? '¬ ' : '-') + visit(x.arg) + ')';
-                break;
-            case 'binary': {
-                const symbol = op.get(x.op);
-                if (!symbol)
-                    reject(x, 'Unsupported proof operator ' + x.op);
-                const a = visit(x.left);
-                const b = visit(x.right, ['&&', '=>', '||'].includes(x.op) ?
-                    and([guard, x.op === '||' ? '(¬ ' + a + ')' : a]) : guard);
-                if (a.length + b.length > 32000)
-                    reject(x, 'Proof expression too large');
-                const bool = this.build.expressionTypes.get(x.left) === 'Bool';
-                const term = bool && ['==', '!='].includes(x.op) ?
-                    '(' + (x.op === '!=' ? '¬ ' : '') + '(' + a + ' ↔ ' + b + '))' : '(' + a + ' ' + symbol + ' ' + b + ')';
-                if (t === 'Int')
-                    this.check(guard, safe(term));
-                return term;
+    variable(x, label) {
+        if (this.labels.length >= 64)
+            fail(x, 'Too many symbolic values', 'E_PROOF_LIMIT');
+        this.labels.push(label);
+        return [...Array(this.labels.length).fill(0n), 1n];
+    }
+    premises(p, ...facts) {
+        return { ...p, facts: [...p.facts, ...facts.filter(r => !constant(r) || r[0] < 0n)] };
+    }
+    bounded(p, n, lo = -L, hi = L) {
+        return this.premises(p, sub(n, [lo]), sub([hi], n));
+    }
+    // Each inequality is >= 0. Its integer complement is -f-1 >= 0.
+    possible(p, x, rule, required = false) {
+        this.tick(x);
+        const result = decide(p.facts);
+        if (result.kind === 'empty') {
+            this.proof.steps.push({ line: x.line, rule, cert: result.cert });
+            return false;
+        }
+        if (required) {
+            const detail = result.kind === 'point' ? result.point.map((v, i) => this.labels[i] + '=' + v).join(', ') : '';
+            fail(x, this.root.name + ' cannot prove ' + rule + (detail ? ' (possible values ' + detail + ')' : ''), 'E_UNPROVED');
+        }
+        return true;
+    }
+    require(p, x, n, rule) {
+        this.proof.obligations++;
+        if (constant(n) && n[0] >= 0n)
+            return;
+        this.possible(this.premises(p, minusOne(neg(n))), x, rule, true);
+    }
+    safe(p, x, n) {
+        this.require(p, x, combine(n, [L]), 'Int lower bound');
+        this.require(p, x, sub([L], n), 'Int upper bound');
+        return n;
+    }
+    quotients = new Map();
+    divide(p, x, l, r, remainder = false) {
+        if (constant(l))
+            return one(p, [remainder ? l[0] % r : l[0] / r]);
+        // Truncation toward zero uniquely fixes the quotient given the sign
+        // and strict magnitude bound on the remainder.
+        const key = l.join() + '/' + r;
+        const quotient = this.quotients.get(key) ?? this.variable(x, 'quotient');
+        this.quotients.set(key, quotient);
+        const rem = sub(l, quotient.map(z => z * r));
+        return this.split(p, x, l).map(s => {
+            const mag = s.v ? rem : neg(rem);
+            return { p: this.premises(s.p, mag, minusOne(sub([r], mag))), v: remainder ? rem : quotient };
+        });
+    }
+    products = new Map();
+    // Enclose nonlinear terms with sign-independent interval arithmetic.
+    // Bounds come only from single-variable facts. Reuse a fresh symbol for
+    // an identical product so repeated occurrences remain correlated.
+    interval(p, n) {
+        let lower = n[0], upper = n[0];
+        for (let i = 1; i < n.length; i++) {
+            if (!n[i])
+                continue;
+            let lo = -L, hi = L;
+            for (const r of p.facts) {
+                if (!r[i] || !r.every((x, j) => !j || j === i || x === 0n))
+                    continue;
+                if (r[i] === 1n && -r[0] > lo)
+                    lo = -r[0];
+                if (r[i] === -1n && r[0] < hi)
+                    hi = r[0];
             }
+            lower += n[i] * (n[i] > 0n ? lo : hi);
+            upper += n[i] * (n[i] > 0n ? hi : lo);
+        }
+        return [lower, upper];
+    }
+    multiply(p, x, l, r) {
+        if (constant(l) || constant(r))
+            return { p, v: this.safe(p, x, constant(l) ? r.map(z => z * l[0]) : l.map(z => z * r[0])) };
+        if (this.readingPre)
+            fail(x, 'Cannot use abstract products to witness a precondition');
+        const bounds = this.interval(p, l).flatMap(a => this.interval(p, r).map(b => a * b));
+        const lo = bounds.reduce((a, b) => a < b ? a : b), hi = bounds.reduce((a, b) => a > b ? a : b);
+        if (lo < -L || hi > L)
+            fail(x, 'Cannot prove multiplication fits Int. Bound both operands.', 'E_UNPROVED');
+        const key = [l.join(), r.join()].sort().join('*');
+        const value = this.products.get(key) ?? this.variable(x, 'product');
+        this.products.set(key, value);
+        const path = this.bounded(p, value, lo, hi);
+        return { p: path, v: this.safe(path, x, value) };
+    }
+    split(p, x, n) {
+        if (constant(n))
+            return one(p, n[0] >= 0n);
+        const out = [];
+        for (const v of [true, false]) {
+            const path = this.premises(p, v ? n : minusOne(neg(n)));
+            if (this.possible(path, x, 'unreachable branch'))
+                out.push({ p: path, v });
+        }
+        return out;
+    }
+    compare(p, x, a, b, op) {
+        if (Array.isArray(a) && Array.isArray(b)) {
+            const n = sub(a, b);
+            if (op === '==' || op === '!=') {
+                return this.split(p, x, n).flatMap(t => t.v ?
+                    this.split(t.p, x, neg(n)).map(q => ({ p: q.p, v: q.v === (op === '==') })) : one(t.p, op === '!='));
+            }
+            return this.split(p, x, op === '<' ? minusOne(neg(n)) : op === '>' ? minusOne(n) : op === '<=' ? neg(n) : n);
+        }
+        if (op === '==' || op === '!=') {
+            if (a !== b && ((a !== null && typeof a === 'object') || (b !== null && typeof b === 'object')))
+                fail(x, 'Unsupported structural comparison');
+            return one(p, (a === b) === (op === '=='));
+        }
+        return fail(x, 'Only integer ordering is modeled');
+    }
+    check(p, x, v, rule) {
+        this.proof.obligations++;
+        if (v !== true)
+            this.possible(p, x, rule, true);
+    }
+    args(p, xs) {
+        let values = [{ p, args: [] }];
+        for (const x of xs)
+            values = values.flatMap(t => this.expr(t.p, x).map(q => ({ p: q.p, args: [...t.args, q.v] })));
+        return values;
+    }
+    expr(p, x) {
+        this.tick(x);
+        const type = this.build.expressionTypes.get(x);
+        if (!type || !supported.has(type))
+            fail(x, 'Unmodeled expression type ' + type);
+        switch (x.kind) {
+            case 'lit': return one(p, typeof x.value === 'number' ? [BigInt(x.value)] : x.value);
+            case 'id':
+                if (p.env.has(x.name))
+                    return one(p, p.env.get(x.name));
+                break;
+            case 'list': return this.args(p, x.items).map(t => ({ p: t.p, v: { length: [BigInt(t.args.length)], items: t.args.map(row) } }));
+            case 'member':
+                if (x.field === 'length')
+                    return this.expr(p, x.obj).flatMap(t => this.length(t.p, x, t.v));
+                break;
+            case 'index':
+                return this.args(p, [x.obj, x.index]).flatMap(t => {
+                    const [a, b] = t.args, i = row(b);
+                    if (!a || typeof a !== 'object' || Array.isArray(a) || a.text)
+                        fail(x, 'Expected an integer list');
+                    this.require(t.p, x, i, 'index >= 0');
+                    this.require(t.p, x, minusOne(sub(a.length, i)), 'index < length');
+                    if (a.items)
+                        return a.items.flatMap((v, j) => {
+                            const n = sub(i, [BigInt(j)]);
+                            const q = this.premises(t.p, n, neg(n));
+                            return this.possible(q, x, 'unreachable index') ? one(q, v) : [];
+                        });
+                    if (this.readingPre)
+                        fail(x, 'Use list lengths in preconditions');
+                    const value = this.variable(x, 'element');
+                    return one(this.bounded(t.p, value), value);
+                });
+            case 'unary':
+                if (x.op === '!' || x.op === '-')
+                    return this.expr(p, x.arg).map(t => ({ p: t.p, v: x.op === '!' ? !t.v : neg(row(t.v)) }));
+                break;
+            case 'binary': return this.expr(p, x.left).flatMap(t => {
+                const a = t.v, op = x.op;
+                if (op === '&&' && a === false)
+                    return one(t.p, false);
+                if (op === '||' && a === true || op === '=>' && a === false)
+                    return one(t.p, true);
+                return this.expr(t.p, x.right).flatMap(u => {
+                    const b = u.v, q = u.p;
+                    if (['&&', '||', '=>'].includes(op))
+                        return one(q, b);
+                    if (['<', '<=', '>', '>=', '==', '!='].includes(op))
+                        return this.compare(q, x, a, b, op);
+                    if (type === 'Str' && op === '+') {
+                        if (typeof a === 'string' && typeof b === 'string' && a.length + b.length <= 1000000)
+                            return one(q, a + b);
+                        const len = (v) => row(this.length(q, x, v)[0].v);
+                        const length = combine(len(a), len(b));
+                        this.require(q, x, sub([L], length), 'string length');
+                        return one(q, { text: true, length });
+                    }
+                    const l = row(a), r = row(b);
+                    if (op === '/' || op === '%') {
+                        this.require(q, x, minusOne(r), 'positive constant divisor');
+                        if (!constant(r))
+                            fail(x, 'Only constant divisors are supported');
+                        return this.divide(q, x, l, r[0], op === '%');
+                    }
+                    if (op === '*')
+                        return [this.multiply(q, x, l, r)];
+                    if (op !== '+' && op !== '-')
+                        fail(x, 'Unknown binary operator');
+                    const n = op === '+' ? combine(l, r) : sub(l, r);
+                    return one(q, this.safe(q, x, n));
+                });
+            });
             case 'call': {
-                if (x.callee.kind !== 'id' || env.has(x.callee.name))
+                if (x.callee.kind !== 'id' || p.env.has(x.callee.name))
                     break;
                 const n = x.callee.name;
-                const args = x.args.map(a => visit(a));
                 const fn = this.build.decls.find((d) => d.kind === 'fn' && d.name === n);
-                if (fn)
-                    return this.invoke(fn, args, guard, false).term;
-                const [a, b] = args;
-                if (n === 'abs')
-                    return '(if ' + a + ' < 0 then -' + a + ' else ' + a + ')';
-                if (n === 'min' || n === 'max')
-                    return '(if ' + a + (n === 'min' ? ' ≤ ' : ' ≥ ') + b + ' then ' + a + ' else ' + b + ')';
+                const opt = x.args[0];
+                if (!fn && n === 'unwrapOr' && opt?.kind === 'call' && opt.callee.kind === 'id' && opt.callee.name === 'parseIntOpt' &&
+                    !p.env.has('parseIntOpt') && !this.build.decls.some(d => d.kind === 'fn' && d.name === 'parseIntOpt')) {
+                    // A total conversion with an explicit fallback. At an unknown
+                    // boundary consider EVERY safe integer, even malformed input.
+                    return this.args(p, [opt.args[0], x.args[1]]).flatMap(t => {
+                        const [s, fallback] = t.args;
+                        if (typeof s === 'string' && /^[+-]?[0-9]+$/.test(s)) {
+                            const v = Number(s);
+                            return one(t.p, Number.isSafeInteger(v) ? [BigInt(v)] : fallback);
+                        }
+                        if (this.readingPre)
+                            fail(x, 'Unknown text cannot witness a precondition');
+                        const value = this.variable(x, 'parsed');
+                        return one(this.bounded(t.p, value), value);
+                    });
+                }
+                return this.args(p, x.args).flatMap(({ p: q, args }) => {
+                    if (fn)
+                        return this.invoke(fn, q, args, false);
+                    const [a, b] = args;
+                    switch (n) {
+                        case 'assert':
+                            this.check(q, x, a, 'assertion');
+                            return one(q, null);
+                        case 'assertEq': return this.compare(q, x, a, b, '==').flatMap(t => {
+                            this.check(t.p, x, t.v, 'assertEq');
+                            return one(t.p, null);
+                        });
+                        case 'print': return one(q, null);
+                        case 'len': return this.length(q, x, a);
+                        case 'str': {
+                            if (typeof a === 'string' || typeof a === 'boolean')
+                                return one(q, String(a));
+                            if (Array.isArray(a)) {
+                                if (constant(a))
+                                    return one(q, String(a[0]));
+                                if (this.readingPre)
+                                    fail(x, 'Abstract text cannot witness a precondition');
+                                const length = this.variable(x, 'digits');
+                                return one(this.bounded(q, length, 1n, 17n), { length, text: true });
+                            }
+                            return fail(x, 'Only integer, boolean and text rendering are supported');
+                        }
+                        case 'abs': return this.split(q, x, row(a)).map(t => ({ p: t.p, v: t.v ? a : neg(row(a)) }));
+                        case 'min':
+                        case 'max': return this.split(q, x, sub(row(a), row(b))).map(t => ({ p: t.p, v: t.v === (n === 'max') ? a : b }));
+                        default: return fail(x, 'No proof rule for ' + n);
+                    }
+                });
             }
         }
-        return reject(x, 'Unsupported proof expression ' + x.kind);
+        return fail(x, 'No proof rule for ' + x.kind);
     }
-    // Continue both arms with the original suffix and the updated outer
-    // bindings. Reject local shadowing to keep scope restoration explicit.
-    block(body, env, guard, tail, done) {
+    length(p, x, v) {
+        if (typeof v === 'string')
+            return one(p, [BigInt(v.length)]);
+        if (v && typeof v === 'object' && !Array.isArray(v))
+            return one(p, v.length);
+        return fail(x, 'Expected a list or text');
+    }
+    loop(p, s) {
+        const plan = strideLoop(s);
+        if (!plan || p.env.has('range') || this.build.decls.some(d => d.kind === 'fn' && d.name === 'range'))
+            fail(s, 'Use a single constant-stride accumulator or a while loop with an invariant');
+        this.proof.loops++;
+        return this.args(p, [plan.lo, plan.hi]).flatMap(t => {
+            const n = sub(row(t.args[1]), row(t.args[0]));
+            this.require(t.p, s, sub([10000000n], n), 'range length <= 10000000');
+            const start = row(p.env.get(plan.name));
+            return this.split(t.p, s, n).flatMap(({ p: q, v }) => {
+                if (!v)
+                    return [q];
+                // For 0..n the prefix at k is k*(k-1)/2. Its first difference
+                // is k, nonnegative throughout the range, so endpoints suffice.
+                const factor = plan.series ? minusOne(n) : plan.factor.kind === 'id' ?
+                    row(p.env.get(plan.factor.name)) : [BigInt(plan.factor.value)];
+                const product = this.multiply(q, s, n, factor);
+                const changes = plan.series ? this.divide(product.p, s, row(product.v), 2n) : [product];
+                return changes.map(({ p: after, v: change }) => {
+                    const end = this.safe(after, s, combine(start, row(change), 1n, plan.op === '+' ? 1n : -1n));
+                    return bind(after, plan.name, end);
+                });
+            });
+        });
+    }
+    induct(p, s) {
+        const inv = s.invariants, rank = s.decreases;
+        if (!inv?.length || !rank)
+            fail(s, 'while requires invariant and decreases clauses');
+        if (this.readingPre)
+            fail(s, 'An abstract loop cannot provide a concrete precondition witness');
+        this.proof.loops++;
+        const assume = (start, rule) => {
+            let paths = [start];
+            for (const x of inv)
+                paths = paths.flatMap(q => this.expr(q, x).flatMap(t => {
+                    if (rule)
+                        this.check(t.p, x, t.v, rule);
+                    return t.v ? [t.p] : [];
+                }));
+            return paths;
+        };
+        assume(p, 'invariant on entry');
+        // Replace every outer binding modified on any path by a fresh value.
+        // Facts about earlier versions, including the original parameters,
+        // stay valid. No facts about the new values survive except their type.
+        const writes = new Set();
+        const collect = (body) => {
+            for (const st of body) {
+                if (st.kind === 'assign' && st.target.kind === 'id' && p.env.has(st.target.name))
+                    writes.add(st.target.name);
+                if (st.kind === 'if') {
+                    collect(st.then);
+                    collect(st.else);
+                }
+                if (st.kind === 'for' || st.kind === 'while')
+                    collect(st.body);
+            }
+        };
+        collect(s.body);
+        let arbitrary = p;
+        for (const name of writes) {
+            if (!Array.isArray(p.env.get(name)))
+                fail(s, 'Loop-carried bindings must be integers');
+            const value = this.variable(s, name + '@loop');
+            arbitrary = bind(this.bounded(arbitrary, value), name, value);
+        }
+        const exits = [];
+        for (const h of assume(arbitrary))
+            for (const cond of this.expr(h, s.cond)) {
+                if (!cond.v) {
+                    exits.push(cond.p);
+                    continue;
+                }
+                for (const before of this.expr(cond.p, rank)) {
+                    this.require(before.p, rank, row(before.v), 'nonnegative loop measure');
+                    for (const q of this.block([before.p], s.body, false)) {
+                        if (q.exit !== undefined)
+                            fail(s, 'Return inside an inductive loop is unsupported');
+                        for (const end of assume(q, 'invariant after one iteration'))
+                            for (const after of this.expr(end, rank))
+                                this.require(after.p, rank, minusOne(sub(row(before.v), row(after.v))), 'strictly decreasing loop measure');
+                    }
+                }
+            }
+        return exits;
+    }
+    block(paths, body, tail) {
         for (const [i, s] of body.entries()) {
-            if (--this.budget < 0)
-                reject(s, 'Proof expansion limit exceeded');
             const last = tail && i === body.length - 1;
-            if (s.kind === 'if') {
-                const cond = this.expr(s.cond, env, guard);
-                const next = (scope, path) => this.block(body.slice(i + 1), new Map([...env.keys()].map(k => [k, scope.get(k)])), path, tail, done);
-                const yes = this.block(s.then, new Map(env), and([guard, cond]), last, next);
-                const no = this.block(s.else, new Map(env), and([guard, '(¬ ' + cond + ')']), last, next);
-                if (yes.length + no.length > 64000)
-                    reject(s, 'Proof branch expansion too large');
-                return '(if ' + cond + ' then ' + yes + ' else ' + no + ')';
-            }
-            if (s.kind === 'let') {
-                if (env.has(s.name))
-                    reject(s, 'Use distinct names in verified code');
-                env.set(s.name, this.expr(s.value, env, guard));
-            }
-            else if (s.kind === 'assign' && s.target.kind === 'id') {
-                env.set(s.target.name, this.expr(s.value, env, guard));
-            }
-            else if (s.kind === 'return' && s.value)
-                return this.expr(s.value, env, guard);
-            else if (s.kind === 'expr') {
-                const term = this.expr(s.expr, env, guard);
-                if (last)
-                    return term;
-            }
-            else
-                reject(s, 'Unsupported proof statement ' + s.kind);
+            paths = paths.flatMap(p => {
+                if (p.exit !== undefined)
+                    return [p];
+                this.tick(s);
+                switch (s.kind) {
+                    case 'let':
+                        if (p.env.has(s.name) || s.type && !supported.has(s.type))
+                            fail(s, 'Use distinct supported local bindings');
+                        return this.expr(p, s.value).map(t => bind(t.p, s.name, t.v));
+                    case 'assign': {
+                        const target = s.target;
+                        if (target.kind !== 'id')
+                            fail(s, 'Only scalar and whole-value assignments are supported');
+                        return this.expr(p, s.value).map(t => bind(t.p, target.name, t.v));
+                    }
+                    case 'expr': return this.expr(p, s.expr).map(t => last ? { ...t.p, exit: t.v } : t.p);
+                    case 'return': return s.value ? this.expr(p, s.value).map(t => ({ ...t.p, exit: t.v })) : [{ ...p, exit: null }];
+                    case 'if': return this.expr(p, s.cond).flatMap(t => this.block([t.p], t.v ? s.then : s.else, last)
+                        .map(q => ({ ...q, env: new Map([...p.env.keys()].map(k => [k, q.env.get(k)])) })));
+                    case 'for': return this.loop(p, s);
+                    case 'while': return this.induct(p, s);
+                    default: return fail(s, 'No proof rule for ' + s.kind);
+                }
+            });
         }
-        return done(env, guard);
+        return paths;
     }
-    invoke(d, args, guard, root) {
-        if (this.stack.has(d) || d.foreign || d.async || d.generics.length || d.effects.length ||
-            ![d.ret, ...d.params.map(p => p.type)].every(t => t === 'Int' || t === 'Bool'))
-            reject(d, 'Expected a pure, synchronous, nonrecursive scalar function');
+    invoke(d, p, args, root) {
+        if (this.stack.has(d) || d.foreign || d.async || d.generics.length || d.effects.some(e => e !== 'io') ||
+            ![d.ret, ...d.params.map(a => a.type)].every(t => supported.has(t)))
+            fail(d, 'Expected a nonrecursive, synchronous function over supported types');
         this.stack.add(d);
-        const env = new Map(d.params.map((p, i) => [p.name, args[i]]));
-        const requires = [];
+        const env = new Map(d.params.map((a, i) => [a.name, args[i]]));
+        let inputs = [{ env, facts: p.facts }];
         for (const req of d.requires) {
-            const claim = this.expr(req, env, guard);
-            if (!root)
-                this.check(guard, claim);
-            requires.push(claim);
-            guard = and([guard, claim]);
+            this.readingPre++;
+            inputs = inputs.flatMap(q => this.expr(q, req).flatMap(t => {
+                if (!root)
+                    this.check(t.p, req, t.v, 'precondition of ' + d.name);
+                return t.v ? [t.p] : [];
+            }));
+            this.readingPre--;
         }
-        const term = this.block(d.body, new Map(env), guard, true, () => reject(d, 'Proof path lacks a return'));
-        env.set('result', root ? '(g_' + d.name + ' ' + args.join(' ') + ')' : term);
-        for (const post of d.ensures)
-            this.check(guard, this.expr(post, env, guard));
+        const result = [];
+        for (const input of inputs) {
+            if (root && d.requires.length && !this.inhabited) {
+                const r = decide(input.facts);
+                if (r.kind === 'point') {
+                    this.inhabited = true;
+                    this.proof.steps.push({ line: d.line, rule: 'precondition witness', cert: r.cert });
+                }
+            }
+            const outputs = this.block([input], d.body, d.ret !== 'Unit');
+            for (const out of outputs) {
+                if (out.exit === undefined && d.ret !== 'Unit')
+                    fail(d, 'Missing result on a proof path');
+                const v = out.exit ?? null;
+                let posts = [bind({ env, facts: out.facts }, 'result', v)];
+                for (const post of d.ensures) {
+                    posts = posts.flatMap(q => this.expr(q, post).map(t => {
+                        this.check(t.p, post, t.v, 'postcondition of ' + d.name);
+                        return t.p;
+                    }));
+                }
+                result.push({ p: { env: p.env, facts: out.facts }, v });
+            }
+        }
         this.stack.delete(d);
-        return { term, requires };
+        return result;
     }
-}
-export function contracts(build) {
-    return build.decls.filter((d) => d.kind === 'fn' && d.ensures.length > 0);
-}
-export function leanModule(build, base) {
-    const targets = contracts(build);
-    if (!targets.length)
-        throw Object.assign(Error(), { diagnostic: { code: 'E_NO_CONTRACT', message: 'Add an ensures clause to prove a contract' } });
-    const lines = ['import Std.Tactic', 'set_option autoImplicit false', 'open Classical', '-- Genesis project SHA-256 ' + base];
-    const proofs = [];
-    for (const d of targets) {
-        const tx = new Translation(build);
-        const name = d.name, args = d.params.map((_, i) => 'p' + i);
-        const params = d.params.map((p, i) => '(' + args[i] + ' : ' + (p.type === 'Int' ? 'Int' : 'Prop') + ')').join(' ');
-        const bounds = d.params.flatMap((p, i) => p.type === 'Int' ? [safe(args[i])] : []);
-        const { term, requires } = tx.invoke(d, args, 'True', true);
-        lines.push('', 'noncomputable def g_' + name + ' ' + params + ' : ' + (d.ret === 'Int' ? 'Int' : 'Prop') + ' :=', '  ' + term);
-        if (requires.length) {
-            // A concrete Lean-checked witness prevents proofs under contradictory
-            // assumptions. Search is incomplete and failure is never a success.
-            const choices = [...new Set([...tx.literals].flatMap(x => [x, -x, x + 1, x - 1]).filter(Number.isSafeInteger))];
-            const rows = [];
-            const add = (xs) => rows.push(d.params.map((p, i) => p.type === 'Int' ? '(' + xs[i] + ')' : xs[i] ? 'True' : 'False'));
-            for (const x of choices.slice(0, 32))
-                add(args.map(() => x));
-            for (let k = 0; k < 24; k++)
-                add(args.map((_, i) => choices[Math.floor(k / 3 ** i) % 3]));
-            const statement = and([...bounds, ...requires]);
-            lines.push('theorem feasible_' + name + ' : ' + (args.length ? '∃ ' + params + ', ' : '') + statement + ' := by');
-            if (!args.length)
-                lines.push('  decide');
-            else
-                lines.push('  first', ...[...new Set(rows.map(r => r.join(', ')))].map(r => '  | exact ⟨' + r + ', by decide⟩'));
-            lines.push('#print axioms feasible_' + name);
+    readingPre = 0;
+    inhabited = false;
+    run() {
+        const d = this.root;
+        const initial = { facts: [], env: new Map() };
+        if (d.kind === 'test')
+            this.block([initial], d.body, false);
+        else {
+            let inputs = [initial];
+            for (const a of d.params) {
+                if (a.type === 'Bool') {
+                    if (inputs.length >= 256)
+                        fail(d, 'Boolean path budget exceeded', 'E_PROOF_LIMIT');
+                    inputs = inputs.flatMap(p => [bind(p, a.name, false), bind(p, a.name, true)]);
+                }
+                else if (a.type === 'Int') {
+                    const n = this.variable(d, a.name);
+                    inputs = inputs.map(p => bind(this.bounded(p, n), a.name, n));
+                }
+                else if (a.type === 'List<Int>' || a.type === 'Str') {
+                    const length = this.variable(d, a.name + '.length');
+                    inputs = inputs.map(p => bind(this.bounded(p, length, 0n, 4294967295n), a.name, { length, text: a.type === 'Str' }));
+                }
+                else
+                    fail(d, 'Unsupported input type ' + a.type);
+            }
+            for (const p of inputs)
+                this.invoke(d, p, d.params.map(a => p.env.get(a.name)), true);
+            if (d.requires.length && !this.inhabited)
+                fail(d, 'No verified precondition witness for ' + d.name, 'E_UNPROVED');
         }
-        lines.push('theorem valid_' + name + ' ' + params + ' :', '    ' + implies(and(bounds), and(tx.obligations)) + ' := by', '  try unfold g_' + name, "  repeat' first | omega | split | grind", '#print axioms valid_' + name);
-        proofs.push({ name, postconditions: d.ensures.length, obligations: tx.obligations.length, feasibility: requires.length > 0 });
+        return this.proof;
     }
-    return { source: lines.join('\n') + '\n', proofs };
+}
+export function certify(build) {
+    return build.decls.flatMap(d => d.kind === 'fn' || d.kind === 'test' ? [new Search(build, d).run()] : []);
 }

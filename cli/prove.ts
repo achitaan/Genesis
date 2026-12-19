@@ -1,8 +1,7 @@
-import {spawnSync} from 'node:child_process'
-import {mkdtempSync,rmSync,writeFileSync,mkdirSync} from 'node:fs'
-import {join,dirname,resolve} from 'node:path'
-import {tmpdir} from 'node:os'
-import {contracts,leanModule} from '../compiler/proof.js'
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
+import {dirname,resolve} from 'node:path'
+import {contracts} from '../compiler/proof.js'
+import {checkCertificate} from '../compiler/kernel.js'
 import {fail,type Build} from './project.js'
 
 export function preserveContracts(before:Build,after:Build){
@@ -35,23 +34,22 @@ export function preserveContracts(before:Build,after:Build){
   }
 }
 
-export function prove(build:Build,base:string,timeout:number,out?:string){
-  const {source,proofs}=leanModule(build,base)
-  const temp=mkdtempSync(join(tmpdir(),'genesis-lean-'))
-  try{
-    const file=join(temp,'Genesis.lean')
-    writeFileSync(file,source)
-    const proc=spawnSync(process.env.LEAN||'lean',[file],{encoding:'utf8',timeout,maxBuffer:2**20})
-    if(proc.error)fail('E_LEAN',proc.error.message+' (install Lean 4.19 or set LEAN)')
-    const log=(proc.stdout+proc.stderr).replaceAll(file,'Genesis.lean')
-    const expected=proofs.flatMap(p=>['valid_'+p.name,...p.feasibility?['feasible_'+p.name]:[]])
-    if(proc.status!==0||log.includes('sorryAx')||expected.some(n=>!log.includes("'"+n+"' ")))
-      fail('E_UNPROVED','Lean did not certify the module.\n'+log.slice(0,4000))
-    if(out){
-      if(!out.endsWith('.lean'))fail('E_OUTPUT','Choose a new .lean path')
-      mkdirSync(dirname(resolve(out)),{recursive:true})
-      writeFileSync(out,source,{flag:'wx'})
-    }
-    return {proofs,checker:'Lean',output:out,axioms:log.split('\n').filter(s=>s.includes('axioms'))}
-  }finally{rmSync(temp,{recursive:true,force:true})}
+export function prove(build:Build,base:string,out?:string,input?:string){
+  if(out&&input)fail('E_USAGE','Choose export or replay')
+  const certificate={format:'genesis-proof-1',base,proofs:build.proofs}
+  if(input){
+    const record=JSON.parse(readFileSync(input,'utf8'))
+    // Reconstruct every proof obligation from the current checked AST.
+    // A valid arithmetic certificate for an unrelated goal is insufficient.
+    if(JSON.stringify(record)!==JSON.stringify(certificate)||
+       !build.proofs.every(p=>p.steps.every(s=>checkCertificate(s.cert))))
+      fail('E_CERTIFICATE','Certificate differs from the current project proof')
+  }
+  if(out){
+    if(!out.endsWith('.gproof'))fail('E_OUTPUT','Choose a new .gproof path')
+    mkdirSync(dirname(resolve(out)),{recursive:true})
+    writeFileSync(out,JSON.stringify(certificate,null,2)+'\n',{flag:'wx'})
+  }
+  return {proofs:build.proofs.map(({steps,...meta})=>({...meta,certificates:steps.length})),
+    checker:'Genesis',output:out,replayed:!!input}
 }

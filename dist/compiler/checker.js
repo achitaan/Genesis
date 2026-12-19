@@ -1,3 +1,4 @@
+import { strideLoop } from './proof.js';
 import { bindHost } from '../runtime/host.js';
 import { builtins } from '../runtime/library.js';
 import { span } from './index.js';
@@ -96,6 +97,7 @@ export class Checker {
     uid = 0;
     asyncAllowed = true;
     contract = false;
+    emitted = new WeakMap();
     owned = new Set();
     ownedCalls = new WeakSet();
     constructor(out, info, browser, optimize = true, relocatable = false) {
@@ -188,6 +190,7 @@ export class Checker {
     }
     expr(x, env, expected) {
         const value = this.infer(x, env, expected);
+        this.emitted.set(x, value.code);
         this.out.expressionTypes.set(x, value.type);
         this.current.expressions.push({ start: x.start, end: x.end, kind: x.kind, type: value.type });
         return value;
@@ -529,6 +532,12 @@ export class Checker {
                 case 'while': {
                     const c = ex(s.cond);
                     this.expect(s.cond, 'Bool', c.type);
+                    this.contract = true;
+                    for (const inv of s.invariants ?? [])
+                        this.expect(inv, 'Bool', ex(inv).type);
+                    if (s.decreases)
+                        this.expect(s.decreases, 'Int', ex(s.decreases).type);
+                    this.contract = false;
                     code += 'while(' + c.code + '){' + this.block(s.body, env, false, true).code + '}';
                     break;
                 }
@@ -541,8 +550,17 @@ export class Checker {
                         type: a.type === 'Str' ? 'Str' : a.type === 'Bytes' ? 'Int' : (split(a.type)[0] ?? 'Any'),
                         code: id,
                     });
-                    code +=
-                        'for(const ' + id + ' of ' + a.code + '){' + this.block(s.body, scope, false, true).code + '}';
+                    const body = this.block(s.body, scope, false, true).code;
+                    const stride = this.optimize && strideLoop(s);
+                    if (stride && env.has(stride.name)) {
+                        // The proof gate checks the range, product and both endpoints.
+                        const lo = this.emitted.get(stride.lo), hi = this.emitted.get(stride.hi);
+                        const delta = stride.series ? '$count*($count-1)/2' : '$count*(' + this.emitted.get(stride.factor) + ')';
+                        code += '{const $lo=' + lo + ',$hi=' + hi + ',$count=Math.max(0,$hi-$lo);' +
+                            env.get(stride.name).code + stride.op + '=' + delta + ';}';
+                    }
+                    else
+                        code += 'for(const ' + id + ' of ' + a.code + '){' + body + '}';
                     break;
                 }
                 case 'return': {
@@ -681,6 +699,13 @@ export class Checker {
                 '(' +
                 args.join(',') +
                 '){' +
+                d.params.map((p, i) => {
+                    const a = args[i];
+                    const guard = p.type === 'Int' ? 'Number.isSafeInteger(' + a + ')' :
+                        p.type === 'Bool' ? 'typeof ' + a + '==="boolean"' : p.type === 'Str' ? 'typeof ' + a + '==="string"' :
+                            p.type === 'List<Int>' ? 'Array.isArray(' + a + ')&&(' + a + '=Array.from(' + a + ')).every(Number.isSafeInteger)' : 'true';
+                    return 'if(!(' + guard + '))throw new TypeError("E_INPUT ' + p.name + '");';
+                }).join('') +
                 contract(pres, 'REQUIRES') +
                 wrapped +
                 '}\nexport {' +

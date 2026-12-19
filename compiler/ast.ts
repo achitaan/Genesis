@@ -48,7 +48,7 @@ export type Stmt = Span &
     | { kind: 'assign'; target: Expr; value: Expr }
     | { kind: 'return'; value?: Expr }
     | { kind: 'if'; cond: Expr; then: Stmt[]; else: Stmt[] }
-    | { kind: 'while'; cond: Expr; body: Stmt[] }
+    | { kind: 'while'; cond: Expr; body: Stmt[]; invariants?: Expr[]; decreases?: Expr }
     | { kind: 'for'; name: string; iter: Expr; body: Stmt[] }
     | { kind: 'break' | 'continue' }
     | { kind: 'expr'; expr: Expr }

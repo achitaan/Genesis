@@ -341,8 +341,11 @@ class Parser {
     }
     if (this.accept("while")) {
       const cond = this.expression(1, true);
+      const invariants:Expr[]=[];
+      while(this.accept("invariant"))invariants.push(this.expression(1,true));
+      const decreases=this.accept("decreases")?this.expression(1,true):undefined;
       const body = this.block();
-      return { ...this.span(start), kind: "while", cond, body };
+      return { ...this.span(start), kind: "while", cond, body, ...(invariants.length?{invariants}:{}),decreases };
     }
     if (this.accept("for")) {
       const name = this.name();

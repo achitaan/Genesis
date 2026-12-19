@@ -5,22 +5,20 @@ import type { Diagnostic } from "../compiler/ast.js";
 import { compile } from "../compiler/index.js";
 import { compact,format,parse } from "../compiler/parser.js";
 import { createProject, project, prepare, commit, related, hash, query, fail, symbol, type Build, type Sources } from "./project.js";
-import { accelerate } from "./wasm.js";
 import { prove, preserveContracts } from "./prove.js";
-import { nativeCommand } from "./native.js";
 import { run, test, executable } from "./execute.js";
 
-const version = "0.5.0";
+const version = "0.6.0";
 const help = `Genesis ${version}     A typed language for coding agents
 
 genesis new DIR                          Create a project
-genesis check [ENTRY]                    Check types, effects and contract syntax
+genesis check [ENTRY]                    Check types, effects and mandatory proofs
 genesis build [ENTRY] [-o FILE.mjs] [--browser] [--wasm F,G]
 genesis build [ENTRY] --native [-o PROGRAM]  Compile a standalone executable
 genesis build [ENTRY] --emit-rust [-o FILE.rs]
 genesis run [ENTRY] [--native] [-- args...]         Invoke main() or a stdin filter
 genesis test [ENTRY] [--native | --affected NAME]   Run embedded tests
-genesis prove [ENTRY] [-o FILE.lean]     Prove scalar contracts in Lean 4
+genesis prove [ENTRY] [-o FILE.gproof | --input FILE.gproof]  Export or replay proofs
 genesis verify [ENTRY]                   Run tests and generated contract checks
 genesis compact [ENTRY]                  Print compact source for the entry module
 genesis fmt [ENTRY] [--check]            Format the import graph
@@ -75,8 +73,8 @@ function options() {
   if(positional.length || (boundary!==-1 && command!=="run")) fail("E_USAGE","Unexpected arguments. See genesis --help.");
   const allowed:Record<string,string[]> = {
     "--wasm":["run","build","test","verify"],"--native":["run","build","test"],"--emit-rust":["build"],"--check":["fmt"],"--browser":["build","check"],"--transitive":queries,
-    "--output":["build","prove"],"--prove":["patch"],"--input":["patch"],"--affected":["test"],"--dry-run":["patch"],"--verify":["patch"],
-    "--timeout":["build","prove","test","verify","patch","run"]
+    "--output":["build","prove"],"--prove":["patch"],"--input":["patch","prove"],"--affected":["test"],"--dry-run":["patch"],"--verify":["patch"],
+    "--timeout":["build","test","verify","patch","run"]
   };
   for(const flag of [...flags,...values.keys()])
     if(allowed[flag] && !allowed[flag].includes(command)) fail("E_USAGE",flag+" is not supported for "+command);
@@ -105,10 +103,10 @@ function verify(build:Build,timeout:number) {
     const id=basename(d.file,".gen")+"."+d.name;
     const row=properties.get(id);
     return [{id,requires:d.requires.length,ensures:d.ensures.length,
-      status:row?(row.ok?"sampled":"failed"):"runtime_only",checks:row?.checks}];
+      status:"proved",sampleStatus:row?(row.ok?"passed":"failed"):"none",checks:row?.checks}];
   });
   return {...suite,contracts,propertyGroups:properties.size,
-    coverage:"Finite samples plus runtime contract checks. No universal proof."};
+    coverage:"Genesis proof checks passed. Sample counts describe additional runtime checks."};
 }
 
 async function main():Promise<Output> {
@@ -123,16 +121,20 @@ async function main():Promise<Output> {
   const build=compile(p.entry,{browser,relocatable:command==="build"});
   const {sources,symbols,diagnostics}=build;
   const base=hash(p,sources);
-  const meta={base,entry:p.entry};
-  if(diagnostics.length) return {...meta,diagnostics};
+  const meta={base,entry:p.entry,certified:build.proofs.length};
+  // Introspection and repair of a type-correct but unproved source tree
+  // need symbols, never executable code. Candidates always pass the gate.
+  if(diagnostics.length&&!(["focus","context","inspect","deps","callers","patch"].includes(command)&&
+      diagnostics.every(d=>["E_UNPROVED","E_PROOF_FRAGMENT","E_PROOF_LIMIT"].includes(d.code))))
+    return {...meta,diagnostics};
   if(flags.has("--native")||flags.has("--emit-rust")){
     if(values.has("--wasm")||browser||values.has("--affected")||flags.has("--native")&&flags.has("--emit-rust"))
       fail("E_USAGE","Choose one build target. Native tests run the entire suite.");
-    return {...meta,...nativeCommand(build,command,values.get("--output"),p.entry,rest,json,timeout,flags.has("--emit-rust"),values.get("--cache"))};
+    return {...meta,...(await import("./native.js")).nativeCommand(build,command,values.get("--output"),p.entry,rest,json,timeout,flags.has("--emit-rust"),values.get("--cache"))};
   }
-  if(values.has("--wasm")) Object.assign(meta,accelerate(build,values.get("--wasm")!,timeout,values.get("--cache")));
+  if(values.has("--wasm")) Object.assign(meta,(await import("./wasm.js")).accelerate(build,values.get("--wasm")!,timeout,values.get("--cache")));
   switch(command) {
-    case "prove": return {...meta,...prove(build,base,timeout,values.get("--output"))};
+    case "prove": return {...meta,...prove(build,base,values.get("--output"),values.get("--input"))};
     case "focus": return {base,...query(command,build,target,flags.has("--transitive"))};
     case "compact": return {...meta,source:compact(sources[p.entry],p.entry)};
     case "check":
@@ -180,14 +182,14 @@ async function main():Promise<Output> {
         if(symbol(candidate.symbols,to).refs.length!==from.refs.length)
           fail("E_CAPTURE","Function rename would capture a local binding");
       }
-      if(flags.has("--prove")) preserveContracts(build,candidate);
-      const proof=flags.has("--prove")?prove(candidate,hash(p,candidate.sources),timeout):{};
+      preserveContracts(build,candidate);
+      const proof=flags.has("--prove")?prove(candidate,hash(p,candidate.sources)):{};
       const check=flags.has("--verify")?verify(candidate,timeout):test(candidate,false,timeout);
       const dryRun=flags.has("--dry-run");
       const applied=!check.diagnostics.length && !dryRun;
       if(applied) commit(p,sources,overrides);
       const nextBase=hash(p,candidate.sources);
-      return {...meta,...proof,...check,...affectedBuild(build,candidate),base:applied?nextBase:base,
+      return {...meta,...proof,...check,certified:candidate.proofs.length,...affectedBuild(build,candidate),base:applied?nextBase:base,
         previousBase:base,nextBase,dryRun,applied};
     }
     default: return {...meta,...query(command,build,target,flags.has("--transitive"))};
@@ -205,7 +207,7 @@ function display(output:Output) {
     for(const item of output.results) console.log((item.ok?"PASS ":"FAIL ")+item.name);
     console.log(output.passed+" passed, "+output.failed+" failed");
     if(Array.isArray(output.contracts)) {
-      for(const row of output.contracts) if(row.status==="runtime_only") console.log("RUNTIME ONLY "+row.id);
+      for(const row of output.contracts) console.log("PROVED "+row.id);
     }
     if(output.coverage) console.log(output.coverage);
   }
@@ -217,7 +219,7 @@ function display(output:Output) {
     }
     return;
   }
-  if(Array.isArray(output.proofs))for(const proof of output.proofs)console.log("PROVED "+proof.name+" ("+proof.obligations+" obligations, Lean)");
+  if(Array.isArray(output.proofs))for(const proof of output.proofs)console.log("PROVED "+proof.name+" ("+proof.obligations+" obligations, Genesis)");
   switch(command) {
     case "prove": return;
     case "run": case "test": case "verify": return;
@@ -226,7 +228,7 @@ function display(output:Output) {
     case "compact": return process.stdout.write(String(output.source));
     case "build": return console.log(output.output);
     case "new": return console.log("Created "+output.root);
-    case "check": return console.log("OK  "+output.files+" files, "+output.symbolCount+" symbols");
+    case "check": return console.log("OK  "+output.files+" files, "+output.symbolCount+" symbols, "+output.certified+" certified declarations");
     case "fmt": return console.log((output.changed as string[]).length+" files changed");
     default: console.log(JSON.stringify(output,null,2));
   }

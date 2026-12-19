@@ -22,3 +22,6 @@ out/
 
 /v10/genesis
 /v10/runtime.o
+
+/v11/genesis
+/v11/runtime.o

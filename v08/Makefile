@@ -8,7 +8,7 @@ LLVM ?= -l:libLLVM.so.19.1
 all: genesis runtime.o
 genesis: main.cpp parse.hpp verify.hpp llvm.hpp object.hpp runtime.hpp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) main.cpp -o $@ $(LIBS) $(LLVM)
-runtime.o: runtime.cpp runtime.hpp services.hpp
+runtime.o: runtime.cpp runtime.hpp services.hpp http.hpp
 	$(CXX) $(CXXFLAGS) -O3 -fPIC -c runtime.cpp -o $@
 test: all
 	python3 test.py

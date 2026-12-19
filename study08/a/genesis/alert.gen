@@ -1,0 +1,12 @@
+@{runs:=0; streak:=0; longest:=0; breaches:=0;
+for i,x in numbers(s)
+invariant runs>=0 && runs<=i
+invariant streak>=0 && streak<=i
+invariant longest>=0 && longest<=i
+invariant breaches>=0 && breaches<=i {
+if x>250 {
+breaches+=1; streak+=1; longest=max(longest,streak);
+if streak==3 {runs+=1}
+} else {streak=0}
+}
+pack([runs,longest,breaches])}

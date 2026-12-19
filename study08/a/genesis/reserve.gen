@@ -1,0 +1,10 @@
+@{balance:=0; high:=0; worst:=0; day:=0;
+for i,x in numbers(s)
+invariant balance>=0-i*100000000 && balance<=i*100000000
+invariant high>=0 && high<=i*100000000
+invariant worst>=0 && worst<=i*200000000
+invariant day>=0 && day<=i {
+balance+=x; high=max(high,balance);
+if high-balance>worst {worst=high-balance; day=i+1}
+}
+pack([balance,worst,day])}

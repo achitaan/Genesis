@@ -58,6 +58,7 @@ struct IR{
  auto s=expr(e,a[0].a[0]);auto d=arg(1);return {"I",call("decimal",{s.x,d.x})};}
  vector<string> args;string ts;for(auto&ch:a){auto z=expr(e,ch);args.push_back(z.x);ts+=z.t;}
  if(v.fns.count(k))return {v.fns.at(k).ret,call(k,args,false)};
+ if(k=="min"||k=="max"){auto b=assign(string("icmp ")+(k=="min"?"slt":"sgt")+" i64 "+args[0]+", "+args[1]);return {"I",assign("select i1 "+b+", i64 "+args[0]+", i64 "+args[1])};}
  if(k=="print")return {"U",call("print"+ts,args)};
  if(k=="assertEq"){auto x=ts=="SS"?call("equal",args):cmp("eq",args[0],args[1]);return {"U",call("assert",{x})};}
  if(k=="len")k+=""+ts;
@@ -103,9 +104,11 @@ struct IR{
  auto p=e.at(st.a[0].op.substr(1)).x;store(p,assign(string(st.op=="+="?"add":"sub")+" i64 "+load(p)+", "+delta));continue;}
  if(op=="each"){
  auto xs=expr(e,a[2]);auto len=call("len"+xs.t,{xs.x});
+ string data;if(xs.t=="L")data=assign("inttoptr i64 "+call("data",{xs.x})+" to ptr");
  auto i=slot(),x=slot(),h=label(),body=label(),end=label();store(i,"0");jump(h);mark(h);
  auto j=load(i);branch(cmp("slt",j,len),body,end);mark(body);
- store(x,call(xs.t=="T"?"word":"at",{xs.x,j}));
+ if(xs.t=="L"){auto ptr=assign("getelementptr i64, ptr "+data+", i64 "+j);store(x,load(ptr));}
+ else store(x,call("word",{xs.x,j}));
  auto local=e;local[a[0].op]={"I",i};local[a[1].op]={xs.t=="T"?"S":"I",x};
  if(!block(local,a[4],false)){store(i,assign("add i64 "+j+", 1"));jump(h);}mark(end);continue;}
  auto rhs=expr(e,a[1]);auto k=a[0].op.substr(1);

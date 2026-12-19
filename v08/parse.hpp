@@ -103,7 +103,7 @@ struct Parser {
         {"Int", "I"}, {"Bool", "B"}, {"Unit", "U"}, {"Str", "S"}};
     if (names.count(r))
       r = names.at(r);
-    need(r.size() == 1 && string("IBSUL").find(r) != string::npos,
+    need(r.size() == 1 && string("IBSULTD").find(r) != string::npos,
          "unknown type");
     return r;
   }
@@ -203,6 +203,11 @@ struct Parser {
         n = {"while", {c, inv, r, block()}, l};
       } else if (eat("for")) {
         auto v = id();
+        if(eat(",")){
+          auto value=id();want("in");auto seq=expr();Node inv("inv");
+          while(eat("invariant"))inv.a.push_back(expr());
+          b.a.push_back({"each",{Node(v),Node(value),seq,inv,block()},l});continue;
+        }
         want(":");
         auto a = expr();
         want("..");
@@ -252,7 +257,7 @@ struct Parser {
         }
       }
       if (eat("->") ||
-          (compact && (set<string>{"I", "S", "B", "U", "["}.count(t) ||
+          (compact && (set<string>{"I", "S", "B", "U","T","D", "["}.count(t) ||
                        recordNames.count(t))))
         f.ret = type();
       if (eat("!")) {

@@ -114,6 +114,8 @@ struct Verify {
         v.fields.emplace(name, input(s, type, c + ".f_" + name));
       return v;
     }
+    if(t=="D")return {t,c,zero};
+    if(t=="T"){V v(t,c,zero);v.n=fresh(ctx.int_sort());s.path=s.path&&v.n>=0&&v.n<=ctx.int_val("4294967295");return v;}
     need(t == "L", "unsupported input");
     auto n = fresh(ctx.int_sort());
     s.path = s.path && n >= 0 && n <= ctx.int_val("4294967295");
@@ -132,6 +134,7 @@ struct Verify {
         v.fields.emplace(k, merge(c, value, b.fields.at(k), name + ".f_" + k));
       return v;
     }
+    if(a.t=="T"){V r("T",name,zero);r.n=z3::ite(c,a.n,b.n);return r;}
     if (a.t == "L")
       return {name, z3::ite(c, a.z, b.z), z3::ite(c, a.n, b.n),
               z3::ite(c, a.m, b.m)};
@@ -268,10 +271,40 @@ struct Verify {
       string c = k + "(" + args + ")", ts;
       for (auto &v : vs)
         ts += v.t;
+      if(k=="len"&&ts=="T")return {"I",c,vs[0].n};
+      if(k=="len"&&ts=="S"){
+        auto n=vs[0].z.length();safe(s,n);return {"I",c,n};}
+      if(k=="bounded"&&ts=="SIII"){
+        auto lo=vs[1].z,hi=vs[2].z,d=vs[3].z;
+        need(!spec,"abstract parsing in specification");
+        auto val=input(s,"I",c);s.path=s.path&&((val.z>=lo&&val.z<=hi)||val.z==d);return val;}
+      static const map<string,pair<string,string>> ext={
+        {"argc",{"","I"}},{"arg",{"I","S"}},{"exists",{"S","B"}},{"arguments",{"","S"}},
+        {"split",{"SS","T"}},{"words",{"S","T"}},{"lex",{"S","T"}},{"item",{"TI","S"}},
+        {"trim",{"S","S"}},{"slice",{"SII","S"}},{"contains",{"SS","B"}},{"startsWith",{"SS","B"}},
+        {"upper",{"S","S"}},{"replace",{"SSS","S"}},{"quote",{"S","S"}},{"digits",{"S","B"}},
+        {"table",{"","D"}},{"put",{"DSS","U"}},{"lookup",{"DS","S"}},{"has",{"DS","B"}},{"keys",{"D","T"}},{"sortedKeys",{"D","T"}},
+        {"collect",{"DSI","U"}},{"column",{"DS","L"}},{"getInt",{"LII","I"}},
+        {"and32",{"II","I"}},{"xor32",{"II","I"}},{"mul32",{"II","I"}},{"hex32",{"I","S"}},
+        {"gzip",{"S","S"}},{"gunzip",{"S","S"}},{"satMul",{"II","I"}},{"satAdd",{"II","I"}},
+        {"query",{"SSS","S"}},{"execSQL",{"SSS","I"}},{"uuid",{"","S"}},{"now",{"","S"}},
+        {"numberList",{"TII","L"}},{"csv",{"L","S"}},{"medianText",{"S","S"}}
+      };
+      if(ext.count(k)){
+        auto [sig,type]=ext.at(k);need(ts==sig&&!spec,"invalid call "+k);
+        static set<string> effects={"arg","argc","arguments","exists","execSQL","query","uuid","now","medianText"};
+        need(!effects.count(k)||io,"io required for "+k);
+        extraTypes[k]=type;
+        if(type=="U")return unit(c);
+        auto value=input(s,type,c);
+        if(k=="and32"||k=="xor32"||k=="mul32")s.path=s.path&&value.z>=0&&value.z<=ctx.int_val("4294967295");
+        if(k=="argc")s.path=s.path&&value.z>=0&&value.z<=10000000;
+        return value;
+      }
       need(!vs.empty(), "unknown call " + k);
       auto u = vs[0];
       auto z = u.z;
-      if (k == "print" && vs.size() == 1 && u.t.size() == 1 && u.t != "U" &&
+      if (k == "print" && vs.size() == 1 && u.t.size() == 1 && u.t!="D" && u.t!="T" && u.t != "U" &&
           io && !spec)
         return unit("gprint(" + args + ")");
       if (k == "assert" && ts == "B") {
@@ -279,7 +312,7 @@ struct Verify {
         return unit("gassert(" + args + ")");
       }
       if (k == "assertEq" && vs.size() == 2 && u.t == vs[1].t &&
-          u.t.size() == 1 && u.t != "U" && u.t != "L") {
+          u.t.size() == 1 && u.t!="D" && u.t!="T" && u.t != "U" && u.t != "L") {
         check(s.path, z == vs[1].z, "assertEq");
         return unit("gassert(" + u.c + "==" + vs[1].c + ")");
       }
@@ -378,7 +411,7 @@ struct Verify {
     auto r = get(1, l.t);
     string c = "(" + l.c + " " + op + " " + r.c + ")";
     auto a0 = l.z, b = r.z;
-    if ((op == "==" || op == "!=") && l.t.size() == 1 && l.t != "U" &&
+    if ((op == "==" || op == "!=") && l.t.size() == 1 && l.t!="D" && l.t!="T" && l.t != "U" &&
         l.t != "L")
       return {"B", c, op == "==" ? a0 == b : a0 != b};
     if (l.t == "S" && op == "+")
@@ -505,6 +538,36 @@ struct Verify {
         s.code += code + ";}";
         continue;
       }
+      if(op=="each"){
+        need(!spec,"iteration in contract");
+        auto seq=eval(s,a[2]);need(seq.t=="L"||seq.t=="T","expected a sequence");
+        auto i=a[0].op,x=a[1].op;need(i!=x&&!s.vars.count(i)&&!s.vars.count(x)&&i!="true"&&i!="false"&&x!="true"&&x!="false","loop variable collision");
+        s.vars.emplace(i,V("I","",zero));s.fixed.insert(i);
+        auto inv=[&](State&q,bool assume){
+          for(auto&clause:a[3].a){
+            auto z=predicate(q,clause);if(!assume)check(q.path,z,"iteration invariant");
+            q.path=q.path&&z;
+          }};
+        inv(s,false);
+        set<string> changes;
+        function<void(const Node&)> visit=[&](const Node&st){
+          if(st.op=="="||st.op=="+="||st.op=="-="){
+            auto&d=st.a[0].op=="index"?st.a[0].a[0]:st.a[0];
+            if(s.vars.count(d.op.substr(1)))changes.insert(d.op.substr(1));}
+          for(auto&child:st.a)visit(child);
+        };
+        visit(a[4]);
+        for(auto&key:changes){auto&val=s.vars.at(key);val=input(s,val.t,val.c);}
+        State step=s;auto j=fresh(ctx.int_sort());step.path=step.path&&j>=0&&j<seq.n;
+        step.vars.at(i).z=j;inv(step,true);
+        auto item=input(step,seq.t=="L"?"I":"S","");
+        if(seq.t=="L")step.path=step.path&&absz(item.z)<=seq.m;
+        step.vars.emplace(x,item);step.fixed.insert(x);
+        block(step,a[4],"U");need(!step.ret,"return inside iteration");
+        step.vars.at(i).z=j+1;inv(step,false);
+        s.vars.at(i).z=seq.n;inv(s,true);s.vars.erase(i);s.fixed.erase(i);
+        continue;
+      }
       if (op == "while") {
         need(!spec, "loop abstraction unavailable in contracts");
         auto invariants = [&](State &q, bool assume) {
@@ -524,8 +587,7 @@ struct Verify {
             auto k = dst.op.substr(1);
             if (s.vars.count(k)) {
               auto &v = s.vars.at(k);
-              typed(v, "I");
-              v = input(s, "I", v.c);
+              v = input(s, v.t, v.c);
             }
           }
           for (auto &child : x.a)
@@ -613,7 +675,7 @@ struct Verify {
     bool recursive = find(stack.begin(), stack.end(), f.name) != stack.end();
     need(!recursive ||
              (!spec && stack.back() == f.name && measures.count(f.name) &&
-              f.ret == "I" && !f.post.empty()),
+              (f.ret == "I"||records.count(f.ret)) && !f.post.empty()),
          "recursion needs an integer result, postcondition and decreasing "
          "measure");
     stack.push_back(f.name);
@@ -640,7 +702,7 @@ struct Verify {
     }
     V v = unit();
     if (recursive)
-      v = input(q, "I", c);
+      v = input(q, f.ret, c);
     else {
       block(q, f.body, f.ret);
       need(q.ret || f.ret == "U", "missing result " + f.name);

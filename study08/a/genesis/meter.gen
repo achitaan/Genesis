@@ -1,0 +1,12 @@
+@{total:=0; fees:=0; peak:=0; prev:=0;
+for i,x in numbers(s)
+invariant total>=0 && total<=i*60000
+invariant fees>=0 && fees<=i
+invariant peak>=0 && peak<=10000
+invariant prev>=0 && prev<=10000 {
+r:=min(10000,max(0,x));
+total+=min(r,100)*2+min(max(0,r-100),400)*3+max(0,r-500)*5;
+if r>500 && prev<=500 {total+=17; fees+=1}
+prev=r; peak=max(peak,r)
+}
+pack([total,fees,peak])}

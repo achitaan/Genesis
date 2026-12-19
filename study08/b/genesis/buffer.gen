@@ -1,0 +1,13 @@
+@{
+ stock:=200; discarded:=0; unmet:=0;
+ for i,x in numbers(s)
+ invariant stock>=0 && stock<=1000
+ invariant discarded>=0 && discarded<=i*100000000
+ invariant unmet>=0 && unmet<=i*100000000 {
+  stock+=x;
+  discarded+=max(0,stock-1000);
+  unmet+=max(0,0-stock);
+  stock=max(0,min(1000,stock))
+ }
+ pack([stock,discarded,unmet])
+}

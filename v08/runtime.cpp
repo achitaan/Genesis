@@ -2,7 +2,7 @@
 #include <bits/stdc++.h>
 using namespace std;
 using T=vector<S>;
-struct Dict{unordered_map<S,S> data;T keys;};
+struct Dict{unordered_map<S,L> values;unordered_map<S,S> data;T keys;};
 deque<S> strings;
 deque<L> lists;
 deque<T> words;
@@ -16,6 +16,7 @@ T& tokens(I p){return *reinterpret_cast<T*>(p);}
 Dict& dict(I p){return *reinterpret_cast<Dict*>(p);}
 int argc_; char** argv_;
 extern "C" {
+I rt_data(I xs){return I(vec(xs).data());}
 I rt_text(I p,I n){return keep(S((char*)p,n));}
 I rt_input(){S s;char buf[65536];while(cin.read(buf,sizeof buf)||cin.gcount())s.append(buf,cin.gcount());return keep(move(s));}
 I rt_output(I p){cout<<str(p);return 0;}

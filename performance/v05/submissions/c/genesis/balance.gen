@@ -1,0 +1,5 @@
+@{
+  a:=prefix(ints(s));
+  i:=argmin(a);
+  pack([a[len(a)-1],a[i],i])
+}

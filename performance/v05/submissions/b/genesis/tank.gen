@@ -1,0 +1,13 @@
+@{
+  a:=ints(s);
+  n:=a[0];
+  x:=a[1];
+  level:=0;
+  count:=0;
+  for i:0..n {
+    x=(x*48271)%2147483647;
+    level=min(500,max(0,level+(x%101)-50));
+    if level==0 { count+=1; }
+  }
+  pack([level,count])
+}

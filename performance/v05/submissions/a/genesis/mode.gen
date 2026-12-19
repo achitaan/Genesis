@@ -1,0 +1,6 @@
+@{d:=freq(words(s)); best:=""; count:=0;
+for w in keys(d) {
+  c:=getOr(d,w,0);
+  if c>count || (c==count && w<best) { best=w; count=c; }
+}
+best+" "+str(count)}

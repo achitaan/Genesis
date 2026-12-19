@@ -1,0 +1,1 @@
+@{a:=diff(ints(s)); i:=argmax(a); pack([sum(filter(a,|v|v>0)),a[i],i])}

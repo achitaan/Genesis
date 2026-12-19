@@ -1,0 +1,1 @@
+@{a:=sortInts(ints(s)); n:=len(a); pack([a[0],a[n/2],a[95*(n-1)/100],a[n-1]])}

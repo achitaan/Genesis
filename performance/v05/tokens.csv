@@ -1,0 +1,16 @@
+wave,language,brief_tokens,source_tokens,bytes,auto_compact_tokens
+a,cpp,513,818,2889,
+a,genesis,726,251,559,240
+a,python,506,399,1305,
+a,rust,515,719,2268,
+a,typescript,525,597,1926,
+b,cpp,513,962,3247,
+b,genesis,726,276,641,239
+b,python,506,406,1427,
+b,rust,515,713,2344,
+b,typescript,525,594,2176,
+c,cpp,513,804,2618,
+c,genesis,726,276,639,239
+c,python,506,401,1398,
+c,rust,515,732,2369,
+c,typescript,525,584,2103,

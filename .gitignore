@@ -10,3 +10,4 @@ __pycache__/
 .genesis-cache/
 out/
 *.sqlite
+/v07/genesis

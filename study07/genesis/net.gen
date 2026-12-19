@@ -1,0 +1,1 @@
+@{xs:=numbers(s); pack([sum(xs),len(xs)])}

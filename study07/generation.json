@@ -1,0 +1,56 @@
+{
+  "genesis": {
+    "start_ns": 1797710276567963446,
+    "end_ns": {
+      "order.gen": 1797710280310326949,
+      "net.gen": 1797710280315481679,
+      "travel.gen": 1797710280317562115,
+      "balance.gen": 1797710280319332529,
+      "groups.gen": 1797710280321822192
+    },
+    "seconds": 3.753858746,
+    "sha256": {
+      "order.gen": "602fca1d896ae718f5eaf96a73e3cbd4ca93e71b847adc9fa3f3bf66addc3467",
+      "net.gen": "399b8c968611883234a02dd93f2a4c1b6c777a5e878958bb3158342d21189ffe",
+      "travel.gen": "2ab3cfaf1d06a6537e8fff1092305d8d82649fa63e9c3ccc11dcbb393fd5e1b0",
+      "balance.gen": "09fe984af78b1e28f43bba1bf2229467dfdd43fbab4eb1b8ec008d653e0801a9",
+      "groups.gen": "3cbe869a522ce9383b2a32f0a66a8fa2bb2794d0f80d3a018a4854ab72e46a89"
+    }
+  },
+  "python": {
+    "start_ns": 1797710281243549610,
+    "end_ns": {
+      "order.py": 1797710289482238913,
+      "net.py": 1797710289484782819,
+      "travel.py": 1797710289485211919,
+      "balance.py": 1797710289491376578,
+      "groups.py": 1797710289493546147
+    },
+    "seconds": 8.249996537,
+    "sha256": {
+      "order.py": "47ade2ce3315d5f2ffa6573ea0c513aae2f0a4257a1db5e6b0b9a0d1167c6ee0",
+      "net.py": "5c4e31ab498f553faff341ec2ab644f9976eb3eab70c2dd0dac3faf156fd36d6",
+      "travel.py": "fe562fddd4f2b37536d4936e1c27540639abed73fc4646cb314915786c4061b7",
+      "balance.py": "9d7afad171d2f36e681292b6d2cb34f502f97982d9923295e49a02e7b6d940ec",
+      "groups.py": "b0490f44dba6367395d3f4110cd5d1f7f4cca91198baee5fae4d64bea9856198"
+    }
+  },
+  "rust": {
+    "start_ns": 1797710285630491756,
+    "end_ns": {
+      "order.rs": 1797710299851609911,
+      "net.rs": 1797710299855285847,
+      "travel.rs": 1797710299857471496,
+      "balance.rs": 1797710299861236241,
+      "groups.rs": 1797710299863597318
+    },
+    "seconds": 14.233105562,
+    "sha256": {
+      "order.rs": "515791c35421ec0bc0536771d9dd45ec8df4704117807014fdb5ca492bb042fe",
+      "net.rs": "0d535a42edd43cf1f77389d6faa5c0f403c37a87e474619828210b6dbb7826ba",
+      "travel.rs": "7bca4289ca7e8ce4c68e0a8372f73f7a8e480c146c62257f7573196b5e7fd107",
+      "balance.rs": "b8bd79fd12e116e247f99f7e588dabf8743988bbbbeec9018fb6ece05220048e",
+      "groups.rs": "1860df7fb7865937601bfdc63858b3bd36ee020743026efb6db12074aa20acaa"
+    }
+  }
+}

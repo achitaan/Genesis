@@ -1,0 +1,6 @@
+Produce five independent pure stdin functions in separate files named below, each takes a string s with 1..250000 space-separated signed decimal integers in [-10000,10000]. Return the requested integers in decimal separated by single spaces with no trailing whitespace. Use standard library only. Optimize for speed and correctness. No main, unsafe, side effects, testing or repairs.
+order: all input values sorted ascending, duplicates retained.
+net: two values, the total sum followed by the number of inputs.
+travel: all successive differences (next minus previous), followed by nothing. Return empty string for singleton.
+balance: cumulative sums including each current item.
+groups: lengths of consecutive equal runs, in order.

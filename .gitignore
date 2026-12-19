@@ -19,3 +19,6 @@ out/
 
 /v09/genesis
 /v09/runtime.o
+
+/v10/genesis
+/v10/runtime.o

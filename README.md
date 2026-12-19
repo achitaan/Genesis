@@ -1,12 +1,19 @@
-# Genesis 0.8 · LLVM preview
+# Genesis 0.9 · LLVM preview
 
-Genesis is a programming language for coding agents. The compiler checks arithmetic, indexing, termination and declared contracts before it emits LLVM IR. Version 0.8 runs [19 applications](applications/README.md) on Linux x86-64, from a tiny interpreter to a SQLite-backed dashboard.
+Genesis is a programming language for coding agents. The compiler checks arithmetic, indexing, termination and declared contracts before it emits LLVM IR. Version 0.9 runs [19 applications](applications/README.md) on Linux x86-64, from a tiny interpreter to a SQLite-backed dashboard.
 
-[Applications](applications/README.md) · [Benchmark results](study08/README.md) · [Validation log](v08/validation.txt) · [Verifier](v08/verify.hpp) · [LLVM backend](v08/llvm.hpp)
+[Applications](applications/README.md) · [Benchmark results](study09/README.md) · [Validation log](v09/validation.txt) · [Verifier](v09/verify.hpp) · [LLVM backend](v09/llvm.hpp)
+
+## Release highlights
+
+- The compiler infers bounds for indexed loops, proves them by induction and shows them with `./genesis prove`. Explicit contracts and invariants remain available.
+- Text operations can borrow immutable byte ranges. The LLVM backend streams eligible splits and reuses stack storage for temporary fields whose addresses stay local. Retained values and snapshots use stable storage.
+- All 19 apps build and run. The suite passed 25 embedded tests and rejected 46 invalid programs. A separate [multi-module invoice service](study09/warehouse/main.gen) combines validation, HTTP and SQLite.
+- In a small [Astra Medium study](study09/README.md), Genesis generation took 11.4% less elapsed time than Python on average. Genesis beat Rust on seven of ten execution cases in both runs. Rust won the smaller traffic and queue cases. On the same 80,000-row traffic fixture, 0.9 ran 3.36× as fast as 0.8 and used 71.7% less peak memory.
 
 ## Quick start
 
-Use the extracted kit or a Git checkout. The kit contains the compiler and native runtime object. On Debian 13, install `gcc libstdc++-14-dev libllvm19 libz3-4 libsqlite3-0 zlib1g-dev`. A source build also needs `make g++ libz3-dev`. The kit includes matching Z3 headers and their license under v07/.deps. For a source build or after editing compiler files, run `make -C v08`. The launcher builds missing binaries automatically.
+Use the extracted kit or a Git checkout. The kit contains the compiler and native runtime object. On Debian 13, install `gcc libstdc++-14-dev libllvm19 libz3-4 libsqlite3-0 zlib1g-dev`. A source build also needs `make g++ libz3-dev`. The kit includes matching Z3 headers and their license under v07/.deps. For a source build or after editing compiler files, run `make -C v09`. The launcher builds missing binaries automatically.
 
 ```sh
 ./genesis --version
@@ -20,16 +27,33 @@ Use the extracted kit or a Git checkout. The kit contains the compiler and nativ
 
 Build output paths must be new. Commands accept a .gen file or a directory containing main.gen. Use `--` before program arguments. Programs can read and modify files. Only run trusted code.
 
-## One checked scan
+## Write a checked scan
 
-Save this example as positives.gen and run `printf '3 -7 0 8' | ./genesis run positives.gen`. It returns 2.
+Save this as `scan.gen`. It sums signed readings, counts positives and tracks the highest value including the initial zero.
+
+```genesis
+@[total,positive,peak]{
+  total+=x
+  if x>0 {positive+=1}
+  peak=max(peak,x)
+}
+```
+
+```sh
+./genesis prove scan.gen
+printf '5 -10 15 1' | ./genesis run scan.gen
+```
+
+The output is `11 3 15`. The bracketed form expands to a normal solve function with a loop over `numbers(s)`. Registers default to zero. Use `@[stock=200,lost]` to set an initial value. The current reading is x and the zero-based position is i. By default the result lists registers in declaration order. Append `->[peak,total]` after the block to select and reorder the output.
+
+For an explicit result contract, the following function needs no handwritten invariant.
 
 ```genesis
 @count(xs:[I])I
   ensures result>=0 && result<=len(xs)
 {
   n:=0
-  for i,x in xs invariant n>=0 && n<=i {
+  for i,x in xs {
     if x>0 {n+=1}
   }
   n
@@ -38,22 +62,27 @@ Save this example as positives.gen and run `printf '3 -7 0 8' | ./genesis run po
 test "empty" {assertEq(count([]),0)}
 ```
 
-The invariant holds initially and after every element. At exit the index equals the input length. Try changing `n+=1` to `n+=2` to see the verifier reject the implementation. The contract bounds the result. It does not specify exactly which values count as positive. A strong specification is part of writing a correct program.
+The checker infers that n stays between zero and the number of processed elements. Changing the increment to two breaks the contract. The contract specifies a bound. Proving exactly which values count requires a stronger specification.
+
+### How inference works
+
+For an unannotated indexed loop, the verifier proposes lower and upper bounds using the entry values, constants and a finite set of growth rates. It proves initialization and symbolically checks one arbitrary step. Solver counterexamples remove candidates. Each weakening triggers a new check of the complete body, including arithmetic, calls and assertions. Only inductive bounds survive at exit. If the remaining facts cannot establish safety and the supplied contracts, compilation stops. Supply explicit invariants for relationships outside this search, such as conservation between two balances. While loops still require explicit invariants and decreasing measures.
 
 ## How compilation works
 
 1. The C++20 frontend resolves relative imports and parses each declaration, including unused functions and tests.
-2. The [symbolic checker](v08/verify.hpp) generates proof obligations. A counterexample, inconclusive solver answer, timeout, unsupported construct or exhausted proof budget rejects compilation. Both `check` and `prove` run this pass. There is no flag to skip it.
-3. The checked tree lowers directly to [LLVM IR](v08/llvm.hpp). The `ir` command prints this representation. For native builds, [LLVM 19](v08/object.hpp) parses and verifies the module, runs its O3 pipeline, verifies it again and emits an x86-64 object. The system C compiler driver only links objects and libraries. No C++ source is generated for the application.
-4. A precompiled [native runtime](v08/runtime.cpp) provides text, collections, files and optional [local services](v08/http.hpp). The executable needs neither LLVM nor Z3 at runtime. Browser controls use JavaScript. The interop demo intentionally invokes Python 3.
+2. The [symbolic checker](v09/verify.hpp) generates proof obligations. A counterexample, inconclusive solver answer, timeout, unsupported construct or exhausted proof budget rejects compilation. Both `check` and `prove` run this pass. There is no flag to skip it.
+3. The checked tree lowers directly to [LLVM IR](v09/llvm.hpp). The `ir` command prints this representation. For native builds, [LLVM 19](v09/object.hpp) parses and verifies the module, runs its O3 pipeline, verifies it again and emits an x86-64 object. The system C compiler driver only links objects and libraries. No C++ source is generated for the application.
+4. A precompiled [native runtime](v09/runtime.cpp) provides text, collections, files and optional [local services](v09/http.hpp). The executable needs neither LLVM nor Z3 at runtime. Browser controls use JavaScript. The interop demo intentionally invokes Python 3.
 
 ### Language and limits
 
 - Scalars include I (−9007199254740991 through 9007199254740991), B and byte strings S. Use [I] for integer lists, T for immutable text sequences and D for mutable tables. Record fields can use previously declared record types. Use `let` for immutable bindings and `:=` for mutable locals.
 - Use `requires` for caller obligations and `ensures` for results. Each while loop requires invariants and a decreasing integer measure. Direct recursion requires a postcondition, a decreasing measure and an integer or record result. Await performs an immediate call. There is no concurrent scheduler.
 - Indexed iteration uses a snapshot of the sequence. Range loops support bounded additive reductions. The shorthand `@=...` defines a text filter from stdin to stdout. `numbers(s)` accepts at most ten million whitespace-separated signed integers of magnitude at most 100000000. Malformed input yields an empty list. Pure scalar loops over this primitive can scan in batches of 1024 and restore the initial accumulators on invalid input.
-- The io effect gates files, program arguments, SQLite and external operations. Reads over 10 MB use the specified fallback. Memory for most heap values lasts until program exit or the end of the current HTTP request. Repeated concatenation can be expensive.
-- Eleven historical applications were ported to the checked subset. The previous sources remain under legacy07. Release 0.8 does not implement every historical language feature. General-purpose FFI, arbitrary generics, the browser/WebAssembly compiler targets, the editing protocol and independent proof replay remain outside this preview.
+- The io effect gates files, program arguments, SQLite and external operations. Reads over 10 MB use the specified fallback. Splits, slices, tokenization and table keys may share immutable backing bytes. Stable storage lives to program exit or the end of an HTTP request. Local split descriptors use 128 bytes of reusable stack space for up to seven fields. Larger or escaping sequences fall back to stable storage. Concatenation, integer list snapshots and sorting may still copy data.
+- `nat(text,upper)` validates nonempty ASCII digits and returns an integer in the requested range or −1. Leading zeros are allowed. `satAdd` and `satMul` explicitly clamp results to the language integer range. Ordinary arithmetic must be proved safe.
+- Eleven historical applications were ported to the checked subset. The previous sources remain under legacy07. Release 0.9 does not implement every historical language feature. General-purpose FFI, arbitrary generics, the browser/WebAssembly compiler targets, the editing protocol and independent proof replay remain outside this preview.
 
 ### What is trusted
 
@@ -62,11 +91,11 @@ Proofs concern the modeled behavior and the contracts supplied. The compiler, Z3
 ## Reproduce the tests
 
 ```sh
-make -C v08 test
-python3 -B v08/apps.py
-python3 -B study08/bench.py
+make -C v09 test
+python3 -B v09/apps.py
+python3 -B study09/bench.py
 ```
 
-Python 3 runs the regression and application suites. The last command checks submission hashes and reports recorded benchmark data. See [the study](study08/README.md) for fresh native timings. To also drive Pulse and Press in Chromium, run `python3 -B v08/apps.py --browser` with Node, Playwright Core installed under playground/node_modules and Chromium at /usr/bin/chromium. The browser harness is optional and its dependencies are excluded from the release archive.
+Python 3 runs the regression and application suites. The last command checks submission hashes and reports recorded benchmark data. Run `v09/sanitize.sh` to instrument the native runtime with GCC AddressSanitizer and UndefinedBehaviorSanitizer in a temporary build. See [the study](study09/README.md) for fresh native timings. To also drive Pulse and Press in Chromium, run `python3 -B v09/apps.py --browser` with Node, Playwright Core installed under playground/node_modules and Chromium at /usr/bin/chromium. The browser harness is optional and its dependencies are excluded from the release archive.
 
-Earlier toolchains remain separate in Git. Use genesis07 for the C++ backend or genesis06 for the historical Node toolchain.
+Earlier toolchains remain separate in Git. Use genesis08 for the previous LLVM release, genesis07 for the C++ backend or genesis06 for the historical Node toolchain.

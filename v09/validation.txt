@@ -9,6 +9,8 @@ transfer07 1 passed
 40 rejected before emission
 imports, file effects, decimal parser and buffered output passed
 streaming and fallback semantics passed
+inference and 6 additional rejection checks passed
+temporary lifetimes, escaping snapshots and delimiters passed
 1 passed
 api PROVED 3 declarations, 36 obligations
 1 passed
@@ -42,7 +44,7 @@ tasks PROVED 5 declarations, 92 obligations
 2 passed
 tiered PROVED 4 declarations, 96 obligations
 1 passed
-traffic PROVED 6 declarations, 388 obligations
+traffic PROVED 6 declarations, 376 obligations
 1 passed
 transfer07 PROVED 3 declarations, 65 obligations
 1 passed

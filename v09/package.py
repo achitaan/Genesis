@@ -25,6 +25,7 @@ for pattern in (
     "v09/*.hpp",
     "v09/*.py",
     "v09/*.mjs",
+    "v09/*.sh",
     "v09/*.txt",
     "v07/.deps/**/*",
     "applications/**/*.gen",

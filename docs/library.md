@@ -175,3 +175,30 @@ test "bytes" {assertEq(hex(mask(bytes([0,127,255]))),"ff8000")}
 - `serve` also accepts a result with `contentType: Str` in addition to status and body. The allowlist covers application/json, text/plain, text/html, text/css, text/javascript and image/svg+xml. Keep HTML, script and style responses under application control.
 - The [host binding guide](targets.md) explains how to declare and check integrations outside this library.
 
+
+## Numeric columns and words in 0.5
+
+These functions are pure. The original input remains observable even when a backend can safely reuse temporary storage.
+
+| Call | Result |
+| --- | --- |
+| `words(s)` | Runs of non-whitespace text. Separators are ASCII space and codes 9 through 13. |
+| `ints(s)` | Parse those fields as signed base-ten safe integers. One optional leading sign. Empty input gives an empty list. Invalid digits and overflow throw. |
+| `pack(xs)` | Join decimal integers with single spaces and no trailing newline. |
+| `freq(words(s))` | String-keyed counts. Supports keys such as `__proto__`. |
+| `diff(xs)` | Each next integer minus its predecessor. Empty for fewer than two elements. |
+| `prefix(xs)` | Inclusive running sums, checking each step for overflow. |
+| `runs(xs)` | Lengths of consecutive equal-integer groups, in order. |
+| `argmin(xs)`, `argmax(xs)` | First index attaining the extreme, or −1 for an empty list. |
+| `nth(xs,k)` | Value at zero-based rank k after ascending sort. Duplicate values occupy separate ranks. Out-of-range ranks throw. |
+
+```genesis
+test "columns" {
+  let xs=ints("5 -7 3 -3")
+  assertEq(prefix(xs),[5,-2,1,-2])
+  assertEq(argmin(prefix(xs)),1)
+  assertEq(nth(xs,1),-3)
+  assertEq(pack(xs),"5 -7 3 -3")
+  assertEq(runs([2,2,3,2]),[2,1,1])
+}
+```

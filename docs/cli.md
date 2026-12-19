@@ -1,6 +1,6 @@
 # Genesis CLI and editing protocol
 
-Genesis 0.4.0 runs on Node.js 24. In a source checkout, use `node dist/cli/main.js` for `genesis` after `npm ci && npm run build`. The installed package supplies the `genesis` executable.
+Genesis 0.5.0 runs on Node.js 24. In a source checkout, use `node dist/cli/main.js` for `genesis` after `npm ci && npm run build`. The installed package supplies the `genesis` executable.
 
 ## First project
 
@@ -44,6 +44,7 @@ The optional dependency map checks that the named local files exist under the pr
 | Compile and invoke once | `genesis run [ENTRY] --native [-- arg1 arg2]` |
 | Run embedded tests as a native binary | `genesis test [ENTRY] --native` |
 | Run embedded tests | `genesis test [ENTRY] [--affected NAME]` |
+| [Prove scalar contracts](proofs.md) | `genesis prove [ENTRY] [-o FILE.lean]` |
 | Run embedded tests and sampled postconditions | `genesis verify [ENTRY]` |
 | Format a checked import graph | `genesis fmt [ENTRY] [--check]` |
 | List declarations or inspect one | `genesis inspect [ENTRY] [NAME]` |
@@ -51,13 +52,13 @@ The optional dependency map checks that the named local files exist under the pr
 | Find reverse dependencies | `genesis callers [ENTRY] NAME` |
 | Fetch a declaration and adjacent signatures | `genesis context [ENTRY] NAME` |
 | Fetch compact input for a function edit | `genesis focus [ENTRY] NAME [--transitive] --json` |
-| Check and apply a JSON edit plan | `genesis patch [ENTRY] [--input plan.json] [--dry-run] [--verify]` |
+| Check and apply a JSON edit plan | `genesis patch [ENTRY] [--input plan.json] [--dry-run] [--verify] [--prove]` |
 
 Use `--wasm NAME[,NAME]` with build, test, run or verify. Add `--cache PRIVATE_DIR` to native or WebAssembly commands to reuse compiled code. The JSON result includes the cache status. See [mixed builds and host bindings](targets.md).
 
 See [native compilation](native.md) for supported types, entry points and the rustc requirement. Native mode is incompatible with `--browser` and `--affected`.
 
-The Node module exports each Genesis function by name and calls `main()` only when run directly. Arguments after `--` reach the `args()` builtin. Print output explicitly. A returned value from `main` is ignored. Browser modules have no automatic entry point. Use `import { main } from "./app.mjs"` and call `main()` from a module script.
+When a program has no main and defines `solve(s: Str) -> Str`, Node and native execution read stdin once and print the result verbatim. The Node module exports each Genesis function by name and calls `main()` only when run directly. Arguments after `--` reach the `args()` builtin. Print output explicitly. A returned value from `main` is ignored. Browser modules have no automatic entry point. Use `import { main } from "./app.mjs"` and call `main()` from a module script.
 
 `fmt --check` reports files with pending changes and exits 1. Plain `fmt` writes the reachable files after checking that formatting preserves the parsed tree. Fix compiler errors before formatting.
 

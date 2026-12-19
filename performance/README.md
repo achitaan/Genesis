@@ -1,5 +1,7 @@
 # Genesis 0.4 engineering measurements
 
+For the current release, see [Genesis 0.5 results and replay instructions](v05/README.md). This page describes the original 0.4 release. Use commit `d4e5547` for its live replay commands. The 0.5 verifier reads the exact archived compiler for the prior study.
+
 **Compact Genesis used 15.5% fewer source tokens than classic Genesis on four fresh tasks.** Its native execution time totaled 47.67 ms compared with 47.10 ms for Rust. One wave favored Rust and the other favored Genesis. All six conditions passed every task. These runs cannot distinguish the languages on correctness, cost per correct solution or general-purpose performance.
 
 ## Fresh agent comparison

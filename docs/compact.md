@@ -35,3 +35,13 @@ Use `let` for immutable locals. Parentheses around zero arguments and the Unit r
 
 `compact` emits a view of the entry file and leaves all files on disk unchanged. The converter first attempts shortened tokens and spelling changes. It reparses the candidate and compares its syntax tree without locations. On a mismatch it tries whitespace compression alone, then uses the original text. Comments can be omitted. `fmt` preserves the chosen grammar. For edits use the original file's `focus` result and project digest. A body edit can convert an expression-bodied function to a block. The rename operation updates references inside pipes too. [Editing details](cli.md).
 
+
+## Stdin filters in 0.5
+
+`@{...}` and `@=expr` declare `@solve(s:S)S` with the same checked signature. A file may have only one solve function. With no main, direct Node execution and native execution read UTF-8 stdin once and print the returned string verbatim. The browser module exports solve. Imports do not invoke it. Renaming a filter via patch expands its signature.
+
+```genesis
+@=pack(diff(ints(s)))
+```
+
+For input `10 12 7 8` this returns `2 -5 1`. See [column operations](library.md#numeric-columns-and-words-in-05).

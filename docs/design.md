@@ -1,4 +1,4 @@
-# Genesis 0.4 language and implementation
+# Genesis 0.5 language and implementation
 
 ## Programming model
 

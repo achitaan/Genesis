@@ -1,8 +1,12 @@
-# Eleven programs in Genesis
+# Twelve programs in Genesis
 
 These examples exercise the same public compiler, runtime and command-line tools as an installed project. Application logic is written in .gen files. The interoperability demo also invokes Python. The browser example includes a static HTML and CSS shell.
 
 Run the commands below from the repository root with Node.js 24 or newer. Build once with `npm ci && npm run build`. In an installed package, replace `node dist/cli/main.js` with `genesis`.
+
+## New in 0.5
+
+[Verified arithmetic](verified/main.gen) demonstrates debit rules, signed distance and bounds checks. Run `./genesis prove applications/verified` with Lean 4.19. See the [proof guide](../docs/proofs.md).
 
 ## New in 0.4
 

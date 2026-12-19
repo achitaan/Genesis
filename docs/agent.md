@@ -1,4 +1,6 @@
-# Genesis 0.4 reference
+# Genesis 0.5 reference
+
+For text filters use `@{xs:=ints(s) pack(prefix(xs))}` or `@=pack(diff(ints(s)))`. Both define solve with input s. See [column operations](library.md#numeric-columns-and-words-in-05). Use `genesis prove ENTRY --json` on scalar contracts and `patch --prove` to require a [Lean proof](proofs.md) before applying edits.
 
 Standalone UTF-8 .gen files. All declarations visible across relative imports (`import "./math.gen"`). Case sensitive. Use explicit conversions. Declare external calls with extern fn and effects(host). Double-quoted JSON strings, // comments, braces, semicolons after statements. A final expression returns its value. Boolean conditions. Operators + - * / % == != > >= < <= ! && ||. Structural equality, lexical string comparisons. Int / Int truncates toward zero. Signed safe Int, Float, Str, Bool, Unit. Zero-based xs[i] on Str and List throws outside bounds. Only mutable locals can be reassigned. Lists and dictionaries have value semantics. Fresh local accumulators with no escaping aliases can update in place.
 

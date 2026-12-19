@@ -6,10 +6,11 @@ import { compile } from "../compiler/index.js";
 import { compact,format,parse } from "../compiler/parser.js";
 import { createProject, project, prepare, commit, related, hash, query, fail, symbol, type Build, type Sources } from "./project.js";
 import { accelerate } from "./wasm.js";
+import { prove, preserveContracts } from "./prove.js";
 import { nativeCommand } from "./native.js";
 import { run, test, executable } from "./execute.js";
 
-const version = "0.4.0";
+const version = "0.5.0";
 const help = `Genesis ${version}     A typed language for coding agents
 
 genesis new DIR                          Create a project
@@ -17,8 +18,9 @@ genesis check [ENTRY]                    Check types, effects and contract synta
 genesis build [ENTRY] [-o FILE.mjs] [--browser] [--wasm F,G]
 genesis build [ENTRY] --native [-o PROGRAM]  Compile a standalone executable
 genesis build [ENTRY] --emit-rust [-o FILE.rs]
-genesis run [ENTRY] [--native] [-- args...]         Invoke main()
+genesis run [ENTRY] [--native] [-- args...]         Invoke main() or a stdin filter
 genesis test [ENTRY] [--native | --affected NAME]   Run embedded tests
+genesis prove [ENTRY] [-o FILE.lean]     Prove scalar contracts in Lean 4
 genesis verify [ENTRY]                   Run tests and generated contract checks
 genesis compact [ENTRY]                  Print compact source for the entry module
 genesis fmt [ENTRY] [--check]            Format the import graph
@@ -27,7 +29,7 @@ genesis deps [ENTRY] [NAME]              Show outgoing dependencies
 genesis callers [ENTRY] NAME             Show reverse dependencies
 genesis context [ENTRY] NAME             Source plus dependency and caller interfaces
 genesis focus [ENTRY] NAME               Compact source, dependency signatures and caller IDs
-genesis patch [ENTRY] [--input FILE] [--dry-run] [--verify]
+genesis patch [ENTRY] [--input FILE] [--dry-run] [--verify] [--prove]
                                          Apply JSON edits (stdin by default)
 
 ENTRY is a .gen file, a directory or genesis.json. Default is the current directory.
@@ -50,7 +52,7 @@ function options() {
   const positional:string[]=[];
   for(let i=0;i<args.length;i++) {
     const arg=args[i];
-    if(["--native","--emit-rust","--json","--browser","--transitive","--dry-run","--verify","--check","--help","-h","--version","-v"].includes(arg)) {
+    if(["--native","--emit-rust","--json","--browser","--transitive","--dry-run","--prove","--verify","--check","--help","-h","--version","-v"].includes(arg)) {
       flags.add(arg);
     } else if(["-o","--output","--wasm","--cache","--input","--timeout","--affected","--entry"].includes(arg)) {
       if(!args[i+1] || args[i+1].startsWith("-")) fail("E_USAGE","Missing value for "+arg);
@@ -60,7 +62,7 @@ function options() {
   }
   command=flags.has("-h") || flags.has("--help") ? "help" :
     flags.has("-v") || flags.has("--version") ? "version" : positional.shift()??"help";
-  if(!["help","version","new","build","check","verify","run","test","compact","fmt","inspect","callers","deps","context","focus","patch"].includes(command))
+  if(!["help","version","new","build","check","verify","prove","run","test","compact","fmt","inspect","callers","deps","context","focus","patch"].includes(command))
     fail("E_USAGE","Unknown command "+command+". Use genesis --help.");
   if(command==="help" || command==="version") return {flags,values,timeout:0,path:"."};
   const queries=["inspect","deps","callers","context","focus"];
@@ -73,8 +75,8 @@ function options() {
   if(positional.length || (boundary!==-1 && command!=="run")) fail("E_USAGE","Unexpected arguments. See genesis --help.");
   const allowed:Record<string,string[]> = {
     "--wasm":["run","build","test","verify"],"--native":["run","build","test"],"--emit-rust":["build"],"--check":["fmt"],"--browser":["build","check"],"--transitive":queries,
-    "--output":["build"],"--input":["patch"],"--affected":["test"],"--dry-run":["patch"],"--verify":["patch"],
-    "--timeout":["build","test","verify","patch","run"]
+    "--output":["build","prove"],"--prove":["patch"],"--input":["patch"],"--affected":["test"],"--dry-run":["patch"],"--verify":["patch"],
+    "--timeout":["build","prove","test","verify","patch","run"]
   };
   for(const flag of [...flags,...values.keys()])
     if(allowed[flag] && !allowed[flag].includes(command)) fail("E_USAGE",flag+" is not supported for "+command);
@@ -130,6 +132,7 @@ async function main():Promise<Output> {
   }
   if(values.has("--wasm")) Object.assign(meta,accelerate(build,values.get("--wasm")!,timeout,values.get("--cache")));
   switch(command) {
+    case "prove": return {...meta,...prove(build,base,timeout,values.get("--output"))};
     case "focus": return {base,...query(command,build,target,flags.has("--transitive"))};
     case "compact": return {...meta,source:compact(sources[p.entry],p.entry)};
     case "check":
@@ -152,7 +155,7 @@ async function main():Promise<Output> {
       if(existsSync(file) && (realpathSync(file)!==file || statSync(file).nlink>1))
         fail("E_OUTPUT","Refusing to overwrite an aliased path");
       mkdirSync(dirname(file),{recursive:true});
-      writeFileSync(file,executable(build.code,browser));
+      writeFileSync(file,executable(build,browser));
       return {...meta,output:file,browser,bytes:statSync(file).size};
     }
     case "run": return {...meta,...await run(build,p.entry,rest,json,timeout)};
@@ -177,12 +180,14 @@ async function main():Promise<Output> {
         if(symbol(candidate.symbols,to).refs.length!==from.refs.length)
           fail("E_CAPTURE","Function rename would capture a local binding");
       }
+      if(flags.has("--prove")) preserveContracts(build,candidate);
+      const proof=flags.has("--prove")?prove(candidate,hash(p,candidate.sources),timeout):{};
       const check=flags.has("--verify")?verify(candidate,timeout):test(candidate,false,timeout);
       const dryRun=flags.has("--dry-run");
       const applied=!check.diagnostics.length && !dryRun;
       if(applied) commit(p,sources,overrides);
       const nextBase=hash(p,candidate.sources);
-      return {...meta,...check,...affectedBuild(build,candidate),base:applied?nextBase:base,
+      return {...meta,...proof,...check,...affectedBuild(build,candidate),base:applied?nextBase:base,
         previousBase:base,nextBase,dryRun,applied};
     }
     default: return {...meta,...query(command,build,target,flags.has("--transitive"))};
@@ -212,7 +217,9 @@ function display(output:Output) {
     }
     return;
   }
+  if(Array.isArray(output.proofs))for(const proof of output.proofs)console.log("PROVED "+proof.name+" ("+proof.obligations+" obligations, Lean)");
   switch(command) {
+    case "prove": return;
     case "run": case "test": case "verify": return;
     case "version": return console.log(version);
     case "help": return console.log(help);

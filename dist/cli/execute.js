@@ -1,15 +1,20 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from "node:fs";
+import { readFileSync, mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fail } from "./project.js";
-export function executable(code, browser = false) {
+function filter(build) {
+    return !build.decls.some(d => d.kind === 'fn' && d.name === 'main') &&
+        build.decls.some(d => d.kind === 'fn' && d.name === 'solve' && d.params.length === 1 && d.params[0].type === 'Str' && d.ret === 'Str');
+}
+export function executable(build, browser = false) {
+    const { code } = build;
     if (browser)
         return code;
     return code + `
 if (process.argv[1] && (await import('node:url')).pathToFileURL(process.argv[1]).href === import.meta.url) {
-  if (typeof $g_main === "function") await $g_main();
+  ${filter(build) ? 'process.stdout.write(await $g_solve((await import("node:fs")).readFileSync(0,"utf8")));' : 'if (typeof $g_main === "function") await $g_main();'}
 }
 `;
 }
@@ -21,20 +26,24 @@ function tempModule(code) {
 }
 export async function run(build, entry, args, capture, timeout) {
     const main = build.decls.find(d => d.kind === "fn" && d.name === "main");
-    if (!main || main.kind !== "fn" || main.params.length)
-        fail("E_MAIN", "Run requires a function named main with no parameters");
+    const pipe = filter(build);
+    if (!pipe && (!main || main.kind !== "fn" || main.params.length))
+        fail("E_MAIN", "Run requires main() or solve(input: Str) -> Str");
     const temp = tempModule(build.code);
     try {
         if (capture) {
-            const cmd = "const {main}=await import(" + JSON.stringify(temp.href) + "); await main();";
-            const child = spawnSync(process.execPath, ["--input-type=module", "-e", cmd, entry, ...args], { encoding: "utf8", timeout, killSignal: "SIGKILL", maxBuffer: 8 * 1024 * 1024 });
+            const cmd = pipe ? `const {solve}=await import(${JSON.stringify(temp.href)}); process.stdout.write(await solve((await import("node:fs")).readFileSync(0,"utf8")));` : "const {main}=await import(" + JSON.stringify(temp.href) + "); await main();";
+            const child = spawnSync(process.execPath, ["--input-type=module", "-e", cmd, entry, ...args], { encoding: "utf8", stdio: [pipe ? "inherit" : "ignore", "pipe", "pipe"], timeout, killSignal: "SIGKILL", maxBuffer: 8 * 1024 * 1024 });
             const diagnostics = child.status === 0 ? [] : [{ code: "E_RUN", message: child.error?.message || child.stderr || "Exit status " + child.status }];
             return { status: child.status, stdout: child.stdout, stderr: child.stderr, diagnostics };
         }
         // Keep stdio and signals attached for long-lived services and interactive tools.
         process.argv = [process.execPath, entry, ...args];
         const mod = await import(temp.href);
-        await mod.main();
+        if (pipe)
+            process.stdout.write(await mod.solve(readFileSync(0, "utf8")));
+        else
+            await mod.main();
         return { status: 0 };
     }
     finally {

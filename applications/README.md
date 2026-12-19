@@ -36,6 +36,8 @@ curl -X DELETE http://127.0.0.1:8765/notes/1
 
 Servers bind to loopback, accept a single request per connection and process requests sequentially. The HTTP adapter limits bodies to 1,000,000 bytes. Use only for trusted local demos. There is no authentication, TLS, production hardening or database migration. The browser controls in native.mjs send requests to compiled Genesis handlers. Press generates SVG in Genesis. Pulse computes its statistics on the server. Interop is the sole example that starts Python, via a fixed isolated command.
 
+For a local SQLite server, the runtime reuses one file connection. When the database path matches the second program argument it requests WAL mode with synchronous FULL. WAL can persist after exit and create adjacent -wal and -shm files. Set GENESIS_KEEP_JOURNAL=1 to retain the current journal mode. Use local storage that supports SQLite locking.
+
 ## Scope
 
 Eleven examples have been ported to the checked subset. Their previous sources are retained under legacy07 in each affected directory. The previous compiler could not build those sources. Historical web bundles and earlier guides in the Git checkout describe earlier targets. The 1.0 examples have differences in interfaces, diagnostics and supported inputs. For example, minilang is depth-limited and uses saturating integer arithmetic. Pipeline accepts simple unquoted fields. Whole-file reads over 10,000,000 bytes fall back to the supplied default. Traffic uses streaming line input without this limit. Empty and unreadable inputs may therefore look identical. Use a scratch file with tasks, which rewrites its file in place.

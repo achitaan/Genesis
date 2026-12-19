@@ -11,6 +11,10 @@ imports, file effects, decimal parser and buffered output passed
 streaming and fallback semantics passed
 inference and 6 additional rejection checks passed
 temporary lifetimes, escaping snapshots and delimiters passed
+quantified list contract and 8 additional rejections passed
+streamed rows, CRLF, long records, stable table keys and escaping rows passed
+prefixed SQLite responses and failure fallback passed
+nested reader arenas and escaping helper arguments passed
 1 passed
 api PROVED 3 declarations, 36 obligations
 1 passed
@@ -38,13 +42,13 @@ press PROVED 6 declarations, 371 obligations
 1 passed
 pulse PROVED 5 declarations, 130 obligations
 1 passed
-samples PROVED 5 declarations, 90 obligations
+samples PROVED 5 declarations, 192 obligations
 1 passed
 tasks PROVED 5 declarations, 92 obligations
 2 passed
 tiered PROVED 4 declarations, 96 obligations
 1 passed
-traffic PROVED 6 declarations, 376 obligations
+traffic PROVED 7 declarations, 410 obligations
 1 passed
 transfer07 PROVED 3 declarations, 65 obligations
 1 passed

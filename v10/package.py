@@ -17,6 +17,7 @@ files = {
         "v10/runtime.o",
         "v10/Makefile",
         "applications/README.md",
+        "applications/traffic/README.md",
         "study10/results.json",
     )
 }

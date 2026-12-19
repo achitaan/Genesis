@@ -43,6 +43,32 @@ int main(int argc, char **argv) {
           load(path.parent_path() / s.substr(1, s.size() - 2));
           continue;
         }
+        if (p.eat("type")) {
+          auto name = p.id();
+          need(name.size() > 1 &&
+                   !set<string>{"Int", "Bool", "Str", "Unit", "List"}.count(
+                       name) &&
+                   !recordNames.count(name),
+               "invalid record name");
+          p.want("{");
+          set<string> names;
+          vector<pair<string, string>> fields;
+          while (!p.eat("}")) {
+            auto field = p.id();
+            p.want(":");
+            auto t = p.type();
+            need(names.insert(field).second && t != "U", "invalid field");
+            fields.emplace_back(field, t);
+            if (!p.eat(",")) {
+              p.want("}");
+              break;
+            }
+          }
+          recordNames.insert(name);
+          v.records.emplace("Rec_" + name, fields);
+          v.order.push_back("Rec_" + name);
+          continue;
+        }
         auto f = p.function();
         if (!f.test.empty())
           f.name = "test_" + to_string(++tests);

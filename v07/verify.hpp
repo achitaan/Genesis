@@ -5,6 +5,7 @@ using Z = z3::expr;
 struct V {
   string t, c;
   Z z, n, m;
+  map<string, V> fields;
   V(string t, string c, Z z)
       : t(t), c(c), z(z), n(z.ctx().int_val(0)), m(z.ctx().int_val(0)) {}
   V(string c, Z z, Z n, Z m) : t("L"), c(c), z(z), n(n), m(m) {}
@@ -21,7 +22,8 @@ struct Verify {
   z3::context ctx;
   Z zero = ctx.int_val(0), limit = ctx.int_val("9007199254740991");
   map<string, Fn> fns;
-  vector<Fn> tests;
+  map<string, vector<pair<string, string>>> records;
+  vector<string> order;
   vector<string> stack;
   map<string, Z> measures;
   int seq = 0, count = 0, budget = 0;
@@ -106,6 +108,12 @@ struct Verify {
       return {t, c, fresh(ctx.bool_sort())};
     if (t == "S")
       return {t, c, fresh(ctx.string_sort())};
+    if (records.count(t)) {
+      V v(t, c, zero);
+      for (auto &[name, type] : records.at(t))
+        v.fields.emplace(name, input(s, type, c + ".f_" + name));
+      return v;
+    }
     need(t == "L", "unsupported input");
     auto n = fresh(ctx.int_sort());
     s.path = s.path && n >= 0 && n <= ctx.int_val("4294967295");
@@ -118,6 +126,12 @@ struct Verify {
   V unit(string c = "") { return {"U", c, zero}; }
   V merge(Z c, V a, V b, string name) {
     typed(a, b.t);
+    if (records.count(a.t)) {
+      V v(a.t, name, zero);
+      for (auto &[k, value] : a.fields)
+        v.fields.emplace(k, merge(c, value, b.fields.at(k), name + ".f_" + k));
+      return v;
+    }
     if (a.t == "L")
       return {name, z3::ite(c, a.z, b.z), z3::ite(c, a.n, b.n),
               z3::ite(c, a.m, b.m)};
@@ -128,6 +142,29 @@ struct Verify {
     auto op = x.op;
     auto &a = x.a;
     auto get = [&](int i, string t) { return typed(eval(s, a.at(i)), t); };
+    if (op == "record") {
+      V v(a[0].op, a[0].op + "{", zero);
+      for (size_t i = 1; i < a.size(); i++) {
+        need(v.fields.emplace(a[i].op, eval(s, a[i].a.at(0))).second,
+             "duplicate record field");
+      }
+      auto &schema = records.at(v.t);
+      need(schema.size() == v.fields.size(), "record shape");
+      for (auto &[key, type] : schema) {
+        need(v.fields.count(key), "missing field " + key);
+        v.c += typed(v.fields.at(key), type).c + ",";
+      }
+      v.c += "}";
+      return v;
+    }
+    if (op == "field") {
+      auto r = eval(s, a[0]);
+      auto k = a[1].op;
+      need(r.fields.count(k), "unknown field " + k);
+      auto v = r.fields.at(k);
+      v.c = "(" + r.c + ").f_" + k;
+      return v;
+    }
     if (op[0] == '#') {
       auto text = op.substr(1);
       if (text[0] == '"') {
@@ -145,7 +182,7 @@ struct Verify {
           }
           v += c;
         }
-        return {"S", "S(" + text + ")", ctx.string_val(v)};
+        return {"S", "S(" + text + ")", ctx.string_val(v.data(), v.size())};
       }
       need(text.find_first_not_of("0123456789") == string::npos, "bad integer");
       Z v = ctx.int_val(text.c_str());
@@ -200,7 +237,12 @@ struct Verify {
         auto u = typed(eval(s, a[0].a[0]), "S"), d = get(1, "I");
         string c = "decimal(" + u.c + "," + d.c + ")";
         if (u.z.is_string_value()) {
-          I n = decimal(u.z.get_string(), LIMIT + 1);
+          // Z3_get_string renders escapes. Decimal parsing needs the original
+          // bytes.
+          unsigned size = 0;
+          const char *bytes = Z3_get_lstring(ctx, u.z, &size);
+          need(bytes != nullptr, "cannot decode literal");
+          I n = decimal(string(bytes, size), LIMIT + 1);
           return {"I", c, n == LIMIT + 1 ? d.z : ctx.int_val(n)};
         }
         need(!spec, "abstract parsing in specification");
@@ -229,14 +271,15 @@ struct Verify {
       need(!vs.empty(), "unknown call " + k);
       auto u = vs[0];
       auto z = u.z;
-      if (k == "print" && vs.size() == 1 && u.t != "U" && io && !spec)
+      if (k == "print" && vs.size() == 1 && u.t.size() == 1 && u.t != "U" &&
+          io && !spec)
         return unit("gprint(" + args + ")");
       if (k == "assert" && ts == "B") {
         check(s.path, z, "assertion");
         return unit("gassert(" + args + ")");
       }
-      if (k == "assertEq" && vs.size() == 2 && u.t == vs[1].t && u.t != "U" &&
-          u.t != "L") {
+      if (k == "assertEq" && vs.size() == 2 && u.t == vs[1].t &&
+          u.t.size() == 1 && u.t != "U" && u.t != "L") {
         check(s.path, z == vs[1].z, "assertEq");
         return unit("gassert(" + u.c + "==" + vs[1].c + ")");
       }
@@ -335,7 +378,8 @@ struct Verify {
     auto r = get(1, l.t);
     string c = "(" + l.c + " " + op + " " + r.c + ")";
     auto a0 = l.z, b = r.z;
-    if ((op == "==" || op == "!=") && l.t != "U" && l.t != "L")
+    if ((op == "==" || op == "!=") && l.t.size() == 1 && l.t != "U" &&
+        l.t != "L")
       return {"B", c, op == "==" ? a0 == b : a0 != b};
     if (l.t == "S" && op == "+")
       return {"S", c, z3::concat(a0, b)};
@@ -462,6 +506,7 @@ struct Verify {
         continue;
       }
       if (op == "while") {
+        need(!spec, "loop abstraction unavailable in contracts");
         auto invariants = [&](State &q, bool assume) {
           for (auto &e : a[1].a) {
             auto z = predicate(q, e);
@@ -634,6 +679,12 @@ struct Verify {
   }
   string compile(bool test) {
     string code, main;
+    for (auto &name : order) {
+      code += "struct " + name + "{";
+      for (auto &[field, type] : records.at(name))
+        code += type + " f_" + field + ";";
+      code += "};\n";
+    }
     for (auto &[k, f] : fns)
       code += signature(f) + ";\n";
     for (auto &[k, f] : fns) {

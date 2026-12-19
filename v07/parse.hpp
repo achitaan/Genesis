@@ -21,6 +21,7 @@ struct Fn {
   vector<Node> pre, post;
   Node body, rank;
 };
+set<string> recordNames;
 struct Parser {
   string src, t;
   size_t i = 0;
@@ -90,6 +91,8 @@ struct Parser {
       return "L";
     }
     auto r = id();
+    if (recordNames.count(r))
+      return "Rec_" + r;
     if (r == "List") {
       want("<");
       want("Int");
@@ -135,7 +138,18 @@ struct Parser {
       auto s = id();
       if (eat("("))
         n = {"@" + s, args(")"), l};
-      else
+      else if (recordNames.count(s) && eat("{")) {
+        n = {"record", {Node("Rec_" + s)}, l};
+        while (!eat("}")) {
+          auto field = id();
+          want(":");
+          n.a.emplace_back(field, vector<Node>{expr()}, l);
+          if (!eat(",")) {
+            want("}");
+            break;
+          }
+        }
+      } else
         n = {"$" + s, {}, l};
     }
     static map<string, int> prec = {{"=>", 1}, {"||", 2}, {"&&", 3}, {"==", 4},
@@ -146,6 +160,10 @@ struct Parser {
       if (eat("[")) {
         n = {"index", {n, expr()}, l};
         want("]");
+        continue;
+      }
+      if (eat(".")) {
+        n = {"field", {n, Node(id())}, l};
         continue;
       }
       if (!prec.count(t) || prec.at(t) < p)
@@ -234,7 +252,8 @@ struct Parser {
         }
       }
       if (eat("->") ||
-          (compact && set<string>{"I", "S", "B", "U", "["}.count(t)))
+          (compact && (set<string>{"I", "S", "B", "U", "["}.count(t) ||
+                       recordNames.count(t))))
         f.ret = type();
       if (eat("!")) {
         want("io");

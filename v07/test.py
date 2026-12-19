@@ -16,9 +16,15 @@ with tempfile.TemporaryDirectory() as dir:
         p=sp.run([compiler,*args],capture_output=True,text=True,cwd=tmp,timeout=30)
         assert p.returncode==int(not ok),(args,p.stderr,p.stdout)
         return p.stdout if ok else p.stderr
-    for d in ('verified','pairs','certified','meter','tiered','samples','native07'):
+    for d in ('verified','pairs','certified','meter','tiered','samples','native07','transfer07'):
         print(d,invoke('test',root.parent/'applications'/d).strip(),flush=True)
+    source.write_text(r'test "parse" {assertEq(unwrapOr(parseIntOpt("\n5"),0),5)}')
+    assert invoke('test',source)=='1 passed\n'
     negative=[
+        r'test "bad parser" {assertEq(unwrapOr(parseIntOpt("\n5"),0),0)}',
+        (root.parent/"applications/transfer07/main.gen").read_text().split("test ")[0].replace("cents:b.cents+amount","cents:b.cents"),
+        "type Row { n:Int } @f(x:Row)I=x.n+1",
+        "type Row { n:Int } @f(x:Row)B=x==x",
         '@f(x:I)I=x+1',
         '@f(x:I)I=x/0',
         '@f(x:I)I ensures result==x {if x==123456 {return 42} x}',

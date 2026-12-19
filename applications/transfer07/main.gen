@@ -1,0 +1,22 @@
+type Account { id: Int, cents: Int }
+type Transfer { source: Account, target: Account }
+
+fn post(a:Account,b:Account,amount:Int) -> Transfer
+  requires a.cents>=0 && a.cents<=1000000000
+  requires b.cents>=0 && b.cents<=1000000000
+  requires amount>=0 && amount<=a.cents
+  ensures result.source.cents>=0
+  ensures result.source.id==a.id && result.target.id==b.id
+  ensures result.source.cents+result.target.cents==a.cents+b.cents
+  ensures result.target.cents==b.cents+amount
+{
+  Transfer {
+    source: Account {id:a.id, cents:a.cents-amount},
+    target: Account {id:b.id, cents:b.cents+amount}
+  }
+}
+test "preserve funds" {
+  let r=post(Account{id:1,cents:80},Account{id:2,cents:10},25)
+  assertEq(r.source.cents,55)
+  assertEq(r.target.cents,35)
+}

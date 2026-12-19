@@ -1,18 +1,19 @@
-api Genesis rejected applications/api/main.gen:2: expected fn, found type
+api Genesis rejected applications/api/main.gen:15: expected io, found db
 binary Genesis rejected applications/binary/main.gen:2: unknown type
 certified PROVED 5 declarations, 78 obligations
-graph Genesis rejected applications/graph/main.gen:2: expected fn, found type
+graph Genesis rejected applications/graph/main.gen:2: expected Int, found Str
 interop Genesis rejected applications/interop/main.gen:2: expected fn, found extern
-ledger Genesis rejected applications/ledger/accounts.gen:1: expected fn, found type
+ledger Genesis rejected applications/ledger/accounts.gen:3: expected fn, found enum
 meter PROVED 5 declarations, 99 obligations
-minilang Genesis rejected applications/minilang/main.gen:2: expected fn, found type
+minilang Genesis rejected applications/minilang/main.gen:5: expected Int, found Str
 native07 PROVED 5 declarations, 115 obligations
 pairs PROVED 5 declarations, 91 obligations
-pipeline Genesis rejected applications/pipeline/main.gen:2: expected fn, found type
-press Genesis rejected applications/press/print.gen:2: expected fn, found type
-pulse Genesis rejected applications/pulse/stats.gen:2: expected fn, found type
+pipeline Genesis rejected applications/pipeline/main.gen:3: expected Int, found Sale
+press Genesis rejected applications/press/print.gen:22: missing invariant
+pulse Genesis rejected applications/pulse/stats.gen:4: expected {, found Result
 samples PROVED 5 declarations, 90 obligations
 tasks Genesis rejected applications/tasks/main.gen:2: expected Int, found Str
 tiered PROVED 4 declarations, 99 obligations
-traffic Genesis rejected applications/traffic/main.gen:2: expected fn, found type
+traffic Genesis rejected applications/traffic/main.gen:4: expected Int, found Str
+transfer07 PROVED 2 declarations, 42 obligations
 verified PROVED 4 declarations, 63 obligations

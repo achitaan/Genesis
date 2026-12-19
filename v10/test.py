@@ -239,3 +239,99 @@ with tempfile.TemporaryDirectory() as dir:
     }""")
     assert invoke("run", source) == "a\nb\n\n\na\nb\n-1\n9\n"
     print("temporary lifetimes, escaping snapshots and delimiters passed")
+
+    cap = """@cap(xs:[I])[I]
+      requires len(xs)<=100000
+      ensures len(result)==len(xs)
+      ensures forall(k,len(result),result[k]==max(0,xs[k]))
+    {
+      out:=xs
+      for i,x in xs
+        invariant len(out)==len(xs)
+        invariant forall(k,i,out[k]==max(0,xs[k]))
+      {out[i]=max(0,x)}
+      out
+    }
+    @main!io{print(cap([3,-1,7]))}"""
+    source.write_text(cap)
+    assert invoke("run", source) == "3 0 7\n"
+    for bad in [
+        cap.replace("out[i]=max(0,x)", "out[i]=x"),
+        cap.replace("result[k]", "result[k+1]"),
+        "@f()I ensures forall(k,-1,true){1}",
+        "@f(k:I)I ensures forall(k,1,k==0){k}",
+        "@f()B{forall(k,4,true)}",
+        "@f()I ensures forall(k,1,foo(k)==0){1} @foo(n:I)I=n",
+        '@f()I=len(lines("data"))',
+        '@[a] rows(","){a+=num(1,9007199254740991)}',
+    ]:
+        source.write_text(bad)
+        assert "Genesis rejected" in invoke("build", source, "-o", "invalid", ok=False)
+        assert not (tmp / "invalid").exists()
+    print("quantified list contract and 8 additional rejections passed")
+    source.write_text(r'@[n,total] rows(","){n+=1;total=satAdd(total,num(1,9999))}')
+    assert "@rt_input" not in invoke("ir", source)
+    invoke("build", source, "-o", "rows")
+    for data, want in [
+        (b"", b"0 0"),
+        (b" \n\n", b"0 0"),
+        (b"a,4\r\nb,5", b"2 9"),
+        (b"x" * 130001 + b",4\na,7,2,3,4,5,6,7,8\n", b"2 11"),
+    ]:
+        assert sp.check_output([tmp / "rows"], input=data) == want
+    source.write_text(r'@{a:="";for i,line in split(s,"\n"){if i==0 {a=line}} a}')
+    assert "@rt_input" in invoke("ir", source)
+    invoke("build", source, "-o", "retain")
+    assert sp.check_output([tmp / "retain"], input=b"first\nsecond") == b"first"
+    (tmp / "rows.txt").write_bytes(b"a\r\nb\na\n")
+    source.write_text(r"""@main!io{
+      let d=table()
+      for i,row in lines("rows.txt"){append(d,row,str(i));collect(d,row,i)}
+      let old=built(d,"a");append(d,"a","x")
+      print(old);print(built(d,"a"));print(sortedColumn(d,"a"));print(built(d,""))
+    }""")
+    assert "@rt_fileCursor" in invoke("ir", source)
+    assert invoke("run", source) == "02\n02x\n0 2\n3\n"
+    source.write_text(r"""@main!io{
+      saved:=""
+      for i,row in lines("rows.txt"){if i==1 {saved=row}}
+      print(saved);print(len(lines("rows.txt")))
+    }""")
+    assert "@rt_fileCursor" not in invoke("ir", source)
+    assert invoke("run", source) == "b\n4\n"
+    print(
+        "streamed rows, CRLF, long records, stable table keys and escaping rows passed"
+    )
+    source.write_text(r"""@main!io{
+      print("rows="+query(":memory:","SELECT 2 AS n",""))
+      print("bad="+query(":memory:","invalid sql",""))
+    }""")
+    assert "@rt_prefixedQuery" in invoke("ir", source)
+    assert invoke("run", source) == 'rows=[{"n":2}]\nbad=null\n'
+    print("prefixed SQLite responses and failure fallback passed")
+    # Inner file scans return scalar records. Each reader must release its own
+    # objects without invalidating the caller's path, summary or prior lists.
+    (tmp / "manifest").write_text("rows.txt\nrows.txt\n")
+    source.write_text(r"""type Stats { n:I }
+    @count(path:S)Stats!io{
+      n:=0
+      for i,line in lines(path){if trim(line)!="" {n+=1}}
+      Stats{n:n}
+    }
+    @main!io{
+      let old=[44];total:=0
+      for i,path in lines("manifest"){
+        if path!="" {let info=count(path);total=satAdd(total,info.n)}
+      }
+      print(old);print(total)
+    }""")
+    assert invoke("ir", source).count("call i64 @rt_fileCursor") == 2
+    assert invoke("run", source) == "44\n6\n"
+    source.write_text(r"""@store(d:D,x:S)I{put(d,"value",x);1}
+    @main!io{let d=table()
+      for i,line in lines("rows.txt"){if i==0{let count=store(d,line)}}
+      print(lookup(d,"value"))
+    }""")
+    assert "@rt_fileCursor" not in invoke("ir", source)
+    assert invoke("run", source) == "a\n"
+    print("nested reader arenas and escaping helper arguments passed")

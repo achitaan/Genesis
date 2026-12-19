@@ -150,7 +150,7 @@ struct Reader {
   S spill;
   bool eof = false;
   size_t nv = textViews.size(), ns = strings.size(), nw = words.size(),
-         np = spans.size();
+         np = spans.size(), nl = lists.size();
   explicit Reader(FILE *f) : file(f) {
     if (!file)
       throw runtime_error("cannot open line input");
@@ -160,6 +160,8 @@ struct Reader {
       fclose(file);
   }
   bool next(View &row) {
+    while (lists.size() > nl)
+      lists.pop_back();
     while (textViews.size() > nv)
       textViews.pop_back();
     while (strings.size() > ns)

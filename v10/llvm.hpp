@@ -346,6 +346,39 @@ struct IR {
     for (auto &child : n.a)
       shortFields(child, safe);
   }
+  // Leaf helpers may only receive scalars/immutable text and return scalar
+  // summaries. No table arguments, indirect calls, writes or external effects.
+  // A nested lines() reader takes its own arena mark after the outer one.
+  bool isolated(const Fn &f) {
+    auto scalar = [](const string &t) { return t == "I" || t == "B"; };
+    for (auto &[key, t] : f.params)
+      if (!scalar(t) && t != "S")
+        return false;
+    if (!scalar(f.ret)) {
+      if (!v.records.count(f.ret))
+        return false;
+      for (auto &[key, t] : v.records.at(f.ret))
+        if (!scalar(t))
+          return false;
+    }
+    function<bool(const Node &)> leaf = [&](const Node &n) {
+      if (n.op.starts_with("~"))
+        return false;
+      if (n.op.starts_with("@")) {
+        static const set<string> allowed = {
+            "@lines", "@len",        "@abs",      "@min",    "@max",
+            "@trim",  "@startsWith", "@contains", "@satAdd", "@satMul",
+            "@split", "@item",       "@nat",      "@digits", "@bounded"};
+        if (!allowed.count(n.op) || v.fns.count(n.op.substr(1)))
+          return false;
+      }
+      for (auto &child : n.a)
+        if (!leaf(child))
+          return false;
+      return true;
+    };
+    return leaf(f.body);
+  }
   // No alias into a row or its temporary arena may outlive the iteration.
   // Only scalar writes and calls which copy their arguments are safe.
   bool rowBody(const Scope &e, const Node &n) {
@@ -362,7 +395,8 @@ struct IR {
           "@satAdd", "@satMul",     "@min",      "@max",    "@abs",
           "@digits", "@str",        "@collect",  "@append", "@has",
           "@slice",  "@startsWith", "@contains", "@bounded"};
-      if (!safe.count(op) || v.fns.count(op.substr(1)))
+      auto fn = v.fns.find(op.substr(1));
+      if (fn == v.fns.end() ? !safe.count(op) : !isolated(fn->second))
         return false;
     } else if (op.starts_with("~") || op == "return" || op == "each" ||
                op == "for" || op == "while" || op == "record" || op == "list")

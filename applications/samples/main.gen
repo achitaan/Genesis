@@ -3,6 +3,7 @@
   requires i>=0 && i<len(xs)
   ensures len(result)==len(xs)
   ensures result[i]==x
+  ensures forall(k,len(xs),k!=i => result[k]==xs[k])
 {
   out:=xs
   out[i]=x
@@ -13,18 +14,28 @@
 @peak(xs:[I])I
   requires len(xs)>0
   ensures result>=0 && result<len(xs)
+  ensures forall(k,len(xs),xs[k]<=xs[result])
 {
-  argmax(xs)
+  best:=0
+  for i,value in xs
+    invariant best>=0 && best<len(xs)
+    invariant forall(k,i,xs[k]<=xs[best])
+  {
+    if value>xs[best] {best=i}
+  }
+  best
 }
 
 @positives(xs:[I])I
   ensures result>=0 && result<=len(xs)
+  ensures forall(k,len(xs),xs[k]<=0) => result==0
 {
   i:=0
   n:=0
   while i<len(xs)
     invariant i>=0 && i<=len(xs)
     invariant n>=0 && n<=i
+    invariant forall(k,i,xs[k]<=0) => n==0
     decreases len(xs)-i
   {
     if xs[i]>0 {n+=1}

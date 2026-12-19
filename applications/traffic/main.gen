@@ -4,6 +4,9 @@
  requires errors>=0 && errors<=4294967295 && n>=0 && n<=4294967295 && bps>=0 && bps<=10000
  ensures result==(errors*10000>n*bps)
 {errors*10000>n*bps}
+@serverError(code:I)B requires code>=100 && code<=599
+ ensures result==(code/100==5)
+{code>=500}
 @analyze(log:S,lat:I,bps:I)S!io requires bps>=0 && bps<=10000 {
  let times=table();let errors=table();let clients=table()
  let issues=table();count:=0;failed:=0
@@ -18,7 +21,7 @@
     append(issues,"bad",str(i+1)+",")
    } else {
     count+=1;collect(times,route,ms)
-    if code>=500 {collect(errors,route,1);failed+=1}
+    if serverError(code) {collect(errors,route,1);failed+=1}
     if code>=400 && code<500 {collect(clients,route,1)}
    }
   }

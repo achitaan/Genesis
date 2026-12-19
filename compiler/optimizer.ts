@@ -19,9 +19,10 @@ function fresh(e: Expr, scope: Scope): Owner['kind'] | undefined {
   if (e.kind === 'list') return 'list'
   if (e.kind === 'call') {
     const name = builtin(e.callee, scope)
+    if(name==='freq'&&e.args.length===1)return 'dict'
     if (name === 'dict' && !e.args.length) return 'dict'
     if ((name === 'range'||name==='fill') && e.args.length === 2) return 'list'
-    if(name && ['buffer','bytes','utf8','readBytes'].includes(name)&&e.args.length===1)return 'list'
+    if(name && ['buffer','bytes','utf8','readBytes','diff','prefix','runs','words','ints'].includes(name)&&e.args.length===1)return 'list'
   }
 }
 

@@ -40,6 +40,16 @@ const signatures = {
     len: pure(['Any'], 'Int'),
     slice: pure(['T', 'Int', 'Int'], 'T', 'T'),
     contains: pure(['Any', 'Any'], 'Bool'),
+    ints: pure(['Str'], 'List<Int>'),
+    words: pure(['Str'], 'List<Str>'),
+    pack: pure(['List<Int>'], 'Str'),
+    diff: pure(['List<Int>'], 'List<Int>'),
+    prefix: pure(['List<Int>'], 'List<Int>'),
+    runs: pure(['List<Int>'], 'List<Int>'),
+    argmin: pure(['List<Int>'], 'Int'),
+    argmax: pure(['List<Int>'], 'Int'),
+    nth: pure(['List<Int>', 'Int'], 'Int'),
+    freq: pure(['List<Str>'], 'Dict<Int>'),
     split: pure(['Str', 'Str'], 'List<Str>'),
     join: pure(['List<Str>', 'Str'], 'Str'),
     trim: pure(['Str'], 'Str'),
@@ -162,6 +172,14 @@ function instantiate(browser) {
         if (typeof x !== 'number' || !Number.isFinite(x))
             fail('Expected a finite number');
         return x;
+    }
+    function fields(s) { return s.match(/[^\x09-\x0d\x20]+/g) ?? []; }
+    function extreme(xs, largest) {
+        let best = -1;
+        for (let i = 0; i < xs.length; i++)
+            if (i === 0 || (largest ? xs[i] > xs[best] : xs[i] < xs[best]))
+                best = i;
+        return best;
     }
     function integer(x) {
         const n = typeof x === 'string' && /^[+-]?\d+$/u.test(x.trim())
@@ -303,6 +321,37 @@ function instantiate(browser) {
         },
         str: show,
         int: integer,
+        ints: (s) => fields(s).map(x => /^[+-]?[0-9]+$/.test(x) ? integer(x) : fail('Expected decimal integer')),
+        words: fields,
+        pack: (xs) => xs.join(' '),
+        diff: (xs) => xs.slice(1).map((x, i) => integer(x - xs[i])),
+        prefix(xs) {
+            let acc = 0;
+            return xs.map(x => acc = integer(acc + x));
+        },
+        runs(xs) {
+            const out = [];
+            for (let i = 0; i < xs.length; i++) {
+                if (!i || xs[i] !== xs[i - 1])
+                    out.push(1);
+                else
+                    out[out.length - 1]++;
+            }
+            return out;
+        },
+        argmin: (xs) => extreme(xs, false),
+        argmax: (xs) => extreme(xs, true),
+        nth(xs, k) {
+            if (!Number.isSafeInteger(k) || k < 0 || k >= xs.length)
+                fail('E_BOUNDS');
+            return xs.toSorted((a, b) => a - b)[k];
+        },
+        freq(xs) {
+            const counts = new Map();
+            for (const x of xs)
+                counts.set(x, (counts.get(x) ?? 0) + 1);
+            return Object.fromEntries(counts);
+        },
         float(x) {
             return number(typeof x === 'string' && x.trim() ? Number(x) : x);
         },

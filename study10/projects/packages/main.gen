@@ -1,0 +1,15 @@
+import "./report.gen"
+@main!io{
+ let config=table();let commands=table();let libraries=table();let owners=table()
+ for i,row in lines(arg(0)){
+   let fields=split(row,"\t")
+   let name=item(fields,0);let path=item(fields,1)
+   if len(fields)==2 && name!="" {
+     if !has(owners,name) {collect(owners,name,1)}
+     if startsWith(path,"/etc/"){collect(config,name,1)}
+     if startsWith(path,"/usr/bin/") || startsWith(path,"/usr/sbin/"){collect(commands,name,1)}
+     if contains(path,".so"){collect(libraries,name,1)}
+   }
+ }
+ print(report(config,commands,libraries,owners))
+}

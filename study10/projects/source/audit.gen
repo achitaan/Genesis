@@ -1,0 +1,27 @@
+type Summary { active:I, comments:I, imports:I, long:I, notes:I, width:I }
+// Lexical metrics. Use bytes for width, strip ASCII whitespace for classification.
+@inspect(path:S)Summary!io
+ ensures result.active>=0 && result.active<=4294967295
+ ensures result.comments>=0 && result.comments<=result.active
+ ensures result.imports>=0 && result.imports<=result.active
+ ensures result.long>=0 && result.long<=result.active
+ ensures result.notes>=0 && result.notes<=result.active
+ ensures result.width>=0
+{
+ a:=0;c:=0;m:=0;l:=0;n:=0;w:=0
+ for i,line in lines(path)
+ invariant a>=0 && a<=i
+ invariant c>=0 && c<=a && m>=0 && m<=a
+ invariant l>=0 && l<=a && n>=0 && n<=a && w>=0 {
+   let t=trim(line)
+   if t!="" {
+     a+=1
+     if startsWith(t,"#") {c+=1}
+     if startsWith(t,"import ") || startsWith(t,"from ") {m+=1}
+     if len(line)>100 {l+=1}
+     if contains(line,"TODO") || contains(line,"FIXME") {n+=1}
+     w=max(w,len(line))
+   }
+ }
+ Summary{active:a,comments:c,imports:m,long:l,notes:n,width:w}
+}

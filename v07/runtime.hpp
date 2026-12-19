@@ -25,13 +25,31 @@ auto p=s.data(),e=p+s.size();
 while(p!=e){
 while(p!=e&&space(*p))p++;
 if(p==e)break;
-if(*p=='+'){++p;if(p!=e&&*p=='-')return {};}
-I n;auto [q,err]=from_chars(p,e,n);
-if(err!=errc{}||n< -100000000||n>100000000||r.size()==10000000||(q!=e&&!space(*q)))return {};
-r.push_back(n);p=q;}
+bool neg=*p=='-';
+p+=neg||*p=='+';
+if(p==e||unsigned(*p-'0')>=10)return {};
+unsigned n=0;
+do{
+n=n*10+unsigned(*p-'0');
+if(n>100000000)return {};
+p++;
+}while(p!=e&&unsigned(*p-'0')<10);
+if(r.size()==10000000||(p!=e&&!space(*p)))return {};
+I mask=-I(neg);
+r.push_back((I(n)^mask)-mask);
+}
 return r;
 }
-S pack(const L&xs){S s;s.reserve(xs.size()*6);char buf[32];for(I n:xs){if(!s.empty())s+=' ';auto r=to_chars(buf,buf+32,n);s.append(buf,r.ptr);}return s;}
+S pack(const L&xs){
+S s;s.reserve(xs.size()*6);
+char buf[16384];auto p=buf;
+for(I n:xs){
+if(p>buf+sizeof(buf)-32){s.append(buf,p-buf);p=buf;}
+if(p!=buf||!s.empty())*p++=' ';
+p=to_chars(p,p+24,n).ptr;
+}
+s.append(buf,p-buf);return s;
+}
 L prefix(L a){I n=0;for(auto&x:a)x=n+=x;return a;}
 L diff(L a){if(a.empty())return a;for(size_t i=1;i<a.size();i++)a[i-1]=a[i]-a[i-1];a.pop_back();return a;}
 L runs(const L&a){L r;for(size_t i=0;i<a.size();i++){if(!i||a[i]!=a[i-1])r.push_back(1);else r.back()++;}return r;}

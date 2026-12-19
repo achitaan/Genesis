@@ -3,9 +3,9 @@
 Analyze one log window and print a single line of JSON. Start in the Genesis project directory.
 
 ```sh
-node dist/cli/main.js run applications/traffic -- applications/traffic/requests.tsv
-node dist/cli/main.js run applications/traffic -- applications/traffic/requests.tsv 500 50
-node dist/cli/main.js verify applications/traffic
+./genesis run applications/traffic -- applications/traffic/requests.tsv
+./genesis run applications/traffic -- applications/traffic/requests.tsv 500 50
+./genesis prove applications/traffic
 ```
 
 The [sample](requests.tsv) contains nine requests. With default thresholds, `POST /checkout` breaches both budgets and `POST /import` breaches latency alone. The second command sets the p95 budget to 500 ms and the server error budget to 50 basis points (0.5%).
@@ -26,6 +26,6 @@ GET /catalog	200	63
 
 The optional pair of integer arguments specifies p95 milliseconds (0–86,400,000) and server error basis points (0–10,000). Defaults are 250 ms and 100 basis points (1%). Exact equality is within budget. The server error fraction uses 5xx responses divided by all accepted requests on the route. A 4xx response adds to `clientErrors` only. All accepted requests contribute to latency.
 
-The p95 uses the nearest-rank definition, taking the item at rank ceil(0.95 × count) in ascending order. The mean rounds down to whole milliseconds. Routes with more breaches sort first, then ties sort by route label in UTF-16 lexical order.
+The p95 uses the nearest-rank definition, taking the item at rank ceil(0.95 × count) in ascending order. The mean rounds down to whole milliseconds. Routes with more breaches sort first, then ties sort by route label in byte order.
 
-The program loads the whole file and sorts each group in memory. It treats the supplied file as one reporting period. It does no timestamp filtering or route normalization. Inspect `error` in the JSON for invalid arguments or a missing path. These responses exit normally. Other read failures propagate as runtime errors. Numeric aggregates must fit the Genesis safe integer range.
+The program streams the file and retains per-route measurements for sorting in memory. It treats the supplied file as one reporting period. It does no timestamp filtering or route normalization. Inspect `error` in the JSON for invalid arguments or a missing path. These responses exit normally. Other read failures propagate as runtime errors. Numeric aggregates must fit the Genesis safe integer range.

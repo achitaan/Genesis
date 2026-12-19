@@ -4,10 +4,10 @@
  requires errors>=0 && errors<=4294967295 && n>=0 && n<=4294967295 && bps>=0 && bps<=10000
  ensures result==(errors*10000>n*bps)
 {errors*10000>n*bps}
-@analyze(log:S,lat:I,bps:I)S requires bps>=0 && bps<=10000 {
+@analyze(log:S,lat:I,bps:I)S!io requires bps>=0 && bps<=10000 {
  let times=table();let errors=table();let clients=table()
- rejected:="";count:=0;failed:=0
- for i,line in split(replace(log,"\r\n","\n"),"\n")
+ let issues=table();count:=0;failed:=0
+ for i,line in lines(log)
  invariant count>=0 && count<=i
  invariant failed>=0 && failed<=count {
   if trim(line)!="" {
@@ -15,8 +15,7 @@
    let route=trim(item(parts,0));let status=item(parts,1);let delay=item(parts,2)
    let code=nat(status,599);let ms=nat(delay,86400000)
    if len(parts)!=3 || route=="" || len(status)!=3 || code<100 || ms<0 {
-    if rejected!="" {rejected=rejected+","}
-    rejected=rejected+str(i+1)
+    append(issues,"bad",str(i+1)+",")
    } else {
     count+=1;collect(times,route,ms)
     if code>=500 {collect(errors,route,1);failed+=1}
@@ -26,7 +25,7 @@
  }
  let groups=table();breached:=0
  for j,key in sortedKeys(times) invariant breached>=0 && breached<=j {
-  let xs=sortInts(column(times,key));let n=len(xs)
+  let xs=sortedColumn(times,key);let n=len(xs)
   let bad=len(column(errors,key));let client=len(column(clients,key))
   if n>0 {
    let peak=xs[n-1];let p95=xs[rank(n)]
@@ -40,10 +39,11 @@
    }
    if weight>0 {breached+=1}
    let row="{\"route\":"+quote(key)+",\"requests\":"+str(n)+",\"clientErrors\":"+str(client)+",\"serverErrors\":"+str(bad)+",\"meanMs\":"+str(total/n)+",\"p95Ms\":"+str(p95)+",\"maxMs\":"+str(peak)+",\"breaches\":["+flags+"]}"
-   let id=str(weight);put(groups,id,lookup(groups,id)+row+",")
+   let id=str(weight);append(groups,id,row+",")
   }
  }
- let rows=lookup(groups,"2")+lookup(groups,"1")+lookup(groups,"0")
+ let rows=built(groups,"2")+built(groups,"1")+built(groups,"0")
+ let badLines=built(issues,"bad");let rejected=slice(badLines,0,len(badLines)-1)
  "{\"budget\":{\"p95Ms\":"+str(lat)+",\"serverErrorBps\":"+str(bps)+"},\"requests\":"+str(count)+",\"serverErrors\":"+str(failed)+",\"breachedRoutes\":"+str(breached)+",\"rejectedLines\":["+rejected+"],\"routes\":["+slice(rows,0,len(rows)-1)+"]}"
 }
 @report()S!io{
@@ -57,7 +57,7 @@
  }
  if latency<0 || errors<0 {return "{\"error\":\"Expected integer milliseconds 0..86400000 and basis points 0..10000\"}"}
  if !exists(arg(0)) {return "{\"error\":\"Log file does not exist\"}"}
- analyze(readTextOr(arg(0),""),latency,errors)
+ analyze(arg(0),latency,errors)
 }
 @main!io{print(report())}
 test "nearest rank" {assertEq(rank(20),18);assert(over(1,20,499));assert(!over(1,20,500))}

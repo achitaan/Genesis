@@ -1,0 +1,144 @@
+// One report per log window. All budget comparisons use integer arithmetic.
+type Request { route: Str, status: Int, ms: Int }
+type Budget { p95Ms: Int, serverErrorBps: Int }
+type Route {
+    route: Str,
+    requests: Int,
+    clientErrors: Int,
+    serverErrors: Int,
+    meanMs: Int,
+    p95Ms: Int,
+    maxMs: Int,
+    breaches: List<Str>
+}
+type Report {
+    budget: Budget,
+    requests: Int,
+    serverErrors: Int,
+    breachedRoutes: Int,
+    rejectedLines: List<Int>,
+    routes: List<Route>
+}
+
+fn bounded(text: Str, limit: Int) -> Option<Int> {
+    if len(text) == 0 || !every(split(text, ""), |c| c >= "0" && c <= "9") {
+        return None;
+    }
+    let n = parseIntOpt(text);
+    if n.is_none || n.value > limit { return None; }
+    n
+}
+
+fn parseRequest(line: Str) -> Option<Request> {
+    let fields = split(line, "\t");
+    if len(fields) != 3 { return None; }
+    let route = trim(fields[0]);
+    let status = bounded(fields[1], 599);
+    let ms = bounded(fields[2], 86400000);
+    if route == "" || len(fields[1]) != 3 || status.is_none || status.value < 100 || ms.is_none {
+        return None;
+    }
+    Some(Request { route: route, status: status.value, ms: ms.value })
+}
+
+fn measure(rows: List<Request>, budget: Budget) -> Route
+    requires len(rows) > 0
+    ensures result.requests == len(rows)
+    ensures result.p95Ms <= result.maxMs
+{
+    let n = len(rows);
+    let times = sortInts(map(rows, |r| r.ms));
+    let classes = countBy(rows, |r| str(r.status / 100));
+    let errors = getOr(classes, "5", 0);
+    // Nearest-rank percentile, converted to a zero-based array index.
+    let p95 = times[(95 * n - 1) / 100];
+    var breaches: List<Str> = [];
+    if p95 > budget.p95Ms { breaches = push(breaches, "p95Ms"); }
+    if errors * 10000 > n * budget.serverErrorBps {
+        breaches = push(breaches, "serverErrorBps");
+    }
+    Route {
+        route: rows[0].route,
+        requests: n,
+        clientErrors: getOr(classes, "4", 0),
+        serverErrors: errors,
+        meanMs: sum(times) / n,
+        p95Ms: p95,
+        maxMs: times[n-1],
+        breaches: breaches
+    }
+}
+
+fn analyze(log: Str, budget: Budget) -> Report {
+    var rows: List<Request> = [];
+    var rejected: List<Int> = [];
+    var lineNo = 0;
+    for raw in split(replace(log, "\r\n", "\n"), "\n") {
+        lineNo += 1;
+        if trim(raw) == "" { continue; }
+        let item = parseRequest(raw);
+        if item.is_some {
+            rows = push(rows, item.value);
+        } else {
+            rejected = push(rejected, lineNo);
+        }
+    }
+    let groups = groupBy(rows, |r| r.route);
+    // A stable second sort keeps tied routes in lexical order.
+    let reports = map(sortStrings(keys(groups)), |name| measure(lookup(groups, name).value, budget));
+    let ranked = sortBy(reports, |r| -len(r.breaches));
+    Report {
+        budget: budget,
+        requests: len(rows),
+        serverErrors: sum(map(ranked, |r| r.serverErrors)),
+        breachedRoutes: len(filter(ranked, |r| len(r.breaches) > 0)),
+        rejectedLines: rejected,
+        routes: ranked
+    }
+}
+
+type Failure { error: Str }
+
+fn main() -> Unit effects(io) {
+    let argv = args();
+    if len(argv) != 1 && len(argv) != 3 {
+        print(json(Failure { error: "Usage: FILE [P95_MS SERVER_ERROR_BPS]" }));
+        return;
+    }
+    let latency = bounded(unwrapOr(get(argv, 1), "250"), 86400000);
+    let errors = bounded(unwrapOr(get(argv, 2), "100"), 10000);
+    if latency.is_none || errors.is_none {
+        print(json(Failure { error: "Expected integer milliseconds 0..86400000 and basis points 0..10000" }));
+        return;
+    }
+    if !exists(argv[0]) {
+        print(json(Failure { error: "Log file does not exist" }));
+        return;
+    }
+    let budget = Budget { p95Ms: latency.value, serverErrorBps: errors.value };
+    print(json(analyze(readFile(argv[0]), budget)));
+}
+
+test "boundary values and malformed rows" {
+    let budget = Budget { p95Ms: 250, serverErrorBps: 5000 };
+    let result = analyze("a\t500\t200\r\na\t404\t250\n\nx\t99\t10\nx\t200\t-1", budget);
+    assertEq(result.rejectedLines, [4, 5]);
+    assertEq(result.routes[0].breaches, []);
+    assertEq(result.routes[0].clientErrors, 1);
+    assertEq(result.serverErrors, 1);
+}
+
+test "p95 excludes the slowest request at exactly twenty samples" {
+    let log = repeat("x\t200\t10\n", 19) + "x\t500\t1200";
+    let result = analyze(log, Budget { p95Ms: 10, serverErrorBps: 499 });
+    assertEq(result.routes[0].p95Ms, 10);
+    assertEq(result.routes[0].maxMs, 1200);
+    assertEq(result.routes[0].breaches, ["serverErrorBps"]);
+}
+
+test "ordering prioritizes two breaches and breaks ties by route" {
+    let log = "c\t500\t10\nb\t200\t300\na\t503\t999";
+    let result = analyze(log, Budget { p95Ms: 250, serverErrorBps: 100 });
+    assertEq(map(result.routes, |r| r.route), ["a", "b", "c"]);
+    assertEq(result.breachedRoutes, 3);
+}

@@ -1,108 +1,43 @@
-# Genesis 0.6 applications
+# Running all 19 applications
 
-Each of the six programs below has a replayable proof in [proofs](../proofs/). Run `./genesis test applications/samples` or `npm run proof` from the source kit.
+From the project root use `./genesis run applications/NAME` followed by the arguments in the table. For stdin filters use a pipe, for example `printf 17 | ./genesis run applications/meter`. Each directory also supports `check`, `test`, `ir` and `build`.
 
-| Application | What to inspect |
-|---|---|
-| [verified](verified/main.gen) | Debit policy, signed distance and nested calls |
-| [certified](certified/main.gen) | Inductive proof of a transfer loop and safe indexing |
-| [samples](samples/main.gen) | Updating a list, locating a peak and counting positives |
-| [meter](meter/main.gen) | Fixed-rate billing from stdin |
-| [tiered](tiered/main.gen) | Rates that depend on usage |
-| [pairs](pairs/main.gen) | Tournament pairings using a sum of consecutive integers |
+| Program | Arguments or input | Expected behavior |
+|---|---|---|
+| [verified](verified/main.gen) | none | Debit with insufficient-funds policy, prints 65 |
+| [certified](certified/main.gen) | none | Inductive transfer and bounded charge, prints 30000005 |
+| [samples](samples/main.gen) | none | List update, peak index 1 and positive count 3 |
+| [native07](native07/main.gen) | none | Recursive count with immediate await, prints 42 |
+| [transfer07](transfer07/main.gen) | none | Transfer with conservation contract, prints 55 35 |
+| [meter](meter/main.gen) | stdin 17 | Flat rate, returns 56 |
+| [tiered](tiered/main.gen) | stdin 100000 | Volume rate, returns 9900005 |
+| [pairs](pairs/main.gen) | stdin 10000000 | Round robin, returns 49999995000000 |
+| [binary](binary/main.gen) | `-- applications/traffic/requests.tsv` | 32-bit FNV-1a file checksum |
+| [graph](graph/main.gen) | `-- applications/graph/modules.txt` | Dependency ordering and cycle reporting |
+| [interop](interop/main.gen) | none | gzip round trip and Python median, prints 12.0 |
+| [ledger](ledger/main.gen) | `-- 450 10 400` | Receipt with balances 50 and 410 cents |
+| [minilang](minilang/main.gen) | `-- '(let n 7 (* n 6))'` | Prefix expression evaluator, prints 42 |
+| [pipeline](pipeline/main.gen) | `-- applications/pipeline/sales.csv` | Group simple comma-separated sales by account and list rejected lines |
+| [tasks](tasks/main.gen) | `-- todo.txt add "Review changes"` | File-backed task list. Also accepts list, done 1 and reopen 1 |
+| [traffic](traffic/main.gen) | `-- applications/traffic/requests.tsv 250 100` | Route-level latency percentiles and error budgets in basis points |
+| [api](api/main.gen) | `-- 8765 /tmp/notes.sqlite` | Local SQLite notes service |
+| [pulse](pulse/main.gen) | `-- 8766 /tmp/pulse.sqlite applications/pulse` | Local latency dashboard, histogram, saved history |
+| [press](press/main.gen) | `-- 8767 applications/press` | Local Contour Press studio, SVG preview and download |
 
-## Historical applications
+## Local servers
 
-The remaining examples and instructions are for the earlier compiler. They require functionality outside the 0.6 proof rules. Use the 0.5 release to run them.
-
-## New in 0.4
-
-- [Pulse](pulse/README.md) is a full-stack application with a shared WebAssembly kernel, interactive browser UI, HTTP service and SQLite history. Its prebuilt server and client are included.
-- [Binary file checksum](binary/main.gen) handles raw bytes and unsigned 32-bit arithmetic. Run `./genesis run applications/binary --native -- applications/traffic/requests.tsv`.
-- [Interoperability](interop/main.gen) calls Node's zlib and starts a local Python 3 program with a fixed argument list. Run `./genesis run applications/interop`. The expected output is `12.0`.
-
-## Traffic report
-
-Run `node dist/cli/main.js run applications/traffic -- applications/traffic/requests.tsv` to aggregate a service log by route. The [traffic guide](traffic/README.md) covers the p95 latency calculation, server error budgets, rejected rows and a custom threshold example.
-
-## Contour Press
-
-[Open the self-contained print studio](press/studio.html) in a browser. Pick inks, name the print, and adjust the mountain elevation, sun position and line spacing. **Save SVG** downloads a scalable vector print. The page works locally without a server, application install, network requests or analytics. [See the desktop preview](press/preview.png) or [mobile preview](press/preview-mobile.png).
-
-The pure renderer in [print.gen](press/print.gen) draws clipped cubic splines in four layers. The controls in [main.gen](press/main.gen) call that renderer for both preview and export, so every saved print matches the screen. Titles are escaped for XML. The HTML build script bundles the browser module into the page.
+Run one server per shell. Open http://127.0.0.1:8766/ for Pulse or http://127.0.0.1:8767/ for Press. Use a new database for each example. To try the notes API in another shell run the following commands.
 
 ```sh
-node applications/press/build.mjs
+curl --data-binary 'Check the release' http://127.0.0.1:8765/notes
+curl http://127.0.0.1:8765/notes
+curl -X DELETE http://127.0.0.1:8765/notes/1
 ```
 
-This rebuilds `applications/press/studio.html`. Pass a different output filename to keep the existing file. To work with a separate module, compile with `node dist/cli/main.js build applications/press/main.gen --browser -o applications/press/print.mjs` and serve the press directory with a static HTTP server. The separate module is loaded by `index.html`.
+Servers bind to loopback, accept a single request per connection and process requests sequentially. The HTTP adapter limits bodies to 1,000,000 bytes. Use only for trusted local demos. There is no authentication, TLS, production hardening or database migration. The browser controls in native.mjs send requests to compiled Genesis handlers. Press generates SVG in Genesis. Pulse computes its statistics on the server. Interop is the sole example that starts Python, via a fixed isolated command.
 
-## Task manager
+## Scope
 
-Each operation reads the same plain-text file. Use a new filename for the first task. IDs refer to line numbers and stay stable through completion and reopening.
+Eleven examples have been ported to the checked subset. Their previous sources are retained under legacy07 in each affected directory. The previous compiler could not build those sources. Historical web bundles and earlier guides in the Git checkout describe earlier targets. The 0.8 examples have differences in interfaces, diagnostics and supported inputs. For example, minilang is depth-limited and uses saturating integer arithmetic. Pipeline accepts simple unquoted fields. File reads over 10,000,000 bytes fall back to the supplied default. Empty and unreadable inputs may therefore look identical. Use a scratch file with tasks, which rewrites its file in place.
 
-```sh
-node dist/cli/main.js run applications/tasks/main.gen -- todo.txt add "Review a change"
-node dist/cli/main.js run applications/tasks/main.gen -- todo.txt done 1
-node dist/cli/main.js run applications/tasks/main.gen -- todo.txt reopen 1
-node dist/cli/main.js run applications/tasks/main.gen -- todo.txt list
-```
-
-Each line begins with `[ ] ` or `[x] `. The example accepts single-line titles and is intended for one writer.
-
-## Transfers in integer cents
-
-```sh
-node dist/cli/main.js run applications/ledger/main.gen -- 450 20 390
-node dist/cli/main.js inspect applications/ledger/main.gen accounts.post --json
-```
-
-The first command moves 390 cents from a 450-cent balance to a 20-cent balance. The resulting balances are 60 and 410 cents. The [account module](ledger/accounts.gen) enforces nonnegative balances, matching currencies, distinct accounts and conservation of money. The public `transfer` function returns a tagged rejection for business rule violations. This is an in-memory arithmetic example with safe-integer limits. It does not persist or execute bank transactions.
-
-## Local notes API
-
-```sh
-node dist/cli/main.js run applications/api/main.gen -- 3107 notes.db
-```
-
-The service binds to loopback and creates a SQLite table. Leave it running and use a second shell.
-
-```sh
-curl -i --data-binary 'Check the release' http://127.0.0.1:3107/notes
-curl -i http://127.0.0.1:3107/notes
-curl -i -X DELETE http://127.0.0.1:3107/notes/1
-```
-
-POST accepts a plain-text note of 1–500 characters after trimming. Responses are JSON. GET returns notes in insertion order. DELETE returns 404 for missing IDs. Stop with Ctrl+C and reuse `notes.db` to retain earlier entries. This local example has no authentication. Keep it on loopback and use test data.
-
-## Sales aggregation
-
-```sh
-node dist/cli/main.js run applications/pipeline/main.gen -- applications/pipeline/sales.csv
-```
-
-The input is a headerless, unquoted file of `account,quantity,unit_cents` rows. Quantity and unit price each accept one to six decimal digits. Quantity must be positive. Totals are grouped in first-seen order, with invalid source line numbers reported separately. The [sample file](pipeline/sales.csv) produces 1,097 cents for south, 1,200 for north and rejects line four. Blank lines are skipped.
-
-## Mini-language interpreter
-
-```sh
-node dist/cli/main.js run applications/minilang/main.gen -- '(let x 4 (+ (let x 9 x) x))'
-```
-
-This expression returns `13`. It uses a lexical binding whose inner value goes out of scope before the final addition. The interpreter supports prefix arithmetic with `+`, `-`, `*` and truncating `/`, signed integer literals up to 12 digits, and `(let name expression body)`. It reports unknown symbols and syntax errors with token positions. Nesting is limited to 100 levels.
-
-## Dependency ordering
-
-```sh
-node dist/cli/main.js run applications/graph/main.gen -- applications/graph/modules.txt
-```
-
-Declare targets using `name = dependency dependency` with one declaration per line. A leaf has an empty right-hand side. The [sample graph](graph/modules.txt) is ordered `storage -> accounts -> audit -> ui`. Duplicate targets and missing dependencies are reported separately. If ordering stalls, the output lists all targets blocked by a cycle, including any transitively blocked targets.
-
-## Run the acceptance tests
-
-```sh
-node --test tests/apps.test.mjs
-```
-
-The suite compiles all seven projects, runs embedded tests and checks public behavior including a service restart and persisted notes. The optional browser check uses Playwright and Chromium to verify input handling, export bytes and responsive layout. Install Playwright locally and point `CHROMIUM_PATH` to a Chromium executable if needed. The SVG renderer test runs even without a browser.
+The [application suite](../v08/apps.py) verifies every entry, runs its embedded tests, then builds and exercises each executable with independent checks. It covers invalid rows, cycles, division by zero, insufficient funds, malformed task files, SQLite persistence across restarts and the two web UIs. Run with `--browser` for Chromium interactions and download testing.

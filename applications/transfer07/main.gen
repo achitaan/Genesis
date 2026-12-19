@@ -20,3 +20,8 @@ test "preserve funds" {
   assertEq(r.source.cents,55)
   assertEq(r.target.cents,35)
 }
+
+@main!io{
+ let r=post(Account{id:1,cents:80},Account{id:2,cents:10},25)
+ print(pack([r.source.cents,r.target.cents]))
+}

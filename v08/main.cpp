@@ -1,8 +1,8 @@
 
-#include "runtime.hpp"
-#include "verify.hpp"
 #include "llvm.hpp"
 #include "object.hpp"
+#include "runtime.hpp"
+#include "verify.hpp"
 #include <sys/wait.h>
 #include <unistd.h>
 string readFile(fs::path p) {
@@ -17,11 +17,13 @@ int main(int argc, char **argv) {
       cout << "Genesis 0.8.0 LLVM preview\n";
       return 0;
     }
-    need(argc >= 3, "genesis check|prove|build|test|run FILE [-o PATH]");
+    need(argc >= 3,
+         "genesis check|prove|ir|build|test|run FILE [-o PATH] [-- args]");
     string cmd = argv[1];
     need(set<string>{"check", "prove", "ir", "build", "test", "run"}.count(cmd),
          "unknown command");
-    need(argc == 3 || (cmd=="run"&&string(argv[3])=="--") || (argc == 5 && string(argv[3]) == "-o" && cmd == "build"),
+    need(argc == 3 || (cmd == "run" && string(argv[3]) == "--") ||
+             (argc == 5 && string(argv[3]) == "-o" && cmd == "build"),
          "invalid flags");
     set<fs::path> seen, active;
     int tests = 0;
@@ -80,9 +82,12 @@ int main(int argc, char **argv) {
     };
     load(argv[2]);
     need(!v.fns.empty(), "empty project");
-    v.certify(cmd=="test");
- auto code=IR(v).module(cmd=="test");
- if(cmd=="ir"){cout<<code;return 0;}
+    v.certify(cmd == "test");
+    auto code = IR(v).module(cmd == "test");
+    if (cmd == "ir") {
+      cout << code;
+      return 0;
+    }
     if (cmd == "check" || cmd == "prove") {
       cout << "PROVED " << v.fns.size() << " declarations, " << v.count
            << " obligations\n";
@@ -91,7 +96,8 @@ int main(int argc, char **argv) {
     if (cmd == "test")
       need(tests, "no tests");
     else
-      need(v.fns.count("main") || v.fns.count("solve") || v.fns.count("http"), "missing entry point");
+      need(v.fns.count("main") || v.fns.count("solve") || v.fns.count("http"),
+           "missing entry point");
     char dir[] = "/tmp/genesis08-XXXXXX";
     need(mkdtemp(dir), "temp directory");
     struct Cleanup {
@@ -102,12 +108,14 @@ int main(int argc, char **argv) {
       }
     } cleanup{dir};
     string src = string(dir) + "/app.o", bin = string(dir) + "/app";
-    object(code,src);
- auto runtime=fs::canonical("/proc/self/exe").parent_path()/"runtime.o";
+    object(code, src);
+    auto runtime = fs::canonical("/proc/self/exe").parent_path() / "runtime.o";
     pid_t pid = fork();
     need(pid >= 0, "fork");
     if (!pid) {
-      execlp("cc","cc",src.c_str(),runtime.c_str(),"-lstdc++","-lm","-lz","-l:libsqlite3.so.0","-o",bin.c_str(),nullptr);
+      execlp("cc", "cc", src.c_str(), runtime.c_str(), "-Wl,--gc-sections",
+             "-lstdc++", "-lm", "-lz", "-l:libsqlite3.so.0", "-o", bin.c_str(),
+             nullptr);
       _exit(127);
     }
     int status;
@@ -120,7 +128,11 @@ int main(int argc, char **argv) {
     pid = fork();
     need(pid >= 0, "fork");
     if (!pid) {
-      vector<char*> av{bin.data()};for(int i=4;i<argc;i++)av.push_back(argv[i]);av.push_back(nullptr);execv(bin.c_str(),av.data());
+      vector<char *> av{bin.data()};
+      for (int i = 4; i < argc; i++)
+        av.push_back(argv[i]);
+      av.push_back(nullptr);
+      execv(bin.c_str(), av.data());
       _exit(127);
     }
     need(waitpid(pid, &status, 0) == pid && status == 0, "program failed");

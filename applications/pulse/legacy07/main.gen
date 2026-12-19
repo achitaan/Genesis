@@ -1,0 +1,33 @@
+import "./stats.gen"
+extern fn uuid() -> Str from "node:crypto" "randomUUID"
+
+type Response { status:Int, body:Str, contentType:Str }
+@reply(code:I,s:S,mime:S)Response=Response{status:code,body:s,contentType:mime}
+
+@route(method:S,path:S,body:S)Response!io,host,db,time{
+    let db=args()[1]
+    let dir=args()[2]
+    if method=="GET" {
+        if path=="/" {return reply(200,readFile(dir+"/index.html"),"text/html")}
+        if path=="/ui.mjs" {return reply(200,readFile(dir+"/ui.mjs"),"text/javascript")}
+        if path=="/runs" {
+            let rows=dbQuery(db,"SELECT id,ts,count,median,p95,peak FROM runs ORDER BY rowid DESC LIMIT 10",[])
+            return reply(200,json(rows),"application/json")
+        }
+    }
+    if method=="POST" && path=="/runs" {
+        let result=measure(body)
+        if result.is_err {return reply(422,json(result.error),"application/json")}
+        let m=result.value
+        let key=uuid()
+        dbExec(db,"INSERT INTO runs VALUES (?,?,?,?,?,?)",[key,isoDate(nowMillis()),m.count,m.median,m.p95,m.peak])
+        return reply(201,json(m),"application/json")
+    }
+    reply(404,"Missing route","text/plain")
+}
+
+@main!io,db,net,host,time{
+    if len(args())!=3 {print("Expected PORT DB_FILE ASSET_DIRECTORY"); return;}
+    dbExec(args()[1],"CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,ts TEXT,count INTEGER,median INTEGER,p95 INTEGER,peak INTEGER)",[])
+    serve(int(args()[0]),route)
+}

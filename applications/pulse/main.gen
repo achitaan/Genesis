@@ -1,33 +1,37 @@
-import "./stats.gen"
-extern fn uuid() -> Str from "node:crypto" "randomUUID"
-
-type Response { status:Int, body:Str, contentType:Str }
-@reply(code:I,s:S,mime:S)Response=Response{status:code,body:s,contentType:mime}
-
-@route(method:S,path:S,body:S)Response!io,host,db,time{
-    let db=args()[1]
-    let dir=args()[2]
-    if method=="GET" {
-        if path=="/" {return reply(200,readFile(dir+"/index.html"),"text/html")}
-        if path=="/ui.mjs" {return reply(200,readFile(dir+"/ui.mjs"),"text/javascript")}
-        if path=="/runs" {
-            let rows=dbQuery(db,"SELECT id,ts,count,median,p95,peak FROM runs ORDER BY rowid DESC LIMIT 10",[])
-            return reply(200,json(rows),"application/json")
-        }
-    }
-    if method=="POST" && path=="/runs" {
-        let result=measure(body)
-        if result.is_err {return reply(422,json(result.error),"application/json")}
-        let m=result.value
-        let key=uuid()
-        dbExec(db,"INSERT INTO runs VALUES (?,?,?,?,?,?)",[key,isoDate(nowMillis()),m.count,m.median,m.p95,m.peak])
-        return reply(201,json(m),"application/json")
-    }
-    reply(404,"Missing route","text/plain")
+@p95(n:I)I requires n>0 && n<=250000 ensures result>=0 && result<n {(95*n-1)/100}
+@bin(n:I)I requires n>=0 && n<=60000 ensures result>=0 && result<8 {min(7,n/50)}
+@measure(raw:S)S{
+ if len(raw)>250000 {return ""}
+ let values=numberList(split(replace(trim(raw),"\n",","),","),0,60000)
+ let n=len(values)
+ if n==0 || n>250000 {return ""}
+ let times=sortInts(values)
+ counts:=table()
+ for i,x in values {
+  key:=str(bin(max(0,min(60000,x))))
+  put(counts,key,str(satAdd(1,unwrapOr(parseIntOpt(lookup(counts,key)),0))))
+ }
+ bins:=""
+ for i,k in words("0 1 2 3 4 5 6 7") {
+  if i>0 {bins=bins+","}
+  bins=bins+str(unwrapOr(parseIntOpt(lookup(counts,k)),0))
+ }
+ "{\"count\":"+str(n)+",\"median\":"+str(times[(n-1)/2])+",\"p95\":"+str(times[p95(n)])+",\"peak\":"+str(times[n-1])+",\"bins\":["+bins+"]}"
 }
-
-@main!io,db,net,host,time{
-    if len(args())!=3 {print("Expected PORT DB_FILE ASSET_DIRECTORY"); return;}
-    dbExec(args()[1],"CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,ts TEXT,count INTEGER,median INTEGER,p95 INTEGER,peak INTEGER)",[])
-    serve(int(args()[0]),route)
+@http(method:S,path:S,body:S)S!io{
+ let dir=arg(2);let db=arg(1)
+ if method=="GET" && path=="/" {return "200\ntext/html\n"+readTextOr(dir+"/index.html","Missing assets")}
+ if method=="GET" && path=="/native.mjs" {return "200\ntext/javascript\n"+readTextOr(dir+"/native.mjs","")}
+ let schema=execSQL(db,"CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,ts TEXT,count INTEGER,median INTEGER,p95 INTEGER,peak INTEGER)","")
+ if schema<0 {return "500\napplication/json\n\"Database error\""}
+ if method=="GET" && path=="/runs" {return "200\napplication/json\n"+query(db,"SELECT id,ts,count,median,p95,peak FROM runs ORDER BY rowid DESC LIMIT 10","")}
+ if method!="POST" || (path!="/runs" && path!="/measure") {return "404\ntext/plain\nMissing route"}
+ let m=measure(body)
+ if m=="" {return "422\napplication/json\n\"Use whole numbers from 0 to 60000 ms\""}
+ if path=="/measure" {return "200\napplication/json\n"+m}
+ let data="["+quote(uuid())+","+quote(now())+","+m+"]"
+ let wrote=execSQL(db,"INSERT INTO runs SELECT json_extract(?1,'$[0]'),json_extract(?1,'$[1]'),json_extract(?1,'$[2].count'),json_extract(?1,'$[2].median'),json_extract(?1,'$[2].p95'),json_extract(?1,'$[2].peak')",data)
+ if wrote!=1 {return "500\napplication/json\n\"Write failed\""}
+ "201\napplication/json\n"+m
 }
+test "nearest rank" {assertEq(p95(20),18);assertEq(bin(1200),7)}

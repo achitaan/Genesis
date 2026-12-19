@@ -28,3 +28,5 @@ test "edge" {
   assertEq(debit(10,10),0)
   assert(available(-9007199254740991,9007199254740991))
 }
+
+@main!io{print(debit(100,35))}

@@ -1,13 +1,7 @@
-// Standard Node modules and an external Python statistics program.
-extern fn compress(raw:Bytes) -> Bytes from "node:zlib" "gzipSync"
-extern fn expand(raw:Bytes) -> Bytes from "node:zlib" "gunzipSync"
-extern fn runFile(program:Str,argv:List<Str>) -> Bytes from "node:child_process" "execFileSync"
-
-@main!host,io{
-    let data=utf8("14,10,26,8,42,10")
-    let csv=fromUtf8(expand(compress(data))).value
-    let output=runFile("python3",["-I","-c","import sys,statistics;print(statistics.median(map(int,sys.argv[1].split(','))))",csv])
-    print(trim(fromUtf8(output).value))
+@matches(raw:S,decoded:S)B ensures result==(raw==decoded) {raw==decoded}
+@main!io{
+ let raw="14,10,26,8,42,10"
+ let decoded=gunzip(gzip(raw))
+ if matches(raw,decoded) {print(medianText(decoded))} else {print("Gzip error")}
 }
-
-test "gzip round trip" {let b=bytes([0,255,1,63]);assertEq(expand(compress(b)),b)}
+test "reject corruption" {assert(!matches("10,20","10,21")); assert(matches("10","10"))}

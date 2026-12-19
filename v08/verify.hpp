@@ -1,20 +1,19 @@
 #pragma once
 #include "parse.hpp"
+#include "runtime.hpp"
 #include <z3++.h>
 using Z = z3::expr;
 struct V {
-  string t, c;
+  string t;
   Z z, n, m;
   map<string, V> fields;
-  V(string t, string c, Z z)
-      : t(t), c(c), z(z), n(z.ctx().int_val(0)), m(z.ctx().int_val(0)) {}
-  V(string c, Z z, Z n, Z m) : t("L"), c(c), z(z), n(n), m(m) {}
+  V(string t, Z z) : t(t), z(z), n(z.ctx().int_val(0)), m(z.ctx().int_val(0)) {}
+  V(Z z, Z n, Z m) : t("L"), z(z), n(n), m(m) {}
 };
 using Env = map<string, V>;
 struct State {
   Env vars;
   Z path;
-  string code;
   optional<V> ret;
   set<string> fixed;
 };
@@ -98,47 +97,56 @@ struct Verify {
   void safe(State &s, Z x) {
     check(s.path, x >= -limit && x <= limit, "integer range");
   }
-  V input(State &s, string t, string c) {
+  V input(State &s, string t) {
     if (t == "I") {
       auto x = fresh(ctx.int_sort());
       s.path = s.path && x >= -limit && x <= limit;
-      return {t, c, x};
+      return {t, x};
     }
     if (t == "B")
-      return {t, c, fresh(ctx.bool_sort())};
+      return {t, fresh(ctx.bool_sort())};
     if (t == "S")
-      return {t, c, fresh(ctx.string_sort())};
+      return {t, fresh(ctx.string_sort())};
     if (records.count(t)) {
-      V v(t, c, zero);
+      V v(t, zero);
       for (auto &[name, type] : records.at(t))
-        v.fields.emplace(name, input(s, type, c + ".f_" + name));
+        v.fields.emplace(name, input(s, type));
       return v;
     }
-    if(t=="D")return {t,c,zero};
-    if(t=="T"){V v(t,c,zero);v.n=fresh(ctx.int_sort());s.path=s.path&&v.n>=0&&v.n<=ctx.int_val("4294967295");return v;}
+    if (t == "D")
+      return {t, zero};
+    if (t == "T") {
+      V v(t, zero);
+      v.n = fresh(ctx.int_sort());
+      s.path = s.path && v.n >= 0 && v.n <= ctx.int_val("4294967295");
+      return v;
+    }
     need(t == "L", "unsupported input");
     auto n = fresh(ctx.int_sort());
     s.path = s.path && n >= 0 && n <= ctx.int_val("4294967295");
-    return {c, fresh(ctx.array_sort(ctx.int_sort(), ctx.int_sort())), n, limit};
+    return {fresh(ctx.array_sort(ctx.int_sort(), ctx.int_sort())), n, limit};
   }
   V typed(V v, string t) {
     need(v.t == t, "expected " + t + " got " + v.t);
     return v;
   }
-  V unit(string c = "") { return {"U", c, zero}; }
-  V merge(Z c, V a, V b, string name) {
+  V unit() { return {"U", zero}; }
+  V merge(Z c, V a, V b) {
     typed(a, b.t);
     if (records.count(a.t)) {
-      V v(a.t, name, zero);
+      V v(a.t, zero);
       for (auto &[k, value] : a.fields)
-        v.fields.emplace(k, merge(c, value, b.fields.at(k), name + ".f_" + k));
+        v.fields.emplace(k, merge(c, value, b.fields.at(k)));
       return v;
     }
-    if(a.t=="T"){V r("T",name,zero);r.n=z3::ite(c,a.n,b.n);return r;}
+    if (a.t == "T") {
+      V r("T", zero);
+      r.n = z3::ite(c, a.n, b.n);
+      return r;
+    }
     if (a.t == "L")
-      return {name, z3::ite(c, a.z, b.z), z3::ite(c, a.n, b.n),
-              z3::ite(c, a.m, b.m)};
-    return {a.t, name, z3::ite(c, a.z, b.z)};
+      return {z3::ite(c, a.z, b.z), z3::ite(c, a.n, b.n), z3::ite(c, a.m, b.m)};
+    return {a.t, z3::ite(c, a.z, b.z).simplify()};
   }
   V eval(State &s, const Node &x) {
     need(++budget < 30000, "proof budget exhausted");
@@ -146,7 +154,7 @@ struct Verify {
     auto &a = x.a;
     auto get = [&](int i, string t) { return typed(eval(s, a.at(i)), t); };
     if (op == "record") {
-      V v(a[0].op, a[0].op + "{", zero);
+      V v(a[0].op, zero);
       for (size_t i = 1; i < a.size(); i++) {
         need(v.fields.emplace(a[i].op, eval(s, a[i].a.at(0))).second,
              "duplicate record field");
@@ -155,9 +163,8 @@ struct Verify {
       need(schema.size() == v.fields.size(), "record shape");
       for (auto &[key, type] : schema) {
         need(v.fields.count(key), "missing field " + key);
-        v.c += typed(v.fields.at(key), type).c + ",";
+        typed(v.fields.at(key), type);
       }
-      v.c += "}";
       return v;
     }
     if (op == "field") {
@@ -165,7 +172,6 @@ struct Verify {
       auto k = a[1].op;
       need(r.fields.count(k), "unknown field " + k);
       auto v = r.fields.at(k);
-      v.c = "(" + r.c + ").f_" + k;
       return v;
     }
     if (op[0] == '#') {
@@ -185,47 +191,45 @@ struct Verify {
           }
           v += c;
         }
-        return {"S", "S(" + text + ")", ctx.string_val(v.data(), v.size())};
+        return {"S", ctx.string_val(v.data(), v.size())};
       }
       need(text.find_first_not_of("0123456789") == string::npos, "bad integer");
       Z v = ctx.int_val(text.c_str());
       safe(s, v);
-      return {"I", "I(" + v.to_string() + ")", v};
+      return {"I", v};
     }
     if (op[0] == '$') {
       auto n = op.substr(1);
       if (n == "true" || n == "false")
-        return {"B", n, ctx.bool_val(n == "true")};
+        return {"B", ctx.bool_val(n == "true")};
       need(s.vars.count(n), "unknown " + n);
       return s.vars.at(n);
     }
     if (op == "list") {
       auto z = z3::const_array(ctx.int_sort(), zero);
       auto m = zero;
-      string c = "L{";
       int j = 0;
       for (auto &e : a) {
         V v = typed(eval(s, e), "I");
         z = z3::store(z, ctx.int_val(j++), v.z);
         m = maxz(m, absz(v.z));
-        c += v.c + ",";
       }
-      return {c + "}", z, ctx.int_val(j), m};
+      return {z, ctx.int_val(j), m};
     }
     if (op == "index") {
       auto v = get(0, "L"), i = get(1, "I");
       check(s.path, i.z >= 0 && i.z < v.n, "index bounds");
       auto z = z3::select(v.z, i.z);
       s.path = s.path && absz(z) <= v.m;
-      return {"I", "(" + v.c + ")[" + i.c + "]", z};
+      return {"I", z};
     }
     if (op == "u-") {
       auto v = get(0, "I");
-      return {"I", "(-" + v.c + ")", -v.z};
+      return {"I", -v.z};
     }
     if (op == "u!") {
       auto v = get(0, "B");
-      return {"B", "(!" + v.c + ")", !v.z};
+      return {"B", !v.z};
     }
     if (op[0] == '@' || op[0] == '~') {
       string k = op.substr(1);
@@ -233,12 +237,10 @@ struct Verify {
       need(!awaited || (fns.count(k) && !spec),
            "await requires an async function");
       vector<V> vs;
-      string args;
       if (k == "unwrapOr" && !fns.count(k) && a.size() == 2 &&
           a[0].op == "@parseIntOpt" && !fns.count("parseIntOpt") &&
           a[0].a.size() == 1) {
         auto u = typed(eval(s, a[0].a[0]), "S"), d = get(1, "I");
-        string c = "decimal(" + u.c + "," + d.c + ")";
         if (u.z.is_string_value()) {
           // Z3_get_string renders escapes. Decimal parsing needs the original
           // bytes.
@@ -246,133 +248,152 @@ struct Verify {
           const char *bytes = Z3_get_lstring(ctx, u.z, &size);
           need(bytes != nullptr, "cannot decode literal");
           I n = decimal(string(bytes, size), LIMIT + 1);
-          return {"I", c, n == LIMIT + 1 ? d.z : ctx.int_val(n)};
+          return {"I", n == LIMIT + 1 ? d.z : ctx.int_val(n)};
         }
         need(!spec, "abstract parsing in specification");
-        return input(s, "I", c);
+        return input(s, "I");
       }
       for (auto &e : a) {
         auto v = eval(s, e);
-        if (!vs.empty())
-          args += ",";
-        args += v.c;
         vs.push_back(v);
       }
       if (fns.count(k)) {
         auto &f = fns.at(k);
         need(!f.io || (io && !spec), "io effect required");
         need(awaited == f.async, "async call requires await");
-        string call = "g_" + k + "(" + args + ")";
-        if (awaited)
-          call =
-              "std::async(std::launch::async,[&]{return " + call + ";}).get()";
-        return invoke(s, f, vs, call, false);
+        return invoke(s, f, vs, false);
       }
-      string c = k + "(" + args + ")", ts;
+      string ts;
       for (auto &v : vs)
         ts += v.t;
-      if(k=="len"&&ts=="T")return {"I",c,vs[0].n};
-      if(k=="len"&&ts=="S"){
-        auto n=vs[0].z.length();safe(s,n);return {"I",c,n};}
-      if(k=="bounded"&&ts=="SIII"){
-        auto lo=vs[1].z,hi=vs[2].z,d=vs[3].z;
-        need(!spec,"abstract parsing in specification");
-        auto val=input(s,"I",c);s.path=s.path&&((val.z>=lo&&val.z<=hi)||val.z==d);return val;}
-      static const map<string,pair<string,string>> ext={
-        {"argc",{"","I"}},{"arg",{"I","S"}},{"exists",{"S","B"}},{"arguments",{"","S"}},
-        {"split",{"SS","T"}},{"words",{"S","T"}},{"lex",{"S","T"}},{"item",{"TI","S"}},
-        {"trim",{"S","S"}},{"slice",{"SII","S"}},{"contains",{"SS","B"}},{"startsWith",{"SS","B"}},
-        {"upper",{"S","S"}},{"replace",{"SSS","S"}},{"quote",{"S","S"}},{"digits",{"S","B"}},
-        {"table",{"","D"}},{"put",{"DSS","U"}},{"lookup",{"DS","S"}},{"has",{"DS","B"}},{"keys",{"D","T"}},{"sortedKeys",{"D","T"}},
-        {"collect",{"DSI","U"}},{"column",{"DS","L"}},{"getInt",{"LII","I"}},
-        {"and32",{"II","I"}},{"xor32",{"II","I"}},{"mul32",{"II","I"}},{"hex32",{"I","S"}},
-        {"gzip",{"S","S"}},{"gunzip",{"S","S"}},{"satMul",{"II","I"}},{"satAdd",{"II","I"}},
-        {"query",{"SSS","S"}},{"execSQL",{"SSS","I"}},{"uuid",{"","S"}},{"now",{"","S"}},
-        {"numberList",{"TII","L"}},{"csv",{"L","S"}},{"medianText",{"S","S"}}
-      };
-      if(ext.count(k)){
-        auto [sig,type]=ext.at(k);need(ts==sig&&!spec,"invalid call "+k);
-        static set<string> effects={"arg","argc","arguments","exists","execSQL","query","uuid","now","medianText"};
-        need(!effects.count(k)||io,"io required for "+k);
-        extraTypes[k]=type;
-        if(type=="U")return unit(c);
-        auto value=input(s,type,c);
-        if(k=="and32"||k=="xor32"||k=="mul32")s.path=s.path&&value.z>=0&&value.z<=ctx.int_val("4294967295");
-        if(k=="argc")s.path=s.path&&value.z>=0&&value.z<=10000000;
+      if ((k == "satAdd" || k == "satMul") && ts == "II") {
+        auto z = k == "satAdd" ? vs[0].z + vs[1].z : vs[0].z * vs[1].z;
+        return {"I", z3::ite(z > limit, limit, z3::ite(z < -limit, -limit, z))};
+      }
+      if (k == "len" && ts == "T")
+        return {"I", vs[0].n};
+      if (k == "len" && ts == "S") {
+        auto n = vs[0].z.length();
+        return {"I", z3::ite(n > limit, limit, n)};
+      }
+      if (k == "bounded" && ts == "SIII") {
+        auto lo = vs[1].z, hi = vs[2].z, d = vs[3].z;
+        need(!spec, "abstract parsing in specification");
+        auto val = input(s, "I");
+        s.path = s.path && ((val.z >= lo && val.z <= hi) || val.z == d);
+        return val;
+      }
+      static const map<string, pair<string, string>> ext = {
+          {"argc", {"", "I"}},       {"arg", {"I", "S"}},
+          {"exists", {"S", "B"}},    {"arguments", {"", "S"}},
+          {"split", {"SS", "T"}},    {"words", {"S", "T"}},
+          {"lex", {"S", "T"}},       {"item", {"TI", "S"}},
+          {"trim", {"S", "S"}},      {"slice", {"SII", "S"}},
+          {"contains", {"SS", "B"}}, {"startsWith", {"SS", "B"}},
+          {"upper", {"S", "S"}},     {"replace", {"SSS", "S"}},
+          {"quote", {"S", "S"}},     {"digits", {"S", "B"}},
+          {"table", {"", "D"}},      {"put", {"DSS", "U"}},
+          {"lookup", {"DS", "S"}},   {"has", {"DS", "B"}},
+          {"keys", {"D", "T"}},      {"sortedKeys", {"D", "T"}},
+          {"collect", {"DSI", "U"}}, {"column", {"DS", "L"}},
+          {"getInt", {"LII", "I"}},  {"and32", {"II", "I"}},
+          {"xor32", {"II", "I"}},    {"mul32", {"II", "I"}},
+          {"hex32", {"I", "S"}},     {"gzip", {"S", "S"}},
+          {"gunzip", {"S", "S"}},    {"satMul", {"II", "I"}},
+          {"satAdd", {"II", "I"}},   {"query", {"SSS", "S"}},
+          {"execSQL", {"SSS", "I"}}, {"uuid", {"", "S"}},
+          {"now", {"", "S"}},        {"numberList", {"TII", "L"}},
+          {"csv", {"L", "S"}},       {"medianText", {"S", "S"}}};
+      if (ext.count(k)) {
+        auto [sig, type] = ext.at(k);
+        need(ts == sig && !spec, "invalid call " + k);
+        static set<string> effects = {"arg",    "argc",    "arguments",
+                                      "exists", "execSQL", "query",
+                                      "uuid",   "now",     "medianText"};
+        need(!effects.count(k) || io, "io required for " + k);
+        extraTypes[k] = type;
+        if (type == "U")
+          return unit();
+        auto value = input(s, type);
+        if (k == "and32" || k == "xor32" || k == "mul32")
+          s.path =
+              s.path && value.z >= 0 && value.z <= ctx.int_val("4294967295");
+        if (k == "argc")
+          s.path = s.path && value.z >= 0 && value.z <= 10000000;
         return value;
       }
       need(!vs.empty(), "unknown call " + k);
       auto u = vs[0];
       auto z = u.z;
-      if (k == "print" && vs.size() == 1 && u.t.size() == 1 && u.t!="D" && u.t!="T" && u.t != "U" &&
-          io && !spec)
-        return unit("gprint(" + args + ")");
+      if (k == "print" && vs.size() == 1 && u.t.size() == 1 && u.t != "D" &&
+          u.t != "T" && u.t != "U" && io && !spec)
+        return unit();
       if (k == "assert" && ts == "B") {
         check(s.path, z, "assertion");
-        return unit("gassert(" + args + ")");
+        return unit();
       }
       if (k == "assertEq" && vs.size() == 2 && u.t == vs[1].t &&
-          u.t.size() == 1 && u.t!="D" && u.t!="T" && u.t != "U" && u.t != "L") {
+          u.t.size() == 1 && u.t != "D" && u.t != "T" && u.t != "U" &&
+          u.t != "L") {
         check(s.path, z == vs[1].z, "assertEq");
-        return unit("gassert(" + u.c + "==" + vs[1].c + ")");
+        return unit();
       }
       if (ts == "II" && (k == "min" || k == "max"))
-        return {"I", c, k == "min" ? -maxz(-z, -vs[1].z) : maxz(z, vs[1].z)};
+        return {"I", k == "min" ? -maxz(-z, -vs[1].z) : maxz(z, vs[1].z)};
       if (ts == "I" && k == "abs")
-        return {"I", c, absz(z)};
+        return {"I", absz(z)};
       if (ts == "I" && k == "str")
-        return {"S", "to_string(" + args + ")",
+        return {"S",
                 z3::ite(z < 0, z3::concat(ctx.string_val("-"), (-z).itos()),
                         z.itos())};
       if (ts == "S" && k == "numbers") {
         need(!spec, "abstract list in specification");
-        auto v = input(s, "L", c);
+        auto v = input(s, "L");
         v.m = ctx.int_val(100000000);
         s.path = s.path && v.n <= 10000000;
         return v;
       }
       if (k == "fill" && ts == "II") {
         check(s.path, z >= 0 && z <= 10000000, "allocation bounds");
-        return {"L(" + args + ")", z3::const_array(ctx.int_sort(), vs[1].z), z,
-                absz(vs[1].z)};
+        return {z3::const_array(ctx.int_sort(), vs[1].z), z, absz(vs[1].z)};
       }
       if (k == "push" && ts == "LI") {
         check(s.path, u.n < ctx.int_val("4294967295"), "list size");
-        return {c, z3::store(u.z, u.n, vs[1].z), u.n + 1,
+        return {z3::store(u.z, u.n, vs[1].z), u.n + 1,
                 maxz(u.m, absz(vs[1].z))};
       }
       if (k == "concat" && ts == "LL" && !spec) {
         auto n = u.n + vs[1].n;
         check(s.path, n <= ctx.int_val("4294967295"), "list size");
-        return {c, fresh(z.get_sort()), n, maxz(u.m, vs[1].m)};
+        return {fresh(z.get_sort()), n, maxz(u.m, vs[1].m)};
       }
       if (ts == "SS" && k == "readTextOr" && io && !spec)
-        return input(s, "S", c);
+        return input(s, "S");
       if (ts == "SS" && k == "tryWriteText" && io && !spec)
-        return input(s, "B", c);
+        return input(s, "B");
       if (ts == "S" && k == "readBytesOrEmpty" && io && !spec) {
-        auto v = input(s, "L", c);
+        auto v = input(s, "L");
         v.m = ctx.int_val(255);
         s.path = s.path && v.n <= 10000000;
         return v;
       }
       if (ts == "L") {
         if (k == "len")
-          return {"I", "I((" + args + ").size())", u.n};
+          return {"I", u.n};
         if (k == "pack") {
           need(!spec, "abstract pack in specification");
-          return input(s, "S", c);
+          return input(s, "S");
         }
         if (k == "sum") {
           need(!spec, "abstract sum in specification");
           safe(s, u.n * u.m);
-          auto v = input(s, "I", c);
+          auto v = input(s, "I");
           s.path = s.path && absz(v.z) <= u.n * u.m;
           return v;
         }
         if (k == "argmax" || k == "argmin") {
           need(!spec, "abstract extreme in specification");
-          auto v = input(s, "I", c);
+          auto v = input(s, "I");
           s.path =
               s.path && z3::ite(u.n == 0, v.z == -1, v.z >= 0 && v.z < u.n);
           return v;
@@ -390,7 +411,7 @@ struct Verify {
             n = fresh(ctx.int_sort());
             s.path = s.path && n <= u.n && n >= 0;
           }
-          return {c, fresh(z.get_sort()), n, m};
+          return {fresh(z.get_sort()), n, m};
         }
       }
       fail("unsupported call " + k + "(" + ts + ")");
@@ -404,31 +425,30 @@ struct Verify {
       auto r = typed(eval(q, a.at(1)), "B");
       s.path = s.path && z3::implies(cond, q.path);
       if (op == "=>")
-        return {"B", "(!(" + l.c + ")||" + r.c + ")", z3::implies(l.z, r.z)};
-      return {"B", "(" + l.c + op + r.c + ")",
-              op == "&&" ? l.z && r.z : l.z || r.z};
+        return {"B", z3::implies(l.z, r.z)};
+      return {"B", op == "&&" ? l.z && r.z : l.z || r.z};
     }
     auto r = get(1, l.t);
-    string c = "(" + l.c + " " + op + " " + r.c + ")";
     auto a0 = l.z, b = r.z;
-    if ((op == "==" || op == "!=") && l.t.size() == 1 && l.t!="D" && l.t!="T" && l.t != "U" &&
-        l.t != "L")
-      return {"B", c, op == "==" ? a0 == b : a0 != b};
+    if ((op == "==" || op == "!=") && l.t.size() == 1 && l.t != "D" &&
+        l.t != "T" && l.t != "U" && l.t != "L")
+      return {"B", op == "==" ? a0 == b : a0 != b};
     if (l.t == "S" && op == "+")
-      return {"S", c, z3::concat(a0, b)};
+      return {"S", z3::concat(a0, b)};
     typed(l, "I");
     if (op == "<" || op == "<=" || op == ">" || op == ">=")
-      return {"B", c,
-              op == "<"    ? a0 < b
-              : op == "<=" ? a0 <= b
-              : op == ">"  ? a0 > b
-                           : a0 >= b};
+      return {"B", op == "<"    ? a0 < b
+                   : op == "<=" ? a0 <= b
+                   : op == ">"  ? a0 > b
+                                : a0 >= b};
     Z v = zero;
     if (op == "/" || op == "%") {
       check(s.path, b != 0, "zero divisor");
       Z q = absz(a0) / absz(b);
       q = z3::ite((a0 < 0) != (b < 0), -q, q);
       v = op == "/" ? q : a0 - b * q;
+      // With a nonzero divisor, both magnitudes are bounded by the dividend.
+      return {"I", v.simplify()};
     } else if (op == "+")
       v = a0 + b;
     else if (op == "-")
@@ -438,7 +458,7 @@ struct Verify {
     else
       fail("unknown operator");
     safe(s, v);
-    return {"I", c, v.simplify()};
+    return {"I", v.simplify()};
   }
   Z predicate(State &s, const Node &x, string t = "B") {
     bool old = spec;
@@ -459,47 +479,41 @@ struct Verify {
                        op == "return" ? fns.at(stack.back()).ret : ret);
         need(last, "unreachable statement");
         s.ret = v;
-        s.code += "return " + v.c + ";";
         return;
       }
       if (op == "expr") {
-        auto v = eval(s, a[0]);
-        s.code += v.c + ";";
+        eval(s, a[0]);
         continue;
       }
       if (op == "if") {
         auto c = typed(eval(s, a[0]), "B");
         State y = s, n = s;
-        y.code = n.code = "";
         y.path = y.path && c.z;
         n.path = n.path && !c.z;
         block(y, a[1], last ? ret : "U");
         block(n, a[2], last ? ret : "U");
-        s.code += "if(" + c.c + "){" + y.code + "}else{" + n.code + "}";
         if (y.ret && n.ret) {
           need(last, "unreachable branch");
-          s.ret = merge(c.z, *y.ret, *n.ret, "");
+          s.ret = merge(c.z, *y.ret, *n.ret);
         } else if (y.ret || n.ret) {
           auto &live = y.ret ? n : y;
           auto done = y.ret ? y : n;
           need(!last, "missing return");
           Node rest("block", vector<Node>(b.a.begin() + j + 1, b.a.end()));
           State tail = s;
-          tail.code = "";
           tail.path = live.path;
           for (auto &[k, v] : tail.vars)
             v = live.vars.at(k);
           block(tail, rest, ret);
           need(tail.ret.has_value(), "missing return");
-          s.code += tail.code;
           s.ret = merge(c.z, y.ret ? *y.ret : *tail.ret,
-                        n.ret ? *n.ret : *tail.ret, "");
+                        n.ret ? *n.ret : *tail.ret);
           s.path = done.path || tail.path;
           return;
         }
         s.path = y.path || n.path;
         for (auto &[k, v] : s.vars)
-          v = merge(c.z, y.vars.at(k), n.vars.at(k), v.c);
+          v = merge(c.z, y.vars.at(k), n.vars.at(k));
         continue;
       }
       if (op == "for") {
@@ -517,55 +531,74 @@ struct Verify {
         auto factor = st.a[1];
         auto n = maxz(zero, hi.z - lo.z);
         check(s.path, n <= 10000000, "range limit");
-        string code = "{I gLo=" + lo.c + ", gHi=" + hi.c +
-                      ", gN=max(I(0),gHi-gLo);" + acc.c + st.op;
         Z amount = zero;
         if (factor.op == "$" + a[0].op) {
           check(s.path, lo.z == 0, "series lower bound");
           amount = n * (n - 1) / 2;
-          code += "gN*(gN-1)/2";
         } else {
           need((factor.op.starts_with("$") || factor.op.starts_with("#")) &&
                    factor.op != "$" + name,
                "stride must be invariant");
           auto v = typed(eval(s, factor), "I");
           amount = product(s, n, v.z);
-          code += "gN*" + v.c;
         }
         safe(s, amount);
         acc.z = (st.op == "+=" ? acc.z + amount : acc.z - amount).simplify();
         safe(s, acc.z);
-        s.code += code + ";}";
         continue;
       }
-      if(op=="each"){
-        need(!spec,"iteration in contract");
-        auto seq=eval(s,a[2]);need(seq.t=="L"||seq.t=="T","expected a sequence");
-        auto i=a[0].op,x=a[1].op;need(i!=x&&!s.vars.count(i)&&!s.vars.count(x)&&i!="true"&&i!="false"&&x!="true"&&x!="false","loop variable collision");
-        s.vars.emplace(i,V("I","",zero));s.fixed.insert(i);
-        auto inv=[&](State&q,bool assume){
-          for(auto&clause:a[3].a){
-            auto z=predicate(q,clause);if(!assume)check(q.path,z,"iteration invariant");
-            q.path=q.path&&z;
-          }};
-        inv(s,false);
+      if (op == "each") {
+        need(!spec, "iteration in contract");
+        auto seq = eval(s, a[2]);
+        need(seq.t == "L" || seq.t == "T", "expected a sequence");
+        auto i = a[0].op, x = a[1].op;
+        need(i != x && !s.vars.count(i) && !s.vars.count(x) && i != "true" &&
+                 i != "false" && x != "true" && x != "false",
+             "loop variable collision");
+        s.vars.emplace(i, V("I", zero));
+        s.fixed.insert(i);
+        auto inv = [&](State &q, bool assume) {
+          for (auto &clause : a[3].a) {
+            auto z = predicate(q, clause);
+            if (!assume)
+              check(q.path, z, "iteration invariant");
+            q.path = q.path && z;
+          }
+        };
+        inv(s, false);
         set<string> changes;
-        function<void(const Node&)> visit=[&](const Node&st){
-          if(st.op=="="||st.op=="+="||st.op=="-="){
-            auto&d=st.a[0].op=="index"?st.a[0].a[0]:st.a[0];
-            if(s.vars.count(d.op.substr(1)))changes.insert(d.op.substr(1));}
-          for(auto&child:st.a)visit(child);
+        function<void(const Node &)> visit = [&](const Node &st) {
+          if (st.op == "=" || st.op == "+=" || st.op == "-=") {
+            auto &d = st.a[0].op == "index" ? st.a[0].a[0] : st.a[0];
+            if (s.vars.count(d.op.substr(1)))
+              changes.insert(d.op.substr(1));
+          }
+          for (auto &child : st.a)
+            visit(child);
         };
         visit(a[4]);
-        for(auto&key:changes){auto&val=s.vars.at(key);val=input(s,val.t,val.c);}
-        State step=s;auto j=fresh(ctx.int_sort());step.path=step.path&&j>=0&&j<seq.n;
-        step.vars.at(i).z=j;inv(step,true);
-        auto item=input(step,seq.t=="L"?"I":"S","");
-        if(seq.t=="L")step.path=step.path&&absz(item.z)<=seq.m;
-        step.vars.emplace(x,item);step.fixed.insert(x);
-        block(step,a[4],"U");need(!step.ret,"return inside iteration");
-        step.vars.at(i).z=j+1;inv(step,false);
-        s.vars.at(i).z=seq.n;inv(s,true);s.vars.erase(i);s.fixed.erase(i);
+        for (auto &key : changes) {
+          auto &val = s.vars.at(key);
+          val = input(s, val.t);
+        }
+        State step = s;
+        auto j = fresh(ctx.int_sort());
+        step.path = step.path && j >= 0 && j < seq.n;
+        step.vars.at(i).z = j;
+        inv(step, true);
+        auto item = input(step, seq.t == "L" ? "I" : "S");
+        if (seq.t == "L")
+          step.path = step.path && absz(item.z) <= seq.m;
+        step.vars.emplace(x, item);
+        step.fixed.insert(x);
+        block(step, a[4], "U");
+        need(!step.ret, "return inside iteration");
+        step.vars.at(i).z = j + 1;
+        inv(step, false);
+        s.vars.at(i).z = seq.n;
+        inv(s, true);
+        s.vars.erase(i);
+        s.fixed.erase(i);
         continue;
       }
       if (op == "while") {
@@ -587,7 +620,7 @@ struct Verify {
             auto k = dst.op.substr(1);
             if (s.vars.count(k)) {
               auto &v = s.vars.at(k);
-              v = input(s, v.t, v.c);
+              v = input(s, v.t);
             }
           }
           for (auto &child : x.a)
@@ -597,7 +630,6 @@ struct Verify {
         invariants(s, true);
         auto cond = typed(eval(s, a[0]), "B");
         State body = s;
-        body.code = "";
         body.path = body.path && cond.z;
         auto rank = predicate(body, a[2], "I");
         check(body.path, rank >= 0, "negative measure");
@@ -607,7 +639,6 @@ struct Verify {
         auto after = predicate(body, a[2], "I");
         check(body.path, after < rank, "nondecreasing measure");
         s.path = s.path && !cond.z;
-        s.code += "while(" + cond.c + "){" + body.code + "}";
         continue;
       }
       auto lhs = a[0];
@@ -630,7 +661,6 @@ struct Verify {
         check(s.path, idx.z >= 0 && idx.z < u.n, "write bounds");
         u.z = z3::store(u.z, idx.z, v.z);
         u.m = maxz(u.m, absz(v.z));
-        s.code += u.c + "[" + idx.c + "]=" + v.c + ";";
         continue;
       }
       need(lhs.op.starts_with("$"), "bad binding");
@@ -638,15 +668,11 @@ struct Verify {
       need(k != "true" && k != "false" && k != "result", "reserved name");
       if (op == ":=") {
         need(!s.vars.count(k), "shadowing " + k);
-        s.code += v.t + " v_" + k + "=" + v.c + ";";
-        v.c = "v_" + k;
         s.vars.emplace(k, v);
       } else {
         auto &u = s.vars.at(k);
         typed(v, u.t);
-        s.code += u.c + op + v.c + ";";
         if (op == "=") {
-          v.c = u.c;
           u = v;
         } else {
           typed(u, "I");
@@ -657,10 +683,10 @@ struct Verify {
     }
   }
 
-  V invoke(State &parent, Fn &f, vector<V> args, string c, bool root) {
+  V invoke(State &parent, Fn &f, vector<V> args, bool root) {
     need(stack.size() < 64 && args.size() == f.params.size(),
          "arity or depth " + f.name);
-    State q{{}, parent.path, "", {}, {}};
+    State q{{}, parent.path, {}, {}};
     for (size_t i = 0; i < args.size(); i++) {
       auto [name, t] = f.params[i];
       need(name != "result" && name != "true" && name != "false" &&
@@ -675,8 +701,9 @@ struct Verify {
     bool recursive = find(stack.begin(), stack.end(), f.name) != stack.end();
     need(!recursive ||
              (!spec && stack.back() == f.name && measures.count(f.name) &&
-              (f.ret == "I"||records.count(f.ret)) && !f.post.empty()),
-         "recursion needs an integer result, postcondition and decreasing "
+              (f.ret == "I" || records.count(f.ret)) && !f.post.empty()),
+         "recursion needs an integer or record result, postcondition and "
+         "decreasing "
          "measure");
     stack.push_back(f.name);
     for (auto &e : f.pre) {
@@ -702,7 +729,7 @@ struct Verify {
     }
     V v = unit();
     if (recursive)
-      v = input(q, f.ret, c);
+      v = input(q, f.ret);
     else {
       block(q, f.body, f.ret);
       need(q.ret || f.ret == "U", "missing result " + f.name);
@@ -724,26 +751,35 @@ struct Verify {
     stack.pop_back();
     where = old;
 
-    v.c = c;
     return v;
   }
-  map<string,string> extraTypes;
-  void certify(bool test){
-    for(auto&[k,f]:fns){
-      where=k;budget=0;State s{{},ctx.bool_val(true),"",{},{}};
+  map<string, string> extraTypes;
+  void certify(bool test) {
+    for (auto &[k, f] : fns) {
+      where = k;
+      budget = 0;
+      State s{{}, ctx.bool_val(true), {}, {}};
       vector<V> args;
-      for(auto&[n,t]:f.params)args.push_back(input(s,t,"v_"+n));
-      invoke(s,f,args,"",true);
+      for (auto &[n, t] : f.params)
+        args.push_back(input(s, t));
+      invoke(s, f, args, true);
     }
-    if(test)return;
-    if(fns.count("main")){
-      auto&f=fns.at("main");need(f.pre.empty()&&f.params.empty(),"unconditional main required");
-    }else if(fns.count("http")){
-      auto&f=fns.at("http");
-      need(f.pre.empty()&&f.params.size()==3&&f.ret=="S"&&f.io,"http signature");
-      for(auto&p:f.params)need(p.second=="S","http params");
-    }else if(fns.count("solve")){
-      auto&f=fns.at("solve");need(f.pre.empty()&&f.params.size()==1&&f.params[0].second=="S"&&f.ret=="S","unconditional solve required");
+    if (test)
+      return;
+    if (fns.count("main")) {
+      auto &f = fns.at("main");
+      need(f.pre.empty() && f.params.empty(), "unconditional main required");
+    } else if (fns.count("http")) {
+      auto &f = fns.at("http");
+      need(f.pre.empty() && f.params.size() == 3 && f.ret == "S" && f.io,
+           "http signature");
+      for (auto &p : f.params)
+        need(p.second == "S", "http params");
+    } else if (fns.count("solve")) {
+      auto &f = fns.at("solve");
+      need(f.pre.empty() && f.params.size() == 1 && f.params[0].second == "S" &&
+               f.ret == "S",
+           "unconditional solve required");
     }
   }
 };

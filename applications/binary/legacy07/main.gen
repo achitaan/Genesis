@@ -1,0 +1,13 @@
+// 32-bit FNV-1a, a non-cryptographic file checksum.
+@checksum(data:Bytes)I{
+    h:=2166136261
+    for b in data {h=mul32(xor32(h,b),16777619)}
+    h
+}
+@bigEndian(n:I)Bytes=bytes([shr32(n,24),and32(shr32(n,16),255),and32(shr32(n,8),255),and32(n,255)])
+@main!io{
+    if len(args())!=1 {print("Expected an input file");return}
+    let input=readBytes(args()[0])
+    print(input |> checksum |> bigEndian |> hex)
+}
+test "known vector" {assertEq(hex(bigEndian(checksum(utf8("hello")))),"4f9f2cab")}

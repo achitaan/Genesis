@@ -1,68 +1,71 @@
-import "./print.gen"
+// All preview and export pixels come from the same pure SVG renderer.
+type Inks { sky: Str, sun: Str, far: Str, middle: Str, near: Str, ink: Str }
+type Scene { title: Str, palette: Str, height: Int, sun: Int, spacing: Int }
 
-fn renderPrint() -> Unit effects(dom) {
-    let scene = Scene { title: value("title"), palette: value("palette"), height: int(value("height")), sun: int(value("sun")), spacing: int(value("spacing")) };
-    let url = "data:image/svg+xml;charset=utf-8," + encodeUriComponent(poster(scene));
-    setAttr("preview", "src", url);
-    setAttr("save", "href", url);
-    setText("amount", str(scene.height));
-    setText("sunx", str(scene.sun));
-    setText("space", str(scene.spacing));
-    for palette in ["Ember", "Alpine", "Indigo", "Mist"] {
-        setAttr(palette, "aria-pressed", str(palette == scene.palette));
+fn inks(name: Str) -> Inks {
+    if name == "Alpine" {
+        return Inks { sky: "#b6d4cf", sun: "#fff1a7", far: "#7eaf9f", middle: "#408e84", near: "#235859", ink: "#11353b" };
     }
+    if name == "Indigo" {
+        return Inks { sky: "#20214d", sun: "#f9d9a8", far: "#9988ca", middle: "#6963ad", near: "#423e84", ink: "#171536" };
+    }
+    if name == "Mist" {
+        return Inks { sky: "#deddd6", sun: "#fdf9eb", far: "#adaca6", middle: "#777c7b", near: "#484c50", ink: "#22282b" };
+    }
+    Inks { sky: "#f8ce97", sun: "#fd6037", far: "#ed9063", middle: "#d45134", near: "#862f34", ink: "#2c2331" }
 }
 
-fn palette(name: Str) -> Unit effects(dom) {
-    setValue("palette", name);
-    renderPrint();
+fn escapeText(text: Str) -> Str {
+    replace(replace(replace(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
 }
 
-fn redraw(ignored: Str) -> Unit effects(dom) {
-    renderPrint();
+fn ridge(base: Int, rise: Int, color: Str, step: Int) -> Str
+    requires step>=5 && step<=27
+    requires base>=0 && base<=1000 && rise>=-300 && rise<=300
+{
+    // Cubic splines meet with a common horizontal tangent on the near peak.
+    let curve = "M30 " + str(base) + " C154 " + str(base + rise) + " 200 " + str(base - rise) + " 369 " + str(base - rise) + " S564 " + str(base + rise) + " 690 " + str(base - rise / 2);
+    var layer = "<path fill='" + color + "' d='" + curve + " V780 H30 Z'/>";
+    layer = layer + "<g stroke='#fff4d8' stroke-width='1.45' opacity='0.61' fill='none'>";
+    var dy = step;
+    while dy < 365 invariant dy>=0 && dy<=400 decreases 365-dy {
+        layer = layer + "<path transform='translate(0 " + str(dy) + ")' d='" + curve + "'/>";
+        dy = dy + step;
+    }
+    layer + "</g>"
 }
 
-fn ember() -> Unit effects(dom) {
-    palette("Ember");
+fn poster(scene: Scene) -> Str
+    requires scene.height>=10 && scene.height<=120
+    requires scene.spacing >= 5
+    requires scene.spacing <= 24
+{
+    let p = inks(scene.palette);
+    let x = str(scene.sun);
+    let peak = scene.height;
+    var title = trim(scene.title);
+    if title == "" {
+        title = "Untitled";
+    }
+    let size = min(49, 495 / max(1,len(title)));
+    let start = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 720 912' width='720' height='912'><defs><clipPath id='frame'><rect x='36' y='36' width='648' height='740'/></clipPath><filter id='grain'><feTurbulence type='fractalNoise' baseFrequency='0.68' numOctaves='3' stitchTiles='stitch'/></filter></defs><rect width='720' height='912' fill='#fffbef'/><g clip-path='url(#frame)'>";
+    let sky = "<rect width='720' height='780' fill='" + p.sky + "'/><circle cx='" + x + "' cy='278' r='122' fill='" + p.sun + "'/><circle cx='" + x + "' cy='278' r='135' stroke='" + p.sun + "' stroke-width='1.8' fill='none'/>";
+    let far = ridge(387 - peak / 2, 74 + peak / 2, p.far, scene.spacing);
+    let middle = ridge(440, -77 - peak / 2, p.middle, scene.spacing + 1);
+    let near = ridge(578, 98 + peak / 2, p.near, scene.spacing + 2);
+    let front = ridge(660, -92 + peak / 3, p.ink, scene.spacing + 3);
+    let grain = "<rect width='720' height='780' filter='url(#grain)' opacity='0.16' style='mix-blend-mode:multiply'/></g>";
+    let label = "<g fill='#26252b'><text x='36' y='853' font-family='Georgia,serif' font-size='" + str(size) + "'>" + escapeText(title) + "</text><text x='684' y='850' text-anchor='end' font-family='monospace' font-size='14' letter-spacing='2'>" + upper(escapeText(scene.palette)) + " / " + str(peak) + "</text></g></svg>";
+    start + sky + far + middle + near + front + grain + label
 }
 
-fn alpine() -> Unit effects(dom) {
-    palette("Alpine");
+@http(method:S,path:S,body:S)S!io{
+ let dir=arg(1)
+ if method=="GET" && path=="/" {return "200\ntext/html\n"+readTextOr(dir+"/index.html","Missing assets")}
+ if method=="GET" && path=="/native.mjs" {return "200\ntext/javascript\n"+readTextOr(dir+"/native.mjs","")}
+ if method!="POST" || path!="/poster" {return "404\ntext/plain\nMissing route"}
+ let fields=split(body,"\n")
+ let scene=Scene{title:item(fields,0),palette:item(fields,1),height:bounded(item(fields,2),10,120,61),sun:bounded(item(fields,3),140,580,470),spacing:bounded(item(fields,4),5,24,11)}
+ "200\nimage/svg+xml\n"+poster(scene)
 }
-
-fn indigo() -> Unit effects(dom) {
-    palette("Indigo");
-}
-
-fn mist() -> Unit effects(dom) {
-    palette("Mist");
-}
-
-fn vary() -> Unit effects(dom) {
-    setValue("height", str(10 + (int(value("height")) * 5 + 31) % 111));
-    setValue("sun", str(140 + (int(value("sun")) * 11 + 5) % 441));
-    setValue("spacing", str(5 + (int(value("spacing")) + 2) % 20));
-    renderPrint();
-}
-
-fn defaults() -> Unit effects(dom) {
-    setValue("title", "Painted Hills");
-    setValue("height", "61");
-    setValue("sun", "470");
-    setValue("spacing", "11");
-    ember();
-}
-
-fn main() -> Unit effects(dom) {
-    onInput("title", redraw);
-    onInput("height", redraw);
-    onInput("sun", redraw);
-    onInput("spacing", redraw);
-    onClick("Ember", ember);
-    onClick("Alpine", alpine);
-    onClick("Indigo", indigo);
-    onClick("Mist", mist);
-    onClick("shuffle", vary);
-    onClick("reset", defaults);
-    defaults();
-}
+test "sky colors" {assertEq(inks("Alpine").sky,"#b6d4cf");assertEq(inks("Mist").sky,"#deddd6")}

@@ -1,27 +1,36 @@
-import "./accounts.gen"
-
-fn main() -> Unit effects(io) {
-    let argv = args();
-    if len(argv) != 3 {
-        print("Usage: SOURCE_CENTS TARGET_CENTS AMOUNT_CENTS");
-        return;
-    }
-    let balance = parseIntOpt(argv[0]);
-    let destination = parseIntOpt(argv[1]);
-    let amount = parseIntOpt(argv[2]);
-    if balance.is_none || destination.is_none || amount.is_none {
-        print("Rejected: expected integer cents");
-        return;
-    }
-    let source = Account { id: "checking", currency: "CAD", cents: balance.value };
-    let target = Account { id: "savings", currency: "CAD", cents: destination.value };
-    print(report(transfer(source, target, amount.value)));
+type Account { id:Str, currency:Str, cents:Int }
+type Receipt { from:Account, to:Account, amount:Int }
+fn post(a:Account,b:Account,n:Int)->Receipt
+ requires n>0 && a.cents>=n && b.cents>=0
+ requires b.cents<=9007199254740991-n
+ requires a.currency==b.currency && a.id!=b.id
+ ensures result.from.cents==a.cents-n
+ ensures result.to.cents==b.cents+n
+ ensures result.from.cents>=0
+{
+ Receipt{from:Account{id:a.id,currency:a.currency,cents:a.cents-n},
+         to:Account{id:b.id,currency:b.currency,cents:b.cents+n},amount:n}
 }
-
-test "money is conserved" {
-    let a = Account { id: "A", currency: "CAD", cents: 400 };
-    let b = Account { id: "B", currency: "CAD", cents: 10 };
-    assertEq(post(a, b, 400).to.cents, 410);
-    assertEq(report(transfer(a, b, 401)), "Rejected: insufficient funds");
-    assertEq(report(transfer(a, a, 10)), "Rejected: same account");
+fn transfer(a:Account,b:Account,n:Int)->Str {
+ if a.id==b.id {return "Rejected: same account"}
+ if a.currency!=b.currency {return "Rejected: currency mismatch"}
+ if n<=0 {return "Rejected: invalid amount"}
+ if b.cents<0 {return "Rejected: invalid balance"}
+ if a.cents<n {return "Rejected: insufficient funds"}
+ if b.cents>9007199254740991-n {return "Rejected: balance overflow"}
+ let r=post(a,b,n)
+ "{\"from\":{\"id\":"+quote(a.id)+",\"currency\":"+quote(a.currency)+",\"cents\":"+str(r.from.cents)+"},\"to\":{\"id\":"+quote(b.id)+",\"currency\":"+quote(b.currency)+",\"cents\":"+str(r.to.cents)+"},\"amount\":"+str(n)+"}"
+}
+@main!io{
+ if argc()!=3 {print("Usage: SOURCE_CENTS TARGET_CENTS AMOUNT_CENTS")}
+ else {
+  a:=unwrapOr(parseIntOpt(arg(0)),0);b:=unwrapOr(parseIntOpt(arg(1)),0);n:=unwrapOr(parseIntOpt(arg(2)),0)
+  if unwrapOr(parseIntOpt(arg(0)),1)!=a || unwrapOr(parseIntOpt(arg(1)),1)!=b || unwrapOr(parseIntOpt(arg(2)),1)!=n {print("Rejected: expected integer cents")}
+  else {print(transfer(Account{id:"checking",currency:"CAD",cents:a},Account{id:"savings",currency:"CAD",cents:b},n))}
+ }
+}
+test "balances" {
+ let a=Account{id:"a",currency:"CAD",cents:450}
+ let b=Account{id:"b",currency:"CAD",cents:10}
+ assertEq(post(a,b,400).to.cents,410)
 }

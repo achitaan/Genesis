@@ -21,6 +21,13 @@ with tempfile.TemporaryDirectory() as dir:
     source.write_text(r'test "parse" {assertEq(unwrapOr(parseIntOpt("\n5"),0),5)}')
     assert invoke('test',source)=='1 passed\n'
     negative=[
+        '@f(xs:[I])I {n:=0 for i,x in xs invariant n==i {n+=2} n}',
+        '@f(xs:[I])I {n:=0 for i,x in xs {n+=x} n}',
+        'type Row { n:Int } @f(x:I)Row requires x>=0 ensures result.n>=0 decreases x {f(x)}',
+        '@http(x:I)S!io{""}',
+        '@http(a:S,b:S,c:S)S!io requires a=="GET" {b}',
+        '@f()I=satAdd(9007199254740991,2) test "saturation" {assertEq(f(),2)}',
+        '@f(x:I)I requires x!=0 {10/x} @main{f(0)}',
         r'test "bad parser" {assertEq(unwrapOr(parseIntOpt("\n5"),0),0)}',
         (root.parent/"applications/transfer07/main.gen").read_text().split("test ")[0].replace("cents:b.cents+amount","cents:b.cents"),
         "type Row { n:Int } @f(x:Row)I=x.n+1",
@@ -60,6 +67,12 @@ with tempfile.TemporaryDirectory() as dir:
         source.write_text(src)
         error=invoke('build',source,'-o','artifact',ok=False)
         assert 'native backend' not in error and not (tmp/'artifact').exists(),src
+    for cmd in ['check','prove','ir','test','run']:
+        assert 'E_UNPROVED' in invoke(cmd,source,ok=False)
+    source.write_text('@main!io{for i,x in numbers("1 2 3") {print(x)}}')
+    ir=invoke('ir',source)
+    assert 'define internal i64 @fn_main' in ir and 'br i1' in ir and 'getelementptr i64' in ir
+    assert invoke('run',source)=='1\n2\n3\n'
     print(len(negative),'rejected before emission')
     source.write_text('import "./ok.gen" @main!io{print(absval(-1))}')
     (tmp/'ok.gen').write_text('@absval(x:I)I ensures result>=0 {if x<0 {-x} else {x}}')
@@ -77,6 +90,8 @@ with tempfile.TemporaryDirectory() as dir:
         xs=[rng.randint(-100000000,100000000) for _ in range(n)]
         data='\t '.join(map(str,xs))
         assert sp.check_output([tmp/'values'],text=True,input=data)==' '.join(map(str,xs))
-    for text in ['bad','-','+++1','100000001','-100000001','1 2 3x','+','--1','']:
+    for text in ['+12345678 -99999999 +0000000000001 100000000 -100000000', '01234567 98765432 000000012345678']:
+        assert sp.check_output([tmp/'values'],text=True,input=text)==' '.join(map(str,map(int,text.split())))
+    for text in ['bad', '1234567x9', '00000000100000001', '12345678x', '1é345678','123456789','1:345678' ,'-','+++1','100000001','-100000001','1 2 3x','+','--1','']:
         assert sp.check_output([tmp/'values'],text=True,input=text)==''
     print('imports, file effects, decimal parser and buffered output passed')

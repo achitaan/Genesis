@@ -1,8 +1,10 @@
+#pragma once
 #include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <numeric>
 #include <string>
@@ -57,12 +59,25 @@ L numbers(const S &s) {
     if (p == e || unsigned(*p - '0') >= 10)
       return {};
     unsigned n = 0;
-    do {
-      n = n * 10 + unsigned(*p - '0');
+    // On little-endian x86, test eight bytes together. Only combine
+    // lanes after all eight bytes are known to be decimal digits.
+    if (e - p >= 8) {
+      uint64_t v;
+      std::memcpy(&v, p, 8);
+      if (!(((v + 0x4646464646464646ULL) | (v - 0x3030303030303030ULL)) &
+            0x8080808080808080ULL)) {
+        v -= 0x3030303030303030ULL;
+        v = (v * 10 + (v >> 8)) & 0x00ff00ff00ff00ffULL;
+        v = (v * 100 + (v >> 16)) & 0x0000ffff0000ffffULL;
+        n = unsigned(v) * 10000 + unsigned(v >> 32);
+        p += 8;
+      }
+    }
+    while (p != e && unsigned(*p - '0') < 10) {
+      n = n * 10 + unsigned(*p++ - '0');
       if (n > 100000000)
         return {};
-      p++;
-    } while (p != e && unsigned(*p - '0') < 10);
+    }
     if (r.size() == 10000000 || (p != e && !space(*p)))
       return {};
     I mask = -I(neg);
@@ -147,7 +162,7 @@ void gassert(bool b) {
     abort();
 }
 #include <fstream>
-#include <future>
+
 L push(L xs, I x) {
   xs.push_back(x);
   return xs;

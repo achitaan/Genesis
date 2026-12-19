@@ -27,7 +27,7 @@
 <div class="row"><button id="save">Save run</button><span id="notice" role="status"></span></div>
 </section>
 <section><h2>Recent runs</h2><pre id="runs">Loading…</pre></section>
-<footer>Calculated with Genesis and WebAssembly. Only summary statistics are saved in SQLite.</footer>
+<footer>Calculated with Genesis and LLVM. Only summary statistics are saved in SQLite.</footer>
 </main>
-<script type="module">import {main} from "./ui.mjs";await main()</script>
+<script type="module">import {main} from "./native.mjs";await main()</script>
 </html>

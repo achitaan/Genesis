@@ -1,0 +1,90 @@
+// A line is either "[ ] description" or "[x] description". IDs are line numbers.
+fn showTasks(lines: List<Str>) -> Str {
+    var output: List<Str> = [];
+    var number = 1;
+    for line in lines {
+        output = push(output, str(number) + ". " + line);
+        number = number + 1;
+    }
+    join(output, "\n")
+}
+
+fn updateTask(lines: List<Str>, key: Str, completed: Bool) -> List<Str> {
+    var output: List<Str> = [];
+    var number = 1;
+    var box = "[ ] ";
+    if completed {
+        box = "[x] ";
+    }
+    for line in lines {
+        if str(number) == key {
+            output = push(output, box + slice(line, 4, len(line)));
+        } else {
+            output = push(output, line);
+        }
+        number = number + 1;
+    }
+    output
+}
+
+fn main() -> Unit effects(io) {
+    let argv = args();
+    if len(argv) < 2 {
+        print("Usage: FILE list | add TEXT | done ID | reopen ID");
+        return;
+    }
+    let path = argv[0];
+    let action = argv[1];
+    var lines: List<Str> = [];
+    if exists(path) {
+        let data = readFile(path);
+        if trim(data) != "" {
+            lines = split(trim(data), "\n");
+            for line in lines {
+                if !startsWith(line, "[ ] ") && !startsWith(line, "[x] ") {
+                    print("Unexpected file format. Refusing to edit.");
+                    return;
+                }
+            }
+        }
+    }
+    if action == "list" {
+        print(showTasks(lines));
+        return;
+    }
+    if len(argv) != 3 {
+        print("Expected one argument.");
+        return;
+    }
+    let arg = trim(argv[2]);
+    if action == "add" {
+        if arg == "" || contains(arg, "\n") || contains(arg, "\r") {
+            print("Enter a single nonempty line.");
+            return;
+        }
+        lines = push(lines, "[ ] " + arg);
+    } else {
+        if action != "done" && action != "reopen" {
+            print("Unknown action.");
+            return;
+        }
+        var found = false;
+        for id in range(1, len(lines) + 1) {
+            if arg == str(id) {
+                found = true;
+            }
+        }
+        if !found {
+            print("Unknown task.");
+            return;
+        }
+        lines = updateTask(lines, arg, action == "done");
+    }
+    writeFile(path, join(lines, "\n") + "\n");
+    print(showTasks(lines));
+}
+
+test "idempotent completion" {
+    let lines = updateTask(["[ ] review", "[ ] repeat"], "2", true);
+    assertEq(showTasks(updateTask(lines, "2", true)), "1. [ ] review\n2. [x] repeat");
+}

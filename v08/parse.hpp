@@ -203,10 +203,15 @@ struct Parser {
         n = {"while", {c, inv, r, block()}, l};
       } else if (eat("for")) {
         auto v = id();
-        if(eat(",")){
-          auto value=id();want("in");auto seq=expr();Node inv("inv");
-          while(eat("invariant"))inv.a.push_back(expr());
-          b.a.push_back({"each",{Node(v),Node(value),seq,inv,block()},l});continue;
+        if (eat(",")) {
+          auto value = id();
+          want("in");
+          auto seq = expr();
+          Node inv("inv");
+          while (eat("invariant"))
+            inv.a.push_back(expr());
+          b.a.push_back({"each", {Node(v), Node(value), seq, inv, block()}, l});
+          continue;
         }
         want(":");
         auto a = expr();
@@ -257,8 +262,9 @@ struct Parser {
         }
       }
       if (eat("->") ||
-          (compact && (set<string>{"I", "S", "B", "U","T","D", "["}.count(t) ||
-                       recordNames.count(t))))
+          (compact &&
+           (set<string>{"I", "S", "B", "U", "T", "D", "["}.count(t) ||
+            recordNames.count(t))))
         f.ret = type();
       if (eat("!")) {
         want("io");

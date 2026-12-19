@@ -167,6 +167,36 @@ struct Verify {
     auto op = x.op;
     auto &a = x.a;
     auto get = [&](int i, string t) { return typed(eval(s, a.at(i)), t); };
+    if (op == "@forall" && !fns.count("forall")) {
+      need(spec && a.size() == 3 && a[0].op.starts_with("$"),
+           "forall(index,end,predicate) is contract-only");
+      string name = a[0].op.substr(1);
+      need(!s.vars.count(name) && name != "true" && name != "false" &&
+               name != "result",
+           "invalid quantified index");
+      // Do not capture fresh primitive abstractions under the binder.
+      function<void(const Node &)> pure = [&](const Node &n) {
+        if (n.op.starts_with("@") || n.op.starts_with("~")) {
+          static const set<string> allowed = {
+              "@len", "@min", "@max", "@abs", "@satAdd", "@satMul", "@forall"};
+          need(allowed.count(n.op) && !fns.count(n.op.substr(1)),
+               "unsupported quantified call");
+        }
+        for (auto &c : n.a)
+          pure(c);
+      };
+      pure(a[2]);
+      auto end = get(1, "I").z;
+      check(s.path, end >= 0, "negative quantifier bound");
+      auto j = fresh(ctx.int_sort());
+      State body = s;
+      body.vars.emplace(name, V("I", j));
+      body.fixed.insert(name);
+      auto domain = j >= 0 && j < end;
+      body.path = body.path && domain;
+      auto property = typed(eval(body, a[2]), "B").z;
+      return {"B", z3::forall(j, z3::implies(domain, property))};
+    }
     if (op == "record") {
       V v(a[0].op, zero);
       for (size_t i = 1; i < a.size(); i++) {
@@ -305,32 +335,34 @@ struct Verify {
         return val;
       }
       static const map<string, pair<string, string>> ext = {
-          {"argc", {"", "I"}},       {"arg", {"I", "S"}},
-          {"exists", {"S", "B"}},    {"arguments", {"", "S"}},
-          {"split", {"SS", "T"}},    {"words", {"S", "T"}},
-          {"lex", {"S", "T"}},       {"item", {"TI", "S"}},
-          {"trim", {"S", "S"}},      {"slice", {"SII", "S"}},
-          {"contains", {"SS", "B"}}, {"startsWith", {"SS", "B"}},
-          {"upper", {"S", "S"}},     {"replace", {"SSS", "S"}},
-          {"quote", {"S", "S"}},     {"digits", {"S", "B"}},
-          {"table", {"", "D"}},      {"put", {"DSS", "U"}},
-          {"lookup", {"DS", "S"}},   {"has", {"DS", "B"}},
-          {"keys", {"D", "T"}},      {"sortedKeys", {"D", "T"}},
-          {"collect", {"DSI", "U"}}, {"column", {"DS", "L"}},
-          {"getInt", {"LII", "I"}},  {"and32", {"II", "I"}},
-          {"xor32", {"II", "I"}},    {"mul32", {"II", "I"}},
-          {"hex32", {"I", "S"}},     {"gzip", {"S", "S"}},
-          {"gunzip", {"S", "S"}},    {"satMul", {"II", "I"}},
-          {"satAdd", {"II", "I"}},   {"query", {"SSS", "S"}},
-          {"execSQL", {"SSS", "I"}}, {"uuid", {"", "S"}},
-          {"now", {"", "S"}},        {"numberList", {"TII", "L"}},
-          {"csv", {"L", "S"}},       {"medianText", {"S", "S"}}};
+          {"argc", {"", "I"}},         {"arg", {"I", "S"}},
+          {"lines", {"S", "T"}},       {"exists", {"S", "B"}},
+          {"arguments", {"", "S"}},    {"split", {"SS", "T"}},
+          {"words", {"S", "T"}},       {"lex", {"S", "T"}},
+          {"item", {"TI", "S"}},       {"trim", {"S", "S"}},
+          {"slice", {"SII", "S"}},     {"contains", {"SS", "B"}},
+          {"startsWith", {"SS", "B"}}, {"upper", {"S", "S"}},
+          {"replace", {"SSS", "S"}},   {"quote", {"S", "S"}},
+          {"digits", {"S", "B"}},      {"table", {"", "D"}},
+          {"put", {"DSS", "U"}},       {"lookup", {"DS", "S"}},
+          {"has", {"DS", "B"}},        {"keys", {"D", "T"}},
+          {"sortedKeys", {"D", "T"}},  {"collect", {"DSI", "U"}},
+          {"column", {"DS", "L"}},     {"sortedColumn", {"DS", "L"}},
+          {"append", {"DSS", "U"}},    {"built", {"DS", "S"}},
+          {"getInt", {"LII", "I"}},    {"and32", {"II", "I"}},
+          {"xor32", {"II", "I"}},      {"mul32", {"II", "I"}},
+          {"hex32", {"I", "S"}},       {"gzip", {"S", "S"}},
+          {"gunzip", {"S", "S"}},      {"satMul", {"II", "I"}},
+          {"satAdd", {"II", "I"}},     {"query", {"SSS", "S"}},
+          {"execSQL", {"SSS", "I"}},   {"uuid", {"", "S"}},
+          {"now", {"", "S"}},          {"numberList", {"TII", "L"}},
+          {"csv", {"L", "S"}},         {"medianText", {"S", "S"}}};
       if (ext.count(k)) {
         auto [sig, type] = ext.at(k);
         need(ts == sig && !spec, "invalid call " + k);
-        static set<string> effects = {"arg",    "argc",    "arguments",
-                                      "exists", "execSQL", "query",
-                                      "uuid",   "now",     "medianText"};
+        static set<string> effects = {
+            "arg",     "argc",  "arguments", "lines", "exists",
+            "execSQL", "query", "uuid",      "now",   "medianText"};
         need(!effects.count(k) || io, "io required for " + k);
         extraTypes[k] = type;
         if (type == "U")
@@ -654,7 +686,8 @@ struct Verify {
             step.path = step.path && b.holds(step, j);
           auto item = input(step, seq.t == "L" ? "I" : "S");
           if (seq.t == "L")
-            step.path = step.path && absz(item.z) <= seq.m;
+            step.path = step.path && absz(item.z) <= seq.m &&
+                        item.z == z3::select(seq.z, j);
           step.vars.emplace(x, item);
           step.fixed.insert(x);
           size_t checkpoint = inferred.size();

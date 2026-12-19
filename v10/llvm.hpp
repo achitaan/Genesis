@@ -107,6 +107,12 @@ struct IR {
       auto var = e.at(op.substr(1));
       return {var.t, load(var.x)};
     }
+    if (op == ">" && a[1].op == "#0" && a[0].op == "@len" &&
+        !v.fns.count("len") && a[0].a[0].op == "@trim" && !v.fns.count("trim"))
+      return {"B", call("nonblank", {expr(e, a[0].a[0].a[0]).x})};
+    if (op == "!=" && a[1].op == "#\"\"" && a[0].op == "@trim" &&
+        !v.fns.count("trim"))
+      return {"B", call("nonblank", {expr(e, a[0].a[0]).x})};
     if (op == "list" || op == "record") {
       bool record = op == "record";
       string t = record ? a[0].op : "L";
@@ -224,6 +230,14 @@ struct IR {
       mark(end);
       return {"B", load(p)};
     }
+    // Build a prefixed query response in one owned allocation.
+    if (op == "+" && x.t == "S" && a[1].op == "@query" &&
+        !v.fns.count("query")) {
+      vector<string> args{x.x};
+      for (auto &ch : a[1].a)
+        args.push_back(expr(e, ch).x);
+      return {"S", call("prefixedQuery", args)};
+    }
     auto y = arg(1);
     if (x.t == "S") {
       if (op == "+")
@@ -332,15 +346,54 @@ struct IR {
     for (auto &child : n.a)
       shortFields(child, safe);
   }
+  // No alias into a row or its temporary arena may outlive the iteration.
+  // Only scalar writes and calls which copy their arguments are safe.
+  bool rowBody(const Scope &e, const Node &n) {
+    auto &op = n.op;
+    if (op == "=" || op == "+=" || op == "-=") {
+      if (!n.a[0].op.starts_with("$"))
+        return false;
+      auto it = e.find(n.a[0].op.substr(1));
+      if (it != e.end() && it->second.t != "I" && it->second.t != "B")
+        return false;
+    } else if (op.starts_with("@")) {
+      static const set<string> safe = {
+          "@nat",    "@len",        "@trim",     "@item",   "@split",
+          "@satAdd", "@satMul",     "@min",      "@max",    "@abs",
+          "@digits", "@str",        "@collect",  "@append", "@has",
+          "@slice",  "@startsWith", "@contains", "@bounded"};
+      if (!safe.count(op) || v.fns.count(op.substr(1)))
+        return false;
+    } else if (op.starts_with("~") || op == "return" || op == "each" ||
+               op == "for" || op == "while" || op == "record" || op == "list")
+      return false;
+    for (auto &a : n.a)
+      if (!rowBody(e, a))
+        return false;
+    return true;
+  }
+  int refs(const Node &n, const string &name) {
+    int total = n.op == name;
+    for (auto &a : n.a)
+      total += refs(a, name);
+    return total;
+  }
+  const Node *stdinLoop = nullptr;
+  bool lazyInput = false;
   void streamFields(Scope e, const Node &n) {
     auto &a = n.a;
-    auto text = expr(e, a[2].a[0]), sep = expr(e, a[2].a[1]);
+    bool file = a[2].op == "@lines";
+    if (&n == stdinLoop && rowBody(e, a[4]))
+      lazyInput = true;
+    auto text = expr(e, a[2].a[0]),
+         sep = file ? Value{"S", "0"} : expr(e, a[2].a[1]);
     auto storage = reg(), idx = slot(), val = slot(), head = label(),
          body = label(), done = label();
     allocas += "  " + storage + " = alloca [64 x i8], align 8\n";
     emit("call void @llvm.lifetime.start.p0(i64 64, ptr " + storage + ")");
-    auto cursor = call("cursor", {assign("ptrtoint ptr " + storage + " to i64"),
-                                  text.x, sep.x});
+    auto cursor =
+        call(file ? "fileCursor" : "cursor",
+             {assign("ptrtoint ptr " + storage + " to i64"), text.x, sep.x});
     store(idx, "0");
     jump(head);
     mark(head);
@@ -432,6 +485,10 @@ struct IR {
         continue;
       }
       if (op == "each") {
+        if (a[2].op == "@lines" && !v.fns.count("lines") && rowBody(e, a[4])) {
+          streamFields(e, n);
+          continue;
+        }
         if (a[2].op == "@split" && !v.fns.count("split") &&
             consumed(a[4], "$" + a[1].op)) {
           streamFields(e, n);
@@ -542,6 +599,15 @@ struct IR {
         store(p, x);
         e[k] = {t, p};
       }
+      if (!test && name == "solve" && f.params.size() == 1) {
+        auto input = "$" + f.params[0].first;
+        if (refs(f.body, input) == 1)
+          for (auto &n : f.body.a)
+            if (n.op == "each" && n.a[2].op == "@split" &&
+                n.a[2].a.size() == 2 && n.a[2].a[0].op == input &&
+                n.a[2].a[1].op == "#\"\\n\"")
+              stdinLoop = &n;
+      }
       if (!block(e, f.body, f.ret != "U"))
         emit("ret i64 0");
       defs += "define internal i64 @fn_" + name + "(" + sig + ") {\nentry:\n" +
@@ -557,7 +623,9 @@ struct IR {
     else if (v.fns.count("http"))
       call("serve", {"ptrtoint (ptr @fn_http to i64)"});
     else if (v.fns.count("solve"))
-      call("output", {call("solve", {call("input", {})}, false)});
+      call("output",
+           {call("solve", {lazyInput ? string("0") : call("input", {})},
+                 false)});
     emit("ret i32 0");
     defs += "define i32 @gen_entry() {\nentry:\n" + code + "}\n";
     for (auto &[name, size] : external) {

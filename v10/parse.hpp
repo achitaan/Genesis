@@ -261,11 +261,45 @@ struct Parser {
         fields.a.push_back(key);
       } while (eat(","));
       want("]");
-      auto body = block();
-      f.body.a.push_back({"each",
-                          {Node("i"), Node("x"), Node("@numbers", {Node("$s")}),
-                           Node("inv"), body},
-                          l});
+      if (eat("rows")) {
+        want("(");
+        auto sep = expr();
+        want(")");
+        need(sep.op.starts_with("#\""), "rows needs a literal separator");
+        auto body = block();
+        // Fixed names are reserved in this form. The normal checker rejects
+        // shadowing. Blank physical lines are skipped, i remains zero-based.
+        std::function<void(Node &)> expand = [&](Node &n) {
+          for (auto &child : n.a)
+            expand(child);
+          if (n.op == "@cell" || n.op == "@num") {
+            bool number = n.op == "@num";
+            need(n.a.size() == (number ? 2u : 1u), "bad field access");
+            Node text("@trim", {Node("@item", {Node("$cols"), n.a[0]})},
+                      n.line);
+            n = number ? Node("@nat", {text, n.a[1]}, n.line) : text;
+          }
+        };
+        expand(body);
+        body.a.insert(body.a.begin(),
+                      Node(":=",
+                           {Node("$cols"), Node("@split", {Node("$row"), sep}),
+                            Node(""), Node("let")},
+                           l));
+        Node present("!=", {Node("@trim", {Node("$row")}), Node("#\"\"")});
+        Node run("if", {present, body, Node("block")}, l);
+        Node lines("@split", {Node("$s"), Node("#\"\\n\"")});
+        f.body.a.emplace_back("each",
+                              vector<Node>{Node("i"), Node("row"), lines,
+                                           Node("inv"), Node("block", {run})},
+                              l);
+      } else {
+        auto body = block();
+        f.body.a.push_back({"each",
+                            {Node("i"), Node("x"),
+                             Node("@numbers", {Node("$s")}), Node("inv"), body},
+                            l});
+      }
       if (eat("->"))
         fields = expr();
       f.body.a.push_back({"expr", {Node("@pack", {fields})}, l});

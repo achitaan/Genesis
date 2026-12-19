@@ -1,0 +1,30 @@
+@debit(balance:I,amount:I)I
+  requires balance>=0 && amount>=0
+  ensures result>=0 && result<=balance
+  ensures amount<=balance => result==balance-amount
+  ensures amount>balance => result==balance
+{
+  if amount>balance {return balance}
+  balance-amount
+}
+
+@distance(x:I)I
+  ensures result>=0
+  ensures x<0 => result == -x
+  ensures x>=0 => result == x
+{
+  if x<0 {-x} else {x}
+}
+
+@available(x:I,limit:I)B
+  requires limit>=1
+  ensures result == (x>=-limit && x<=limit)
+{
+  distance(x)<=limit
+}
+
+test "edge" {
+  assertEq(debit(10,11),10)
+  assertEq(debit(10,10),0)
+  assert(available(-9007199254740991,9007199254740991))
+}

@@ -4,7 +4,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 def oracle(x,app):
     units=max(0,min(10000000,int(x) if x!='invalid' else 0))
-    if app=='pairs':return str(units*(units-1)//2)
+    if app in ('pairs','formula'):return str(units*(units-1)//2)
     rate=max(5,100-units//100000) if app=='tiered' else 3
     return str(5+units*rate)
 def timed(cmd, data=None):
@@ -46,15 +46,17 @@ def measure(previous,source,app):
 if __name__=='__main__':
     if not __debug__:raise SystemExit('Run with assertions enabled')
     report={}
-    for app in ['meter','tiered','pairs']:
-        source=root/'applications'/app/'main.gen'
+    for app in ['meter','tiered','pairs','formula']:
+        source=Path(__file__).with_name('formula.gen') if app=='formula' else root/'applications'/app/'main.gen'
         if len(sys.argv)==3:
             data=measure(Path(sys.argv[1]).resolve(),source,app)
             report[app]=data
         else:
             data=json.loads(Path(__file__).with_name('results.json').read_text())[app]
         assert data['source_sha256']==hashlib.sha256(source.read_bytes()).hexdigest()
+        assert set(data['observations'])=={'0.5','0.6'}
         for version,rows in data['observations'].items():
+            assert set(rows)=={'check_ms','build_ms','cold_exec_ms','js_exec_ms'}
             assert all(len(v)==(3 if k=='build_ms' else 9) and min(v)>0 for k,v in rows.items())
             print(app,version,median(rows),flush=True)
     if report:Path(sys.argv[2]).write_text(json.dumps(report,indent=2)+'\n')

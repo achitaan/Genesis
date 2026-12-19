@@ -1,0 +1,14 @@
+// Control for pairs. The programmer has already removed the loop.
+@matches(n:I)I
+  requires n>=0 && n<=10000000
+  ensures result==n*(n-1)/2
+{
+  n*(n-1)/2
+}
+@solve(s:S)S{
+  n:=unwrapOr(parseIntOpt(s),0)
+  str(matches(max(0,min(n,10000000))))
+}
+test "empty" {assertEq(matches(0),0)}
+test "four" {assertEq(matches(4),6)}
+test "large" {assertEq(matches(10000000),49999995000000)}

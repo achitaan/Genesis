@@ -1,3 +1,5 @@
+> **Historical reference.** This page describes earlier releases. Genesis 0.6 requires [compiler proofs](proofs.md) and supports a smaller language. See the [current syntax guide](agent.md).
+
 # Local collection optimization
 
 Genesis lists and dictionaries have value semantics. An update must preserve any earlier version that the program can still read. The compiler can reuse a private container for certain updates. The same analysis runs for Node and browser functions.

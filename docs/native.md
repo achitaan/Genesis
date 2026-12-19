@@ -1,3 +1,5 @@
+> **Historical reference.** This page describes earlier releases. Genesis 0.6 requires [compiler proofs](proofs.md) and supports a smaller language. See the [current syntax guide](agent.md).
+
 # Native compilation in Genesis 0.5
 
 The native backend lowers the checked Genesis syntax tree to safe Rust and invokes rustc with edition 2021 and optimization enabled. It needs Node.js 24 for the Genesis frontend and a Rust toolchain for compilation. Rust 1.88.0 was tested on Linux x86-64. No Cargo dependencies or network requests are needed. The finished executable does not require Node.js, the Genesis compiler or a Rust toolchain.

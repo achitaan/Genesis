@@ -1,3 +1,5 @@
+> **Historical reference.** This page describes earlier releases. Genesis 0.6 requires [compiler proofs](proofs.md) and supports a smaller language. See the [current syntax guide](agent.md).
+
 # Compact Genesis
 
 The same parser accepts both forms in one .gen file. Short notation is optional. It changes the text an agent has to generate and read. The type checker and execution targets are shared.

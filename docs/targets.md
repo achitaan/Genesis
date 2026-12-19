@@ -1,3 +1,5 @@
+> **Historical reference.** This page describes earlier releases. Genesis 0.6 requires [compiler proofs](proofs.md) and supports a smaller language. See the [current syntax guide](agent.md).
+
 # Execution targets and interoperability
 
 A single checked .gen program can contain data processing, web handlers, storage, external library calls and compute kernels. Build the parts that benefit from native code as a standalone executable or embed WebAssembly in an ES module. All commands below use the Unix launcher from the full source kit. An installed package exposes `genesis` instead.

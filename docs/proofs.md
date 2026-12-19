@@ -1,61 +1,89 @@
-# Proving Genesis contracts in Lean 4
+# What a successful Genesis build proves
 
-Use `check` for types and effects, `test` for named examples, `verify` for examples and finite contract samples, and `prove` for a universal claim about a supported function. A successful proof covers every input of the declared scalar types that satisfies the preconditions. An incorrect or weak specification can still have a valid proof.
+In the 0.6 preview, every compiler target uses the same mandatory checker. It runs inside Genesis on Node or in the playground. Neither a prover installation nor network access is needed. No CLI flag disables verification.
 
-## Run a proof
+## Start with a boundary
 
-Install [Lean 4](https://lean-lang.org/install/) via elan. This repository pins `leanprover/lean4:v4.19.0` in `lean-toolchain`. Run from the project root. With a standalone toolchain, put its bin directory on PATH or set `LEAN` to the executable. No Mathlib, cloud service or API key is needed.
+```genesis
+@inc(x:I)I
+  requires x<9007199254740991
+  ensures result==x+1
+  ensures result>x
+{
+  x+1
+}
+```
+
+Genesis `Int` spans −9,007,199,254,740,991 through 9,007,199,254,740,991. Remove the `requires` clause and the addition fails at the maximum integer. Replace the body with `x` and it fails the specified result. The compiler refuses both builds. Callers must establish the precondition before calling `inc`.
+
+A function without an `ensures` clause still has to satisfy the built-in obligations. For example, an unchecked index, a possible overflow, a failing assertion or an unproved loop blocks compilation. A safe constant function can pass these checks even if the caller wanted a different answer. **Specify the behavior that matters.** Tests are also checked and each assertion in a test concerns the inputs used there.
+
+## Prove a loop
+
+```genesis
+@redistribute(n:I)I
+  requires n>=0
+  ensures result==n
+{
+  left:=n
+  right:=0
+  while left>0
+    invariant left>=0 && right>=0
+    invariant left==n-right
+    decreases left
+  {
+    left-=1
+    right+=1
+  }
+  right
+}
+```
+
+Genesis checks each invariant on entry. It replaces every integer the loop may modify with a fresh symbolic integer. It then assumes the invariants and checks an arbitrary iteration where the condition holds. Arithmetic must be safe, the invariants must hold again and the measure must start nonnegative and strictly decrease. At exit the invariants and the false guard imply `left==0` and `right==n`. The proof covers every permitted `n`, including zero. A termination proof places no practical time bound on a run.
+
+Two simpler forms use dedicated rules. Genesis symbolically unrolls literal integer lists. It recognizes `for i:lo..hi {sum+=k}` where `k` is an invariant integer variable or literal, and `for i:0..n {sum+=i}`. Subtraction works too. For a nonnegative count `m` the total changes are `m*k` and `m*(m-1)/2`. Each prefix is monotone for a fixed input, so bounding the initial and final accumulator suffices. The compiler also checks the 10,000,000 element range limit and intermediate arithmetic in the replacements. Empty ranges contribute zero. Optimized builds emit arithmetic directly. The playground can turn folding off while proof checking stays on.
+
+## Evidence and replay
 
 ```sh
-./genesis prove applications/verified --json
-./genesis prove applications/verified -o out/Verified.lean
-lean out/Verified.lean
+./genesis check applications/certified
+./genesis prove applications/certified -o out/certified.gproof
+./genesis prove applications/certified --input out/certified.gproof --json
 npm run proof
 ```
 
-The output path must be new. The command writes a file only after a successful Lean check. `npm run proof` regenerates the [checked module](../proofs/Verified.lean), compares it byte for byte to the saved file, and reruns Lean on it and the [native arithmetic lemma](../proofs/Fold.lean). This command fails when Lean is missing. The normal test suite can skip toolchain-dependent tests on systems without Lean or Rust.
+The output path must be new. A record holds the project digest, declaration summaries, source lines, rules and arithmetic evidence. Each entry or imported module contributes to the project identity. Replay rechecks the program and requires the regenerated record to match, then checks its arithmetic certificates. Changed sources or altered certificates fail. Replay trusts the Genesis front end and proof rules. A `.gproof` file alone cannot authorize compilation.
 
-## Read the claim
+[Proof search](../compiler/proof.ts) evaluates a typed program symbolically. Integers use affine expressions, branches split the path conditions and calls expand checked bodies. Division by a positive integer constant is expressed using an integer quotient and signed remainder. Products of two symbolic values use conservative interval bounds. This can lose relationships and reject valid programs. Unmodeled operations on reachable paths, exhausted budgets and inconclusive required checks all fail closed.
 
-```genesis
-@debit(balance:I,amount:I)I
-  requires balance>=0 && amount>=0
-  ensures result>=0 && result<=balance
-  ensures amount<=balance => result==balance-amount
-  ensures amount>balance => result==balance
-{
-  if amount>balance {return balance}
-  balance-amount
-}
-```
+[The arithmetic kernel](../compiler/kernel.ts) uses exact BigInt arithmetic. A row `[c,a,b]` denotes `c + ax + by ≥ 0`. Negating an integer inequality `e ≥ 0` adds the row `−e−1 ≥ 0`. Search first tries opposite bounds, then Fourier–Motzkin elimination. Two arithmetic evidence forms are accepted.
 
-The first guarantee alone would allow a function that always returns zero. The other two specify the exact result for an accepted or rejected payment. The [example project](../applications/verified/main.gen) also proves a distance function and a predicate calling it.
+- **Contradiction.** Nonnegative integer weights must cancel every variable in the original rows and yield a strictly negative constant. For example, adding `x−1 ≥ 0` and `−x ≥ 0` gives `−1 ≥ 0`. Such a path is impossible.
+- **Witness.** The proposed integer values must satisfy every row. A function with preconditions needs at least one inhabited input path in the modeled domain. This prevents a contradictory precondition from proving an arbitrary result.
 
-1. The compiler checks the import graph. Proof roots are **all functions with an explicit `ensures`** in that graph. A project without a root fails. The JSON result lists the functions and counts. Unrelated code, tests and functions with only `requires` have no standalone theorem.
-2. Genesis symbolically evaluates the checked syntax tree and inlines supported calls. Lean sees a definition named `g_debit` and argument names `p0`, `p1` in signature order. Integer arguments range from −9,007,199,254,740,991 through +9,007,199,254,740,991. Booleans are represented by propositions.
-3. For a root with preconditions, `feasible_debit` requires an actual input satisfying them. A bounded search tries constants, neighbors and small tuples. Lean checks the witness. Search can fail even for a satisfiable domain.
-4. The theorem `valid_debit` conjoins the postconditions and the safety obligations. Every evaluated addition, subtraction and multiplication must stay in range. Preconditions themselves must be safe to evaluate in order. Conditional execution and short-circuiting guard the corresponding obligations. Calls must satisfy callee preconditions. Callee bodies and postconditions are checked in context.
-5. Lean checks the generated proof terms. The module reports dependencies with `#print axioms`. The supplied examples use Lean's standard logical foundations. No admitted proofs, user tactics or native decision procedures are inserted. A failed tactic, timeout, missing checker or unsupported expression never counts as success.
-
-The generated comment includes the project digest used by the editor. Recompute the module and compare it to the saved file to check the source association. A digest written inside a file alone cannot authenticate it.
-
-## Catch a failure between samples
-
-Save the following as `bad.gen`.
-
-```genesis
-@identity(x:I)I ensures result==x {
-  if x==123456 {return 1}
-  x
-}
-```
-
-`./genesis verify bad.gen` passes the current finite sample set. `./genesis prove bad.gen` exits unsuccessfully. Replace the body with `x` and rerun. Another useful check is `@next(x:I)I ensures result>x {x+1}`. Its mathematical result increases, but the maximum Genesis integer overflows. Add `requires x<9007199254740991` to bound the input.
-
-For edits, use `genesis patch ENTRY --input plan.json --prove --verify --dry-run`. The proof gate checks the candidate before any file changes. Existing contracts, their signatures and functions referenced by contract expressions must stay intact. Body changes and new contracts can be proved. Remove `--dry-run` to commit a successful edit. The ordinary patch tests still run. Use version control and review to authorize deliberate changes to a specification.
+A separate check validates the evidence produced by search. A constant expression or direct structural rule can finish an obligation without a certificate. Branch pruning can require several certificates. The counts therefore differ.
 
 ## Scope and trust
 
-Supported code is pure, synchronous and nonrecursive, with Int and Bool parameters and results. It includes expressions, branches, early returns, local bindings, scalar assignments, comparisons, Boolean logic, addition, subtraction, multiplication, min, max, abs and calls in this fragment. Automation works best on linear arithmetic. It can fail on nonlinear goals. Avoid shadowing and large branch expansions. Division, remainder, loops, collections, floating point, effects, foreign code, recursion and generics are outside this proof fragment. They remain available in executable programs.
+| Supported now | Limits |
+|---|---|
+| Integer and Boolean parameters, return values and local bindings | No floats, nonlinear theorem prover or arbitrary precision source integers |
+| Branching, early returns, nonrecursive calls, assertions, `requires` and `ensures` | No recursion, foreign declarations, async code or higher-order callbacks |
+| Text literals, concatenation, lengths, indexing, rendering of scalars, `unwrapOr(parseIntOpt(s), fallback)` | Unknown parsed text may represent any safe integer. Unknown text equality is generally unsupported |
+| Integer lists, checked reads and writes, `fill`, `range`, `push`, `concat`, `reverse`, `sortInts`, `argmin`, `argmax` and `nth` | Some operations prove only length or index bounds. Sorting order and arbitrary element relationships generally need more rules |
+| Inductive `while` and the `for` forms above | Only integers may be carried as modified bindings through inductive loops. No `break` or `continue` |
+| `print` and the `solve(s:S)S` stdin adapter | Files, network, databases and general host effects remain outside the verified subset |
 
-Lean checks the generated mathematical statement. Trust the Genesis parser, type checker and translator to model the source faithfully, and the installed Lean environment to check it. Execution also depends on both backends, runtimes and hardware. No claim is made that every compiled binary refines its source. The separate fold lemma establishes the nonnegative remainder formula and an intermediate bound for each eligible bit width. Signed negative inputs still use Rust remainder. Tests exercise both paths. This lemma covers one arithmetic rewrite, not the entire compiler.
+Preconditions on indexed containers should use lengths. List inputs must contain safe integers. String lengths use UTF-16 code units. Input list and text lengths are modeled up to 2³²−1. Runtime input and contract checks remain at the boundaries. A generated ES module snapshots integer list arguments during validation.
+
+The trusted implementation includes parsing, type checking, symbolic semantics, loop rules, the arithmetic checker, built-in specifications, lowering, runtimes and the target toolchain. This is a source-level proof system. There is no machine-code correctness proof. The model assumes well-behaved host primitives, successful I/O and sufficient memory and stack. It makes no guarantee about resource exhaustion, latency, malicious host modifications or unstated specifications.
+
+## Diagnosing failures
+
+| Code | Meaning and response |
+|---|---|
+| `E_UNPROVED` | A required property did not follow. A reported assignment is a candidate in the symbolic model. Check it against the source, especially for abstract products and text. |
+| `E_PROOF_FRAGMENT` | A reachable construct has no rule. Use a supported operation or isolate the verified calculation in a smaller project. |
+| `E_PROOF_LIMIT` | Search exhausted a budget. Simplify paths and intermediate expressions. |
+| `E_CERTIFICATE` | Replay differs from the checked project. Inspect the change before producing fresh evidence. |
+| `E_PROOF_CHANGE` | An agent patch altered an existing contract or a function used to express it. Review specification changes directly in source control. |

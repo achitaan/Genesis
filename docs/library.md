@@ -1,3 +1,5 @@
+> **Historical reference.** This page describes earlier releases. Genesis 0.6 requires [compiler proofs](proofs.md) and supports a smaller language. See the [current syntax guide](agent.md).
+
 # Genesis standard library
 
 The compiler embeds the library in each generated ES module. Calls need no import. An effectful function must declare the effects it uses, including references to effectful callbacks. Pure functions have no effect annotation. `Any` denotes a dynamically checked boundary. A callback type such as `Fn<Int,Str>` takes an `Int` and returns a `Str`.

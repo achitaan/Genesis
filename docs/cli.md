@@ -1,6 +1,6 @@
 # Genesis CLI and editing protocol
 
-Genesis 0.5.0 runs on Node.js 24. In a source checkout, use `node dist/cli/main.js` for `genesis` after `npm ci && npm run build`. The installed package supplies the `genesis` executable.
+Genesis 0.6.0 runs on Node.js 24. In a source checkout, use `node dist/cli/main.js` for `genesis` after `npm ci && npm run build`. The installed package supplies the `genesis` executable.
 
 ## First project
 
@@ -34,7 +34,7 @@ The optional dependency map checks that the named local files exist under the pr
 
 | Operation | Usage |
 |---|---|
-| Parse and check the import graph | `genesis check [ENTRY] [--browser]` |
+| Check types, effects and proofs across the import graph | `genesis check [ENTRY] [--browser]` |
 | Execute a zero-argument main | `genesis run [ENTRY] [-- arg1 arg2]` |
 | Compile one self-contained ES module | `genesis build [ENTRY] [-o target.mjs] [--browser]` |
 | Return a compact view of the entry module | `genesis compact [ENTRY]` |
@@ -44,7 +44,8 @@ The optional dependency map checks that the named local files exist under the pr
 | Compile and invoke once | `genesis run [ENTRY] --native [-- arg1 arg2]` |
 | Run embedded tests as a native binary | `genesis test [ENTRY] --native` |
 | Run embedded tests | `genesis test [ENTRY] [--affected NAME]` |
-| [Prove scalar contracts](proofs.md) | `genesis prove [ENTRY] [-o FILE.lean]` |
+| [Inspect or export proofs](proofs.md) | `genesis prove [ENTRY] [-o FILE.gproof]` |
+| Replay evidence | `genesis prove [ENTRY] --input FILE.gproof` |
 | Run embedded tests and sampled postconditions | `genesis verify [ENTRY]` |
 | Format a checked import graph | `genesis fmt [ENTRY] [--check]` |
 | List declarations or inspect one | `genesis inspect [ENTRY] [NAME]` |
@@ -58,7 +59,7 @@ Use `--wasm NAME[,NAME]` with build, test, run or verify. Add `--cache PRIVATE_D
 
 See [native compilation](native.md) for supported types, entry points and the rustc requirement. Native mode is incompatible with `--browser` and `--affected`.
 
-When a program has no main and defines `solve(s: Str) -> Str`, Node and native execution read stdin once and print the result verbatim. The Node module exports each Genesis function by name and calls `main()` only when run directly. Arguments after `--` reach the `args()` builtin. Print output explicitly. A returned value from `main` is ignored. Browser modules have no automatic entry point. Use `import { main } from "./app.mjs"` and call `main()` from a module script.
+When a program has no main and defines `solve(s: Str) -> Str`, Node and native execution read stdin once and print the result verbatim. The Node module exports each Genesis function by name and calls `main()` only when run directly. The 0.6 proof rules currently exclude the `args()` builtin. Print output explicitly. A returned value from `main` is ignored. Browser modules have no automatic entry point. Use `import { main } from "./app.mjs"` and call `main()` from a module script.
 
 `fmt --check` reports files with pending changes and exits 1. Plain `fmt` writes the reachable files after checking that formatting preserves the parsed tree. Fix compiler errors before formatting.
 
@@ -88,7 +89,9 @@ Graph queries show direct neighbors by default. `--transitive` follows the entir
 
 ### Verification scope
 
-`check` validates contract types. Runtime contracts execute on calls to the generated functions. `verify` also runs bounded input samples for eligible functions with postconditions. See the `contracts` field in JSON for `sampled`, `failed`, and `runtime_only` statuses. No generated cases passing the precondition is a verification failure. A passing sample records only the cases exercised and gives no universal proof.
+Every build checks types, safety, call preconditions, loop invariants and declared postconditions. The supported [proof rules](proofs.md) limit which programs compile. `prove` displays the results, exports a new record or replays a saved one. `verify` runs additional tests and bounded samples. In its JSON, `status` describes the compiler proof and `sampleStatus` is `passed`, `failed` or `none`. An eligible property with no valid sample can still fail the sampling stage.
+
+All patches preserve existing contracts and their dependencies. `--prove` includes additional proof information in the response. A typed project with a proof failure remains available to inspection and repair commands.
 
 ## Transactional edits
 
@@ -101,7 +104,7 @@ genesis focus main.greet --json |
   node --input-type=module -e '
     import { readFileSync } from "node:fs";
     const { base, id } = JSON.parse(readFileSync(0, "utf8"));
-    const source = `join(["Hello", name], ", ")`;
+    const source = `"Hello" + ", " + name`;
     console.log(JSON.stringify({ base, edits: [{ op: "body", symbol: id, source }] }));
   ' | genesis patch --verify --dry-run --json
 ```
@@ -132,9 +135,9 @@ Alternatively, use `genesis patch --input plan.json --dry-run --json`. The reque
 ```json
 [
   {"op":"body","symbol":"lib.cube","source":"n * n * n"},
-  {"op":"replace","symbol":"lib.twice","source":"fn twice(n: Int) -> Int { n + n }"},
+  {"op":"replace","symbol":"lib.twice","source":"fn twice(n: Int) -> Int requires n>=-1000 && n<=1000 { n + n }"},
   {"op":"rename","symbol":"main.greet","to":"welcome"},
-  {"op":"add","file":"lib.gen","source":"fn square(n: Int) -> Int { n * n }"},
+  {"op":"add","file":"lib.gen","source":"fn square(n: Int) -> Int requires n>=-1000 && n<=1000 { n * n }"},
   {"op":"remove","symbol":"lib.obsolete"}
 ]
 ```
@@ -144,6 +147,6 @@ Alternatively, use `genesis patch --input plan.json --dry-run --json`. The reque
 - Rename applies to functions and follows the compiler's references. Comments, literals and unrelated bindings are preserved. The CLI rejects a rename that changes the function's reference count.
 - Overlapping changes are rejected. To replace a declaration that calls a function being renamed, use two successive transactions and the new base.
 - Candidate source stays in memory while the project is rechecked and all embedded tests run. Unchanged files reuse parsed trees within this process. A dry run still executes tests. Avoid side effects in tests as external writes cannot be rolled back.
-- Add `--verify` to run generated checks for eligible functions across the entire candidate project. A failing sample, timeout or absence of valid samples for an eligible property prevents the commit. Check the response's `contracts` and `propertyGroups` for coverage. Functions marked `runtime_only` receive no generated checks.
+- Add `--verify` to run generated checks for eligible functions across the entire candidate project. A failing sample, timeout or absence of valid samples for an eligible property prevents the commit. Check the response's `contracts` and `propertyGroups` for coverage. Functions with `sampleStatus` of `none` receive no generated checks.
 - A successful response includes changed symbol IDs, affected IDs, previous and proposed project hashes, test results and `applied`. Preview leaves `base` unchanged and returns the candidate digest as `nextBase`. A stale request fails with `E_STALE`. Inspect again and recompute the plan instead of reusing a stale request.
 - A writer acquires `.genesis-edit.lock`, stages files beside the originals and rereads the project before committing. Each rename is atomic per file. A commit error triggers restoration of previously replaced sources. This does not provide crash recovery or a simultaneous multi-file snapshot for noncooperating readers. The CLI refuses source edits outside the project root and through a symlink file.

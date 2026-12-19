@@ -1,12 +1,19 @@
-# Twelve programs in Genesis
+# Genesis 0.6 applications
 
-These examples exercise the same public compiler, runtime and command-line tools as an installed project. Application logic is written in .gen files. The interoperability demo also invokes Python. The browser example includes a static HTML and CSS shell.
+Each of the six programs below has a replayable proof in [proofs](../proofs/). Run `./genesis test applications/samples` or `npm run proof` from the source kit.
 
-Run the commands below from the repository root with Node.js 24 or newer. Build once with `npm ci && npm run build`. In an installed package, replace `node dist/cli/main.js` with `genesis`.
+| Application | What to inspect |
+|---|---|
+| [verified](verified/main.gen) | Debit policy, signed distance and nested calls |
+| [certified](certified/main.gen) | Inductive proof of a transfer loop and safe indexing |
+| [samples](samples/main.gen) | Updating a list, locating a peak and counting positives |
+| [meter](meter/main.gen) | Fixed-rate billing from stdin |
+| [tiered](tiered/main.gen) | Rates that depend on usage |
+| [pairs](pairs/main.gen) | Tournament pairings using a sum of consecutive integers |
 
-## New in 0.5
+## Historical applications
 
-[Verified arithmetic](verified/main.gen) demonstrates debit rules, signed distance and bounds checks. Run `./genesis prove applications/verified` with Lean 4.19. See the [proof guide](../docs/proofs.md).
+The remaining examples and instructions are for the earlier compiler. They require functionality outside the 0.6 proof rules. Use the 0.5 release to run them.
 
 ## New in 0.4
 

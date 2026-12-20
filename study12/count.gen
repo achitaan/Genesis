@@ -1,0 +1,10 @@
+@{
+  #counts,out
+  for word in words(s) {
+    ?counts[word]+=1
+  }
+  for key in sortedKeys(counts) {
+    append(out,"rows",key+" "+str(?counts[key])+"\n")
+  }
+  built(out,"rows")
+}

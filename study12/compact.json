@@ -1,0 +1,42 @@
+{
+  "a/cost": {
+    "original": 792,
+    "compact": 781,
+    "checks": 14
+  },
+  "a/history": {
+    "original": 1271,
+    "compact": 1193,
+    "checks": 10
+  },
+  "a/paired": {
+    "original": 1362,
+    "compact": 1211,
+    "checks": 22
+  },
+  "a/plan": {
+    "original": 1558,
+    "compact": 1508,
+    "checks": 40
+  },
+  "b/cost": {
+    "original": 946,
+    "compact": 935,
+    "checks": 14
+  },
+  "b/history": {
+    "original": 1310,
+    "compact": 1232,
+    "checks": 10
+  },
+  "b/paired": {
+    "original": 1554,
+    "compact": 1403,
+    "checks": 22
+  },
+  "b/plan": {
+    "original": 1548,
+    "compact": 1509,
+    "checks": 40
+  }
+}

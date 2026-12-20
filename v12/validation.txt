@@ -1,0 +1,65 @@
+verified 1 passed
+pairs 3 passed
+certified 1 passed
+meter 3 passed
+tiered 2 passed
+samples 1 passed
+native07 2 passed
+transfer07 1 passed
+42 rejected before emission
+imports, file effects, decimal parser and buffered output passed
+streaming and fallback semantics passed
+inference and 6 additional rejection checks passed
+temporary lifetimes, escaping snapshots and delimiters passed
+quantified list contract and 8 additional rejections passed
+streamed rows, CRLF, long records, stable table keys and escaping rows passed
+prefixed SQLite responses and failure fallback passed
+nested reader arenas and escaping helper arguments passed
+nested exits, counters, rank snapshots, rounded products and string joins passed
+streamed text helpers and retained dictionary snapshots passed
+compact dictionaries, rollback, escaping text and syntax rejection passed
+1 passed
+api PROVED 3 declarations, 36 obligations
+1 passed
+binary PROVED 3 declarations, 54 obligations
+1 passed
+certified PROVED 5 declarations, 78 obligations
+1 passed
+graph PROVED 4 declarations, 54 obligations
+1 passed
+interop PROVED 3 declarations, 6 obligations
+1 passed
+ledger PROVED 4 declarations, 83 obligations
+3 passed
+meter PROVED 5 declarations, 99 obligations
+1 passed
+minilang PROVED 7 declarations, 202 obligations
+2 passed
+native07 PROVED 5 declarations, 115 obligations
+3 passed
+pairs PROVED 5 declarations, 86 obligations
+1 passed
+pipeline PROVED 4 declarations, 79 obligations
+1 passed
+press PROVED 6 declarations, 371 obligations
+1 passed
+pulse PROVED 5 declarations, 130 obligations
+1 passed
+samples PROVED 5 declarations, 192 obligations
+1 passed
+tasks PROVED 5 declarations, 92 obligations
+2 passed
+tiered PROVED 4 declarations, 96 obligations
+1 passed
+traffic PROVED 7 declarations, 407 obligations
+1 passed
+transfer07 PROVED 3 declarations, 65 obligations
+1 passed
+verified PROVED 5 declarations, 74 obligations
+8 previous examples passed
+8 native port CLI oracles passed
+pulse 1350 passed
+pulse 390 passed
+press 1350 passed
+press 390 passed
+3 local HTTP applications passed

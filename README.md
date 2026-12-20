@@ -1,21 +1,20 @@
-# Genesis 1.1 · LLVM preview
+# Genesis 1.2 · LLVM preview
 
-Genesis is a programming language for coding agents. The compiler checks arithmetic, indexing, termination and declared contracts before it emits LLVM IR. Version 1.1 runs [19 applications](applications/README.md) on Linux x86-64, from a tiny interpreter to a SQLite-backed dashboard.
+Genesis is a programming language for coding agents. The compiler checks arithmetic, indexing, termination and declared contracts before it emits LLVM IR. Version 1.2 runs [19 applications](applications/README.md) on Linux x86-64, from a tiny interpreter to a SQLite-backed dashboard.
 
-[Applications](applications/README.md) · [Benchmark results](study11/README.md) · [Validation log](v11/validation.txt) · [Sanitizer log](v11/sanitizers.txt) · [Verifier](v11/verify.hpp) · [LLVM backend](v11/llvm.hpp)
+[Applications](applications/README.md) · [Benchmark results](study12/README.md) · [Validation log](v12/validation.txt) · [Sanitizer log](v12/sanitizers.txt) · [Verifier](v12/verify.hpp) · [LLVM backend](v12/llvm.hpp)
 
 ## What changed
 
-- **Proofs.** The verifier tracks nested early returns through their own branch conditions. `ceilMulDiv` supports exact per-category rounding even when the intermediate product exceeds the Genesis integer range.
-- **Native execution.** The runtime streams numeric input, selects percentiles without sorting entire columns and reuses prepared SQLite statements. The traffic app uses counters and compact latency columns.
-- **Measured results.** In both passes, Genesis had lower median runtime than tuned Rust on 7 of 10 cases and lower peak RSS on all 10. On eight separately generated Evals tools, Genesis ran faster in three and Rust used less memory in all eight.
-- **Generation.** Ten one-shot GPT-6.3 Astra Medium sessions wrote 40 tools based on four real Evals workflows. All 430 checks passed on the corrected compiler. Genesis averaged 35.6 seconds per batch, behind Python and TypeScript and ahead of C++ and Rust. [Read the study and limitations](study11/README.md).
+- **Compact dictionaries.** A table indexes its entries by insertion order. Columns and text buffers are allocated only when used. Keys and retained text share blocks of stable storage.
+- **Automatic reclamation.** In eligible loops over materialized text sequences the compiler releases row-local strings and lists after each iteration. Table writes preserve saved values. If a reference can escape, the compiler keeps the longer lifetime. A filter ending in a direct `built` call can transfer its output buffer without copying it.
+- **Shorter source.** Table declarations, text reads and writes, counters and iteration without an index have compact forms. The parser lowers them to the same checked operations as the longer forms.
 
 Genesis compiles directly to native x86-64 through LLVM. It uses its own proof rules and Z3. The compiler and native executables require neither JavaScript nor Lean. The Linux kit is a preview for local development.
 
 ## Quick start
 
-Use the extracted kit or a Git checkout. The kit contains the compiler and native runtime object. On Debian 13, install `gcc libc6-dev libstdc++-14-dev libllvm19 libz3-4 libsqlite3-0 zlib1g-dev`. A source build also needs `make g++ libz3-dev`. The kit includes matching Z3 headers and their license under v07/.deps. For a source build or after editing compiler files, run `make -C v11`. The launcher builds missing binaries automatically. CLI executables link libc statically when eligible. Set GENESIS_DYNAMIC_LIBC=1 to use dynamic libc for a build.
+Use the extracted kit or a Git checkout. The kit contains the compiler and native runtime object. On Debian 13, install `gcc libc6-dev libstdc++-14-dev libllvm19 libz3-4 libsqlite3-0 zlib1g-dev`. A source build also needs `make g++ libz3-dev`. The kit includes matching Z3 headers and their license under v07/.deps. For a source build or after editing compiler files, run `make -C v12`. The launcher builds missing binaries automatically. CLI executables link libc statically when eligible. Set GENESIS_DYNAMIC_LIBC=1 to use dynamic libc for a build.
 
 ```sh
 ./genesis --version
@@ -28,6 +27,34 @@ Use the extracted kit or a Git checkout. The kit contains the compiler and nativ
 ```
 
 Build output paths must be new. Commands accept a .gen file or a directory containing main.gen. Use `--` before program arguments. Programs can read and modify files. Only run trusted code.
+
+## Count words
+
+```genesis
+@{
+  #counts,out
+  for word in words(s) {
+    ?counts[word]+=1
+  }
+  for key in sortedKeys(counts) {
+    append(out,"rows",key+" "+str(?counts[key])+"\n")
+  }
+  built(out,"rows")
+}
+```
+
+Run `printf 'pear apple pear' | ./genesis run study12/count.gen` to get the counts in alphabetical order.
+
+| Compact | Expanded |
+|---|---|
+| `#d,e` | `let d=table(); let e=table()` |
+| `$d[key]` | `lookup(d,key)` |
+| `$d[key]=value` | `put(d,key,value)` |
+| `?d[key]` | `tally(d,key)` |
+| `?d[key]+=delta` | `bump(d,key,delta)` |
+| `for x in xs` | `for i,x in xs` with an unused index |
+
+A key can have both a text value and a counter. Use the indexed form when an invariant refers to the iteration number.
 
 ## Write a checked scan
 
@@ -124,9 +151,9 @@ For an unannotated indexed loop, the verifier proposes lower and upper bounds us
 ## How compilation works
 
 1. The C++20 frontend resolves relative imports and parses each declaration, including unused functions and tests.
-2. The [symbolic checker](v11/verify.hpp) generates proof obligations. A counterexample, inconclusive solver answer, timeout, unsupported construct or exhausted proof budget rejects compilation. Both `check` and `prove` run this pass. There is no flag to skip it.
-3. The checked tree lowers directly to [LLVM IR](v11/llvm.hpp). The `ir` command prints this representation. For native builds, [LLVM 19](v11/object.hpp) parses and verifies the module, runs its O3 pipeline, verifies it again and emits an x86-64 object. The system C compiler driver only links objects and libraries. No C++ source is generated for the application.
-4. A precompiled [native runtime](v11/runtime.cpp) provides text, collections, files and optional [local services](v11/http.hpp). The executable needs neither LLVM nor Z3 at runtime. Browser controls use JavaScript. The interop demo intentionally invokes Python 3.
+2. The [symbolic checker](v12/verify.hpp) generates proof obligations. A counterexample, inconclusive solver answer, timeout, unsupported construct or exhausted proof budget rejects compilation. Both `check` and `prove` run this pass. There is no flag to skip it.
+3. The checked tree lowers directly to [LLVM IR](v12/llvm.hpp). The `ir` command prints this representation. For native builds, [LLVM 19](v12/object.hpp) parses and verifies the module, runs its O3 pipeline, verifies it again and emits an x86-64 object. The system C compiler driver only links objects and libraries. No C++ source is generated for the application.
+4. A precompiled [native runtime](v12/runtime.cpp) provides text, collections, files and optional [local services](v12/http.hpp). The executable needs neither LLVM nor Z3 at runtime. Browser controls use JavaScript. The interop demo intentionally invokes Python 3.
 
 ### Language and limits
 
@@ -135,7 +162,7 @@ For an unannotated indexed loop, the verifier proposes lower and upper bounds us
 - Indexed iteration uses a snapshot of the sequence. Range loops support bounded additive reductions. The shorthand `@=...` defines a text filter from stdin to stdout. `numbers(s)` accepts at most ten million whitespace-separated signed integers of magnitude at most 100000000. Malformed input yields an empty list. Pure scalar loops over this primitive can scan in batches of 1024 and restore the initial accumulators on invalid input.
 - The io effect gates files, program arguments, SQLite and external operations. Whole-file reads over 10 MB use the specified fallback. Line scans have a 4,294,967,295-element limit and need space for the longest line. Splits, slices and tokens may share backing bytes. Tables own inserted keys and copy values saved from streamed rows. Row-local text and lists can be reclaimed when the compiler establishes that references stay inside the iteration. Stable storage lives to program exit or the end of an HTTP request. Local split descriptors use 128 bytes of reusable stack space for up to seven fields. Larger or escaping sequences fall back to stable storage. Concatenation, integer list snapshots and sorting may still copy data.
 - `nat(text,upper)` validates nonempty ASCII digits and returns an integer in the requested range or −1. Leading zeros are allowed. `satAdd` and `satMul` explicitly clamp results to the language integer range. Ordinary arithmetic must be proved safe.
-- Eleven historical applications were ported to the checked subset. The previous sources remain under legacy07. Release 1.1 does not implement every historical language feature. General-purpose FFI, arbitrary generics, the browser/WebAssembly compiler targets, the editing protocol and independent proof replay remain outside this preview.
+- Eleven historical applications were ported to the checked subset. The previous sources remain under legacy07. Release 1.2 does not implement every historical language feature. General-purpose FFI, arbitrary generics, the browser/WebAssembly compiler targets, the editing protocol and independent proof replay remain outside this preview.
 
 ### What is trusted
 
@@ -144,11 +171,11 @@ Proofs concern the modeled behavior and the contracts supplied. The compiler, Z3
 ## Reproduce the tests
 
 ```sh
-make -C v11 test
-python3 -B v11/apps.py
-python3 -B study11/report.py
+make -C v12 test
+python3 -B v12/apps.py
+python3 -B study12/report.py
 ```
 
-Python 3 runs the regression and application suites. The last command checks sample counts and reports the recorded benchmark data. Run `v11/sanitize.sh` to instrument the native runtime with GCC AddressSanitizer and UndefinedBehaviorSanitizer in a temporary build. See [the study](study11/README.md) for fresh native timings. To also drive Pulse and Press in Chromium, run `python3 -B v11/apps.py --browser` with Node, Playwright Core installed under playground/node_modules and Chromium at /usr/bin/chromium. The browser harness is optional and its dependencies are excluded from the release archive.
+Python 3 runs the regression and application suites. The last command checks sample counts and reports the recorded benchmark data. Run `v12/sanitize.sh` to instrument the native runtime with GCC AddressSanitizer and UndefinedBehaviorSanitizer in a temporary build. See [the study](study12/README.md) for fresh native timings. To also drive Pulse and Press in Chromium, run `python3 -B v12/apps.py --browser` with Node, Playwright Core installed under playground/node_modules and Chromium at /usr/bin/chromium. The browser harness is optional and its dependencies are excluded from the release archive.
 
-Earlier toolchains remain separate in Git. Use genesis10 for the previous LLVM release, genesis07 for the C++ backend or genesis06 for the historical Node toolchain.
+Earlier toolchains remain separate in Git. Use genesis11 for the previous LLVM release, genesis07 for the C++ backend or genesis06 for the historical Node toolchain.

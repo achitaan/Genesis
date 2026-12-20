@@ -28,3 +28,6 @@ out/
 
 /v12/genesis
 /v12/runtime.o
+
+/v13/genesis
+/v13/runtime.o

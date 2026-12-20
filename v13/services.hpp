@@ -1,0 +1,569 @@
+// Text, data collections and explicit host boundaries.
+#include <sys/wait.h>
+#include <unistd.h>
+#include <zlib.h>
+static S trimText(const S &s) {
+  auto i = s.find_first_not_of(" \t\n\r\f\v");
+  if (i == S::npos)
+    return "";
+  return s.substr(i, s.find_last_not_of(" \t\n\r\f\v") - i + 1);
+}
+static void appendJson(S &out, View s) {
+  out += '"';
+  for (unsigned char c : s) {
+    if (c == '"' || c == '\\')
+      out += '\\';
+    if (c < 32) {
+      char b[8];
+      snprintf(b, sizeof b, "\\u%04x", c);
+      out += b;
+    } else
+      out += c;
+  }
+  out += '"';
+}
+static S jsonString(View s) {
+  S out;
+  appendJson(out, s);
+  return out;
+}
+static I sat(__int128 x) {
+  return x > LIMIT ? LIMIT : x < -LIMIT ? -LIMIT : I(x);
+}
+static S codec(View text, bool zip) {
+  if (text.size() > 32000000)
+    return "";
+  z_stream z{};
+  int ok = zip ? deflateInit2(&z, 6, Z_DEFLATED, 31, 8, Z_DEFAULT_STRATEGY)
+               : inflateInit2(&z, 31);
+  if (ok != Z_OK)
+    return "";
+  z.next_in = (Bytef *)text.data();
+  z.avail_in = text.size();
+  S out;
+  unsigned char buf[16384];
+  do {
+    z.next_out = buf;
+    z.avail_out = sizeof buf;
+    ok = zip ? deflate(&z, Z_FINISH) : inflate(&z, Z_NO_FLUSH);
+    out.append((char *)buf, sizeof buf - z.avail_out);
+  } while (ok == Z_OK && out.size() <= 32000000);
+  if (zip)
+    deflateEnd(&z);
+  else
+    inflateEnd(&z);
+  return ok == Z_STREAM_END ? out : "";
+}
+extern "C" {
+I rt_arg(I i) { return keep(S(i >= 0 && i < argc_ ? argv_[i] : "")); }
+I rt_arguments() {
+  S s;
+  for (int i = 0; i < argc_; i++) {
+    if (i)
+      s += ' ';
+    s += argv_[i];
+  }
+  return keep(move(s));
+}
+I rt_argc() { return argc_; }
+I rt_exists(I p) {
+  return str(p).find('\0') == View::npos &&
+         access(S(str(p)).c_str(), F_OK) == 0;
+}
+I rt_lenS(I s) { return min<I>(LIMIT, str(s).size()); }
+I rt_lenT(I s) { return tokens(s).size(); }
+// Token snapshots are immutable. The deque owns the vector and its
+// element addresses until the request (or process) ends.
+I rt_word(I p, I i) { return I(&tokens(p)[i]); }
+// This version is used only for descriptors whose address cannot escape.
+I rt_field(I p, I i) {
+  auto &t = tokens(p);
+  static const View empty = "";
+  return i >= 0 && size_t(i) < t.size() ? I(&t[i]) : I(&empty);
+}
+I rt_item(I p, I i) {
+  auto &t = tokens(p);
+  static const View empty = "";
+  return i >= 0 && size_t(i) < t.size() ? borrow(t[i]) : I(&empty);
+}
+static inline View trimmed(View v) {
+  while (!v.empty() && space(v.front()))
+    v.remove_prefix(1);
+  while (!v.empty() && space(v.back()))
+    v.remove_suffix(1);
+  return v;
+}
+I rt_trimLocal(I slot, I p) {
+  static_assert(sizeof(View) <= 16 && alignof(View) <= 8);
+  return I(new (reinterpret_cast<void *>(slot)) View(trimmed(str(p))));
+}
+I rt_nonblank(I p) {
+  for (char c : str(p))
+    if (!space(c))
+      return 1;
+  return 0;
+}
+I rt_trim(I p) {
+  auto v = trimmed(str(p));
+  return v.size() == str(p).size() ? p : borrow(v);
+}
+I rt_digits(I p) {
+  auto &s = str(p);
+  return !s.empty() && all_of(s.begin(), s.end(),
+                              [](char ch) { return unsigned(ch - '0') < 10; });
+}
+I rt_contains(I p, I q) { return str(p).find(str(q)) != S::npos; }
+I rt_startsWith(I p, I q) { return str(p).starts_with(str(q)); }
+I rt_upper(I p) {
+  S s(str(p));
+  for (char &c : s)
+    c = toupper((unsigned char)c);
+  return keep(move(s));
+}
+I rt_quote(I p) { return keep(jsonString(str(p))); }
+I rt_slice(I p, I i, I j) {
+  auto &s = str(p);
+  i = clamp<I>(i, 0, s.size());
+  return borrow(s.substr(i, max<I>(0, j - i)));
+}
+I rt_replace(I p, I a, I b) {
+  auto &u = str(a);
+  if (u.empty() || str(p).find(u) == S::npos)
+    return p;
+  S s(str(p));
+  auto &w = str(b);
+  if (!u.empty()) {
+    size_t i = 0;
+    while ((i = s.find(u, i)) != S::npos) {
+      s.replace(i, u.size(), w);
+      i += w.size();
+    }
+  }
+  return keep(move(s));
+}
+// Input rows may be reused only in non-escaping reductions. Save the
+// arena high water marks at loop entry and reclaim temporaries per row.
+struct ArenaMark {
+  uint64_t version = arenaVersion;
+  size_t nv = textViews.size(), ns = strings.size(), nw = words.size(),
+         np = spans.size(), nl = lists.size();
+  void restore() {
+    if (version != arenaVersion) {
+      while (lists.size() > nl)
+        lists.pop_back();
+      while (textViews.size() > nv)
+        textViews.pop_back();
+      while (strings.size() > ns)
+        strings.pop_back();
+      while (spans.size() > np)
+        spans.pop_back();
+      while (words.size() > nw)
+        words.pop_back();
+      version = arenaVersion;
+    }
+  }
+};
+static_assert(sizeof(ArenaMark) <= 64 && alignof(ArenaMark) <= 8);
+I rt_markRow(I ptr) {
+  new (reinterpret_cast<void *>(ptr)) ArenaMark{};
+  return 0;
+}
+I rt_restoreRow(I ptr) {
+  reinterpret_cast<ArenaMark *>(ptr)->restore();
+  return 0;
+}
+struct Reader {
+  FILE *file;
+  char buf[32768];
+  View pending;
+  S spill;
+  bool eof = false;
+  ArenaMark mark;
+  explicit Reader(FILE *f) : file(f) {
+    if (!file)
+      throw runtime_error("cannot open line input");
+  }
+  ~Reader() {
+    if (file != stdin)
+      fclose(file);
+  }
+  bool next(View &row) {
+    mark.restore();
+    if (eof)
+      return false;
+    spill.clear();
+    for (;;) {
+      if (pending.empty()) {
+        ssize_t n;
+        do {
+          n = read(fileno(file), buf, sizeof buf);
+        } while (n < 0 && errno == EINTR);
+        if (n < 0)
+          throw runtime_error("line read failed");
+        if (!n) {
+          row = spill;
+          eof = true;
+          return true;
+        }
+        pending = View(buf, n);
+      }
+      auto pos = pending.find('\n');
+      if (pos == View::npos) {
+        spill.append(pending);
+        pending = {};
+        continue;
+      }
+      row = pending.substr(0, pos);
+      pending.remove_prefix(pos + 1);
+      if (!spill.empty()) {
+        spill.append(row);
+        row = spill;
+      }
+      if (file != stdin && !row.empty() && row.back() == '\r')
+        row.remove_suffix(1);
+      return true;
+    }
+  }
+};
+static FILE *openLines(I path) {
+  if (str(path).find('\0') != View::npos)
+    throw runtime_error("invalid path");
+  return fopen(S(str(path)).c_str(), "rb");
+}
+// Materialize a stable snapshot when the body can retain references.
+I rt_lines(I path) {
+  deque<S> stable;
+  Reader reader(openLines(path));
+  View row;
+  while (reader.next(row)) {
+    if (stable.size() >= UINT32_MAX)
+      throw length_error("sequence too long");
+    stable.emplace_back(row);
+  }
+  T result;
+  for (auto &text : stable) {
+    strings.push_back(move(text));
+    result.emplace_back(strings.back());
+  }
+  return keep(move(result));
+}
+struct Cursor {
+  View rest, delimiter, current;
+  bool done;
+  Reader *reader = nullptr;
+};
+static_assert(sizeof(Cursor) <= 64 && alignof(Cursor) <= 8);
+I rt_fileCursor(I p, I path, I) {
+  auto c = new (reinterpret_cast<void *>(p)) Cursor{};
+  c->reader = new Reader(openLines(path));
+  return p;
+}
+I rt_cursor(I p, I input, I sep) {
+  if (!input) {
+    auto c = new (reinterpret_cast<void *>(p)) Cursor{};
+    c->reader = new Reader(stdin);
+    return p;
+  }
+  auto slot =
+      new (reinterpret_cast<void *>(p)) Cursor{str(input), str(sep), {}, false};
+  slot->done = slot->delimiter.empty() && slot->rest.empty();
+  return p;
+}
+I rt_nextField(I p, I index) {
+  auto &c = *reinterpret_cast<Cursor *>(p);
+  if (c.reader) {
+    if (!c.reader->next(c.current)) {
+      delete c.reader;
+      c.reader = nullptr;
+      c.done = true;
+      return 0;
+    }
+    if (index >= UINT32_MAX)
+      throw length_error("sequence too long");
+    return I(&c.current);
+  }
+  if (c.done)
+    return 0;
+  if (index >= UINT32_MAX)
+    throw length_error("sequence too long");
+  auto &s = c.rest;
+  auto d = c.delimiter;
+  if (d.empty()) {
+    c.current = s.substr(0, 1);
+    s.remove_prefix(1);
+    c.done = s.empty();
+  } else {
+    auto pos = d.size() == 1 ? s.find(d.front()) : s.find(d);
+    c.current = s.substr(0, pos);
+    if (pos == View::npos)
+      c.done = true;
+    else
+      s.remove_prefix(pos + d.size());
+  }
+  return I(&c.current);
+}
+I rt_split(I p, I sep) {
+  View s = str(p), delim = str(sep);
+  T out;
+  if (delim.empty()) {
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); i++)
+      out.push_back(s.substr(i, 1));
+  } else {
+    if (delim.size() == 1)
+      out.reserve(1 + count(s.begin(), s.end(), delim.front()));
+    do {
+      size_t b = delim.size() == 1 ? s.find(delim.front()) : s.find(delim);
+      out.push_back(s.substr(0, b));
+      if (b == View::npos)
+        break;
+      s.remove_prefix(b + delim.size());
+    } while (true);
+  }
+  return keep(move(out));
+}
+// A short-lived split with a non-escaping span descriptor. Item returns
+// a stable copy of the selected descriptor, even if the caller retains it.
+struct LocalFields {
+  Fields range;
+  View items[7];
+};
+static_assert(sizeof(LocalFields) <= 128 && alignof(LocalFields) <= 8);
+I rt_splitLocal(I storage, I p, I sep) {
+  auto slot = new (reinterpret_cast<void *>(storage)) LocalFields;
+  View s = str(p), delim = str(sep);
+  if (delim.size() != 1)
+    return rt_split(p, sep);
+  size_t n = 0;
+  for (;;) {
+    if (n == size(slot->items))
+      return rt_split(p, sep);
+    size_t pos = s.find(delim.front());
+    slot->items[n++] = s.substr(0, pos);
+    if (pos == View::npos)
+      break;
+    s.remove_prefix(pos + 1);
+  }
+  slot->range = Fields(slot->items, n);
+  return I(&slot->range);
+}
+static I tokenize(View text, bool syntax) {
+  T out;
+  out.reserve(6);
+  for (size_t i = 0; i < text.size();) {
+    if (space(text[i])) {
+      ++i;
+      continue;
+    }
+    auto start = i++;
+    if (!(syntax && (text[start] == '(' || text[start] == ')')))
+      while (i < text.size() && !space(text[i]) &&
+             !(syntax && (text[i] == '(' || text[i] == ')')))
+        ++i;
+    out.push_back(text.substr(start, i - start));
+  }
+  return keep(move(out));
+}
+I rt_wordsLocal(I storage, I p) {
+  auto slot = new (reinterpret_cast<void *>(storage)) LocalFields;
+  auto text = str(p);
+  size_t n = 0;
+  for (size_t i = 0; i < text.size();) {
+    if (space(text[i])) {
+      ++i;
+      continue;
+    }
+    if (n == size(slot->items))
+      return tokenize(text, false);
+    auto start = i++;
+    while (i < text.size() && !space(text[i]))
+      ++i;
+    slot->items[n++] = text.substr(start, i - start);
+  }
+  slot->range = Fields(slot->items, n);
+  return I(&slot->range);
+}
+I rt_words(I p) { return tokenize(str(p), false); }
+I rt_lex(I p) { return tokenize(str(p), true); }
+static inline I natural(View s, I hi) {
+  if (s.empty() || hi < 0)
+    return -1;
+  I n = 0;
+  for (char ch : s) {
+    unsigned d = unsigned(ch - '0');
+    if (d >= 10)
+      return -1;
+    n = n * 10 + d;
+    if (n > hi)
+      return -1;
+  }
+  return n;
+}
+I rt_nat(I p, I hi) { return natural(str(p), hi); }
+I rt_natField(I fields, I index, I limit) {
+  auto &items = tokens(fields);
+  return uint64_t(index) < items.size() ? natural(items[index], limit) : -1;
+}
+I rt_numberField(I fields, I index, I limit) {
+  auto &items = tokens(fields);
+  return uint64_t(index) < items.size() ? natural(trimmed(items[index]), limit)
+                                        : -1;
+}
+I rt_trimmedNat(I p, I hi) { return natural(trimmed(str(p)), hi); }
+I rt_bounded(I p, I lo, I hi, I d) {
+  auto n = decimal(str(p), d);
+  return n >= lo && n <= hi ? n : d;
+}
+I rt_table() {
+  maps.emplace_back();
+  return I(&maps.back());
+}
+I rt_has(I p, I k) { return dict(p).find(str(k)) != nullptr; }
+I rt_put(I p, I k, I v) {
+  dict(p).put(str(k), str(v));
+  return 0;
+}
+I rt_putCopy(I p, I k, I v) { return rt_put(p, k, v); }
+I rt_lookup(I p, I k) {
+  auto r = dict(p).find(str(k));
+  return borrow(r ? r->value() : View(""));
+}
+I rt_keys(I p) { return keep(dict(p).keys()); }
+I rt_sortedKeys(I p) {
+  auto t = dict(p).keys();
+  sort(t.begin(), t.end());
+  return keep(move(t));
+}
+I rt_ceilMulDiv(I a, I b, I d) {
+  if (a < 0 || b < 0 || d <= 0)
+    return -1;
+  return sat((__int128(a) * b + d - 1) / d);
+}
+static Extras *columnData(I p, I k) {
+  auto r = dict(p).find(str(k));
+  return r ? r->extra() : nullptr;
+}
+I rt_bump(I p, I k, I v) {
+  auto &r = dict(p).ensure(str(k));
+  r.counter(sat(__int128(r.count()) + v));
+  return 0;
+}
+I rt_tally(I p, I k) {
+  auto r = dict(p).find(str(k));
+  return r ? r->count() : 0;
+}
+I rt_columnSize(I p, I k) {
+  auto r = columnData(p, k);
+  return r ? r->count() : 0;
+}
+I rt_columnRank(I p, I k, I i, I fallback) {
+  auto r = columnData(p, k);
+  if (!r || i < 0 || size_t(i) >= r->count())
+    return fallback;
+  auto pick = [i](auto xs) -> I {
+    nth_element(xs.begin(), xs.begin() + i, xs.end());
+    return xs[i];
+  };
+  return r->values.empty() ? pick(r->small) : pick(r->values);
+}
+I rt_columnMax(I p, I k, I fallback) {
+  auto r = columnData(p, k);
+  if (!r || !r->count())
+    return fallback;
+  return r->values.empty() ? I(*max_element(r->small.begin(), r->small.end()))
+                           : *max_element(r->values.begin(), r->values.end());
+}
+I rt_columnSum(I p, I k) {
+  auto r = columnData(p, k);
+  if (!r)
+    return 0;
+  if (r->values.empty())
+    return sat(accumulate(r->small.begin(), r->small.end(), uint64_t(0)));
+  I total = 0;
+  for (I x : r->values)
+    total = sat(__int128(total) + x);
+  return total;
+}
+I rt_collect(I p, I k, I v) {
+  dict(p).ensure(str(k)).storage().add(v);
+  return 0;
+}
+I rt_column(I p, I k) {
+  auto r = columnData(p, k);
+  return keep(r ? r->snapshot() : L{});
+}
+// A builder's backing bytes stay private. Consumers always get snapshots.
+I rt_append(I p, I key, I text) {
+  dict(p).ensure(str(key)).storage().buffer.append(str(text));
+  return 0;
+}
+I rt_takeBuilt(I p, I key) {
+  auto r = columnData(p, key);
+  return keep(r ? move(r->buffer) : S{});
+}
+I rt_built(I p, I key) {
+  auto r = columnData(p, key);
+  return keep(r ? r->buffer : S{});
+}
+I rt_sortedColumn(I p, I key) {
+  auto r = columnData(p, key);
+  return keep(r ? sortInts(r->snapshot()) : L{});
+}
+I rt_getInt(I p, I i, I d) {
+  return i >= 0 && size_t(i) < vec(p).size() ? vec(p)[i] : d;
+}
+I rt_and32(I a, I b) { return uint32_t(a) & uint32_t(b); }
+I rt_mul32(I a, I b) { return uint32_t(a) * uint32_t(b); }
+I rt_xor32(I a, I b) { return uint32_t(a) ^ uint32_t(b); }
+I rt_hex32(I x) {
+  char s[9];
+  snprintf(s, sizeof s, "%08x", uint32_t(x));
+  return keep(S(s));
+}
+I rt_satAdd(I a, I b) { return sat(__int128(a) + b); }
+I rt_satMul(I a, I b) { return sat(__int128(a) * b); }
+I rt_gzip(I p) { return keep(codec(str(p), true)); }
+I rt_gunzip(I p) { return keep(codec(str(p), false)); }
+I rt_numberList(I p, I lo, I hi) {
+  L out;
+  for (auto &s : tokens(p)) {
+    I n = decimal(s, LIMIT + 1);
+    if (n < lo || n > hi)
+      return keep(L{});
+    out.push_back(n);
+  }
+  return keep(move(out));
+}
+I rt_csv(I p) {
+  auto s = pack(vec(p));
+  replace(s.begin(), s.end(), ' ', ',');
+  return keep(move(s));
+}
+// Fixed interop demonstration. Data is passed as argv, never as Python source.
+I rt_medianText(I p) {
+  int pipefd[2];
+  if (pipe(pipefd))
+    return keep(S{});
+  pid_t child = fork();
+  if (child == 0) {
+    close(pipefd[0]);
+    dup2(pipefd[1], 1);
+    close(pipefd[1]);
+    execlp("python3", "python3", "-I", "-c",
+           "import "
+           "statistics,sys;print(statistics.median(map(int,sys.argv[1].split(',"
+           "'))))",
+           S(str(p)).c_str(), nullptr);
+    _exit(127);
+  }
+  close(pipefd[1]);
+  char buf[128];
+  auto n = read(pipefd[0], buf, sizeof(buf));
+  close(pipefd[0]);
+  int status;
+  if (child < 0 || waitpid(child, &status, 0) != child || status || n < 0)
+    return keep(S{});
+  return keep(trimText(S(buf, n)));
+}
+}
+#include "http.hpp"

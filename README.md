@@ -1,22 +1,20 @@
-# Genesis 1.3 · LLVM preview
+# Genesis 1.4 · LLVM preview
 
-Genesis is a programming language for coding agents. The compiler checks arithmetic, indexing, termination and declared contracts before it emits LLVM IR. Version 1.3 runs [19 applications](applications/README.md) on Linux x86-64, from a tiny interpreter to a SQLite-backed dashboard.
+Genesis is a programming language for coding agents. The compiler checks arithmetic, indexing, termination and declared contracts before it emits LLVM IR. Version 1.4 runs [19 applications](applications/README.md) on Linux x86-64, from a tiny interpreter to a SQLite-backed dashboard.
 
-[Applications](applications/README.md) · [Benchmark results](study13/README.md) · [Validation log](v13/validation.txt) · [Sanitizer log](v13/sanitizers.txt) · [Verifier](v13/verify.hpp) · [LLVM backend](v13/llvm.hpp)
+[Applications](applications/README.md) · [Benchmark results](study14/README.md) · [Validation log](v14/validation.txt) · [Sanitizer log](v14/sanitizers.txt) · [Verifier](v14/verify.hpp) · [LLVM backend](v14/llvm.hpp)
 
 ## What changed
 
-- **Less memory for tables.** A 16-byte entry stores short keys inline. Text storage reuses repeated values and allocates extra space for mixed fields on demand.
-- **Lower output overhead.** The compiler initializes literal descriptors once, uses stack space for eligible temporary lists and streams eligible append-only filters to buffered stdout. A later I/O or resource failure can leave partial output.
-- **Simpler parsing.** On a text sequence T, `fields[i]` behaves like `item(fields,i)` and returns empty text for a missing field. Integer lists still require a bounds proof. Functions without postconditions can use `result` as a local name.
-
-Genesis used less median peak RSS than tuned Rust in all 18 measured cases. Its time advantage repeated in six of ten standard cases and it won six of eight Evals comparisons. Fresh agents wrote the small guided tasks faster in Genesis. Python led on the larger Evals tasks. See the [measurements and limitations](study13/README.md).
+- **One index for related tables.** The [LLVM backend](v14/join.hpp) can combine a counter and two text columns updated together under the same key. It checks that no aliases or independent writes can expose intermediate states. It can also resolve a composite key once for repeated reads.
+- **Fused parsing and aggregation.** Eligible loops project token fields directly into the index while scanning each row. A faster integer scanner handles common short fields and keeps the fallback for malformed or split tokens.
+- **Shorter business rules.** Row binding, output buffers, adjacency lists and clipped token windows reduce the code needed for CLI tools. The [study](study14/README.md) compares both rounds of agent submissions, including compiler rejections.
 
 Genesis compiles directly to native x86-64 through LLVM. It uses its own proof rules and Z3. The compiler and native executables require neither JavaScript nor Lean. The Linux kit is a preview for local development.
 
 ## Quick start
 
-Use the extracted kit or a Git checkout. The kit contains the compiler and native runtime object. On Debian 13, install `gcc libc6-dev libstdc++-14-dev libllvm19 libz3-4 libsqlite3-0 zlib1g-dev`. A source build also needs `make g++ libz3-dev`. The kit includes matching Z3 headers and their license under v07/.deps. For a source build or after editing compiler files, run `make -C v13`. The launcher builds missing binaries automatically. CLI executables link libc statically when eligible. Set GENESIS_DYNAMIC_LIBC=1 to use dynamic libc for a build.
+Use the extracted kit or a Git checkout. The kit contains the compiler and native runtime object. On Debian 13, install `gcc libc6-dev libstdc++-14-dev libllvm19 libz3-4 libsqlite3-0 zlib1g-dev`. A source build also needs `make g++ libz3-dev`. The kit includes matching Z3 headers and their license under v07/.deps. For a source build or after editing compiler files, run `make -C v14`. The launcher builds missing binaries automatically. CLI executables link libc statically when eligible. Set GENESIS_DYNAMIC_LIBC=1 to use dynamic libc for a build.
 
 ```sh
 ./genesis --version
@@ -45,7 +43,7 @@ Build output paths must be new. Commands accept a .gen file or a directory conta
 }
 ```
 
-Run `printf 'pear apple pear' | ./genesis run study13/count.gen` to get the counts in alphabetical order.
+Run `printf 'pear apple pear' | ./genesis run study14/count.gen` to get the counts in alphabetical order.
 
 | Compact | Expanded |
 |---|---|
@@ -57,6 +55,38 @@ Run `printf 'pear apple pear' | ./genesis run study13/count.gen` to get the coun
 | `for x in xs` | `for i,x in xs` with an unused index |
 
 A key can have both a text value and a counter. Use the indexed form when an invariant refers to the iteration number.
+
+## Check a transition
+
+```genesis
+@{
+  #log
+  for i,f in rows(s) {
+    if len(f)==0 {log<<""}
+    else if edge("draft review\nreview draft live",f[0],f[1]) {
+      log<<str(i)+" accepted\n"
+    } else {log<<str(i)+" rejected\n"}
+  }
+  text(log)
+}
+```
+
+Run `printf 'draft review\nlive draft\n' | ./genesis run study14/rules.gen`. The first line is accepted and the second is rejected.
+
+| Form | Behavior |
+|---|---|
+| `for i,f in rows(s)` | Split on LF and bind each line as whitespace tokens. Blank lines still count. The index is optional. This loop form reserves the name rows. |
+| `f[i]` | Missing text fields yield empty text. Integer lists still require a bounds proof. |
+| `nat(s)` | Parse nonnegative digits up to the maximum integer, returning −1 on failure. An optional second argument sets a lower cap. |
+| `oneOf(x,list)` | Match a complete whitespace-separated token. |
+| `edge(graph,x,y)` | Each line lists a source and its allowed targets. Repeated sources contribute additional edges. |
+| `flag(b)` | Map true to 1 and false to 0. The verifier models this exactly. |
+| `window(t,a,b)` | Clip a half-open token slice to the available range. Reversed bounds yield an empty sequence. |
+| `numbered(t,w)` | Group tokens into lines of width w, prefixing each with a zero-based index. Nonpositive widths yield empty text. |
+| `d<<s` and `text(d)` | Append and snapshot the buffer at the empty key in table d. |
+| `else if` | Chain conditional branches. |
+
+Use `x:=value` to declare a mutable local and `x=value` for later assignments. A `let` binding is immutable. Eligible append-only filters may stream to stdout, so I/O or resource failures may leave partial output.
 
 ## Write a checked scan
 
@@ -153,9 +183,9 @@ For an unannotated indexed loop, the verifier proposes lower and upper bounds us
 ## How compilation works
 
 1. The C++20 frontend resolves relative imports and parses each declaration, including unused functions and tests.
-2. The [symbolic checker](v13/verify.hpp) generates proof obligations. A counterexample, inconclusive solver answer, timeout, unsupported construct or exhausted proof budget rejects compilation. Both `check` and `prove` run this pass. There is no flag to skip it.
-3. The checked tree lowers directly to [LLVM IR](v13/llvm.hpp). The `ir` command prints this representation. For native builds, [LLVM 19](v13/object.hpp) parses and verifies the module, runs its O3 pipeline, verifies it again and emits an x86-64 object. The system C compiler driver only links objects and libraries. No C++ source is generated for the application.
-4. A precompiled [native runtime](v13/runtime.cpp) provides text, collections, files and optional [local services](v13/http.hpp). The executable needs neither LLVM nor Z3 at runtime. Browser controls use JavaScript. The interop demo intentionally invokes Python 3.
+2. The [symbolic checker](v14/verify.hpp) generates proof obligations. A counterexample, inconclusive solver answer, timeout, unsupported construct or exhausted proof budget rejects compilation. Both `check` and `prove` run this pass. There is no flag to skip it.
+3. The checked tree lowers directly to [LLVM IR](v14/llvm.hpp). The `ir` command prints this representation. For native builds, [LLVM 19](v14/object.hpp) parses and verifies the module, runs its O3 pipeline, verifies it again and emits an x86-64 object. The system C compiler driver only links objects and libraries. No C++ source is generated for the application.
+4. A precompiled [native runtime](v14/runtime.cpp) provides text, collections, files and optional [local services](v14/http.hpp). The executable needs neither LLVM nor Z3 at runtime. Browser controls use JavaScript. The interop demo intentionally invokes Python 3.
 
 ### Language and limits
 
@@ -164,7 +194,7 @@ For an unannotated indexed loop, the verifier proposes lower and upper bounds us
 - Indexed iteration uses a snapshot of the sequence. Range loops support bounded additive reductions. The shorthand `@=...` defines a text filter from stdin to stdout. `numbers(s)` accepts at most ten million whitespace-separated signed integers of magnitude at most 100000000. Malformed input yields an empty list. Pure scalar loops over this primitive can scan in batches of 1024 and restore the initial accumulators on invalid input.
 - The io effect gates files, program arguments, SQLite and external operations. Whole-file reads over 10 MB use the specified fallback. Line scans have a 4,294,967,295-element limit and need space for the longest line. Splits, slices and tokens may share backing bytes. Tables own inserted keys and copy values saved from streamed rows. Row-local text and lists can be reclaimed when the compiler establishes that references stay inside the iteration. Stable storage lives to program exit or the end of an HTTP request. Local split descriptors use 128 bytes of reusable stack space for up to seven fields. Larger or escaping sequences fall back to stable storage. Concatenation, integer list snapshots and sorting may still copy data.
 - `nat(text,upper)` validates nonempty ASCII digits and returns an integer in the requested range or −1. Leading zeros are allowed. `satAdd` and `satMul` explicitly clamp results to the language integer range. Ordinary arithmetic must be proved safe.
-- Eleven historical applications were ported to the checked subset. The previous sources remain under legacy07. Release 1.3 does not implement every historical language feature. General-purpose FFI, arbitrary generics, the browser/WebAssembly compiler targets, the editing protocol and independent proof replay remain outside this preview.
+- Eleven historical applications were ported to the checked subset. The previous sources remain under legacy07. Release 1.4 does not implement every historical language feature. General-purpose FFI, arbitrary generics, the browser/WebAssembly compiler targets, the editing protocol and independent proof replay remain outside this preview.
 
 ### What is trusted
 
@@ -173,11 +203,11 @@ Proofs concern the modeled behavior and the contracts supplied. The compiler, Z3
 ## Reproduce the tests
 
 ```sh
-make -C v13 test
-python3 -B v13/apps.py
-python3 -B study13/report.py
+make -C v14 test
+python3 -B v14/apps.py
+python3 -B study14/report.py
 ```
 
-Python 3 runs the regression and application suites. The last command checks sample counts and reports the recorded benchmark data. Run `v13/sanitize.sh` to instrument the native runtime with GCC AddressSanitizer and UndefinedBehaviorSanitizer in a temporary build. See [the study](study13/README.md) for fresh native timings. To also drive Pulse and Press in Chromium, run `python3 -B v13/apps.py --browser` with Node, Playwright Core installed under playground/node_modules and Chromium at /usr/bin/chromium. The browser harness is optional and its dependencies are excluded from the release archive.
+Python 3 runs the regression and application suites. The last command checks sample counts and reports the recorded benchmark data. Run `v14/sanitize.sh` to instrument the native runtime with GCC AddressSanitizer and UndefinedBehaviorSanitizer in a temporary build. See [the study](study14/README.md) for fresh native timings. To also drive Pulse and Press in Chromium, run `python3 -B v14/apps.py --browser` with Node, Playwright Core installed under playground/node_modules and Chromium at /usr/bin/chromium. The browser harness is optional and its dependencies are excluded from the release archive.
 
-Earlier toolchains remain separate in Git. Use genesis12 for the previous LLVM release, genesis07 for the C++ backend or genesis06 for the historical Node toolchain.
+Earlier toolchains remain separate in Git. Use genesis13 for the previous LLVM release, genesis07 for the C++ backend or genesis06 for the historical Node toolchain.

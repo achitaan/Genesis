@@ -1,0 +1,908 @@
+{
+  "initial": {
+    "a/python": {
+      "seconds": 30.046663168,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "a/genesis": {
+      "seconds": 29.376615094,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": false,
+          "passed": 0,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "b/python": {
+      "seconds": 29.541853204,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "b/genesis": {
+      "seconds": 31.059486077,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "c/python": {
+      "seconds": 30.4247827,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "c/genesis": {
+      "seconds": 31.621784165,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "d/python": {
+      "seconds": 33.175760418,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "d/genesis": {
+      "seconds": 33.897208566,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "e/python": {
+      "seconds": 61.5163399,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 2,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "e/genesis": {
+      "seconds": 94.358056552,
+      "tasks": {
+        "history": {
+          "compiled": false,
+          "passed": 0,
+          "total": 5
+        },
+        "paired": {
+          "compiled": false,
+          "passed": 0,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": false,
+          "passed": 0,
+          "total": 20
+        }
+      }
+    },
+    "f/python": {
+      "seconds": 54.72169017,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 0,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "f/genesis": {
+      "seconds": 120.561077028,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    }
+  },
+  "fresh": {
+    "a/python": {
+      "seconds": 30.046663168,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "a/genesis": {
+      "seconds": 29.376615094,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "b/python": {
+      "seconds": 29.541853204,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "b/genesis": {
+      "seconds": 31.059486077,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "c/python": {
+      "seconds": 30.4247827,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "c/genesis": {
+      "seconds": 31.621784165,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "d/python": {
+      "seconds": 33.175760418,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "d/genesis": {
+      "seconds": 33.897208566,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "e/python": {
+      "seconds": 61.5163399,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 2,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "e/genesis": {
+      "seconds": 94.358056552,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "f/python": {
+      "seconds": 54.72169017,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 0,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "f/genesis": {
+      "seconds": 120.561077028,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    }
+  },
+  "guided": {
+    "a/python": {
+      "seconds": 29.020162873,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "a/genesis": {
+      "seconds": 28.666935495,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": false,
+          "passed": 0,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "b/python": {
+      "seconds": 31.222381876,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "b/genesis": {
+      "seconds": 31.865423895,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "c/python": {
+      "seconds": 32.359205436,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "c/genesis": {
+      "seconds": 27.893311375,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "d/python": {
+      "seconds": 34.416989072,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "d/genesis": {
+      "seconds": 28.968144279,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    },
+    "e/python": {
+      "seconds": 48.468896891,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "e/genesis": {
+      "seconds": 67.620842504,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": false,
+          "passed": 0,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 19,
+          "total": 20
+        }
+      }
+    },
+    "f/python": {
+      "seconds": 58.387804447,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        }
+      }
+    },
+    "f/genesis": {
+      "seconds": 79.908375452,
+      "tasks": {
+        "history": {
+          "compiled": true,
+          "passed": 5,
+          "total": 5
+        },
+        "paired": {
+          "compiled": true,
+          "passed": 11,
+          "total": 11
+        },
+        "cost": {
+          "compiled": true,
+          "passed": 7,
+          "total": 7
+        },
+        "plan": {
+          "compiled": true,
+          "passed": 20,
+          "total": 20
+        }
+      }
+    }
+  }
+}

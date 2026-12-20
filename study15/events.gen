@@ -1,0 +1,15 @@
+@{
+  #state,accepted
+  graph="ready running\nrunning done ready"
+  for row in rows(s) {
+    if len(row)==2 {
+      key=row[0]
+      if advance(state,key,"ready",row[1],graph) {
+        ?accepted[key]+=1
+      }
+    }
+  }
+  for id in sortedKeys(state) {
+    emit(id,$state[id],?accepted[id])
+  }
+}

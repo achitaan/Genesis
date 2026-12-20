@@ -1,0 +1,10 @@
+@{
+  #log
+  for i,f in rows(s) {
+    if len(f)==0 {log<<""}
+    else if edge("draft review\nreview draft live",f[0],f[1]) {
+      log<<str(i)+" accepted\n"
+    } else {log<<str(i)+" rejected\n"}
+  }
+  text(log)
+}

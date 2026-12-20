@@ -1,0 +1,461 @@
+"""Exercise the native release and verify failures never reach the backend."""
+
+import subprocess as sp
+from pathlib import Path
+import tempfile
+import random
+import itertools
+
+root = Path(__file__).resolve().parent
+compiler = root / "genesis"
+if not __debug__:
+    raise SystemExit("assertions required")
+
+with tempfile.TemporaryDirectory() as dir:
+    tmp = Path(dir)
+    source = tmp / "main.gen"
+
+    def invoke(*args, ok=True):
+        p = sp.run(
+            [compiler, *args], capture_output=True, text=True, cwd=tmp, timeout=30
+        )
+        assert p.returncode == int(not ok), (args, p.stderr, p.stdout)
+        return p.stdout if ok else p.stderr
+
+    for d in (
+        "verified",
+        "pairs",
+        "certified",
+        "meter",
+        "tiered",
+        "samples",
+        "native07",
+        "transfer07",
+    ):
+        print(d, invoke("test", root.parent / "applications" / d).strip(), flush=True)
+    source.write_text(r'test "parse" {assertEq(unwrapOr(parseIntOpt("\n5"),0),5)}')
+    assert invoke("test", source) == "1 passed\n"
+    negative = [
+        "@f(x:I)I ensures result==x {if x>0 {if x==7 {return 6}} x}",
+        "@f(xs:[I])I {for i,x in xs {if x>0 {return x}} 0}",
+        "@f(xs:[I])I {n:=0 for i,x in xs invariant n==i {n+=2} n}",
+        "@f(xs:[I])I {n:=0 for i,x in xs {n+=x} n}",
+        "type Row { n:Int } @f(x:I)Row requires x>=0 ensures result.n>=0 decreases x {f(x)}",
+        '@http(x:I)S!io{""}',
+        '@http(a:S,b:S,c:S)S!io requires a=="GET" {b}',
+        '@f()I=satAdd(9007199254740991,2) test "saturation" {assertEq(f(),2)}',
+        "@f(x:I)I requires x!=0 {10/x} @main{f(0)}",
+        r'test "bad parser" {assertEq(unwrapOr(parseIntOpt("\n5"),0),0)}',
+        (root.parent / "applications/transfer07/main.gen")
+        .read_text()
+        .split("test ")[0]
+        .replace("cents:b.cents+amount", "cents:b.cents"),
+        "type Row { n:Int } @f(x:Row)I=x.n+1",
+        "type Row { n:Int } @f(x:Row)B=x==x",
+        "@f(x:I)I=x+1",
+        "@f(x:I)I=x/0",
+        "@f(x:I)I ensures result==x {if x==123456 {return 42} x}",
+        "@f(x:I)I requires x>1 && x<1 {x}",
+        "@f(xs:[I])I=xs[0]",
+        "@f(xs:[I])I {ys:=xs ys[len(xs)]=0 1}",
+        "@f(x:I)I requires x>2 {x} @main{f(0)}",
+        "@f(x:I)I requires x>=0 ensures result==x decreases x {f(x)}",
+        "@f(x:I)I requires x>=0 ensures result==x decreases x {if x==0 {return 1} f(x-1)+1}",
+        "@f(x:I)I=f(x)",
+        "@f(){while true {}}",
+        "@f(){x:=1 while x>0 invariant x>=0 decreases x {x=x}}",
+        "@f(){x:=1 while x>0 invariant x>=0 decreases x {x-=2}}",
+        "@f(){x:=1 while x>0 invariant x>=2 decreases x {x-=1}}",
+        "@f(){x:=9007199254740991 for i:0..1 {x+=1}}",
+        "@f(){x:=0 for i:0..10000001 {x+=1}}",
+        "@f(){x:=0 for i:0..3 {x+=x}}",
+        "@f(){let n=2 n+=1}",
+        "@f(n:I)I=sum(fill(n,n))",
+        "@f(xs:[I])I=sum(xs)",
+        '@f(s:S)S=readTextOr(s,"")',
+        "@f()I=await g() @g()I=1",
+        "async fn f()->Int {1} @main{f()}",
+        '@main{} test "bad" {assert(false)}',
+        "@unused()I ensures false {1} @main{}",
+        "@f()I {let x:Bool=4 x}",
+        "@f(a:I)I requires a>=0 {a} @main{f(-1)}",
+        "@f(n:I)I requires n>0 ensures result>0 {if n>1 {return 1} 0}",
+    ]
+    (tmp / "bad.gen").write_text("@unsafe(x:I)I=x*x")
+    negative.append('import "./bad.gen" @main{}')
+    for src in negative:
+        source.write_text(src)
+        error = invoke("build", source, "-o", "artifact", ok=False)
+        assert "native backend" not in error and not (tmp / "artifact").exists(), src
+    for cmd in ["check", "prove", "ir", "test", "run"]:
+        assert "E_UNPROVED" in invoke(cmd, source, ok=False)
+    source.write_text('@main!io{for i,x in numbers("1 2 3") {print(x)}}')
+    ir = invoke("ir", source)
+    assert (
+        "define internal i64 @fn_main" in ir
+        and "br i1" in ir
+        and "getelementptr i64" in ir
+    )
+    assert invoke("run", source) == "1\n2\n3\n"
+    print(len(negative), "rejected before emission")
+    source.write_text('import "./ok.gen" @main!io{print(absval(-1))}')
+    (tmp / "ok.gen").write_text(
+        "@absval(x:I)I ensures result>=0 {if x<0 {-x} else {x}}"
+    )
+    assert invoke("run", source) == "1\n"
+    source.write_text("""@main!io{
+      if tryWriteText("data","test"){print(readTextOr("data",""))}
+      print(len(readBytesOrEmpty("data")))
+      print(readTextOr("missing","default"))
+    }""")
+    assert invoke("run", source) == "test\n4\ndefault\n"
+    source.write_text("@=pack(numbers(s))")
+    invoke("build", source, "-o", "values")
+    rng = random.Random(308)
+    for n in [1, 2, 100, 10000]:
+        xs = [rng.randint(-100000000, 100000000) for _ in range(n)]
+        data = "\t ".join(map(str, xs))
+        assert sp.check_output([tmp / "values"], text=True, input=data) == " ".join(
+            map(str, xs)
+        )
+    for text in [
+        "+12345678 -99999999 +0000000000001 100000000 -100000000",
+        "01234567 98765432 000000012345678",
+    ]:
+        assert sp.check_output([tmp / "values"], text=True, input=text) == " ".join(
+            map(str, map(int, text.split()))
+        )
+    for text in [
+        "bad",
+        "1234567x9",
+        "00000000100000001",
+        "12345678x",
+        "1é345678",
+        "123456789",
+        "1:345678",
+        "-",
+        "+++1",
+        "100000001",
+        "-100000001",
+        "1 2 3x",
+        "+",
+        "--1",
+        "",
+    ]:
+        assert sp.check_output([tmp / "values"], text=True, input=text) == ""
+    print("imports, file effects, decimal parser and buffered output passed")
+    # Compare speculative scalar scans against materialized lists. A bad
+    # final token must discard completed batches, including boolean changes.
+    loop = """total:=7;last:=0;positive:=false
+    for i,x in numbers(s)
+    invariant total>=7-i*100000000 && total<=7+i*100000000
+    invariant last>=0 && last<=i {
+      total+=x; last=i+1;positive=x>0
+    }
+    if positive {total-=1}
+    pack([total,last])"""
+    for mode in ["scan", "materialized"]:
+        body = (
+            loop
+            if mode == "scan"
+            else "let xs=numbers(s);" + loop.replace("numbers(s)", "xs")
+        )
+        source.write_text("@{" + body + "}")
+        assert ("@rt_scanNext" in invoke("ir", source)) == (mode == "scan")
+        invoke("build", source, "-o", mode)
+    for n in (0, 1, 1023, 1024, 1025, 2048, 10001):
+        xs = [rng.randint(-100000000, 100000000) for _ in range(n)]
+        text = " ".join(map(str, xs))
+        for suffix in ("", "  ", " x", " 100000001"):
+            expected = (
+                "7 0"
+                if suffix.strip()
+                else f"{7 + sum(xs) - int(bool(xs) and xs[-1] > 0)} {n}"
+            )
+            for mode in ("scan", "materialized"):
+                assert (
+                    sp.check_output([tmp / mode], input=text + suffix, text=True)
+                    == expected
+                )
+    assert sp.check_output([tmp / "scan"], input=b"1 " * 10000001) == b"7 0"
+    source.write_text('@main!io{for i,x in numbers("1 2 invalid"){print(x)}}')
+    assert "@rt_scanNext" not in invoke("ir", source) and not invoke("run", source)
+    for offset in range(16378, 16388):
+        for end, want in [
+            (b"-13 +002 0 999", b"994 4"),
+            (b"+", b"7 0"),
+            (b"-1x", b"7 0"),
+        ]:
+            assert sp.check_output([tmp / "scan"], input=b" " * offset + end) == want
+    assert sp.check_output([tmp / "scan"], input=b"1 -" + b"0" * 42000 + b"2") == b"6 2"
+    print("streaming and fallback semantics passed")
+    source.write_text(
+        "@[total,positive,peak]{total+=x;if x>0 {positive+=1} peak=max(x,peak)}"
+    )
+    explanation = invoke("prove", source)
+    assert (
+        "positive <= 0 + 1*i" in explanation
+        and "total >= 0 - 100000000*i" in explanation
+    )
+    invoke("build", source, "-o", "inferred")
+    assert sp.check_output([tmp / "inferred"], input=b"5 -10 15 1") == b"11 3 15"
+    for bad in [
+        "@[a=9007199254740991]{a+=1}",
+        "@[n]{n+=1;assert(n<2)}",
+        "@[a]{a+=x*x}",
+        "@[n]{if i==9000 {n=1/0}}",
+        "@f(xs:[I])I ensures result==0 {n:=0 for i,x in xs {n+=1} n}",
+        "@[a]{a+=1} @bad(n:I)I=n/0",
+    ]:
+        source.write_text(bad)
+        assert "E_UNPROVED" in invoke("build", source, "-o", "invalid", ok=False)
+        assert not (tmp / "invalid").exists()
+    print("inference and 6 additional rejection checks passed")
+    source.write_text(r"""@main!io{
+      let d=table()
+      for i,row in split("a,b\nc,d\ne,f,g,h,i,j,k,l","\n"){
+        let cols=split(row,",")
+        let key=item(cols,0)
+        put(d,key,item(cols,1))
+        print(len(cols))
+      }
+      print(lookup(d,"a")+lookup(d,"c")+lookup(d,"e"))
+    }""")
+    ir = invoke("ir", source)
+    assert (
+        "@rt_cursor" in ir
+        and "@rt_splitLocal" in ir
+        and "call void @llvm.lifetime.end" in ir
+    )
+    assert invoke("run", source) == "2\n2\n8\nbdf\n"
+    source.write_text(r"""@main!io{
+       kept:=""; fields:=split("",","); title:=""
+       for i,row in split("first,one\nsecond,two","\n"){
+         let parts=split(row,",")
+         let vals=split(row,",")
+         if i==0 {kept=row;fields=parts;title=item(vals,1)}
+       }
+       print(kept);print(item(fields,0));print(title)
+       let d=table();put(d,"x","old");let old=lookup(d,"x");put(d,"x","new");print(old)
+       collect(d,"x",7);let xs=column(d,"x");collect(d,"x",8);print(xs)
+    }""")
+    assert "@rt_cursor" not in invoke("ir", source)
+    assert invoke("run", source) == "first,one\nfirst\none\nold\n7\n"
+    source.write_text(r"""@main!io{
+      for i,x in split("a||b||||","||"){print(x)}
+      for j,y in split("ab",""){print(y)}
+      print(nat("9007199254740992",9007199254740991))
+      print(nat("0009",9))
+    }""")
+    assert invoke("run", source) == "a\nb\n\n\na\nb\n-1\n9\n"
+    print("temporary lifetimes, escaping snapshots and delimiters passed")
+
+    cap = """@cap(xs:[I])[I]
+      requires len(xs)<=100000
+      ensures len(result)==len(xs)
+      ensures forall(k,len(result),result[k]==max(0,xs[k]))
+    {
+      out:=xs
+      for i,x in xs
+        invariant len(out)==len(xs)
+        invariant forall(k,i,out[k]==max(0,xs[k]))
+      {out[i]=max(0,x)}
+      out
+    }
+    @main!io{print(cap([3,-1,7]))}"""
+    source.write_text(cap)
+    assert invoke("run", source) == "3 0 7\n"
+    for bad in [
+        cap.replace("out[i]=max(0,x)", "out[i]=x"),
+        cap.replace("result[k]", "result[k+1]"),
+        "@f()I ensures forall(k,-1,true){1}",
+        "@f(k:I)I ensures forall(k,1,k==0){k}",
+        "@f()B{forall(k,4,true)}",
+        "@f()I ensures forall(k,1,foo(k)==0){1} @foo(n:I)I=n",
+        '@f()I=len(lines("data"))',
+        '@[a] rows(","){a+=num(1,9007199254740991)}',
+    ]:
+        source.write_text(bad)
+        assert "Genesis rejected" in invoke("build", source, "-o", "invalid", ok=False)
+        assert not (tmp / "invalid").exists()
+    print("quantified list contract and 8 additional rejections passed")
+    source.write_text(r'@[n,total] rows(","){n+=1;total=satAdd(total,num(1,9999))}')
+    assert "@rt_input" not in invoke("ir", source)
+    invoke("build", source, "-o", "rows")
+    for data, want in [
+        (b"", b"0 0"),
+        (b" \n\n", b"0 0"),
+        (b"a,4\r\nb,5", b"2 9"),
+        (b"x" * 130001 + b",4\na,7,2,3,4,5,6,7,8\n", b"2 11"),
+    ]:
+        assert sp.check_output([tmp / "rows"], input=data) == want
+    source.write_text(r'@{a:="";for i,line in split(s,"\n"){if i==0 {a=line}} a}')
+    assert "@rt_input" in invoke("ir", source)
+    invoke("build", source, "-o", "retain")
+    assert sp.check_output([tmp / "retain"], input=b"first\nsecond") == b"first"
+    (tmp / "rows.txt").write_bytes(b"a\r\nb\na\n")
+    source.write_text(r"""@main!io{
+      let d=table()
+      for i,row in lines("rows.txt"){append(d,row,str(i));collect(d,row,i)}
+      let old=built(d,"a");append(d,"a","x")
+      print(old);print(built(d,"a"));print(sortedColumn(d,"a"));print(built(d,""))
+    }""")
+    assert "@rt_fileCursor" in invoke("ir", source)
+    assert invoke("run", source) == "02\n02x\n0 2\n3\n"
+    source.write_text(r"""@main!io{
+      saved:=""
+      for i,row in lines("rows.txt"){if i==1 {saved=row}}
+      print(saved);print(len(lines("rows.txt")))
+    }""")
+    assert "@rt_fileCursor" not in invoke("ir", source)
+    assert invoke("run", source) == "b\n4\n"
+    print(
+        "streamed rows, CRLF, long records, stable table keys and escaping rows passed"
+    )
+    source.write_text(r"""@main!io{
+      print("rows="+query(":memory:","SELECT 2 AS n",""))
+      print("bad="+query(":memory:","invalid sql",""))
+    }""")
+    assert "@rt_prefixedQuery" in invoke("ir", source)
+    assert invoke("run", source) == 'rows=[{"n":2}]\nbad=null\n'
+    print("prefixed SQLite responses and failure fallback passed")
+    # Inner file scans return scalar records. Each reader must release its own
+    # objects without invalidating the caller's path, summary or prior lists.
+    (tmp / "manifest").write_text("rows.txt\nrows.txt\n")
+    source.write_text(r"""type Stats { n:I }
+    @count(path:S)Stats!io{
+      n:=0
+      for i,line in lines(path){if trim(line)!="" {n+=1}}
+      Stats{n:n}
+    }
+    @main!io{
+      let old=[44];total:=0
+      for i,path in lines("manifest"){
+        if path!="" {let info=count(path);total=satAdd(total,info.n)}
+      }
+      print(old);print(total)
+    }""")
+    assert invoke("ir", source).count("call i64 @rt_fileCursor") == 2
+    assert invoke("run", source) == "44\n6\n"
+    source.write_text(r"""@store(d:D,x:S)I{put(d,"value",x);1}
+    @main!io{let d=table()
+      for i,line in lines("rows.txt"){if i==0{let count=store(d,line)}}
+      print(lookup(d,"value"))
+    }""")
+    assert "@rt_fileCursor" not in invoke("ir", source)
+    assert invoke("run", source) == "a\n"
+    print("nested reader arenas and escaping helper arguments passed")
+    source.write_text(r"""@checked(x:I)I ensures result==x {
+        if x>0 {if x==7 {return 7} if x==9 {return 9}}
+        x
+    }
+    @main!io{
+      let t=table()
+      print(checked(7));print(checked(9));print(checked(-9))
+      bump(t,"a",9007199254740991);bump(t,"a",1);bump(t,"a",-3)
+      print(tally(t,"a"));print(tally(t,"missing"))
+      collect(t,"a",65535);collect(t,"a",1)
+      print(columnRank(t,"a",0,9));print(columnSum(t,"a"))
+      collect(t,"a",65536);collect(t,"a",-8)
+      print(columnSize(t,"a"));print(columnMax(t,"a",0))
+      print(columnRank(t,"a",1,9));print(columnRank(t,"a",4,9))
+      print(pack(column(t,"a")));print(columnSum(t,"a"))
+      print(ceilMulDiv(9007199254740991,9007199254740990,9007199254740991))
+      print(ceilMulDiv(9007199254740991,2,1))
+      print(ceilMulDiv(2,4,3));print(ceilMulDiv(2,2,0));print(ceilMulDiv(-1,1,1))
+      let v="quoted\"";print("first"+v+"middle"+v+"end")
+    }""")
+    assert invoke("run", source).splitlines() == [
+        "7",
+        "9",
+        "-9",
+        "9007199254740988",
+        "0",
+        "1",
+        "65536",
+        "4",
+        "65536",
+        "1",
+        "9",
+        "65535 1 65536 -8",
+        "131064",
+        "9007199254740990",
+        "9007199254740991",
+        "3",
+        "-1",
+        "-1",
+        'firstquoted"middlequoted"end',
+    ]
+    print(
+        "nested exits, counters, rank snapshots, rounded products and string joins passed"
+    )
+    # Let row-local parsing and formatting release intermediate storage while
+    # table values and snapshots survive buffer reuse and dictionary updates.
+    source.write_text(r"""@round(x:I)I{ceilMulDiv(x,13,10)}
+    @render(f:T)S{pack([round(nat(item(f,1),100)),len(f)])}
+    @{
+      let d=table()
+      for i,line in split(s,"\n"){
+        let f=words(line)
+        if len(f)>1 {
+          put(d,item(f,0),render(f))
+          if i==0 {put(d,"old",lookup(d,"k"))}
+        }
+      }
+      lookup(d,"old")+" "+lookup(d,"k")+" "+lookup(d,"z")
+    }""")
+    ir = invoke("ir", source)
+    assert "@rt_input" not in ir and "@rt_putCopy" in ir
+    invoke("build", source, "-o", "stream-table")
+    data = b"k 10\nz 25\n" + b"k 1\n" * 25000 + b"k 2\n"
+    assert sp.check_output([tmp / "stream-table"], input=data) == b"13 2 3 2 33 2"
+    print("streamed text helpers and retained dictionary snapshots passed")
+    # A materialized sequence outlives each row's temporary arena. Exercise
+    # rehash, long and empty keys, overwritten values and mixed column data.
+    source.write_text(r"""@{
+      #data
+      $data[""]="empty"
+      let old=keys(data)
+      let rows=split(s,"\n")
+      for row in rows {
+        let f=words(row)
+        if len(f)==2 {
+          let key=item(f,0)
+          $data[key]=item(f,1)
+          ?data[key]+=1
+          collect(data,key,1)
+          append(data,key,".")
+        }
+      }
+      let first=$data["a"]
+      $data["a"]="new"
+      first+$data["a"]+$data[""]+built(data,"a")+pack([len(old),len(keys(data)),?data["a"],columnSum(data,"a")])
+    }""")
+    ir = invoke("ir", source)
+    assert "@rt_restoreRow" in ir and "@rt_putCopy" in ir
+    invoke("build", source, "-o", "compact")
+    data = (
+        "a one\n"
+        + "X" * 5000
+        + " long\n"
+        + "".join(f"k{i} v{i}\n" for i in range(5000))
+        + "a two"
+    )
+    assert (
+        sp.check_output([tmp / "compact"], input=data, text=True)
+        == "twonewempty..1 5003 2 2"
+    )
+    source.write_text(
+        r"""@{let rows=words(s); saved:="";for row in rows {saved=row+"!"} saved}"""
+    )
+    assert "@rt_restoreRow" not in invoke("ir", source)
+    for bad in [
+        '@{#d;?d["x"]+="bad";""}',
+        '@{#d;$d["x"]=1;""}',
+        '@{#d;?d["x"]+=1/0;""}',
+        '@{#d;d=table();""}',
+    ]:
+        source.write_text(bad)
+        invoke("build", source, "-o", "forbidden", ok=False)
+        assert not (tmp / "forbidden").exists()
+    print("compact dictionaries, rollback, escaping text and syntax rejection passed")

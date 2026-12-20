@@ -1,0 +1,162 @@
+{
+  "fresh": {
+    "a/python": {
+      "seconds": 27.916197656,
+      "initial": [
+        43,
+        43
+      ],
+      "final": [
+        43,
+        43
+      ]
+    },
+    "a/genesis": {
+      "seconds": 34.429507399,
+      "initial": [
+        43,
+        43
+      ],
+      "final": [
+        43,
+        43
+      ]
+    },
+    "b/python": {
+      "seconds": 26.42290832,
+      "initial": [
+        43,
+        43
+      ],
+      "final": [
+        43,
+        43
+      ]
+    },
+    "b/genesis": {
+      "seconds": 34.291545824,
+      "initial": [
+        43,
+        43
+      ],
+      "final": [
+        43,
+        43
+      ]
+    },
+    "c/python": {
+      "seconds": 28.064113854,
+      "initial": [
+        43,
+        43
+      ],
+      "final": [
+        43,
+        43
+      ]
+    },
+    "c/genesis": {
+      "seconds": 33.988516492,
+      "initial": [
+        32,
+        43
+      ],
+      "final": [
+        43,
+        43
+      ]
+    }
+  },
+  "ops": {
+    "a/python": {
+      "seconds": 12.026052211,
+      "initial": [
+        32,
+        32
+      ],
+      "final": [
+        32,
+        32
+      ]
+    },
+    "a/genesis": {
+      "seconds": 14.109209253,
+      "initial": [
+        8,
+        32
+      ],
+      "final": [
+        8,
+        32
+      ]
+    },
+    "b/python": {
+      "seconds": 11.807587428,
+      "initial": [
+        32,
+        32
+      ],
+      "final": [
+        32,
+        32
+      ]
+    },
+    "b/genesis": {
+      "seconds": 13.749851571,
+      "initial": [
+        8,
+        32
+      ],
+      "final": [
+        8,
+        32
+      ]
+    }
+  },
+  "guided": {
+    "a/python": {
+      "seconds": 11.916448243,
+      "initial": [
+        32,
+        32
+      ],
+      "final": [
+        32,
+        32
+      ]
+    },
+    "a/genesis": {
+      "seconds": 10.404706304,
+      "initial": [
+        32,
+        32
+      ],
+      "final": [
+        32,
+        32
+      ]
+    },
+    "b/python": {
+      "seconds": 12.146569915,
+      "initial": [
+        32,
+        32
+      ],
+      "final": [
+        32,
+        32
+      ]
+    },
+    "b/genesis": {
+      "seconds": 11.316913142,
+      "initial": [
+        32,
+        32
+      ],
+      "final": [
+        32,
+        32
+      ]
+    }
+  }
+}

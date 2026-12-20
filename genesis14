@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ ! -x "$dir/v14/genesis" ] || [ ! -f "$dir/v14/runtime.o" ]; then
+  make -C "$dir/v14" all >&2
+fi
+exec "$dir/v14/genesis" "$@"

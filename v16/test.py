@@ -782,6 +782,38 @@ with tempfile.TemporaryDirectory() as dir:
         invoke("build",source,"-o","artifact",ok=False)
         assert not (tmp/"artifact").exists(), bad
     print("capped products, separate table names and 5 rejections passed")
+    source.write_text(r'''@{
+      line=""
+      for i,w in words(s) {
+        if w=="-" {continue}
+        line+=w+","
+        $t[str(i%2)]+=w
+        $t["n"+w]+=str(i)+";"
+      }
+      emit(line,$t["0"],$t["1"])
+      for k in sortedKeys(t) {emit(k,$t[k])}
+    }''')
+    invoke("build",source,"-o","append")
+    tokens=[rng.choice(("-","a","B","cc"*20)) for _ in range(300)]
+    line,table="",{}
+    for i,w in enumerate(tokens):
+        if w=="-":
+            continue
+        line+=w+","
+        for k,v in ((str(i%2),w),("n"+w,f"{i};")):
+            table[k]=table.get(k,"")+v
+    got=sp.check_output([tmp/"append"],input=" ".join(tokens).encode()).decode()
+    assert got=="\n".join([f"{line} {table['0']} {table['1']}"]+[f"{k} {v}" for k,v in sorted(table.items())])+"\n"
+    for bad in (
+        "@{$t[s]+=1 emit($t[s])}",
+        "@{$t[s]-=s emit($t[s])}",
+        "@{x=s x+=1 emit(x)}",
+        "@{x=s x-=s emit(x)}",
+    ):
+        source.write_text(bad)
+        invoke("build",source,"-o","artifact",ok=False)
+        assert not (tmp/"artifact").exists(), bad
+    print("text appends and 4 rejections passed")
 
     # Every path through continue matches the same program in Python.
     source.write_text(r'''@{

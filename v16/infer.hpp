@@ -32,6 +32,8 @@ inline string typeOf(const Node &n, const Types &names, const map<string,Fn> &fn
     auto it=names.find(op.substr(1));
     return it==names.end() ? "" : it->second;
   }
+  if (op=="@order_by") return "T";
+  if (op=="@order_new") return "D";
   if (op=="list") return n.a.empty() ? "" : "L";
   if (op=="u-") return "I";
   static const set<string> logic={"u!","&&","||","==","!=","<",">","<=",">="};
@@ -252,6 +254,8 @@ inline void declareTables(Fn &f, const map<string,Fn> &fns) {
   f.body.a.insert(f.body.a.begin(),code.begin(),code.end());
 }
 inline void prepareFunctions(map<string,Fn> &fns, vector<string> &notes) {
+  for (auto name : {"order_new","order_key","order_item","order_by"})
+    need(!fns.count(name), string(name)+" is reserved");
   for (auto &[name,f] : fns) {
     foldCalls(f.body,fns);
     foldCalls(f.rank,fns);

@@ -19,7 +19,8 @@ struct State {
 };
 struct Verify {
   z3::context ctx;
-  Z zero = ctx.int_val(0), limit = ctx.int_val("9007199254740991");
+  Z zero = ctx.int_val(0), limit = ctx.int_val("9007199254740991"),
+    counter = ctx.int_val("1000000000000000");
   map<string, Fn> fns;
   map<string, vector<pair<string, string>>> records;
   vector<string> order;
@@ -372,8 +373,12 @@ struct Verify {
         need(!spec, "abstract parsing in specification");
         auto result = input(s, "I");
         s.path = s.path &&
-                 (result.z == -1 || (result.z >= 0 && result.z <= (ts == "S" ? limit : vs[1].z)));
+                 (result.z == -1 || (result.z >= 0 && result.z <= (ts == "S" ? counter : vs[1].z)));
         return result;
+      }
+      if (k == "order_key") {
+        need(ts == "DII" || ts == "DIS", "by needs integer or text keys");
+        return unit();
       }
       if (k == "len" && ts == "T")
         return {"I", vs[0].n};
@@ -412,6 +417,8 @@ struct Verify {
           {"columnMax", {"DSI", "I"}}, {"columnSum", {"DS", "I"}},
           {"column", {"DS", "L"}},     {"sortedColumn", {"DS", "L"}},
           {"append", {"DSS", "U"}},    {"built", {"DS", "S"}},
+          {"order_new", {"", "D"}},     {"order_by", {"TD", "T"}},
+          {"order_item", {"DI", "U"}},
           {"getInt", {"LII", "I"}},    {"and32", {"II", "I"}},
           {"xor32", {"II", "I"}},      {"mul32", {"II", "I"}},
           {"hex32", {"I", "S"}},       {"gzip", {"S", "S"}},
@@ -433,6 +440,10 @@ struct Verify {
         auto value = input(s, type);
         if (k == "repeatAt" || k == "missingAt")
           s.path = s.path && value.z>=0 && value.z<=vs[0].n;
+        if (k == "tally")
+          s.path = s.path && value.z >= -counter && value.z <= counter;
+        if (k == "order_by")
+          s.path = s.path && value.n <= vs[0].n;
         if (k == "columnSize" || k == "and32" || k == "xor32" || k == "mul32")
           s.path =
               s.path && value.z >= 0 && value.z <= ctx.int_val("4294967295");
@@ -595,6 +606,7 @@ struct Verify {
       auto op = x.op;
       where = stack.back() + " line " + to_string(x.line);
       bool last = j + 1 == b.a.size();
+      need(op != "continue", "continue outside a loop");
       if (op == "return" || (last && op == "expr" && ret != "U")) {
         auto v = typed(eval(s, a[0]),
                        op == "return" ? fns.at(stack.back()).ret : ret);

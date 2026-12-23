@@ -369,7 +369,7 @@ with tempfile.TemporaryDirectory() as dir:
         "7",
         "9",
         "-9",
-        "9007199254740988",
+        "999999999999997",
         "0",
         "1",
         "65536",
@@ -496,7 +496,7 @@ with tempfile.TemporaryDirectory() as dir:
     invoke("build", source, "-o", "mixed")
     assert (
         sp.check_output([tmp / "mixed"], input=b"")
-        == b"firstsecondlongb-13 -4 -9007199254740991"
+        == b"firstsecondlongb-13 -4 -1000000000000000"
     )
     source.write_text("@{let a=words(s);a[true]}")
     invoke("check", source, ok=False)
@@ -516,7 +516,7 @@ with tempfile.TemporaryDirectory() as dir:
     }''')
     invoke("build",source,"-o","compact14")
     assert sp.check_output([tmp/"compact14"],input=b"x a 12\r\nx z x\ny c 3\nx aa 1\n")==b"0 1 12\n1 1 -1\n2 0 3\nno\nblank\n0 a b\n1 c"
-    for bad in ["@{#a;a<<1;text(a)}","@{str(nat(s)+1)}",
+    for bad in ["@{#a;a<<1;text(a)}","@{str(nat(s,9007199254740991)+1)}",
                 "@{for f in rows(s){assert(len(f)>0)} s}",
                 "@{str(flag(2))}",'@{numbered(s,1)}']:
         source.write_text(bad)
@@ -594,7 +594,7 @@ with tempfile.TemporaryDirectory() as dir:
         "@{if s==s {x=5} emit(x)}",
         "@{for k in words(s){k=s} s}",
         "@{for k in words(s){x=3} emit(x)}",
-        "@{emit(nat(s)+1)}",
+        "@{emit(nat(s)*10)}",
         "@{emit(true)}",
     ):
         source.write_text(bad)
@@ -691,6 +691,98 @@ with tempfile.TemporaryDirectory() as dir:
     invoke("build",source,"-o","sibling")
     assert sp.check_output([tmp/"sibling"],input=b"a")==b"1\nlater\n"
     print("branch results, early exits and 6 scope rejections passed")
+
+    # Counters stop at 10^15, so ordinary sums of reads stay provable.
+    source.write_text(r'''@{
+      ?t["a"]=9007199254740991
+      ?t["b"]-=9007199254740991
+      ?t["c"]+=nat("1000000000000000")
+      ?t["c"]+=nat("1000000000000000")
+      ?t["d"]=5
+      ?t["d"]-=7
+      emit(?t["a"],?t["b"],?t["c"],?t["d"]-?t["a"]-?t["b"]-1)
+      emit(nat("1000000000000001"),nat("1000000000000001",9007199254740991))
+    }''')
+    invoke("build",source,"-o","counters")
+    assert sp.check_output([tmp/"counters"],input=b"")==(
+        b"1000000000000000 -1000000000000000 1000000000000000 -3\n-1 1000000000000001\n")
+
+    # Ordering agrees with Python's stable sort on integers and text.
+    source.write_text(r'''@{
+      for [p,x:0..99,y:0..9] in rows(s,2) by -x,p {
+        if x<0 {continue}
+        emit(p,x,y)
+        ?n[p]+=1
+        $last[p]=str(y)
+      }
+      emit("-")
+      for i,p in sortedKeys(n) by ?n[p],$last[p] {emit(i,p)}
+      for f in rows(s,2) by len(f) {log<<str(len(f))}
+      emit(text(log))
+    }''')
+    invoke("build",source,"-o","ordered")
+    for size in (0,1,7,400,5000):
+        rows=[]
+        for _ in range(size):
+            rows.append(rng.choice(["", "  ", f"p{rng.randrange(40)} {rng.randrange(105)} {rng.randrange(9)}",
+                                    f"key{rng.randrange(9)}longer {rng.randrange(99)} {rng.randrange(9)}"]))
+        good=[r.split() for r in rows if r.strip() and int(r.split()[1])<100]
+        good=sorted(good,key=lambda r:(-int(r[1]),r[0]))
+        count,last={},{}
+        for p,x,y in good: count[p]=count.get(p,0)+1; last[p]=y
+        want=["%s %s %s"%tuple(r) for r in good]+["-"]
+        want+=[f"{i} {p}" for i,p in enumerate(sorted(sorted(count),key=lambda p:(count[p],last[p])))]
+        tail=sorted(len(r.split()) for r in rows)
+        got=sp.check_output([tmp/"ordered"],input="\n".join(["junk 1","more"]+rows).encode()).decode().split("\n")
+        text="".join(map(str,tail)) or "0"*(size==0)
+        # Splitting text after the skipped lines yields no row when none remain.
+        assert got[:-2]==want and got[-2]==("" if size==0 else text), (size, got[-3:], text)
+
+    # Every path through continue matches the same program in Python.
+    source.write_text(r'''@{
+      for i,[a,b:0..9] in rows(s) {
+        if b<0 {emit(i,"skip") continue}
+        if a=="x" {
+          if b>5 {continue}
+          k=1
+        } elif a=="y" {k=2} else {if b==0 {continue} k=3}
+        ?t[a]+=k
+        for w in words("p q") {if w=="p" {continue} emit(i,a,k,w)}
+      }
+      emit(tallies(t,"x y z"))
+    }''')
+    invoke("build",source,"-o","skips")
+    data=[(rng.choice("xyz"),rng.randrange(12)) for _ in range(300)]
+    want,t=[],dict(x=0,y=0,z=0)
+    for i,(a,b) in enumerate(data):
+        if b>9: want.append(f"{i} skip"); continue
+        if a=="x":
+            if b>5: continue
+            k=1
+        elif a=="y": k=2
+        else:
+            if b==0: continue
+            k=3
+        t[a]+=k; want.append(f"{i} {a} {k} q")
+    want.append(f"{t['x']} {t['y']} {t['z']}")
+    assert sp.check_output([tmp/"skips"],input="\n".join(f"{a} {b}" for a,b in data).encode()).decode()=="\n".join(want)+"\n"
+    for bad in (
+        "@{continue}",
+        "@{for w in words(s) {if w==s {continue emit(1)}}}",
+        "@{for w in words(s) {if w==s {k=1} else {if w!=s {continue}} emit(k)}}",
+        "@{for w in words(s) by words(w) {emit(w)}}",
+        "@{for x in numbers(s) by x {emit(x)}}",
+        "@{for w in words(s) by -w {emit(w)}}",
+        "@{for f in rows(s,1,2) {emit(len(f))}}",
+        "@{emit(?t[s]*10) ?t[s]=1}",
+        "@{x=0 for w in words(s) {x+=?t[w] ?t[w]=1} emit(x)}",
+        "@order_by(s:S)S=s @{order_by(s)}",
+        "@{for [a:0..9] in rows(s) by 10/a {emit(a)}}",
+    ):
+        source.write_text(bad)
+        invoke("build",source,"-o","artifact",ok=False)
+        assert not (tmp/"artifact").exists(), bad
+    print("counter limits, ordered loops, skipped rows and 11 rejections passed")
 
     # Genesis 1.6 surface forms expand to the ordinary checked language.
     source.write_text(r'''@cost(a,b)=ceilMulDiv(a,b*3,100)

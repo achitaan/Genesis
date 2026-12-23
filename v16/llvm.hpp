@@ -199,7 +199,7 @@ struct IR {
                           {assign("ptrtoint ptr " + p + " to i64"), count})};
       }
       if (k == "nat" && !v.fns.count(k) && a.size() == 1)
-        return {"I", call("nat", {arg(0).x, "9007199254740991"})};
+        return {"I", call("nat", {arg(0).x, "1000000000000000"})};
       if (k == "nat" && !v.fns.count(k) &&
           (a[0].op == "index" ||
            (a[0].op == "@item" && !v.fns.count("item")))) {
@@ -272,6 +272,8 @@ struct IR {
         auto value = assign(instr + " i64 " + args[0] + ", " + args[1]);
         return {"I", assign("and i64 " + value + ", 4294967295")};
       }
+      if (k == "order_key")
+        return {"U", call(ts == "DII" ? "order_int" : "order_text", args)};
       if (k == "print")
         return {"U", call("print" + ts, args)};
       if (k == "assertEq") {
@@ -418,7 +420,7 @@ struct IR {
     if (n.op.starts_with("@") && !v.fns.count(n.op.substr(1))) {
       static const set<string> byValue = {
           "@nat",    "@split", "@len",     "@digits",     "@collect",  "@put",
-          "@bump", "@tally", "@lookup", "@has",   "@bounded", "@startsWith", "@contains", "@quote",
+          "@bump", "@tally", "@lookup", "@has", "@order_key", "@bounded", "@startsWith", "@contains", "@quote",
           "@words",  "@lex",   "@print",   "@slice",      "@column"};
       safe = byValue.count(n.op) || (sink && n.op == "@trim");
     }
@@ -498,7 +500,7 @@ struct IR {
           "@digits",   "@str",     "@bump",  "@tally", "@ceilMulDiv",
           "@collect",  "@append",  "@has",   "@slice", "@startsWith",
           "@text", "@setCount", "@advance", "@flag", "@edge", "@oneOf", "@contains", "@bounded", "@words", "@pack",  "@lookup",
-          "@put"};
+          "@put", "@order_key", "@order_item"};
       auto fn = v.fns.find(op.substr(1));
       if (fn == v.fns.end() ? !safe.count(op) : !isolated(fn->second))
         return false;

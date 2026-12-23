@@ -273,6 +273,48 @@ struct Parser {
     Node present(">", {Node("@len", {Node("$" + row)}, l), Node("#0")}, l);
     body = Node("block", {Node("if", {present, body, Node("block")}, l)}, l);
   }
+  static bool skips(const Node &n) {
+    return n.op == "continue" || any_of(n.a.begin(), n.a.end(), skips);
+  }
+  static size_t weight(const Node &n) {
+    size_t total = 1;
+    for (auto &x : n.a) total += weight(x);
+    return total;
+  }
+  // Move the statements after a skipping branch into the paths that do not
+  // skip. Nested loops have already removed their own continue statements.
+  static void lowerContinue(Node &b, size_t &room) {
+    for (size_t at = 0; at < b.a.size(); ++at) {
+      auto &st = b.a[at];
+      if (st.op == "continue") {
+        need(at + 1 == b.a.size(), "unreachable statement after continue");
+        b.a.pop_back();
+        return;
+      }
+      if (st.op != "if" || !skips(st)) continue;
+      vector<Node> rest(b.a.begin() + at + 1, b.a.end());
+      b.a.erase(b.a.begin() + at + 1, b.a.end());
+      for (auto side : {1, 2}) {
+        auto &path = b.a[at].a[side];
+        if (path.a.empty() || path.a.back().op != "continue") {
+          for (auto &x : rest) {
+            auto size = weight(x);
+            need(size <= room, "too many paths around continue");
+            room -= size;
+          }
+          path.a.insert(path.a.end(), rest.begin(), rest.end());
+        }
+        lowerContinue(path, room);
+      }
+      return;
+    }
+  }
+  Node loopBody() {
+    auto b = block();
+    size_t room = 20000;
+    if (skips(b)) lowerContinue(b, room);
+    return b;
+  }
   Node block() {
     want("{");
     Node b("block", {}, line);
@@ -321,7 +363,7 @@ struct Parser {
         need(!inv.a.empty(), "missing invariant");
         want("decreases");
         auto r = expr();
-        n = {"while", {c, inv, r, block()}, l};
+        n = {"while", {c, inv, r, loopBody()}, l};
       } else if (eat("for")) {
         vector<Field> names;
         string v;
@@ -339,25 +381,51 @@ struct Parser {
             v = ":index" + to_string(i);
           want("in");
           auto seq = expr();
+          vector<Node> keys;
+          if (eat("by")) do keys.push_back(expr()); while (eat(","));
           Node inv("inv");
           while (eat("invariant"))
             inv.a.push_back(expr());
-          auto body = block();
-          if (!names.empty()) {
-            need(seq.op == "@rows" && seq.a.size() == 1,
-                 "field names need rows(...)");
-            bindFields(body, names, value, l);
-          }
+          auto body = loopBody();
+          bool table = seq.op == "@rows";
+          need(names.empty() || table, "field names need rows(...)");
+          need(!table || seq.a.size() == 1 || seq.a.size() == 2,
+               "rows needs text and an optional number of lines to skip");
+          auto tag = to_string(i);
+          auto raw = table ? ":row" + tag : value;
           // rows is a binding form. The hidden line name cannot be spelled
           // by user code. Its index still counts blank lines.
-          if (seq.op == "@rows" && seq.a.size() == 1) {
-            auto raw = ":row" + to_string(i);
-            seq = Node("@split", {seq.a[0], Node("#\"\\n\"")}, l);
-            body.a.insert(body.a.begin(), Node(":=", {Node("$" + value),
-              Node("@words", {Node("$" + raw)}, l), Node("T"), Node("let")}, l));
-            value = raw;
+          auto bind = [&](Node code) {
+            if (!names.empty()) bindFields(code, names, value, l);
+            if (table)
+              code.a.insert(code.a.begin(), Node(":=", {Node("$" + value),
+                Node("@words", {Node("$" + raw)}, l), Node("T"), Node("let")}, l));
+            return code;
+          };
+          if (table) {
+            auto lines = Node("@split", {seq.a[0], Node("#\"\\n\"")}, l);
+            // rows(s,k) drops the first k lines.
+            seq = seq.a.size() == 1 ? lines
+                : Node("@window", {lines, seq.a[1], Node("#4294967295")}, l);
           }
-          b.a.push_back({"each", {Node(v), Node(value), seq, inv, body}, l});
+          if (!keys.empty()) {
+            // Evaluate every key first, then visit a stable permutation.
+            // Rows skipped by the field form are left out.
+            Node all("$:all" + tag), order("$:order" + tag);
+            string at = ":at" + tag;
+            Node code("block", {Node("expr", {Node("@order_item",
+              {order, Node("$" + at)}, l)}, l)}, l);
+            for (size_t k = 0; k < keys.size(); ++k)
+              code.a.push_back(Node("expr", {Node("@order_key",
+                {order, Node("#" + to_string(k)), keys[k]}, l)}, l));
+            b.a.push_back(Node(":=", {all, seq, Node("T"), Node("let")}, l));
+            b.a.push_back(Node(":=", {order, Node("@order_new", {}, l),
+                                      Node("D"), Node("let")}, l));
+            b.a.push_back({"each", {Node(at), Node(raw), all, Node("inv"),
+                                    bind(code)}, l});
+            seq = Node("@order_by", {all, order}, l);
+          }
+          b.a.push_back({"each", {Node(v), Node(raw), seq, inv, bind(body)}, l});
           continue;
         }
         want(":");
@@ -365,18 +433,21 @@ struct Parser {
         want("..");
         auto z = expr();
         n = {"for", {Node(v), a, z, block()}, l};
-      } else if (eat("return"))
+      } else if (eat("continue"))
+        n = {"continue", {}, l};
+      else if (eat("return"))
         n = {"return", {expr()}, l};
       else {
         auto first = t;
         auto x = expr();
         if (eat("<<")) {
           n = {"expr", {Node("@append", {x, Node("#\"\""), expr()}, l)}, l};
-        } else if ((first == "?" && x.op == "@tally" && (t == "+=" || t == "=")) ||
+        } else if ((first == "?" && x.op == "@tally" && (t == "+=" || t == "-=" || t == "=")) ||
             (first == "$" && x.op == "@lookup" && t == "=")) {
           auto update = take();
           x.op = first == "?" ? (update=="=" ? "@setCount" : "@bump") : "@put";
           x.a.push_back(expr());
+          if (update == "-=") x.a.back() = Node("u-", {x.a.back()}, l);
           n = {"expr", {x}, l};
         } else if (t == ":=" || t == "=" || t == "+=" || t == "-=") {
           auto op = take();

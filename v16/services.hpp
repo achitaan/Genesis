@@ -30,6 +30,12 @@ static S jsonString(View s) {
 static I sat(__int128 x) {
   return x > LIMIT ? LIMIT : x < -LIMIT ? -LIMIT : I(x);
 }
+// Table counters stop at +/-10^15. A read is therefore small enough for the
+// verifier to prove ordinary sums of several counters.
+static I counted(__int128 x) {
+  constexpr I most = 1000000000000000LL;
+  return x > most ? most : x < -most ? -most : I(x);
+}
 static S codec(View text, bool zip) {
   if (text.size() > 32000000)
     return "";
@@ -495,7 +501,7 @@ I rt_observe(I p, I k, I delta, I a, I b) {
     ++d.used;
     r.name = key.size() <= 7 ? Entry::small(key) : uintptr_t(d.own(key));
   }
-  r.count = sat(__int128(r.count) + delta);
+  r.count = counted(__int128(r.count) + delta);
   r.fields[0] = d.snapshot(str(a));
   r.fields[1] = d.snapshot(str(b));
   return 0;
@@ -570,7 +576,7 @@ I rt_ingest(I p, I xs, I start, I layout, I delta) {
         ++index.used;
         r.name = code;
       }
-      r.count = sat(__int128(r.count)+delta);
+      r.count = counted(__int128(r.count)+delta);
       r.fields[0] = index.snapshot(f[c]);
       r.fields[1] = index.snapshot(f[d]);
     } else {
@@ -598,6 +604,58 @@ I rt_sortedKeys(I p) {
   sort(t.begin(), t.end());
   return keep(move(t));
 }
+// Stable ordering by one or more integer or text columns.
+struct Order {
+  struct Column {
+    L numbers;
+    vector<S> texts;
+  };
+  vector<Column> columns;
+  vector<uint32_t> items;
+};
+static deque<Order> orders;
+I rt_order_new() {
+  orders.emplace_back();
+  return I(&orders.back());
+}
+static Order::Column &orderColumn(I p, I slot) {
+  auto &columns = reinterpret_cast<Order *>(p)->columns;
+  if (columns.size() <= size_t(slot)) columns.resize(slot + 1);
+  return columns[slot];
+}
+I rt_order_int(I p, I slot, I value) {
+  orderColumn(p, slot).numbers.push_back(value);
+  return 0;
+}
+// The row's own storage may be reclaimed, so text keys are copied.
+I rt_order_text(I p, I slot, I value) {
+  orderColumn(p, slot).texts.emplace_back(str(value));
+  return 0;
+}
+I rt_order_item(I p, I i) {
+  reinterpret_cast<Order *>(p)->items.push_back(i);
+  return 0;
+}
+I rt_order_by(I seq, I p) {
+  auto source = tokens(seq);
+  auto &[columns, items] = *reinterpret_cast<Order *>(p);
+  vector<uint32_t> index(items.size());
+  iota(index.begin(), index.end(), 0u);
+  stable_sort(index.begin(), index.end(), [&](uint32_t a, uint32_t b) {
+    for (auto &c : columns) {
+      if (c.texts.empty()) {
+        if (c.numbers[a] != c.numbers[b]) return c.numbers[a] < c.numbers[b];
+      } else if (int d = c.texts[a].compare(c.texts[b]))
+        return d < 0;
+    }
+    return false;
+  });
+  T result;
+  result.reserve(items.size());
+  for (auto i : index) result.push_back(source[items[i]]);
+  orders.pop_back();
+  return keep(move(result));
+}
 I rt_ceilMulDiv(I a, I b, I d) {
   if (a < 0 || b < 0 || d <= 0)
     return -1;
@@ -609,7 +667,7 @@ static Extras *columnData(I p, I k) {
 }
 I rt_bump(I p, I k, I v) {
   auto &r = dict(p).ensure(str(k));
-  r.counter(sat(__int128(r.count()) + v));
+  r.counter(counted(__int128(r.count()) + v));
   return 0;
 }
 I rt_tally(I p, I k) {
@@ -617,7 +675,7 @@ I rt_tally(I p, I k) {
   return r ? r->count() : 0;
 }
 I rt_setCount(I p, I key, I n) {
-  dict(p).ensure(str(key)).counter(n);
+  dict(p).ensure(str(key)).counter(counted(n));
   return 0;
 }
 // Find the first offending position. The sentinel is the input length,

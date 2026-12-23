@@ -230,6 +230,10 @@ template <class S> using Fn = std::function<S>;
 struct Bool { bool x = false; Bool() = default; Bool(bool b) : x(b) {} operator bool() const { return x; } };
 HOT Int num(Bool a) { return num(a.x); }
 
+template <class T> struct base_of { using type = T; };  // a type that contains itself is a structure around another type
+template <class T> constexpr bool wrapped = !std::is_same_v<typename base_of<T>::type, T>;
+template <class T> const typename base_of<T>::type &plain(const T &x) { return x; }
+template <class T> struct un_of { using type = T; };
 template <class T> struct is_un : std::false_type {};
 template <class... T> struct is_un<Un<T...>> : std::true_type {};
 template <class T> struct is_tup : std::false_type {};
@@ -271,7 +275,7 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
     else return std::apply([&](auto... t) { To r; ((void)([&] { using C = typename decltype(t)::type;
       if constexpr (is_tup<C>::value && is_tup<F>::value) { if constexpr (std::tuple_size_v<C> == std::tuple_size_v<F>) r.v = co<C>(x); }
       else if constexpr (is_vt<C>::value && (is_tup<F>::value || is_vt<F>::value)) r.v = co<C>(x); }()), ...); return r; },
-      []<class... C>(std::type_identity<Un<C...>>) { return std::tuple<std::type_identity<C>...>{}; }(std::type_identity<To>{}));
+      []<class... C>(std::type_identity<Un<C...>>) { return std::tuple<std::type_identity<C>...>{}; }(std::type_identity<typename un_of<To>::type>{}));
   } else if constexpr (is_tup<To>::value && is_tup<F>::value)
     return [&]<size_t... I>(std::index_sequence<I...>) { return To(co<std::tuple_element_t<I, To>>(std::get<I>(x))...); }(std::make_index_sequence<std::tuple_size_v<To>>{});
   else if constexpr (is_vt<To>::value && is_tup<F>::value) {
@@ -306,6 +310,7 @@ template <class R> HOT bool ref_truth(const Ref<R> &r) {
   else return true;
 }
 template <class T> HOT bool truth(const T &x) {
+  if constexpr (wrapped<T>) return truth(plain(x)); else
   if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) return x;
   else if constexpr (std::is_same_v<T, Int>) return x.v != 0;
   else if constexpr (std::is_same_v<T, double>) return x != 0;
@@ -334,6 +339,7 @@ template <size_t I, class A, class B> bool tup_eq(const A &a, const B &b) {
   if constexpr (I == std::tuple_size_v<A>) return true; else return eq(std::get<I>(a), std::get<I>(b)) && tup_eq<I + 1>(a, b);
 }
 template <class A, class B> HOT bool eq(const A &a, const B &b) {
+  if constexpr (wrapped<A> || wrapped<B>) return eq(plain(a), plain(b)); else
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return eq(x, b); }, a.v);
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return eq(a, x); }, b.v);
   else if constexpr (is_ex<A> || is_ex<B>) { if constexpr ((is_ex<A> || is_num<A>) && (is_ex<B> || is_num<B>)) return cmpx(a, b) == 0; else return false; }
@@ -369,6 +375,7 @@ template <size_t I, class A, class B> HOT bool tup_lt(const A &a, const B &b, in
   }
 }
 template <class A, class B> HOT bool lt(const A &a, const B &b, int L) {
+  if constexpr (wrapped<A> || wrapped<B>) return lt(plain(a), plain(b), L); else
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return lt(x, b, L); }, a.v);
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return lt(a, x, L); }, b.v);
   else if constexpr (is_time<A> && std::is_same_v<A, B>) return tkey(a) < tkey(b);
@@ -786,6 +793,7 @@ inline void put_quoted(std::string &o, const Str &s) {
 }
 template <class T> void put_repr(std::string &o, const T &x);
 template <class T> HOT void put(std::string &o, const T &x) {
+  if constexpr (wrapped<T>) return put(o, plain(x)); else
   if constexpr (std::is_same_v<T, Str>) o.append(x.p, x.n);
   else if constexpr (std::is_same_v<T, Int>) put_int(o, x);
   else if constexpr (is_time<T>) put_time(o, x, ' ');
@@ -806,6 +814,7 @@ template <class K, class V> void put_tab(std::string &o, const Ref<Dict<K, V>> &
   o += '}'; if (d->mode >= 2) o += ')';
 }
 template <class T> void put_repr(std::string &o, const T &x) {
+  if constexpr (wrapped<T>) return put_repr(o, plain(x)); else
   if constexpr (std::is_same_v<T, Str>) put_quoted(o, x);
   else if constexpr (std::is_same_v<T, Int>) put_int(o, x);
   else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) o += (bool)x ? "True" : "False";
@@ -860,6 +869,7 @@ template <class T> void fmt_exact(T x, char ty, long pr, std::string &sg, std::s
 struct Fv { std::string s; };
 inline void put(std::string &o, const Fv &x) { o += x.s; }
 template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
+  if constexpr (wrapped<T>) return fmt_(plain(x0), spec, L); else
   if constexpr (is_un<T>::value) return std::visit([&](auto &&y) { return fmt_(y, spec, L); }, x0.v);
   else {
     if (!spec.n) { Fv r; put(r.s, x0); return r; }
@@ -949,6 +959,7 @@ inline Ref<List<Str>> m_rsplit(const Str &s, const Str &d, Int m, int L) {
 inline Int cpos(const Str &s, int64_t b) { if (b < 0) return Int(-1); return Int(s.ascii() ? b : (int64_t)slen(s.sub(0, b))); }
 inline Int m_find(const Str &s, const Str &d, int) { return cpos(s, bfind(s, d)); }
 inline Int m_find(const Str &s, const Str &d, Int a, int) { int64_t n = len_(s), k = a.small() ? a.i() : n + 1; if (k < 0) k = std::max<int64_t>(0, k + n); if (k > n) return Int(-1); return cpos(s, bfind(s, d, s.ascii() ? k : bytepos(s, k))); }
+inline Int m_index(const Str &s, const Str &d, Int a, int L) { Int r = m_find(s, d, a, L); if (r.v < 0) fail(E_Value, "substring not found", L); return r; }
 inline Int m_rfind(const Str &s, const Str &d, int) { return cpos(s, brfind(s, d)); }
 inline Int m_index(const Str &s, const Str &d, int L) { int64_t k = bfind(s, d); if (k < 0) fail(E_Value, "substring not found", L); return cpos(s, k); }
 inline Int m_rindex(const Str &s, const Str &d, int L) { int64_t k = brfind(s, d); if (k < 0) fail(E_Value, "substring not found", L); return cpos(s, k); }
@@ -1142,6 +1153,7 @@ inline Dec num(const Dec &a) { return a; } inline Frac num(const Frac &a) { retu
 template <class T> HOT bool same_obj(const T &a, const T &b) { if constexpr (is_ref<T>::value) return a.p == b.p; else return eq(a, b); }
 template <class T> HOT bool is_none(const T &x) { if constexpr (std::is_same_v<T, None>) return true; else if constexpr (is_un<T>::value) return std::holds_alternative<None>(x.v); else return false; }
 template <class T> Str tyname_(const T &x) {
+  if constexpr (wrapped<T>) return tyname_(plain(x)); else
   if constexpr (is_un<T>::value) return std::visit([](auto &&y) { return tyname_(y); }, x.v);
   else {
     const char *n = "";

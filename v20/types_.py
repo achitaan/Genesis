@@ -155,17 +155,62 @@ def merge(a, b):
             unify(p, b.ks[k])
 
 
+def tuple_parent(t):
+    """The outermost type that t is nested in, once tuples nest too deeply to be finite."""
+    chain, x = [], t
+    while x is not None and len(chain) < 99:
+        x = x.find()
+        if x in chain:
+            break
+        chain.append(x)
+        x = getattr(x, "inside", None)
+    return chain if len(chain) > DEPTH else None
+
+
+DEPTH = 5
+flowing = set()
+
+
 def flow(src, dst):
     src, dst = src.find(), dst.find()
-    if src is dst:
+    if src is dst or (src, dst) in flowing:
         return
+    flowing.add((src, dst))
+    try:
+        flow_(src, dst)
+    finally:
+        flowing.discard((src, dst))
+
+
+def flow_(src, dst):
     for k, p in list(src.ks.items()):
+        dst = dst.find()
         if k == "tuple":
             p = p.find()
             if k not in dst.ks:
+                chain = tuple_parent(dst)
+                if chain and "tuple" in chain[-1].ks:
+                    # A tuple built recursively: every level gets one type, which contains itself.
+                    top = chain[-1]
+                    merge(collapse(top.p("tuple")).e, top)
+                    for x in chain:
+                        x = x.find()
+                        if x is not top.find():
+                            if "tuple" in x.ks:
+                                collapse(x.p("tuple"))
+                            merge(x, top)
+                    top = top.find()
+                    flow(src, top)
+                    continue
+                if p.items is None and loops(src):
+                    dst.ks[k] = p
+                    bump()
+                    continue
                 q = P("tuple")
                 if p.items is not None:
                     q.items, q.names = [T() for _ in p.items], p.names
+                    for t in q.items:
+                        t.inside = dst
                 dst.ks[k] = q
                 bump()
             q = dst.ks[k].find()
@@ -188,31 +233,81 @@ def flow(src, dst):
             unify(p, dst.ks[k])
 
 
+aligning = set()
+
+
 def align(a, b):
     """Make containers in two compared values share one representation."""
     for k in a.kinds & b.kinds:
         if k == "tuple":
             p, q = a.p(k), b.p(k)
+            if p is q or (p, q) in aligning:
+                continue
+            aligning.add((p, q))
             if p.items is not None and q.items is not None:
                 for x, y in zip(p.items, q.items):
                     align(x, y)
             else:
-                m = T()
-                flow(a.view({k}), m), flow(b.view({k}), m)
-                align(collapse(p).e, collapse(q).e)
+                x, y = collapse(p).e, collapse(q).e
+                flow(x, y), flow(y, x)
+                align(x, y)
+            aligning.discard((p, q))
         elif a.find().ks[k] is not None and not k.startswith("obj"):
             unify(a.p(k), b.p(k))
 
 
+named = {}  # types that contain themselves, and the C++ structures that stand for them
+
+
+def inner(p):
+    p = p.find()
+    return [t.find() for t in ([p.e] if p.e is not None else []) + [x for x in (p.k, p.v, p.ret) if x is not None] + (p.items or []) + (p.shape or []) + p.params]
+
+
+def loops(t):
+    """Does a value of type t contain values of type t?"""
+    seen, todo = set(), [t]
+    while todo:
+        for k, p in todo.pop().ks.items():
+            if p is None or k.startswith("obj:"):
+                continue
+            for x in inner(p):
+                if x is t:
+                    return True
+                if x not in seen:
+                    seen.add(x)
+                    todo.append(x)
+    return False
+
+
 def ctype(t, busy=()):
     t = t.find()
-    if t in busy:
-        raise Refused(0, "a container that can hold itself is not supported yet")
-    busy = busy + (t,)
-    out = [ckind(k, t.ks[k] and t.ks[k].find(), busy) for k in sorted(t.ks, key=lambda k: ORDER.index(k) if k in ORDER else 99)]
+    if t not in named and loops(t):
+        named[t] = None
+        named[t] = body(t)
+    return f"R{list(named).index(t)}" if t in named else body(t)
+
+
+def body(t):
+    out = [ckind(k, t.ks[k] and t.ks[k].find(), ()) for k in sorted(t.ks, key=lambda k: ORDER.index(k) if k in ORDER else 99)]
     if not out:
         return "None"
     return out[0] if len(out) == 1 else f"Un<{', '.join(out)}>"
+
+
+def structures():
+    """C++ for the types that contain themselves."""
+    names = {t: f"R{i}" for i, t in enumerate(named)}
+    out = [f"struct {n};" for n in names.values()]
+    for t, b in named.items():
+        n = names[t]
+        if not b.startswith("Un<"):
+            out.append(f"template <> struct base_of<{n}> {{ using type = {b}; }};")
+        out.append(f"template <> struct is_un<{n}> : std::true_type {{}}; template <class Y> struct in_un<Y, {n}> : in_un<Y, {b}> {{}};" + f" template <> struct un_of<{n}> {{ using type = {b}; }};" if b.startswith("Un<") else f"template <> struct is_ref<{n}> : std::true_type {{}};" if b.startswith("Ref<") else f"template <> struct is_vt<{n}> : std::true_type {{}};")
+    for t, b in named.items():
+        n = names[t]
+        out.append(f"struct {n} : {b} {{ using Base = {b}; {n}() {{}} {n}(const Base &x) : Base(x) {{}} " + (f"template <class Y> requires(in_un<D<Y>, {b}>::value) {n}(Y &&y) : Base{{std::forward<Y>(y)}} {{}} " if b.startswith("Un<") else "") + "};")
+    return out
 
 
 def ckind(k, p, busy=()):

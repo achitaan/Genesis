@@ -1752,7 +1752,15 @@ class Infer:
                 e.k = "obj"
                 return r
         b = self.no_empty(e.value, b, True)
-        b = self.only(e.value, b, {"list", "dict", "str", "tuple", "deque", "match"}, "indexing") if e.value.nar is None else b
+        ok = {"list", "dict", "str", "tuple", "deque", "match"}
+        if len(b.kinds & ok) > 1:
+            # The index can rule out some of the types.
+            i = {"slice"} if isinstance(e.slice, ast.Slice) else self.ev(e.slice).kinds
+            ok = {k for k in b.kinds & ok if k == "match" or (b.p(k).k.kinds & i or not b.p(k).k.kinds if k == "dict" else i & {"int", "bool", "slice"})} or ok
+        b = self.only(e.value, b, ok, "indexing") if e.value.nar is None else b
+        if len(b.kinds) > 1:
+            e.k = "arms"
+            return self.arms(e, e.value, b, lambda x: ast.Subscript(x, e.slice, ast.Load()))
         if b.kinds == {"match"}:
             import calls
             return calls.group(self, e, b, [e.slice])
@@ -2082,10 +2090,6 @@ class Infer:
             names = [n for n in ast.walk(e.body) if isinstance(n, ast.Name) and getattr(n, "d", None) is not None]
             inside = {n.d.find().var for n in names if not isinstance(n.ctx, ast.Load)} | set(f.params) | {v for x in ast.walk(e.body) if isinstance(x, ast.Lambda) for v in self.r.funs[x].params}
             vs = {n.d.find().var for n in names} - inside
-            for n in ast.walk(e.body):
-                if isinstance(n, (ast.Name, ast.Attribute)):
-                    for g in getattr(n, "held_by", ()):
-                        vs |= {v for v in g.uses if v.owner is not g and v.captured}
             for g in f.calls:
                 vs |= {v for v in g.uses if v.owner is not g and v.captured}
         else:

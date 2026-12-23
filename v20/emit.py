@@ -2,7 +2,7 @@
 import ast
 
 from infer import cstr
-from types_ import Refused, ctype
+from types_ import Refused, ctype, structures
 
 
 class Emit:
@@ -33,6 +33,7 @@ class Emit:
         head.append("static Ref<List<Str>> args_; static Ref<List<Str>> argv_() { return args_; }")
         for c in s.classes.values():
             head.append(f"struct O_{c.name};")
+        at = len(head)
         # Structures refer to each other only through references, so any order works after the declarations.
         for c in s.classes.values():
             fields = " ".join(f"{ctype(t)} m_{n}{{}};" for n, t in c.fields.items() if t.kinds)
@@ -51,6 +52,7 @@ class Emit:
                 ret, rest = sig.split(" ", 1)
                 head.append(f"{ret} O_{c.name}::{rest} {{ {code} }}")
         head += [r.code() for r in s.rx.values()]
+        head[at:at] = structures()
         tail = """
 static void run_() {
   int code = 0;

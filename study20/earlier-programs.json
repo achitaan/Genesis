@@ -40,9 +40,9 @@
   "built": true,
   "seconds": 1.83,
   "proof": [
-   13,
+   12,
    0,
-   10,
+   11,
    0
   ],
   "message": ""
@@ -496,9 +496,9 @@
   "built": true,
   "seconds": 4.63,
   "proof": [
-   34,
+   33,
    0,
-   18,
+   19,
    2
   ],
   "message": ""
@@ -976,9 +976,9 @@
   "built": true,
   "seconds": 2.17,
   "proof": [
-   16,
+   14,
    0,
-   16,
+   18,
    0
   ],
   "message": ""

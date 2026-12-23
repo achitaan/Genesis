@@ -27,8 +27,28 @@ def fl():
 def text():
     return "".join(r.choice("aaabbbcdek01-=;  \n#.K@$x{}_+*(/") if r.random() < .97 else r.choice("é\u0663\u212aſß漢") for _ in range(r.randrange(0, 24)))
 
+
+def day():
+    if r.random() < .05: return r.choice(["", "2021", "2021-1-1", "20210228", "2020W537", "2020-W53-7", "2021-W53-1", "2021-02-3x", "0001-01-01", "9999-12-31", "2021-0101", "202101-01"])
+    return f"{r.choice([r.randrange(1, 10000), r.randrange(1990, 2030)]):04}-{r.randrange(1, 13) if r.random() < .97 else r.randrange(20):02}-{r.randrange(1, 29) if r.random() < .8 else r.randrange(34):02}"
+
+
+def when():
+    k = r.randrange(3)
+    if k == 0:
+        return f"iso|{day()}|{day()}|{r.choice([r.randrange(-900, 900), r.randrange(-4000000, 4000000)])}"
+    if k == 1:
+        return f"time|{day()} {r.randrange(25)}:{r.randrange(61):02}:{r.randrange(60)}|{r.randrange(1, 32)}/{r.randrange(1, 13)}/{r.randrange(100):02} {r.randrange(24):02}:{r.randrange(60)}|0"
+    return f"delta|{r.choice([r.randrange(-3, 4), r.randrange(-10**9, 10**9)])}|{r.randrange(-10**6, 10**6)}|{r.randrange(-9, 10)}"
+
+
+def table():
+    return "".join(r.choice('aab1 ",,;;~~^""') for _ in range(r.randrange(1, 22)))
+
+
 D = {"decimals": lambda: "\n".join(f"{num()} {num()} {r.randrange(-9, 99)}" for _ in range(1500)), "fractions_": lambda: "\n".join(f"{frac()} {frac()} {r.randrange(-9, 9)}" for _ in range(1500)),
-     "stats": lambda: "\n".join(" ".join(fl() for _ in range(r.randrange(2, 30) if r.random() < .95 else 1)) for _ in range(800)) + "\n\n", "patterns": lambda: "|~|".join(text() for _ in range(600))}
+     "stats": lambda: "\n".join(" ".join(fl() for _ in range(r.randrange(2, 30) if r.random() < .95 else 1)) for _ in range(800)) + "\n\n", "patterns": lambda: "|~|".join(text() for _ in range(600)),
+     "dates": lambda: "\n".join(when() for _ in range(6000)) + "\n", "csvs": lambda: "\n".join(table() for _ in range(6000)) + "\n"}
 
 
 def compare(job):

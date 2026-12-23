@@ -308,7 +308,15 @@ class Desugar(ast.NodeTransformer):
             if not isinstance(p, (ast.For, ast.comprehension)) or p.iter is not x or not isinstance(p.target, ast.Name):
                 return False
             rows.add(p.target.id)
-        return all(isinstance(n.ctx, ast.Store) or isinstance(p := up[id(n)], ast.Subscript) and p.value is n and isinstance(p.slice, ast.Constant) and isinstance(p.slice.value, str) for r in rows for n in uses(r))
+        text = lambda x: isinstance(x, ast.Constant) and isinstance(x.value, str)
+
+        def named(n):
+            p = up[id(n)]
+            if isinstance(p, ast.Attribute) and p.attr == "get":
+                call = up[id(p)]
+                return isinstance(call, ast.Call) and call.func is p and text(call.args[0])
+            return isinstance(n.ctx, ast.Store) or isinstance(p, ast.Subscript) and p.value is n and text(p.slice)
+        return all(named(n) for r in rows for n in uses(r))
 
     # ----- classes -----
     def members(self, c):
@@ -411,6 +419,8 @@ class Desugar(ast.NodeTransformer):
             return ast.copy_location(ast.Constant(f), n)
         if f in ERRORS.get(mod, ()):
             return name(f, n)
+        if mod == "csv" and f == "Error":
+            return name("csv.Error", n)
         return None
 
     def visit_Name(self, n):

@@ -7,6 +7,7 @@ import ast
 import copy
 import string
 
+from classes import Classes
 from types_ import Refused
 
 OPS = {"add": "a + b", "sub": "a - b", "mul": "a * b", "floordiv": "a // b", "truediv": "a / b", "mod": "a % b", "pow": "a ** b", "neg": "-a", "pos": "+a", "abs": "abs(a)",
@@ -250,6 +251,9 @@ class Desugar(ast.NodeTransformer):
         for n in ast.walk(module):
             taken = n.id if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) else n.arg if isinstance(n, ast.arg) else n.name if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else None
             self.mods.pop(taken, None), self.froms.pop(taken, None)
+        self.n = 0
+        self.tree = Classes(self)
+        self.tree.run()
         self.classes = {c.name: c for c in module.body if isinstance(c, ast.ClassDef)}
         self.functions = {f.name for f in ast.walk(module) if isinstance(f, ast.FunctionDef)}
         self.bound = self.functions | {n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(module) if isinstance(n, ast.arg)}
@@ -514,6 +518,12 @@ class Desugar(ast.NodeTransformer):
             lam = expr("lambda x: 0", e)
             lam.body = get[0] if len(get) == 1 else ast.copy_location(ast.Tuple(get, ast.Load()), e)
             return lam
+        if m == "isinstance" and len(a) == 2 and m not in self.bound:
+            ks = a[1].elts if isinstance(a[1], ast.Tuple) else [a[1]]
+            names = [n for k in ks for n in (self.tree.subs.get(k.id, [k.id]) if isinstance(k, ast.Name) else [None])]
+            if None not in names and len(names) > len(ks):
+                a[1] = ast.copy_location(ast.Tuple([name(n, e) for n in dict.fromkeys(names)], ast.Load()), e)
+            return e
         if m == "csv.DictReader":
             e.fixed = self.only_fields(e)
             return e
@@ -716,7 +726,7 @@ class Desugar(ast.NodeTransformer):
                     self.pattern(q, expr(f"x[{i if star is None or i < star else i - n}]", p, x=x), tests, binds)
         elif isinstance(p, T.MatchClass):
             c = ast.unparse(p.cls)
-            tests.append(expr("isinstance(x, y)", p, x=x, y=p.cls))
+            tests.append(self.visit(expr("isinstance(x, y)", p, x=x, y=p.cls)))
             if c in ("int", "str", "float", "bool", "list", "tuple", "dict", "set"):
                 if len(p.patterns) == 1:
                     self.pattern(p.patterns[0], x, tests, binds)

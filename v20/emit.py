@@ -39,7 +39,7 @@ class Emit:
             extra = ""
             for sig, _ in self.special(c):
                 extra += f" {sig};"
-            head.append(f"struct O_{c.name} : Pooled {{ int64_t rc = 0; {fields}{extra} }};")
+            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name)}; int64_t rc = 0; {fields}{extra} }};")
         for v in s.main.vars:
             if v in shared and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None) and v.t.kinds:
                 head.append(f"static {ctype(v.t)} {v.c}{{}};" + (f" static bool {v.c}_set;" if v.flag else ""))
@@ -90,6 +90,10 @@ int main(int argc, char **argv) {
             out.append(("Str m_repr()", f"return concat(T_(\"{c.name}(\"), {parts}{', ' if parts else ''}T_(\")\"));"))
         if not use("__lt__", f"bool m_lt(const {me}& o)", lambda f: f"return truth({f}({me}(this), o));") and c.cmp:
             out.append((f"bool m_lt(const {me}& o)", f"return lt({self.tie(fields)}, {self.tie(fields, 'o->')}, 0);"))
+        for m, how in (("__bool__", "truth({})"), ("__len__", "{}.v != 0")):
+            if m in c.methods:
+                use(m, "bool m_truth()", lambda f, how=how: "return " + how.format(f"{f}({me}(this))") + ";")
+                break
         eq = use("__eq__", f"bool m_eq(const {me}& o)", lambda f: f"return truth({f}({me}(this), o));")
         if not eq and c.data:
             out.append((f"bool m_eq(const {me}& o)", f"return eq({self.tie(fields)}, {self.tie(fields, 'o->')});"))
@@ -103,7 +107,7 @@ int main(int argc, char **argv) {
 
     def signature(self, f):
         caps = [v for v in sorted(f.uses, key=lambda v: v.id) if v.owner is not self.s.main and v.owner is not f and not hasattr(v, "fun") and v.captured]
-        ps = [f"{ctype(v.t)}& {v.c}" for v in caps] + [f"{ctype(v.t)} {v.c}" for v in f.params]
+        ps = [f"{ctype(v.t)}& {v.c}" for v in caps] + [f"{ctype(v.t)} {v.c}{'_p' if v.boxed else ''}" for v in f.params]
         ret = "void" if f is self.s.main else ctype(f.ret) if f.ret.kinds else "None"
         return f"static {ret} {f.c}({', '.join(ps)})"
 
@@ -112,11 +116,13 @@ int main(int argc, char **argv) {
         body = self.block(f.node.body)
         decl = []
         for v in f.vars:
+            if v in f.params and v.boxed:
+                decl.append(self.s.decl(v, f"std::move({v.c}_p)"))
             if v in f.params or v.local or hasattr(v, "fun") or getattr(v, "module", None) or getattr(v, "cls", None) or not v.t.kinds:
                 continue
             if f is self.s.main and v.captured:
                 continue
-            decl.append(f"{ctype(v.t)} {v.c}{{}};" + (f" bool {v.c}_set = false;" if v.flag else ""))
+            decl.append(self.s.decl(v) + (f" bool {v.c}_set = false;" if v.flag else ""))
         if f.recursive and not f.gen:
             decl.append(f"Depth depth_({f.node.lineno});")
         end = "" if f is self.s.main else "co_return;" if f.gen else f"return co<{ctype(f.ret)}>(None());" if f.falls else "__builtin_unreachable();"

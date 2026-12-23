@@ -13,7 +13,7 @@ class Var:
     def __init__(self, name, owner):
         self.name, self.owner, self.id = name, owner, next(Var.ids)
         self.t = T()
-        self.captured = self.flag = self.local = False
+        self.captured = self.flag = self.local = self.boxed = False
         self.writes = 0
         self.writers = set()
 

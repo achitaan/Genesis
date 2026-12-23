@@ -57,7 +57,11 @@ def call_(s, e):
             return t
         return method(s, e)
     # A function stored in a variable, parameter or table.
-    t = s.only(fn, s.ev(fn), {"func"}, "this call", "TypeError")
+    t = s.ev(fn)
+    r = s.dunder(e, fn, t, "__call__", e.args)
+    if r:
+        return r
+    t = s.only(fn, t, {"func"}, "this call", "TypeError")
     p = t.p("func")
     args = [s.ev(a) for a in e.args]
     if len(args) != len(p.params) or e.keywords:
@@ -65,7 +69,7 @@ def call_(s, e):
     for a, q in zip(args, p.params):
         flow(a, q)
     for f in p.fs:
-        s.uses_of(f)
+        s.uses_of(f, True)
         s.effects(f)
         if not isinstance(f.node, ast.Lambda):
             s.sites.append((s.f, f, [c for cs in s.cover for c in cs]))
@@ -184,6 +188,9 @@ def b_len(s, e):
         a.nar = None
         e.cg = lambda: f"Int(len_({s.g(a.func.value)}))"
         return T("int")
+    r = s.dunder(e, a, t, "__len__", [])
+    if r:
+        return r
     t = s.only(a, t, {"list", "dict", "set", "deque", "tuple", "str", "range"}, "len")
     if "range" in t.kinds:
         e.cg = lambda: f"Int(len_(list_<Int>({s.g(a)}, 0)))"
@@ -253,6 +260,9 @@ def b_bool(s, e):
 
 def b_abs(s, e):
     t = plain(s, e, 1)[0]
+    r = s.dunder(e, e.args[0], t, "__abs__", [])
+    if r:
+        return r
     if t.kinds == {"delta"}:
         e.cg = lambda: f"abs_({s.g(e.args[0])})"
         return t
@@ -1057,15 +1067,13 @@ def construct(s, e, c):
         e.cg = lambda: s.seq(es, [s.gs(x, q) for x, q in zip(es, p.items)], lambda *q: f"{ctype(t)}({', '.join(q)})")
         return t
     t = of("obj:" + c.name, c.p)
-    for m in ("__eq__", "__hash__", "__str__", "__repr__"):
+    for m in ("__eq__", "__hash__", "__str__", "__repr__", "__bool__", "__len__"):
         f = c.methods.get(m)
-        if f:
+        if f and (m != "__len__" or "__bool__" not in c.methods):
             f.live = True
             for v in f.params:
                 flow(t, v.t)
             s.uses_of(f)
-    if "__post_init__" in c.methods:
-        raise Refused(e.lineno, "__post_init__ is not supported yet")
     init = c.methods.get("__init__")
     s.used_classes = getattr(s, "used_classes", set()) | {c.name}
     if init:
@@ -1091,7 +1099,12 @@ def construct(s, e, c):
             given[n] = (d, s.ev(d))
         flow(given[n][1], c.fields[n])
     es = [given[n][0] for n, _ in c.order]
-    e.cg = lambda: s.seq(es, [s.gs(x, c.fields[n]) for x, (n, _) in zip(es, c.order)], lambda *q: f"({{ auto self = mk<O_{c.name}>(); " + " ".join(f"self->m_{n} = {x};" for x, (n, _) in zip(q, c.order)) + " self; })")
+    post = c.methods.get("__post_init__")
+    if post:
+        if not hasattr(e, "post"):
+            e.post = ast.copy_location(ast.Call(e.func, [], []), e)
+        s.call_fun(e.post, post, [(None, t)], [], lambda: "self")
+    e.cg = lambda: s.seq(es, [s.gs(x, c.fields[n]) for x, (n, _) in zip(es, c.order)], lambda *q: f"({{ auto self = mk<O_{c.name}>(); " + " ".join(f"self->m_{n} = {x};" for x, (n, _) in zip(q, c.order)) + (f" {e.post.cg()};" if post else "") + " self; })")
     return t
 
 
@@ -1536,13 +1549,16 @@ def m_float(s, e, b, m, L):
 def method(s, e):
     fn = e.func
     b, m, L = s.ev(fn.value), fn.attr, e.lineno
-    if m == "__getitem__" and len(e.args) == 1:
+    if m == "__getitem__" and len(e.args) == 1 and not any(k.startswith("obj:") for k in b.kinds):
         if not hasattr(e, "alias"):
             e.alias = ast.copy_location(ast.Subscript(fn.value, e.args[0], ast.Load()), e)
         t = s.ev(e.alias)
         e.cg = lambda: s.g(e.alias)
         return t
     own = {"str": STR, "list": LIST, "deque": DEQUE, "dict": DICT, "set": SET, "pat": PAT, "match": MATCH, "dec": DEC, "date": DATE, "dtm": DATE | {"date"}, "delta": {"total_seconds"}, "int": {"bit_length", "bit_count"}, "float": {"is_integer"}}
+    if len(b.kinds - {"none"}) > 1 and all(k.startswith("obj:") for k in b.kinds - {"none"}):
+        b = s.only(fn.value, b, b.kinds - {"none"}, f".{m}()", "AttributeError")
+        return s.arms(e, fn.value, b, lambda x: ast.Call(ast.copy_location(ast.Attribute(x, m, ast.Load()), e), e.args, e.keywords))
     good = {k for k in b.kinds if m in own.get(k, ()) or k.startswith("obj:") and m in b.p(k).cls.methods}
     if not good:
         if not b.kinds - {"none"}:

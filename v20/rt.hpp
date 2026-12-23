@@ -263,8 +263,8 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
   else if constexpr (std::is_same_v<To, Bool> || (std::is_same_v<To, bool> && std::is_same_v<F, Bool>)) return To((bool)x);
   else if constexpr (is_un<F>::value) {
     if constexpr (is_un<To>::value) return std::visit([](auto &&y) -> To {
-      if constexpr (in_un<D<decltype(y)>, To>::value) return To{y}; else __builtin_unreachable(); }, x.v);
-    else return To(*std::get_if<To>(&x.v));
+      if constexpr (in_un<D<decltype(y)>, To>::value) return To{y}; else if constexpr (is_tup<D<decltype(y)>>::value || is_vt<D<decltype(y)>>::value) return co<To>(y); else fail(E_Type, "unexpected type", 0); }, x.v);
+    else { if (auto *p = std::get_if<To>(&x.v); LIKELY(p)) return To(*p); fail(E_Type, "unexpected type", 0); }
   } else if constexpr (is_un<To>::value) {
     if constexpr (in_un<F, To>::value) return To{std::forward<From>(x)};
     else if constexpr (std::is_same_v<F, bool>) return To{Bool(x)};
@@ -310,6 +310,7 @@ template <class T> HOT bool truth(const T &x) {
   else if constexpr (std::is_same_v<T, Int>) return x.v != 0;
   else if constexpr (std::is_same_v<T, double>) return x != 0;
   else if constexpr (is_ex<T>) return cmpx(x, Int(0)) != 0;
+  else if constexpr (requires { x->m_truth(); }) return x->m_truth();
   else if constexpr (std::is_same_v<T, Delta>) return x.d || x.us;
   else if constexpr (std::is_same_v<T, Str>) return x.n != 0;
   else if constexpr (std::is_same_v<T, None>) return false;
@@ -1140,6 +1141,18 @@ inline Dec neg(const Dec &a) { return d_neg(a, 0); } inline Dec abs_(const Dec &
 inline Dec num(const Dec &a) { return a; } inline Frac num(const Frac &a) { return a; }
 template <class T> HOT bool same_obj(const T &a, const T &b) { if constexpr (is_ref<T>::value) return a.p == b.p; else return eq(a, b); }
 template <class T> HOT bool is_none(const T &x) { if constexpr (std::is_same_v<T, None>) return true; else if constexpr (is_un<T>::value) return std::holds_alternative<None>(x.v); else return false; }
+template <class T> Str tyname_(const T &x) {
+  if constexpr (is_un<T>::value) return std::visit([](auto &&y) { return tyname_(y); }, x.v);
+  else {
+    const char *n = "";
+    if constexpr (std::is_same_v<T, None>) n = "NoneType"; else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) n = "bool"; else if constexpr (std::is_same_v<T, Int>) n = "int"; else if constexpr (std::is_same_v<T, double>) n = "float"; else if constexpr (std::is_same_v<T, Str>) n = "str";
+    else if constexpr (std::is_same_v<T, PyErr>) { n = err_name[x.kind]; if (auto d = strrchr(n, '.')) n = d + 1; } else if constexpr (std::is_same_v<T, Dec>) n = "Decimal"; else if constexpr (std::is_same_v<T, Frac>) n = "Fraction"; else if constexpr (std::is_same_v<T, Date>) n = "date"; else if constexpr (std::is_same_v<T, Dtm>) n = "datetime"; else if constexpr (std::is_same_v<T, Delta>) n = "timedelta";
+    else if constexpr (is_tup<T>::value || is_vt<T>::value) n = "tuple"; else if constexpr (requires { x->cls; }) n = x->cls;
+    else if constexpr (requires { x->mode; x->live; }) { if constexpr (requires { requires std::is_same_v<D<decltype(x->e[0].v)>, Unit>; }) n = x->mode == 4 ? "frozenset" : "set"; else n = x->mode == 1 ? "defaultdict" : x->mode == 2 ? "Counter" : x->mode == 3 ? "OrderedDict" : "dict"; }
+    else if constexpr (requires { x->cap; }) n = "deque"; else n = "list";
+    return mkstr(n, strlen(n));
+  }
+}
 #include "rx.hpp"
 #include "lib.hpp"
 

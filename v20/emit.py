@@ -1,0 +1,289 @@
+"""C++ for statements, functions and the whole program."""
+import ast
+
+from infer import cstr
+from types_ import Refused, ctype
+
+
+class Emit:
+    def __init__(self, s):
+        self.s, self.n = s, 0
+        self.out = []
+
+    def program(self):
+        s = self.s
+        funs = [f for f in s.r.funs.values() if f.live and not isinstance(f.node, ast.Lambda)]
+        bodies = [self.function(f) for f in funs]
+        # Module variables used by functions are globals; the rest live in main.
+        shared = {v for f in funs for v in f.uses if v.owner is s.main} | {v for v in s.main.vars if v.captured}
+        head = ['#include "rt.hpp"', "std::string out_buf; In stdin_;"]
+        names = list(s.excs)
+        users = [n for n in names if s.excs[n].startswith("X_")]
+        from infer import EXC
+        order = ["E_Base", "E_Exception", "E_Arith", "E_ZeroDiv", "E_Lookup", "E_Key", "E_Index", "E_Value", "E_Type", "E_Attr", "E_Runtime",
+                 "E_Recursion", "E_StopIter", "E_Name", "E_Unbound", "E_Overflow", "E_Unicode", "E_Assert", "E_OS", "E_EOF", "E_Exit"]
+        back = {v: k for k, v in EXC.items()}
+        known = [back[o] for o in order]
+        table = known + users
+        if users:
+            head.append("enum { " + ", ".join(f"X_{n} = {len(known) + i}" for i, n in enumerate(users)) + " };")
+        head.append("const int err_parent[] = {" + ", ".join(str(table.index(s.parent.get(n, "BaseException"))) for n in table) + "};")
+        head.append("const char *const err_name[] = {" + ", ".join(cstr(n) for n in table) + "};")
+        head.append("static Ref<List<Str>> args_; static Ref<List<Str>> argv_() { return args_; }")
+        for c in s.classes.values():
+            head.append(f"struct O_{c.name};")
+        # Structures refer to each other only through references, so any order works after the declarations.
+        for c in s.classes.values():
+            fields = " ".join(f"{ctype(t)} m_{n}{{}};" for n, t in c.fields.items() if t.kinds)
+            extra = ""
+            for m, sig in (("__str__", "Str m_str()"), ("__repr__", "Str m_repr()"), ("__lt__", f"bool m_lt(const Ref<O_{c.name}>& o)")):
+                f = c.methods.get(m)
+                if f and f.live:
+                    extra += f" {sig};"
+            head.append(f"struct O_{c.name} : Pooled {{ int64_t rc = 0; {fields}{extra} }};")
+        for v in s.main.vars:
+            if v in shared and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None) and v.t.kinds:
+                head.append(f"static {ctype(v.t)} {v.c}{{}};" + (f" static bool {v.c}_set;" if v.flag else ""))
+        for f in funs:
+            if f is not s.main:
+                head.append(self.signature(f) + ";")
+        for c in s.classes.values():
+            f = c.methods.get("__lt__")
+            if f and f.live:
+                head.append(f"bool O_{c.name}::m_lt(const Ref<O_{c.name}>& o) {{ return truth({f.c}(Ref<O_{c.name}>(this), o)); }}")
+        tail = """
+int main(int argc, char **argv) {
+  args_ = mk<List<Str>>();
+  for (int i = 0; i < argc; ++i) args_->v.push_back(mkstr(argv[i], strlen(argv[i])));
+  int code = 0;
+  try { %s(); }
+  catch (PyErr &e) {
+    flush_out();
+    if (e.kind == E_Exit) { std::string m = e.msg.s(); if (e.line < 0) code = atoi(m.c_str()) & 255; else { fprintf(stderr, "%%s\\n", m.c_str()); code = 1; } }
+    else { fprintf(stderr, "%s:%%d: %%s%%s%%s\\n", e.line, err_name[e.kind], e.msg.n ? ": " : "", e.msg.s().c_str()); code = 1; }
+  }
+  flush_out();
+  _exit(code);
+}
+""" % (s.main.c, s.file.replace("\\", "").replace('"', "").replace("%", "%%"))
+        return "\n".join(head + bodies) + tail
+
+    def signature(self, f):
+        caps = [v for v in sorted(f.uses, key=lambda v: v.id) if v.owner is not self.s.main and v.owner is not f and not hasattr(v, "fun") and v.captured]
+        ps = [f"{ctype(v.t)}& {v.c}" for v in caps] + [f"{ctype(v.t)} {v.c}" for v in f.params]
+        ret = "void" if f is self.s.main else ctype(f.ret) if f.ret.kinds else "None"
+        return f"static {ret} {f.c}({', '.join(ps)})"
+
+    def function(self, f):
+        self.f = f
+        body = self.block(f.node.body)
+        decl = []
+        for v in f.vars:
+            if v in f.params or v.local or hasattr(v, "fun") or getattr(v, "module", None) or getattr(v, "cls", None) or not v.t.kinds:
+                continue
+            if f is self.s.main and v.captured:
+                continue
+            decl.append(f"{ctype(v.t)} {v.c}{{}};" + (f" bool {v.c}_set = false;" if v.flag else ""))
+        if f.recursive:
+            decl.append(f"Depth depth_({f.node.lineno});")
+        end = "" if f is self.s.main else f"return co<{ctype(f.ret)}>(None());" if f.falls else "__builtin_unreachable();"
+        return f"{self.signature(f)} {{\n{' '.join(decl)}\n{body}\n{end}\n}}"
+
+    def block(self, body):
+        out = []
+        for s in body:
+            if not getattr(s, "live", False):
+                break
+            if s.cut:
+                out.append(self.cut(s))
+                break
+            out.append(getattr(self, "s_" + type(s).__name__)(s))
+        return "\n".join(x for x in out if x)
+
+    def cut(self, s):
+        """A statement that never completes, such as sys.exit()."""
+        if isinstance(s, ast.Expr) and hasattr(s.value, "cg"):
+            return self.s.g(s.value) + ";"
+        raise Refused(s.lineno, s.why or "this statement can never succeed with the types found here")
+
+    def s_Expr(self, s):
+        if isinstance(s.value, ast.Constant):
+            return ""
+        return f"(void){self.s.g(s.value)};"
+
+    def s_Pass(self, s):
+        return ""
+
+    s_Global = s_Nonlocal = s_Import = s_ImportFrom = s_FunctionDef = s_ClassDef = s_Pass
+
+    def s_Assign(self, s):
+        S = self.s
+        src = s.value.nar if getattr(s.value, "nar", None) is not None else s.value.ty
+        if len(s.targets) == 1:
+            t = s.targets[0]
+            if S.lazy(s.value) and isinstance(t, ast.Name):
+                return f"{t.d.find().var.c} = {S.gs(s.value, t.d.find().var.t)};"
+            # a, b = b, a without a temporary tuple in the generated code
+            return S.put(t, src, S.g(s.value))
+        self.n += 1
+        q = f"m{self.n}"
+        return f"{{ auto {q} = {S.gs(s.value, src)}; " + " ".join(S.put(t, src, q) for t in s.targets) + " }"
+
+    def s_AnnAssign(self, s):
+        if s.value is None:
+            return ""
+        return self.s.put(s.target, s.value.ty, self.s.g(s.value))
+
+    def s_AugAssign(self, s):
+        S, t, L = self.s, s.target, s.lineno
+        read = s.read if isinstance(t, ast.Name) else s.load
+        if s.how == "extend":
+            return f"m_extend({S.g(read)}, {S.itcode(s.value)}, {L});"
+        if s.how != "op":
+            a, b = S.g(read), S.setcode(s.value)
+            if s.how == "BitOr":
+                return f"{'s_update' if 'set' in read.ty.kinds else 'd_update'}({a}, {b}, {L});"
+            f = {"BitAnd": "s_and", "Sub": "s_sub", "BitXor": "s_xor"}[s.how]
+            return f"{{ auto z = {a}; s_assign(z, {f}(z, {b})); }}"
+        if isinstance(t, ast.Name):
+            if s.fast and t.d.find().var.t.kinds == {"str"} and getattr(s.value, "nar", None) is None and not S.impure(s.value):
+                return f"append_str({t.d.find().var.c}, {S.g(s.value)});"
+            return S.put(t, s.res, S.g(s.bin))
+        if isinstance(t, ast.Attribute):
+            return S.put(t, s.res, S.g(s.bin))
+        # x[i] op= v: evaluate the container and index once, and the value before the slot is taken.
+        self.n += 1
+        n = self.n
+        box, key = S.g(t.value), t.slice
+        bt = read.value.nar if getattr(read.value, "nar", None) is not None else read.value.ty
+        el = S.item_type(t)
+        self.keep = []
+        pre = f"auto a{n} = {box}; "
+        old = (read.value.cg, read.value.nar, key.cg, key.nar)
+        if t.k == "dict":
+            pre += f"auto k{n} = {S.gs(key, bt.p('dict').k)}; "
+        elif t.at is None:
+            pre += f"auto k{n} = num({S.g(key)}); "
+        saved = read.nar
+        try:
+            read.value.cg, read.value.nar = (lambda: f"a{n}"), None
+            kt = key.ty
+            if not (t.k != "dict" and t.at is not None):
+                key.cg, key.nar = (lambda: f"k{n}"), None
+                if t.k == "dict":
+                    key.ty = bt.p("dict").k
+            safe = not S.impure(s.value)
+            if safe:
+                # Bind the slot once when the value cannot disturb it.
+                if t.k == "dict":
+                    slot = f"idx<{'true' if S.ok(read, 'key') == 'true' and not bt.p('dict').modes else 'false'}>(a{n}, k{n}, {L})"
+                    counter = "counter" in bt.p("dict").modes
+                    if counter:
+                        slot = f"slot(a{n}, k{n})"
+                else:
+                    slot = f"at<{t.at}>(a{n})" if t.at is not None else f"idx<{S.ok(read, 'index')}>(a{n}, k{n}, {L})"
+                cg, lazy = read.cg, None
+                read.cg = lambda: f"s{n}" if ctype(read.ty) == ctype(el) else f"co<{ctype(read.ty)}>(s{n})"
+                code = S.g(s.bin)
+                read.cg = cg
+                return f"{{ {pre}auto& s{n} = {slot}; s{n} = co<{ctype(el)}>({code}); }}"
+            code = S.g(s.bin)
+            tgt = f"slot(a{n}, k{n})" if t.k == "dict" else f"at<{t.at}>(a{n})" if t.at is not None else f"idx<false>(a{n}, k{n}, {L})"
+            return f"{{ {pre}auto r{n} = co<{ctype(el)}>({code}); {tgt} = r{n}; }}"
+        finally:
+            read.value.cg, read.value.nar, key.cg, key.nar = old
+            key.ty = kt
+            read.nar = saved
+
+    def loop_body(self, s):
+        keep, self.brk = getattr(self, "brk", None), None
+        if s.orelse:
+            self.n += 1
+            self.brk = f"done{self.n}"
+        label = self.brk
+        body = self.block(s.body)
+        self.brk = keep
+        return body, label
+
+    def s_For(self, s):
+        S = self.s
+        self.n += 1
+        c = f"i{self.n}"
+        it = S.itcode(s.iter)
+        if not s.iter.el.kinds:
+            return f"{{ auto {c} = cur({it}, {s.lineno}); (void){c}; }}" + (self.block(s.orelse) if s.orelse else "")
+        body, label = self.loop_body(s)
+        put = S.put(s.target, s.iter.el, f"{c}.get()")
+        out = f"{{ auto {c} = cur({it}, {s.lineno}); while ({c}.next()) {{ {put}\n{body}\n}} }}"
+        return self.orelse(s, out, label)
+
+    def orelse(self, s, out, label):
+        if label:
+            return f"{{ {{ {out} {{ {self.block(s.orelse)} }} }} {label}:; }}"
+        return out
+
+    def s_While(self, s):
+        test = self.s.truth(s.test) if not isinstance(s.test, ast.Constant) else "true" if s.test.value else "false"
+        body, label = self.loop_body(s)
+        return self.orelse(s, f"while ({test}) {{\n{body}\n}}", label)
+
+    def s_Break(self, s):
+        return f"goto {self.brk};" if self.brk else "break;"
+
+    def s_Continue(self, s):
+        return "continue;"
+
+    def s_If(self, s):
+        test = self.s.truth(s.test) if not isinstance(s.test, ast.Constant) else "true" if s.test.value else "false"
+        a, b = self.block(s.body), self.block(s.orelse)
+        return f"if ({test}) {{\n{a}\n}}" + (f" else {{\n{b}\n}}" if b else "")
+
+    def s_Return(self, s):
+        if s.value is None:
+            return f"return co<{ctype(self.f.ret)}>(None());"
+        return f"return {self.s.gs(s.value, self.f.ret)};"
+
+    def s_Assert(self, s):
+        msg = f"str_({self.s.g(s.msg)})" if s.msg and hasattr(s.msg, "cg") else "Str()"
+        return f"if (!{self.s.truth(s.test)}) fail(E_Assert, {msg}, {s.lineno});"
+
+    def s_Raise(self, s):
+        if s.exc_name is None:
+            return "throw;"
+        S = self.s
+        if s.exc_name == "SystemExit":
+            return f"exit_({S.g(s.arg) if s.arg is not None else 'None()'}, {s.lineno});"
+        text = "Str()" if s.arg is None else f"{'repr_' if s.exc_name == 'KeyError' else 'str_'}({S.g(s.arg)})"
+        return f"fail({S.excs[s.exc_name]}, {text}, {s.lineno});"
+
+    def s_Try(self, s):
+        S = self.s
+        self.n += 1
+        n = self.n
+        body = self.block(s.body)
+        out = f"{{ bool ok{n} = false; try {{\n{body}\nok{n} = true;\n}} catch (PyErr& e{n}) {{\n"
+        for i, h in enumerate(s.handlers):
+            test = " || ".join(f"err_is(e{n}.kind, {self.kind(x)})" for x in h.names)
+            name = f"{h.var.c} = e{n}; {h.var.c + '_set = true; ' if h.var.flag else ''}" if h.name and getattr(h, "var", None) else ""
+            out += f"{'else ' if i else ''}if ({test}) {{ {name}\n{self.block(h.body)}\n}}\n"
+        out += "else throw;\n}\n"
+        if s.orelse:
+            out += f"if (ok{n}) {{\n{self.block(s.orelse)}\n}}\n"
+        return out + "}"
+
+    def kind(self, name):
+        return self.s.excs[name]
+
+    def s_Delete(self, s):
+        S, out = self.s, ""
+        for t in s.targets:
+            if isinstance(t, ast.Name):
+                v = t.d.find().var
+                out += f"{v.c} = {ctype(v.t)}{{}};" + (f" {v.c}_set = false;" if v.flag else "")
+            elif isinstance(t.slice, ast.Slice):
+                out += f"del_slice({S.g(t.value)}, {S.slice_code(t.slice)}, {s.lineno});"
+            else:
+                b = t.value.nar if getattr(t.value, "nar", None) is not None else t.value.ty
+                k = S.gs(t.slice, b.p("dict").k) if t.k == "dict" else f"num({S.g(t.slice)})"
+                out += f"del_<{S.ok(t, 'key' if t.k == 'dict' else 'index')}>({S.g(t.value)}, {k}, {s.lineno});"
+        return out

@@ -1,0 +1,2441 @@
+"""Type inference, proof obligations and C++ expressions, computed in one walk per function.
+
+Each visit of an expression records e.ty (its type) and e.cg (a function that returns C++ for it).
+Walks repeat until no type changes. The last walk decides the proof obligations.
+"""
+import ast
+
+import types_ as ty
+from facts import INF, State, Terms, const_int, join
+from scope import Fun, Resolver, Var
+from types_ import NUM, P, Refused, T, align, collapse, ctype, flow, merge, of, resized, unify
+
+EXC = {"BaseException": "E_Base", "Exception": "E_Exception", "ArithmeticError": "E_Arith", "ZeroDivisionError": "E_ZeroDiv",
+       "LookupError": "E_Lookup", "KeyError": "E_Key", "IndexError": "E_Index", "ValueError": "E_Value", "TypeError": "E_Type",
+       "AttributeError": "E_Attr", "RuntimeError": "E_Runtime", "RecursionError": "E_Recursion", "StopIteration": "E_StopIter",
+       "NameError": "E_Name", "UnboundLocalError": "E_Unbound", "OverflowError": "E_Overflow", "UnicodeDecodeError": "E_Unicode",
+       "AssertionError": "E_Assert", "OSError": "E_OS", "EOFError": "E_EOF", "SystemExit": "E_Exit"}
+PARENT = {"Exception": "BaseException", "ArithmeticError": "Exception", "ZeroDivisionError": "ArithmeticError", "LookupError": "Exception",
+          "KeyError": "LookupError", "IndexError": "LookupError", "ValueError": "Exception", "TypeError": "Exception", "AttributeError": "Exception",
+          "RuntimeError": "Exception", "RecursionError": "RuntimeError", "StopIteration": "Exception", "NameError": "Exception",
+          "UnboundLocalError": "NameError", "OverflowError": "ArithmeticError", "UnicodeDecodeError": "ValueError", "AssertionError": "Exception",
+          "OSError": "Exception", "EOFError": "Exception", "SystemExit": "BaseException"}
+SEQ = {"list", "deque"}
+STR_BOOL = {"isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii", "isupper", "islower", "startswith", "endswith"}
+STR_STR = {"strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix", "removesuffix", "ljust", "rjust", "center", "zfill"}
+STR_INT = {"find", "rfind", "index", "rindex", "count"}
+MODULES = {"sys", "heapq", "math", "bisect", "collections", "functools", "itertools", "dataclasses", "typing", "__future__"}
+
+
+class Dead(Exception):
+    """The code after this point cannot run (or its types are not known yet)."""
+
+
+def cstr(s):
+    b = s.encode()
+    return '"' + "".join(chr(c) if 32 <= c < 127 and c not in b'"\\?' else f"\\{c:03o}" for c in b) + '"'
+
+
+class Infer:
+    def __init__(self, module, name):
+        self.module, self.file = module, name
+        self.r = Resolver(module)
+        self.main = self.r.main
+        self.terms = Terms()
+        self.classes, self.excs = {}, dict(EXC)
+        self.parent = dict(PARENT)
+        self.obs, self.sites, self.loops_open = {}, [], {}
+        self.final = False
+        for s in ast.walk(module):
+            if isinstance(s, ast.ClassDef):
+                self.declare(s)
+        for f in self.r.funs.values():
+            f.live = f is self.main
+        self.n = 0
+
+    # ----- classes -----
+    def declare(self, s):
+        base = s.bases[0].id if s.bases and isinstance(s.bases[0], ast.Name) else None
+        if base in self.excs:
+            if any(not isinstance(b, ast.Pass) and not (isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant)) for b in s.body):
+                raise Refused(s.lineno, "exception classes with a body are not supported yet")
+            self.excs[s.name], self.parent[s.name] = "X_" + s.name, base
+            return
+        if s.bases or s.keywords or s not in self.module.body:
+            raise Refused(s.lineno, "class inheritance and local classes are not supported yet")
+        deco = [ast.unparse(d) for d in s.decorator_list]
+        if deco and deco[0].split("(")[0] not in ("dataclass", "dataclasses.dataclass"):
+            raise Refused(s.lineno, "this class decorator is not supported yet")
+        if deco and "(" in deco[0]:
+            raise Refused(s.lineno, "dataclass options are not supported yet")
+        p = P("obj")
+        c = p.cls = type("Class", (), {})()
+        c.name, c.node, c.p, c.fields, c.methods, c.data, c.order = s.name, s, p, {}, {}, bool(deco), []
+        for b in s.body:
+            if isinstance(b, ast.FunctionDef):
+                if b.decorator_list:
+                    raise Refused(b.lineno, "method decorators are not supported yet")
+                c.methods[b.name] = self.r.funs[b]
+            elif isinstance(b, ast.AnnAssign) and deco:
+                c.order.append((b.target.id, b.value))
+                c.fields[b.target.id] = T()
+            elif isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant) or isinstance(b, ast.Pass):
+                pass
+            elif isinstance(b, ast.Assign) and ast.unparse(b.targets[0]) == "__slots__":
+                pass
+            else:
+                raise Refused(b.lineno, "class attributes are not supported yet")
+        for m in c.methods:
+            if m.startswith("__") and m not in ("__init__", "__lt__", "__str__", "__repr__"):
+                raise Refused(s.lineno, f"{m} is not supported yet")
+        init = c.methods.get("__init__")
+        c.sure = set(n for n, _ in c.order)
+        for b in init.node.body if init else []:
+            for t in b.targets if isinstance(b, ast.Assign) else [b.target] if isinstance(b, ast.AnnAssign) else []:
+                for x in ast.walk(t):
+                    if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id == init.node.args.args[0].arg:
+                        c.sure.add(x.attr)
+        self.classes[s.name] = c
+
+    def is_exc(self, a, b):
+        while a != b:
+            if a not in self.parent:
+                return False
+            a = self.parent[a]
+        return True
+
+    # ----- driver -----
+    def run(self):
+        for _ in range(60):
+            before = ty.changes
+            self.walk_all()
+            if ty.changes == before:
+                break
+        else:
+            raise Refused(0, "type inference did not settle")
+        for f in self.r.funs.values():
+            f.calls.clear()
+        self.final = True
+        # Effects and captured names settle here; the last walk then sees them all.
+        for _ in range(8):
+            before = [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()]
+            self.obs, self.sites, self.loops_open = {}, [], {}
+            self.walk_all()
+            if before == [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()] and _:
+                break
+        if ty.changes != self.settled:
+            raise Refused(0, "type inference did not settle")
+        self.recursion()
+
+    def walk_all(self):
+        done = set()
+        while True:
+            todo = [f for f in self.r.funs.values() if f.live and f not in done and not isinstance(f.node, ast.Lambda)]
+            if not todo:
+                break
+            for f in todo:
+                done.add(f)
+                self.function(f)
+        self.settled = ty.changes
+
+    def recursion(self):
+        reach = {f: set(f.calls) for f in self.r.funs.values()}
+        grew = True
+        while grew:
+            grew = False
+            for f in reach:
+                new = set().union(*(reach[g] for g in reach[f])) - reach[f]
+                if new:
+                    reach[f] |= new
+                    grew = True
+        for f in reach:
+            f.recursive = f in reach[f]
+            if f.recursive:
+                self.obs[f.node, "recursion"] = (False, "RecursionError", f"recursion depth of {f.name} is not bounded", f.node.lineno, None, f)
+
+    def function(self, f):
+        self.f, self.st, self.cover = f, State(self.terms), []
+        self.brk, self.quiet = [], 0
+        for v in f.vars:
+            if v not in f.params:
+                self.st.unbound.add(v)
+        end = self.block(f.node.body, self.st)
+        f.falls = end is not None
+        if end is not None and f is not self.main:
+            flow(T("none"), f.ret)
+
+    # ----- obligations -----
+    def ob(self, node, kind, ok, exc, text):
+        """Record that this operation cannot raise exc, or that we could not show it."""
+        node.ok = getattr(node, "ok", None) or {}
+        node.ok[kind] = bool(ok)
+        cover = any(self.is_exc(exc, c) for cs in self.cover for c in cs)
+        self.obs[node, kind] = (bool(ok), exc, text, getattr(node, "lineno", 0), cover, self.f)
+        return ok
+
+    def ok(self, node, kind):
+        return "true" if getattr(node, "ok", {}).get(kind) else "false"
+
+    def only(self, e, t, allowed, what, exc="TypeError"):
+        """Restrict e to the kinds an operation accepts."""
+        if getattr(e, "nar", None) is t and getattr(e, "empty_ok", False):
+            return t
+        good = frozenset(k for k in t.kinds if k in allowed or (k.startswith("obj:") and "obj" in allowed))
+        e.nar = None
+        if good != t.kinds:
+            bad = ", ".join(sorted(t.kinds - good))
+            if not good:
+                raise Dead(f"{ast.unparse(e)} is always {bad} here, so {what} fails")
+            e.nar, e.empty_ok, e.nar_exc = t.view(good), False, self.excs[exc]
+            self.ob(e, "type", False, exc, f"{ast.unparse(e)} may be {bad}")
+            v = self.var_of(e)
+            if v:
+                self.st.kinds[v] = good
+            return e.nar
+        if not good:
+            raise Dead
+        return t
+
+    def no_empty(self, e, t, indexing=False):
+        """() is often a default for a missing list; treat it as an empty one."""
+        if "tuple" in t.kinds and t.p("tuple").items == []:
+            rest = t.kinds - {"tuple", "none"}
+            if len(rest) == 1 and rest <= {"list", "dict", "set", "deque"}:
+                if indexing:
+                    return self.only(e, t, t.kinds - {"tuple"}, "indexing", "IndexError")
+                if t.kinds == rest | {"tuple"}:
+                    e.nar, e.empty_ok = t.view(rest), True
+                    return e.nar
+        return t
+
+    def var_of(self, e):
+        if isinstance(e, ast.Name) and getattr(e, "d", None) is not None:
+            return e.d.find().var
+        if isinstance(e, ast.NamedExpr):
+            return e.target.d.find().var
+        return None
+
+    # ----- C++ helpers -----
+    def g(self, e):
+        c = e.cg()
+        if getattr(e, "nar", None) is not None:
+            if getattr(e, "empty_ok", False):
+                return f"or_empty<{ctype(e.nar)}>({c})"
+            return f"want<{ctype(e.nar)}>({c}, {e.lineno}, {getattr(e, 'nar_exc', 'E_Type')})"
+        return c
+
+    def lazy(self, e):
+        return getattr(e, "lazy", False)
+
+    def gs(self, e, t):
+        """C++ for e converted to the storage type t."""
+        src = e.nar if getattr(e, "nar", None) is not None else e.ty
+        c = self.g(e)
+        if self.lazy(e):
+            return f"iter_<{ctype(collapse(t.p('iter')).e)}>({c}, {e.lineno})"
+        want = ctype(t)
+        return c if c.startswith(f"mk<{want[4:-1]}>(") else f"co<{want}>({c})"
+
+    def impure(self, e):
+        for n in ast.walk(e):
+            if isinstance(n, ast.NamedExpr):
+                return True
+            if isinstance(n, ast.Call) and not getattr(n, "pure", False):
+                return True
+            # Reading a defaultdict may insert the key.
+            if isinstance(n, ast.Subscript) and getattr(n.value, "ty", None) is not None and "dict" in n.value.ty.kinds and "default" in n.value.ty.p("dict").modes:
+                return True
+        return False
+
+    def fails(self, e):
+        return any(getattr(n, "nar", None) is not None or not all((getattr(n, "ok", None) or {}).values()) for n in ast.walk(e))
+
+    def seq(self, es, cs, fmt):
+        """Python evaluates operands left to right; C++ does not promise that."""
+        live = [i for i, e in enumerate(es) if not isinstance(e, (ast.Constant, ast.Lambda))]
+        # When two operands can fail, the order also decides which error is raised.
+        if len(live) < 2 or not (any(self.impure(es[i]) for i in live) or sum(self.fails(es[i]) for i in live) > 1):
+            return fmt(*cs)
+        self.n += 1
+        names, out = [], []
+        for i, c in enumerate(cs):
+            if i in live:
+                names.append(f"q{self.n}_{i}")
+                out.append(f"auto {names[-1]} = {c};")
+                names[-1] = f"std::move({names[-1]})"
+            else:
+                names.append(c)
+        return f"({{ {' '.join(out)} {fmt(*names)}; }})"
+
+    # ----- terms and numeric facts -----
+    def term(self, e):
+        if isinstance(e, ast.NamedExpr):
+            e = e.target
+        if isinstance(e, ast.Name):
+            v = self.var_of(e)
+            return self.terms.add(f"v{v.id}", {v}, ()) if v else None
+        if isinstance(e, ast.Constant) and isinstance(e.value, str):
+            return self.terms.add(repr(e.value), (), ())
+        if isinstance(e, ast.Constant) and type(e.value) is int:
+            return self.terms.add(f"#{e.value}", (), ())
+        if isinstance(e, ast.Subscript) and not isinstance(e.slice, ast.Slice):
+            a, b = self.term(e.value), self.term(e.slice)
+            if a and b and hasattr(e.value, "ty"):
+                ia, ib = self.terms.info[a], self.terms.info[b]
+                ps = [e.value.ty.p(k) for k in e.value.ty.kinds if k in ("list", "dict", "deque")]
+                return self.terms.add(f"{a}[{b}]", ia[0] | ib[0], ia[1] | ib[1] | set(ps))
+        if isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id == "len" and len(e.args) == 1:
+            return self.lenterm(e.args[0])
+        return None
+
+    def cont(self, e):
+        """Term for the contents of a container, forgotten when the container changes."""
+        t = self.term(e)
+        if not t or not hasattr(e, "ty"):
+            return None
+        i = self.terms.info[t]
+        for k in ("list", "dict", "set", "deque"):
+            if k in e.ty.kinds:
+                return self.terms.add(f"in({t})", i[0], i[1], e.ty.p(k))
+        return None
+
+    def lenterm(self, e):
+        t = self.term(e)
+        if not t or not hasattr(e, "ty"):
+            return None
+        i, sub = self.terms.info[t], None
+        for k in ("list", "dict", "set", "deque"):
+            if k in e.ty.kinds:
+                sub = e.ty.p(k)
+        return self.terms.add(f"len({t})", i[0], i[1], sub)
+
+    def lin(self, e):
+        c = const_int(e)
+        if c is not None:
+            return "0", c
+        if isinstance(e, ast.BinOp) and isinstance(e.op, (ast.Add, ast.Sub)):
+            b = const_int(e.right)
+            a = self.lin(e.left)
+            if a and b is not None:
+                return a[0], a[1] + (b if isinstance(e.op, ast.Add) else -b)
+            a = const_int(e.left)
+            b = self.lin(e.right)
+            if b and a is not None and isinstance(e.op, ast.Add):
+                return b[0], b[1] + a
+            return None
+        if not hasattr(e, "ty") or not e.ty.kinds <= {"int", "bool"}:
+            return None
+        t = self.term(e)
+        return (t, 0) if t else None
+
+    def rng(self, e):
+        """Interval for an integer expression."""
+        c = const_int(e)
+        if c is not None:
+            return c, c
+        lo, hi = -INF, INF
+        l = self.lin(e)
+        if l:
+            lo, hi = self.st.range(*l)
+        if isinstance(e, ast.BinOp):
+            (a, b), (c, d) = self.rng(e.left), self.rng(e.right)
+            if isinstance(e.op, ast.Add):
+                lo, hi = max(lo, a + c), min(hi, b + d)
+            elif isinstance(e.op, ast.Sub):
+                lo, hi = max(lo, a - d), min(hi, b - c)
+            elif isinstance(e.op, ast.Mult) and a >= 0 and c >= 0:
+                lo, hi = a * c if a and c else 0, b * d if INF not in (b, d) else INF
+            elif isinstance(e.op, ast.FloorDiv) and a >= 0 and c > 0:
+                lo, hi = a // d if d != INF and a != INF else 0, b if b == INF else b // c
+            elif isinstance(e.op, ast.Mod) and c > 0:
+                lo, hi = 0, d - 1
+        elif isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and getattr(e.func, "d", 1) is None:
+            n = e.func.id
+            if n in ("len", "abs", "ord"):
+                lo = max(lo, 0)
+            elif n in ("min", "max") and len(e.args) > 1 and not e.keywords and all(hasattr(a, "ty") and a.ty.kinds <= NUM for a in e.args):
+                r = [self.rng(a) for a in e.args]
+                f = min if n == "min" else max
+                lo, hi = f(x for x, _ in r), f(x for _, x in r)
+            elif n == "int" and len(e.args) == 1 and self.decimal(e.args[0]):
+                lo = 0
+        elif isinstance(e, ast.IfExp):
+            (a, b), (c, d) = self.rng(e.body), self.rng(e.orelse)
+            lo, hi = min(a, c), max(b, d)
+        return lo, hi
+
+    def le(self, a, b, c=0):
+        """Is a - b <= c for two integer expressions?"""
+        x, y = self.lin(a), self.lin(b)
+        if x and y and self.st.bound(x[0], y[0]) + x[1] - y[1] <= c:
+            return True
+        return self.rng(a)[1] - self.rng(b)[0] <= c
+
+    def decimal(self, e):
+        if isinstance(e, ast.Constant) and isinstance(e.value, str):
+            return e.value.isascii() and e.value.isdigit()
+        t = self.term(e)
+        return t is not None and (("dec", t) in self.st.f or {("dig", t), ("asc", t)} <= self.st.f)
+
+    # ----- assignment -----
+    def set_var(self, v, t, e=None):
+        """Bind v to a value of type t, optionally the expression e."""
+        st = self.st
+        flow(t, v.t)
+        info, new, facts = None, [], []
+        if self.final and e is not None and not self.lazy(e):
+            me = f"v{v.id}"
+            src = e.value if isinstance(e, ast.NamedExpr) else e
+            kinds = t.kinds
+            if kinds <= {"int", "bool"} and kinds:
+                l = self.lin(src)
+                if l and v in self.terms.info[l[0]][0] and l[0] == me:
+                    info = l[1]
+                elif l and v not in self.terms.info[l[0]][0]:
+                    new += [(me, l[0], l[1]), (l[0], me, -l[1])]
+                lo, hi = self.rng(src)
+                if lo > -INF:
+                    new.append(("0", me, -lo))
+                if hi < INF:
+                    new.append((me, "0", hi))
+                if isinstance(src, ast.Call) and isinstance(src.func, ast.Name) and src.func.id in ("min", "max") and len(src.args) > 1:
+                    for a in src.args:
+                        l = self.lin(a) if hasattr(a, "ty") else None
+                        if l and v not in self.terms.info[l[0]][0]:
+                            new.append((me, l[0], l[1]) if src.func.id == "min" else (l[0], me, -l[1]))
+            else:
+                s = self.term(src)
+                if s and v not in self.terms.info[s][0]:
+                    facts = [(f[0], *(me if x == s else x for x in f[1:])) for f in st.f if s in f[1:]]
+                L = self.lenterm(src)
+                if not L or v not in self.terms.info[L][0]:
+                    i = self.terms.add(f"len({me})", {v}, (), next((t.p(k) for k in ("list", "dict", "set", "deque") if k in kinds), None))
+                    if L:
+                        new += [(i, L, 0), (L, i, 0)]
+                        lo, hi = st.range(L)
+                        new += [("0", i, -lo)] + ([(i, "0", hi)] if hi < INF else [])
+                    if isinstance(src, (ast.List, ast.Tuple, ast.Dict)) and not any(isinstance(x, ast.Starred) for x in getattr(src, "elts", [])):
+                        k = len(src.elts) if not isinstance(src, ast.Dict) else None
+                        if k is not None:
+                            new += [(i, "0", k), ("0", i, -k)]
+                    r = src
+                    if isinstance(r, ast.BinOp) and isinstance(r.op, ast.Mult) and isinstance(r.left, ast.List) and len(r.left.elts) == 1:
+                        # len([x] * n) is max(n, 0)
+                        c = self.lin(r.right)
+                        if c and v not in self.terms.info[c[0]][0]:
+                            new.append((c[0], i, -c[1]))
+                            lo, hi = self.rng(r.right)
+                            if lo >= 0:
+                                new += [(i, c[0], c[1]), ("0", i, -lo)] + ([(i, "0", hi)] if hi < INF else [])
+            self.terms.add(me, {v}, ())
+        if info is not None:
+            me = f"v{v.id}"
+            old = {k: c for k, c in st.d.items() if (k[0] == me) != (k[1] == me)}
+            st.kill_var(v)
+            for (a, b), c in old.items():
+                if v in self.terms.info[a][0] and a != me or v in self.terms.info[b][0] and b != me:
+                    continue
+                st.add(a, b, c + info if a == me else c - info)
+        else:
+            st.kill_var(v)
+        for a, b, c in new:
+            st.add(a, b, c)
+        st.f |= set(facts)
+        st.kinds[v] = t.kinds
+        st.unbound.discard(v)
+        v.writers.add(self.f)
+        if v.captured:
+            if v.owner is not self.f:
+                self.f.assigns.add(v)
+                self.f.uses.add(v)
+            if v.writers - {v.owner}:
+                del st.kinds[v]
+
+    def assign(self, t, src, e=None):
+        """Bind target t to a value of type src. e is the source expression if it is a single value."""
+        if isinstance(t, ast.Name):
+            v = t.d.find().var
+            self.set_var(v, src, e)
+        elif isinstance(t, (ast.Tuple, ast.List)):
+            self.unpack(t, src, e)
+        elif isinstance(t, ast.Subscript):
+            self.setitem(t, src)
+        elif isinstance(t, ast.Attribute):
+            b = self.ev(t.value)
+            f = self.field(t, b)
+            flow(src, f)
+            self.mutate(self.only(t.value, b, {"obj"}, "attribute access").p(next(iter(t.value.ty.kinds & {k for k in t.value.ty.kinds if k.startswith("obj:")}))), "set")
+        else:
+            raise Refused(t.lineno, "this assignment target is not supported yet")
+
+    def unpack(self, t, src, e):
+        star = [i for i, x in enumerate(t.elts) if isinstance(x, ast.Starred)]
+        kinds = src.kinds
+        good = kinds & {"tuple", "list", "str", "iter", "deque", "set", "dict", "range"}
+        if not good:
+            raise Dead(f"a value of type {'/'.join(sorted(kinds))} cannot be unpacked")
+        if len(good) != 1:
+            raise Refused(t.lineno, "unpacking a value of several types is not supported yet")
+        t.pre = None
+        if good != kinds:
+            self.ob(t, "type", False, "TypeError", f"the value unpacked here may be {', '.join(sorted(kinds - good))}")
+            t.pre = src.view(good)
+        k = next(iter(good))
+        p = src.p(k) if k not in ("str", "range") else None
+        n = len(t.elts)
+        items = p and (p.items if k == "tuple" else p.shape if k == "list" else None)
+        if items is not None and not star:
+            if len(items) != n:
+                raise Refused(t.lineno, f"{len(items)} values are unpacked into {n} names")
+            t.how = "at"
+            for i, x in enumerate(t.elts):
+                part = None
+                if isinstance(e, (ast.Tuple, ast.List)) and len(e.elts) == n:
+                    part = e.elts[i]
+                    # a, b = b, a: facts about later parts would refer to changed names
+                    names = {y.id for z in t.elts for y in ast.walk(z) if isinstance(y, ast.Name)}
+                    if any(isinstance(y, ast.Name) and y.id in names for y in ast.walk(part)):
+                        part = None
+                self.assign(x, items[i], part)
+            return
+        if k == "str":
+            el = T("str")
+        elif k == "range":
+            el = T("int")
+        elif k == "dict":
+            el = p.k
+        else:
+            el = collapse(p).e
+        fixed = n - len(star)
+        L = self.lenterm(e) if e is not None and not self.lazy(e) else None
+        lo, hi = self.st.range(L) if L else (0, INF)
+        if p and p.find().n is not None:
+            lo = hi = p.find().n
+        want = f"unpacking needs {'at least ' if star else 'exactly '}{fixed} values"
+        self.ob(t, "unpack", lo >= fixed and (star or hi <= fixed), "ValueError", want)
+        t.how, t.el, t.star = ("star" if star else "pack"), el, star[0] if star else None
+        for i, x in enumerate(t.elts):
+            if isinstance(x, ast.Starred):
+                x.lst = x.lst if hasattr(x, "lst") else T()
+                if "list" not in x.lst.kinds:
+                    x.lst.find().ks["list"] = P("list")
+                merge(x.lst.p("list").e, el) if x.lst.p("list").e.find() is not el.find() else None
+                self.assign(x.value, x.lst)
+            else:
+                self.assign(x, el)
+
+    def put(self, t, src, code):
+        """C++ statements that store code, a value of type src, into target t."""
+        if isinstance(t, ast.Name):
+            v = t.d.find().var
+            f = f" {v.c}_set = true;" if v.flag else ""
+            return f"{v.c} = co<{ctype(v.t)}>({code});{f}"
+        if isinstance(t, ast.Subscript):
+            return self.putitem(t, src, code)
+        if isinstance(t, ast.Attribute):
+            return f"{self.g(t.value)}->m_{t.attr} = co<{ctype(t.fld)}>({code});"
+        self.n += 1
+        q = f"u{self.n}"
+        if t.pre is not None:
+            code, src = f"want<{ctype(t.pre)}>({code}, {t.lineno})", t.pre
+        if t.how == "at":
+            k = "tuple" if "tuple" in src.kinds else "list"
+            items = src.p(k).items if k == "tuple" else src.p(k).shape
+            return f"{{ auto {q} = {code}; " + " ".join(self.put(x, items[i], f"at<{i}>({q})") for i, x in enumerate(t.elts)) + " }"
+        el = ctype(t.el)
+        if t.how == "pack":
+            return f"{{ auto {q} = unpack<{len(t.elts)}, {self.ok(t, 'unpack')}, {el}>({code}, {t.lineno}); " + " ".join(self.put(x, t.el, f"{q}.a[{i}]") for i, x in enumerate(t.elts)) + " }"
+        s, after = t.star, len(t.elts) - 1 - t.star
+        out = f"{{ auto {q} = list_<{el}>({code}, {t.lineno}); need({q}, {len(t.elts) - 1}, {t.lineno}); "
+        for i, x in enumerate(t.elts):
+            if i < s:
+                out += self.put(x, t.el, f"{q}->v[{i}]")
+            elif i == s:
+                out += self.put(x.value, x.lst, f"mk<List<{el}>>(Vec<{el}>({q}->v.begin() + {s}, {q}->v.end() - {after}))")
+            else:
+                out += self.put(x, t.el, f"{q}->v[{q}->v.size() - {len(t.elts) - i}]")
+        return out + " }"
+
+    def mutate(self, p, mode):
+        p = p.find()
+        self.st.kill_p(p, mode)
+        self.f.effects.add((p, mode))
+        for lam in getattr(self, "lams", []):
+            lam.effects.add((p, mode))
+
+    def setitem(self, t, src):
+        b = self.only(t.value, self.ev(t.value), {"list", "dict", "deque"}, "item assignment")
+        if len(b.kinds) != 1:
+            raise Refused(t.lineno, "item assignment on several container types is not supported yet")
+        k = next(iter(b.kinds))
+        p = b.p(k)
+        t.k = k
+        if isinstance(t.slice, ast.Slice):
+            resized(p)
+            if k != "list":
+                raise Refused(t.lineno, "slice assignment is only supported on lists")
+            self.slice_parts(t.slice)
+            s = self.only(t.value, src, {"list"}, "slice assignment")
+            unify(s.p("list"), p)
+            collapse(p)
+            self.mutate(p, "any")
+            return
+        i = self.ev(t.slice)
+        if k == "dict":
+            flow(i, p.k), flow(src, p.v)
+            self.mutate(p, "grow")
+            c, kt = self.cont(t.value), self.term(t.slice)
+            if c and kt:
+                self.st.f.add(("in", kt, c))
+            return
+        c = const_int(t.slice)
+        if p.shape is not None and c is not None and -len(p.shape) <= c < len(p.shape):
+            t.at = c % len(p.shape)
+            flow(src, p.shape[t.at])
+            self.ob(t, "index", True, "IndexError", "index in range")
+        else:
+            p = collapse(p)
+            t.at = None
+            self.only(t.slice, i, {"int", "bool"}, "indexing")
+            flow(src, p.e)
+            self.ob(t, "index", self.in_range(t.value, t.slice), "IndexError", f"{ast.unparse(t.slice)} is a valid index of {ast.unparse(t.value)}")
+        self.mutate(p, "set")
+
+    def putitem(self, t, src, code):
+        b = self.g(t.value)
+        if isinstance(t.slice, ast.Slice):
+            return f"set_slice({b}, {self.slice_code(t.slice)}, {code}, {t.lineno});"
+        el = self.item_type(t)
+        self.n += 1
+        q = f"w{self.n}"
+        return f"{{ auto {q} = co<{ctype(el)}>({code}); {self.lval(t)} = std::move({q}); }}"
+
+    def item_type(self, t):
+        b = t.value.nar if getattr(t.value, "nar", None) is not None else t.value.ty
+        p = b.p(t.k)
+        return p.v if t.k == "dict" else p.shape[t.at] if t.k == "list" and t.at is not None else p.e
+
+    def lval(self, t):
+        """C++ reference to an existing or new item."""
+        b = self.g(t.value)
+        bt = t.value.nar if getattr(t.value, "nar", None) is not None else t.value.ty
+        if t.k == "dict":
+            return self.seq([t.value, t.slice], [b, self.gs(t.slice, bt.p("dict").k)], lambda a, k: f"slot({a}, {k})") if not self.impure(t.slice) else f"({{ auto a = {b}; auto k = {self.gs(t.slice, bt.p('dict').k)}; &slot(a, k); }})[0]"
+        if t.at is not None:
+            return f"at<{t.at}>({b})"
+        return f"idx<{self.ok(t, 'index')}>({b}, num({self.g(t.slice)}), {t.lineno})"
+
+    def in_range(self, x, i):
+        """Is i a valid index of x?"""
+        L = self.lenterm(x)
+        c = const_int(i)
+        p = next((x.ty.p(k) for k in ("list", "tuple", "deque") if k in x.ty.kinds), None)
+        n = p.n if p and p.kind != "tuple" else None
+        lo, hi = self.rng(i)
+        size = self.st.range(L)[0] if L else 0
+        if isinstance(x, ast.Constant) and isinstance(x.value, str):
+            size = len(x.value)
+        if n is not None:
+            size = max(size, n)
+        if lo >= 0:
+            if hi < size:
+                return True
+            l = self.lin(i)
+            return bool(l and L and self.st.bound(l[0], L) + l[1] <= -1)
+        return c is not None and -c <= size or (hi < 0 and -lo <= size)
+
+    # ----- expressions -----
+    def ev(self, e, st=None):
+        if st is not None:
+            old, self.st = self.st, st
+            try:
+                return self.ev(e)
+            finally:
+                self.st = old
+        m = getattr(self, "e_" + type(e).__name__, None)
+        if m is None:
+            raise Refused(e.lineno, f"{type(e).__name__} expressions are not supported yet")
+        e.nar = None
+        t = m(e)
+        e.ty = t
+        if not t.kinds and not (isinstance(e, ast.Call) and getattr(e, "never", False)):
+            raise Dead
+        if getattr(e, "never", False):
+            raise Dead
+        return t
+
+    def fresh(self, e, kind):
+        """One container payload per creating expression."""
+        if not hasattr(e, "made"):
+            e.made = {}
+        if kind not in e.made:
+            e.made[kind] = P(kind)
+        return of(kind, e.made[kind]), e.made[kind].find()
+
+    def result(self, e):
+        if not hasattr(e, "res"):
+            e.res = T()
+        return e.res
+
+    def e_Constant(self, e):
+        v = e.value
+        if v is None:
+            e.cg = lambda: "None()"
+            return T("none")
+        if isinstance(v, bool):
+            e.cg = lambda: "true" if v else "false"
+            return T("bool")
+        if isinstance(v, int):
+            e.cg = lambda: f"Int({v}L)" if abs(v) < 1 << 62 else f"norm(mpz_class(\"{v}\"))"
+            return T("int")
+        if isinstance(v, float):
+            e.cg = lambda: f"{v!r}" if abs(v) < INF else "INFINITY"
+            return T("float")
+        if isinstance(v, str):
+            try:
+                v.encode()
+            except UnicodeEncodeError:
+                raise Refused(e.lineno, "text with lone surrogates is not supported") from None
+            e.cg = lambda: f"S_({cstr(v)})" if v else "Str()"
+            return T("str")
+        raise Refused(e.lineno, f"{type(v).__name__} constants are not supported yet")
+
+    def e_Name(self, e):
+        if e.d is None:
+            if e.id == "__name__":
+                e.cg = lambda: 'S_("__main__")'
+                return T("str")
+            if hasattr(e, "ever"):
+                raise Dead(f"{e.id} is used before it is assigned")
+            raise Refused(e.lineno, f"{e.id} is not supported as a value yet" if e.id in dir(__builtins__) or e.id in __builtins__ else f"{e.id} is not defined")
+        v = e.d.find().var
+        f = getattr(v, "fun", None)
+        if f:
+            return self.fun_value(e, f)
+        if v.owner is not self.f:
+            self.f.uses.add(v)
+            for lam in self.lamstack():
+                lam.uses.add(v)
+        kinds = self.st.kinds.get(v)
+        full = v.t.kinds
+        if v in self.st.unbound and v.owner is self.f and v not in self.f.params:
+            if not v.captured or v.owner is self.f:
+                v.flag = v.flag or self.final
+                if self.final:
+                    self.ob(e, "bound", False, "UnboundLocalError", f"{e.id} may not be assigned yet")
+        t = v.t if kinds is None or kinds == full else v.t.view(kinds)
+
+        def cg():
+            c = v.c
+            if v.flag and getattr(e, "ok", {}).get("bound") is False:
+                why = f"E_Name, {cstr(f"name '{e.id}' is not defined")}" if v.owner is self.main else f"E_Unbound, {cstr(f"cannot access local variable '{e.id}' where it is not associated with a value")}"
+                c = f"(({v.c}_set ? void() : fail({why}, {e.lineno})), {v.c})"
+            return c if ctype(t) == ctype(v.t) else f"co<{ctype(t)}>({c})"
+        e.cg = cg
+        return t
+
+    def lamstack(self):
+        return getattr(self, "lams", [])
+
+    def fun_value(self, e, f):
+        """A named function used as a value."""
+        f.live = True
+        t, p = self.fresh(e, "func")
+        if not p.params:
+            p.params = [v.t for v in f.params]
+        for a, v in zip(p.params, f.params):
+            merge(a, v.t)
+        merge(p.ret, f.ret) if p.ret else setattr(p, "ret", f.ret)
+        p.fs.add(f)
+        self.uses_of(f)
+        e.cg = lambda: f"[&](auto... a) {{ return {f.c}({', '.join(self.caps(f) + ['a...'] if f.params else self.caps(f))}); }}" if not hasattr(e, "asfn") else e.asfn()
+        ps = [f"{ctype(v.t)} a{i}" for i, v in enumerate(f.params)]
+        e.cg = lambda: f"[&]({', '.join(f'{ctype(v.t)} a{i}' for i, v in enumerate(f.params))}) -> {ctype(f.ret)} {{ return {f.c}({', '.join(self.caps(f) + [f'a{i}' for i in range(len(f.params))])}); }}"
+        return t
+
+    def uses_of(self, g):
+        """Calling g from here reads and writes the outer names that g uses."""
+        for f in [self.f, *self.lamstack()]:
+            f.calls.add(g)
+            for v in g.uses:
+                if v.owner is not f:
+                    f.uses.add(v)
+            for v in g.assigns:
+                if v.owner is not f:
+                    f.assigns.add(v)
+            f.effects |= g.effects
+
+    def caps(self, f):
+        return [v.c for v in sorted(f.uses, key=lambda v: v.id) if v.owner is not self.main and v.owner is not f and not hasattr(v, "fun") and v.captured]
+
+    def effects(self, f):
+        for v in f.assigns:
+            self.st.kill_var(v)
+            self.st.kinds.pop(v, None)
+        for p, mode in f.effects:
+            self.st.kill_p(p.find(), mode)
+
+    def e_NamedExpr(self, e):
+        t = self.ev(e.value)
+        v = e.target.d.find().var
+        if self.lazy(e.value):
+            raise Refused(e.lineno, "assigning an iterator with := is not supported yet")
+        self.set_var(v, t, e.value)
+        e.target.ty = t
+        f = f"{v.c}_set = true, " if v.flag else ""
+        e.cg = lambda: f"({f}{v.c} = {self.gs(e.value, v.t)}, co<{ctype(t)}>({v.c}))"
+        return t
+
+    def truth(self, e):
+        c = self.g(e)
+        return c if e.ty.kinds == {"bool"} and not isinstance(e, ast.Name) else f"truth({c})"
+
+    def e_BoolOp(self, e):
+        # In a condition only the truth value matters; elsewhere the operand itself is the result.
+        is_and = isinstance(e.op, ast.And)
+        res = self.result(e)
+        outs, st = [], self.st
+        n = len(e.values)
+        for i, x in enumerate(e.values):
+            try:
+                t = self.ev(x, st)
+            except Dead as d:
+                if i == 0:
+                    raise
+                self.dead_part(e, x, d)
+                break
+            if self.lazy(x):
+                raise Refused(x.lineno, "an iterator cannot be used in and/or")
+            if i == n - 1:
+                flow(t, res)
+                outs.append(st)
+                break
+            yes, no = self.cond(x, st)
+            stay, go = (no, yes) if is_and else (yes, no)
+            if stay is not None:
+                k = t.kinds
+                v = self.var_of(x)
+                if v and v in stay.kinds:
+                    k = k & stay.kinds[v]
+                elif not is_and:
+                    k = k - {"none"}
+                flow(t.view(k), res)
+                outs.append(stay)
+            if go is None:
+                break
+            st = go
+        used = i + 1
+        cur = None
+        for s in outs:
+            cur = join(cur, s)
+        self.st.become(cur if cur is not None else st)
+
+        def cg():
+            ct = ctype(res)
+            if res.kinds == {"bool"}:
+                return "(" + (" && " if is_and else " || ").join(self.truth(x) for x in e.values[:used]) + ")"
+            out = self.gs(e.values[used - 1], res)
+            for x in reversed(e.values[:used - 1]):
+                self.n += 1
+                q = f"b{self.n}"
+                a, b = (out, f"co<{ct}>({q})") if is_and else (f"co<{ct}>({q})", out)
+                out = f"({{ auto {q} = {self.g(x)}; truth({q}) ? {a} : {b}; }})"
+            return out
+        e.cg = cg
+        return res
+
+    def dead_part(self, e, x, d):
+        """Part of an expression that would always fail. Reaching it must be ruled out."""
+        self.ob(x, "dead", False, "RuntimeError", f"{ast.unparse(x)} is never evaluated" + (f": {d}" if str(d) else ""))
+
+    def e_IfExp(self, e):
+        yes, no = self.cond(e.test, self.st)
+        res, outs, alive = self.result(e), [], []
+        for x, s in ((e.body, yes), (e.orelse, no)):
+            x.live = False
+            if s is None:
+                continue
+            try:
+                t = self.ev(x, s)
+            except Dead as d:
+                self.dead_part(e, x, d)
+                continue
+            x.live = True
+            if self.lazy(x):
+                raise Refused(x.lineno, "an iterator cannot be a conditional value yet")
+            flow(t, res)
+            outs.append(s)
+        if not outs:
+            raise Dead
+        self.st.become(join(*outs) if len(outs) == 2 else outs[0])
+
+        def cg():
+            a, b = (self.gs(x, res) if x.live else f"dead<{ctype(res)}>({e.lineno})" for x in (e.body, e.orelse))
+            return f"({self.truth(e.test)} ? {a} : {b})"
+        e.cg = cg
+        return res
+
+    def e_UnaryOp(self, e):
+        if isinstance(e.op, ast.Not):
+            yes, no = self.cond(e.operand, self.st)
+            s = join(yes, no)
+            if s:
+                self.st.become(s)
+            e.cg = lambda: f"(!{self.truth(e.operand)})"
+            return T("bool")
+        t = self.only(e.operand, self.ev(e.operand), NUM, "arithmetic")
+        c = const_int(e)
+        if c is not None:
+            e.cg = lambda: f"Int({c}L)" if abs(c) < 1 << 62 else f"neg({self.g(e.operand)})"
+            return T("int")
+        if isinstance(e.op, ast.Invert):
+            e.cg = lambda: f"inv(num({self.g(e.operand)}))"
+            return T("int")
+        r = T(*({"float"} & t.kinds), *({"int"} if t.kinds & {"int", "bool"} else ()))
+        fn = "neg" if isinstance(e.op, ast.USub) else ""
+        e.cg = lambda: f"una<{ctype(r)}>({self.g(e.operand)}, [](auto x) {{ return {fn}(num(x)); }})" if len(t.kinds) > 1 else f"{fn}(num({self.g(e.operand)}))"
+        return r
+
+    CATS = {"add": [NUM, {"str"}, {"list"}, {"tuple"}], "sub": [NUM, {"set"}], "mul": [NUM], "bit": [{"int", "bool"}, {"set"}, {"dict"}], "num": [NUM]}
+
+    def e_BinOp(self, e):
+        op = type(e.op).__name__
+        a = self.ev(e.left)
+        c = const_int(e)
+        if op == "Mod" and isinstance(e.left, ast.Constant) and isinstance(e.left.value, str):
+            return self.percent(e)
+        b = self.ev(e.right)
+        if c is not None:
+            e.cg = lambda: f"Int({c}L)" if abs(c) < 1 << 62 else f"norm(mpz_class(\"{c}\"))"
+            return T("int")
+        if op == "Mult" and ("list" in a.kinds or "str" in a.kinds or "list" in b.kinds or "str" in b.kinds or "tuple" in a.kinds | b.kinds):
+            return self.repeat(e, a, b)
+        cats = {"Add": "add", "Sub": "sub", "BitAnd": "bit", "BitOr": "bit", "BitXor": "bit"}.get(op, "num")
+        a, b = self.asset(e.left, a), self.asset(e.right, b)
+        both = [c for c in self.CATS[cats] if a.kinds & c and b.kinds & c]
+        if not both:
+            raise Dead(f"{ast.unparse(e)} mixes {'/'.join(sorted(a.kinds))} and {'/'.join(sorted(b.kinds))}")
+        if len(both) > 1:
+            return self.mixed(e, op, a, b)
+        a, b = self.only(e.left, a, both[0], "this operation"), self.only(e.right, b, both[0], "this operation")
+        L = e.lineno
+        two = lambda fmt: self.seq([e.left, e.right], [self.setcode(e.left), self.setcode(e.right)], fmt)
+        if both[0] is NUM or both[0] == {"int", "bool"}:
+            return self.arith(e, op, a, b, two)
+        if both[0] == {"str"}:
+            parts = []
+
+            def chain(x):
+                if isinstance(x, ast.BinOp) and isinstance(x.op, ast.Add) and x.ty.kinds == {"str"} and getattr(x, "nar", None) is None:
+                    chain(x.left), chain(x.right)
+                else:
+                    parts.append(x)
+            e.ty = T("str")
+            chain(e)
+            if len(parts) > 2:
+                e.cg = lambda: self.seq(parts, [self.g(x) for x in parts], lambda *q: f"concat({', '.join(q)})")
+            else:
+                e.cg = lambda: two(lambda x, y: f"cat({x}, {y})")
+            return T("str")
+        if both[0] == {"list"}:
+            p, q = a.p("list"), b.p("list")
+            t, r = self.fresh(e, "list")
+            r = collapse(r)
+            p, q = collapse(p), collapse(q)
+            merge(p.e, q.e), merge(r.e, q.e)
+            if r.n != (p.n + q.n if p.n is not None and q.n is not None else None):
+                r.n = None if r.n is not None or p.n is None or q.n is None else p.n + q.n
+                ty.bump() if r.n is not None else None
+            e.cg = lambda: two(lambda x, y: f"cat({x}, {y})")
+            return t
+        if both[0] == {"tuple"}:
+            p, q = a.p("tuple"), b.p("tuple")
+            t, r = self.fresh(e, "tuple")
+            if p.items is not None and q.items is not None and (r.items is not None or not r.e.kinds):
+                if r.items is None:
+                    r.items = [T() for _ in p.items + q.items]
+                    ty.bump()
+                for x, y in zip(p.items + q.items, r.items):
+                    flow(x, y)
+                e.cg = lambda: two(lambda x, y: f"co<{ctype(t)}>(std::tuple_cat({x}, {y}))")
+            else:
+                r = collapse(r)
+                for x in (p.items or [p.e]) + (q.items or [q.e]):
+                    flow(x, r.e)
+                e.cg = lambda: two(lambda x, y: f"cat(co<{ctype(t)}>({x}), co<{ctype(t)}>({y}))")
+            return t
+        if both[0] == {"set"}:
+            align(a, b)
+            t, r = self.fresh(e, "set")
+            merge(r.e, a.p("set").e)
+            fn = {"Sub": "s_sub", "BitAnd": "s_and", "BitOr": "s_or", "BitXor": "s_xor"}[op]
+            e.cg = lambda: two(lambda x, y: f"{fn}({x}, {y})")
+            return t
+        if op != "BitOr":
+            raise Refused(L, "this dict operation is not supported yet")
+        unify(a.p("dict"), b.p("dict"))
+        e.cg = lambda: two(lambda x, y: f"({{ auto r = m_copy({x}, 0); d_update(r, {y}, {L}); r; }})")
+        return a
+
+    def mixed(self, e, op, a, b):
+        """Text or numbers, decided when the program runs."""
+        if op not in ("Add", "Mult") or not a.kinds | b.kinds <= {"int", "bool", "str", "none"}:
+            raise Refused(e.lineno, f"{ast.unparse(e)} mixes too many types for this experiment")
+        self.ob(e, "mixed", False, "TypeError", f"the operands of {ast.unparse(e)} fit together")
+        r = T("int", "str")
+        fn = "dyn_add" if op == "Add" else "dyn_mul"
+        e.cg = lambda: self.seq([e.left, e.right], [self.g(e.left), self.g(e.right)], lambda x, y: f"{fn}<{ctype(r)}>({x}, {y}, {e.lineno})")
+        return r
+
+    def arith(self, e, op, a, b, two, flt=None):
+        """Numeric operator on a and b; two combines the operand code."""
+        L = e.lineno
+        fl = "float" in a.kinds or "float" in b.kinds
+        kinds = set()
+        for x in a.kinds:
+            for y in b.kinds:
+                kinds.add("float" if op == "Div" or "float" in (x, y) else "int")
+        if op in ("BitAnd", "BitOr", "BitXor") and a.kinds == b.kinds == {"bool"}:
+            c = {"BitAnd": "&", "BitOr": "|", "BitXor": "^"}[op]
+            e.cg = lambda: two(lambda x, y: f"(bool)((int)(bool){x} {c} (int)(bool){y})")
+            return T("bool")
+        r = T(*kinds)
+        div = op in ("Div", "FloorDiv", "Mod")
+        if div:
+            lo, hi = self.rng(e.right if isinstance(e, ast.BinOp) else e.value)
+            d = e.right if isinstance(e, ast.BinOp) else e.value
+            t = self.term(d)
+            self.ob(e, "zero", not fl and (lo > 0 or hi < 0 or (t and ("ne0", t) in self.st.f)), "ZeroDivisionError", f"{ast.unparse(d)} is not zero")
+        if op in ("Pow", "LShift", "RShift"):
+            d = e.right if isinstance(e, ast.BinOp) else e.value
+            if op == "Pow" and not fl and self.rng(d)[0] < 0:
+                self.ob(e, "pow", False, "ValueError", f"{ast.unparse(d)} is not negative")
+            elif op != "Pow":
+                self.ob(e, "shift", self.rng(d)[0] >= 0, "ValueError", f"{ast.unparse(d)} is not negative")
+        simple = {"Add": "add", "Sub": "sub", "Mult": "mul", "BitAnd": "band", "BitOr": "bor", "BitXor": "bxor"}
+        n = lambda t, c: c if t.kinds == {"int"} else f"num({c})"
+        if kinds == {"int"} and len(a.kinds) == len(b.kinds) == 1:
+            if op in simple:
+                e.cg = lambda: two(lambda x, y: f"{simple[op]}({n(a, x)}, {n(b, y)})")
+            elif op in ("FloorDiv", "Mod"):
+                e.cg = lambda: two(lambda x, y: f"{'floordiv' if op == 'FloorDiv' else 'mod'}<{self.ok(e, 'zero')}>({n(a, x)}, {n(b, y)}, {L})")
+            else:
+                fn = {"Pow": "ipow", "LShift": "shl", "RShift": "shr"}[op]
+                e.cg = lambda: two(lambda x, y: f"{fn}({n(a, x)}, {n(b, y)}, {L})")
+            return r
+        if op in ("BitAnd", "BitOr", "BitXor", "LShift", "RShift"):
+            raise Refused(L, "bit operations on mixed types are not supported yet")
+        fn = {"Add": "o_add", "Sub": "o_sub", "Mult": "o_mul", "FloorDiv": "o_fdiv", "Mod": "o_mod", "Div": "o_div", "Pow": "o_pow"}[op]
+        if len(a.kinds) == len(b.kinds) == 1:
+            e.cg = lambda: two(lambda x, y: f"{fn}({x}, {y}, {L})")
+        else:
+            e.cg = lambda: two(lambda x, y: f"bin<{ctype(r)}>({x}, {y}, [&](auto p, auto q) {{ return {fn}(p, q, {L}); }})")
+        return r
+
+    def repeat(self, e, a, b):
+        text = lambda p, q: p.kinds & {"list", "str", "tuple"} and q.kinds & {"int", "bool"}
+        if not (a.kinds & NUM and b.kinds & NUM or text(a, b) or text(b, a)):
+            raise Dead(f"{ast.unparse(e)} mixes {'/'.join(sorted(a.kinds))} and {'/'.join(sorted(b.kinds))}")
+        s, k, x, y = (e.left, e.right, a, b) if a.kinds & {"list", "str", "tuple"} else (e.right, e.left, b, a)
+        if a.kinds | b.kinds <= NUM | {"str", "none"} and a.kinds & NUM and b.kinds & NUM:
+            return self.mixed(e, "Mult", a, b)
+        if len(x.kinds & {"list", "str", "tuple"}) != 1 or x.kinds & NUM:
+            raise Refused(e.lineno, "repeating a value of several types is not supported yet")
+        x = self.only(s, x, {"list", "str", "tuple"}, "repetition")
+        self.only(k, y, {"int", "bool"}, "repetition")
+        two = lambda f: self.seq([s, k], [self.g(s), self.g(k)], f)
+        if x.kinds == {"str"}:
+            e.cg = lambda: two(lambda p, q: f"rep({p}, num({q}), {e.lineno})")
+            return T("str")
+        if x.kinds == {"tuple"}:
+            t, r = self.fresh(e, "tuple")
+            p = x.p("tuple")
+            for i in p.items or [p.e]:
+                flow(i, r.e)
+            e.cg = lambda: two(lambda p, q: f"{ctype(t)}{{rep(co<{ctype(t)}>({p}).r, num({q}), {e.lineno})}}")
+            return t
+        p = collapse(x.p("list"))
+        t, r = self.fresh(e, "list")
+        r = collapse(r)
+        merge(r.e, p.e)
+        c = const_int(k)
+        n = p.n * c if p.n is not None and c is not None and c >= 0 else None
+        if not hasattr(e, "sized"):
+            e.sized = True
+            r.n = n
+            ty.bump()
+        elif n is None and r.n is not None:
+            r.n = None
+            ty.bump()
+        e.cg = lambda: two(lambda p, q: f"rep({p}, num({q}), {e.lineno})")
+        return t
+
+    def percent(self, e):
+        """'%s %d' % values becomes a formatted string."""
+        import re
+        text, parts, at = e.left.value, [], 0
+        args = e.right.elts if isinstance(e.right, ast.Tuple) else [e.right]
+        for x in args:
+            self.ev(x)
+        i = 0
+        for m in re.finditer(r"%([-+ 0#]*)(\d*)(?:\.(\d+))?([sdrifxXoegc%])", text):
+            if "%" in text[at:m.start()]:
+                raise Refused(e.lineno, "this % format is not supported yet")
+            parts.append(text[at:m.start()])
+            at = m.end()
+            flags, width, prec, k = m.groups()
+            if k == "%":
+                parts.append("%")
+                continue
+            if i >= len(args):
+                raise Refused(e.lineno, "not enough values for this % format")
+            x = args[i]
+            i += 1
+            if k in "di" and not x.ty.kinds <= NUM or k in "xXofegc" and not x.ty.kinds <= NUM:
+                self.only(x, x.ty, NUM, "% formatting")
+            if k in "di" and "float" in x.ty.kinds:
+                raise Refused(e.lineno, "%d with a float is not supported yet")
+            left = "-" in flags
+            al = "<" if left else "=" if "0" in flags and k not in "sr" and width else ">"
+            spec = (("0" if al == "=" else "") + al if width else "") + ("+" if "+" in flags else " " if " " in flags else "") + ("#" if "#" in flags else "") + width
+            spec += ("." + prec if prec else "") + ({"i": "d", "r": "s"}.get(k, k) if k != "s" else "s")
+            plain = not (flags or width or prec) and k in "sdir"
+            parts.append((x, "r" if k == "r" else "s" if k == "s" else "", None if plain else spec))
+        if "%" in text[at:] or i != len(args) or (len(args) == 1 and args[0] is e.right and not e.right.ty.kinds <= NUM | {"str", "none"}):
+            raise Refused(e.lineno, "this % format is not supported yet")
+        parts.append(text[at:])
+        return self.pieces(e, parts, args)
+
+    def pieces(self, e, parts, args):
+        def one(p, c):
+            x, conv, spec = p
+            if conv == "r":
+                c = f"repr_({c})"
+            elif conv == "s" and spec is not None and x.ty.kinds != {"str"}:
+                c = f"str_({c})"
+            if spec is None:
+                return c if conv != "s" or conv == "r" else c
+            return f"fmt_({c}, {'S_(' + cstr(spec) + ')' if isinstance(spec, str) else self.g(spec)}, {e.lineno})"
+
+        def cg():
+            vals = [p for p in parts if not isinstance(p, str)]
+
+            def fmt(*q):
+                q = iter(q)
+                return "concat(" + ", ".join(f"T_({cstr(p)})" if isinstance(p, str) else one(p, next(q)) for p in parts if p != "") + ")"
+            return self.seq([p[0] for p in vals], [self.bare(p[0]) for p in vals], fmt)
+        e.cg = cg
+        return T("str")
+
+    def bare(self, e):
+        if self.lazy(e):
+            raise Refused(e.lineno, "printing an iterator is not supported")
+        return self.g(e)
+
+    def e_JoinedStr(self, e):
+        parts, args = [], []
+        for v in e.values:
+            if isinstance(v, ast.Constant):
+                parts.append(v.value)
+                continue
+            t = self.ev(v.value)
+            args.append(v.value)
+            conv = {115: "s", 114: "r", -1: ""}.get(v.conversion)
+            if conv is None:
+                raise Refused(e.lineno, "!a conversion is not supported yet")
+            spec = v.format_spec
+            if spec is not None:
+                spec = spec.values[0].value if len(spec.values) == 1 and isinstance(spec.values[0], ast.Constant) else spec
+                if not isinstance(spec, str):
+                    self.ev(spec)
+                if conv == "" and not t.kinds <= NUM | {"str"}:
+                    self.ob(v.value, "format", False, "TypeError", f"{ast.unparse(v.value)} accepts this format")
+                elif isinstance(spec, str) and t.kinds == {"str"} | set() and spec[-1:] in "dfxeg%" and spec:
+                    raise Refused(e.lineno, "this number format is applied to text")
+                elif not isinstance(spec, str) or (len(t.kinds) > 1 and "str" in t.kinds):
+                    self.ob(v.value, "format", False, "ValueError", f"{ast.unparse(v.value)} accepts this format")
+            parts.append((v.value, conv, spec))
+        return self.pieces(e, parts, args)
+
+    # ----- comparison -----
+    def asset(self, e, t):
+        """Treat d.keys() as a set in set operations and comparisons."""
+        e.keys = False
+        if self.lazy(e) and getattr(e, "is_keys", False):
+            r, p = self.fresh(e, "set")
+            merge(p.e, t.p("iter").e)
+            e.keys = True
+            return r
+        return t
+
+    def setcode(self, e):
+        return f"set_<{ctype(e.ty.p('iter').e)}>({self.g(e)}, {e.lineno})" if getattr(e, "keys", False) else self.g(e)
+
+    def orderable(self, a, b):
+        x, y = a.kinds, b.kinds
+        if x <= NUM and y <= NUM or x == y == {"str"} or x == y == {"set"}:
+            return True
+        for k in ("tuple", "list"):
+            if x == y == {k}:
+                p, q = a.p(k), b.p(k)
+                s, t = (p.items, q.items) if k == "tuple" else (p.shape, q.shape)
+                if s is not None and t is not None:
+                    return all(self.orderable(u, v) for u, v in zip(s, t))
+                return self.orderable(collapse(p).e if s is None else p.e, collapse(q).e if t is None else q.e)
+        return len(x) == 1 and x == y and next(iter(x)).startswith("obj:") and "__lt__" in a.p(next(iter(x))).cls.methods
+
+    def call_lt(self, t):
+        for k in t.kinds:
+            if k.startswith("obj:"):
+                f = t.p(k).cls.methods.get("__lt__")
+                if f:
+                    f.live = True
+                    flow(t, f.params[0].t), flow(t, f.params[1].t)
+                    self.uses_of(f)
+
+    def compare(self, e, op, x, y, a, b):
+        n = type(op).__name__
+        L = e.lineno
+        if n in ("Is", "IsNot"):
+            neg = "!" if n == "IsNot" else ""
+            if isinstance(y, ast.Constant) and y.value is None:
+                return lambda p, q: f"({neg}is_none({p}))"
+            if isinstance(y, ast.Constant) and isinstance(y.value, bool):
+                return lambda p, q: f"({neg}(isk<D<decltype({p})>, bool, Bool>({p}) && eq({p}, {q})))"
+            if not (a.kinds | b.kinds) <= {"list", "dict", "set", "deque", "none"} | {k for k in a.kinds if k.startswith("obj")}:
+                raise Refused(L, "'is' is only supported with None, booleans and containers")
+            align(a, b)
+            return lambda p, q: f"({neg}same_obj({p}, {q}))"
+        if n in ("Eq", "NotEq"):
+            align(a, b)
+            if any(k in a.kinds for k in ("iter", "func")):
+                raise Refused(L, "comparing iterators or functions is not supported")
+            return lambda p, q: f"({'!' if n == 'NotEq' else ''}eq({p}, {q}))"
+        if n in ("In", "NotIn"):
+            b = self.only(y, self.no_empty(y, b), {"list", "dict", "set", "deque", "tuple", "str", "iter", "range"}, "'in'") if not getattr(y, "keys", False) else b
+            neg = "!" if n == "NotIn" else ""
+            if len(b.kinds) != 1:
+                if "str" in b.kinds:
+                    self.only(x, a, {"str"}, "'in' on text")
+                for k in b.kinds - {"str", "range"}:
+                    pb = b.p(k)
+                    if k in ("dict", "set"):
+                        flow(a, pb.k or pb.e)
+                    else:
+                        for t in pb.items if pb.items is not None else pb.shape if pb.shape is not None else [pb.e]:
+                            align(a, t)
+                return lambda p, q: f"({neg}std::visit([&](auto&& c) {{ return in_({p}, c, {L}); }}, ({q}).v))"
+            k = next(iter(b.kinds))
+            if k == "str":
+                self.only(x, a, {"str"}, "'in' on text")
+                return lambda p, q: f"({neg}in_({p}, {q}, {L}))"
+            if k in ("dict", "set"):
+                key = b.p(k).k if k == "dict" else b.p(k).e
+                flow(a, key)
+                return lambda p, q: f"({neg}in_(co<{ctype(key)}>({p}), {q}, {L}))"
+            if k != "range":
+                pb = b.p(k)
+                for t in pb.items if pb.items is not None else pb.shape if pb.shape is not None else [pb.e]:
+                    align(a, t)
+            return lambda p, q: f"({neg}in_({p}, {q}, {L}))"
+        align(a, b)
+        self.call_lt(a)
+        ok = self.orderable(a, b)
+        if not ok and not (a.kinds & b.kinds or (a.kinds & NUM and b.kinds & NUM)):
+            raise Dead(f"{ast.unparse(x)} and {ast.unparse(y)} cannot be ordered")
+        self.ob(e, f"order{id(op)}", ok, "TypeError", f"{ast.unparse(x)} and {ast.unparse(y)} can be ordered")
+        return {"Lt": lambda p, q: f"lt({p}, {q}, {L})", "Gt": lambda p, q: f"lt({q}, {p}, {L})",
+                "LtE": lambda p, q: f"le({p}, {q}, {L})", "GtE": lambda p, q: f"le({q}, {p}, {L})"}[n]
+
+    def e_Compare(self, e):
+        xs = [e.left] + e.comparators
+        self.asset(e.left, self.ev(e.left))
+        for c in e.comparators:
+            self.ev(c)
+        view = lambda x: self.asset(x, x.ty)
+        fs = []
+        for i, op in enumerate(e.ops):
+            fs.append(self.compare(e, op, xs[i], xs[i + 1], view(xs[i]), view(xs[i + 1])))
+
+        def cg():
+            if len(e.ops) == 1:
+                return self.seq(xs, [self.setcode(x) for x in xs], fs[0])
+            if any(self.impure(x) for x in xs[2:]):
+                raise Refused(e.lineno, "calls inside a chained comparison are not supported yet")
+            if not any(self.impure(x) for x in xs):
+                cs = [self.setcode(x) for x in xs]
+                return "(" + " && ".join(f(cs[i], cs[i + 1]) for i, f in enumerate(fs)) + ")"
+            self.n += 1
+            q = [f"k{self.n}_{i}" for i in range(len(xs))]
+            return "({ " + " ".join(f"auto {a} = {self.setcode(x)};" for a, x in zip(q, xs)) + " " + " && ".join(f(q[i], q[i + 1]) for i, f in enumerate(fs)) + "; })"
+        e.cg = cg
+        return T("bool")
+
+    # ----- conditions -----
+    def cond(self, e, st):
+        """Evaluate e as a condition. Returns the states when it is true and when it is false."""
+        old, self.st = self.st, st
+        try:
+            return self.cond_(e)
+        finally:
+            self.st = old
+
+    def narrow(self, st, x, kinds):
+        """State where x only has these kinds, or None if that is impossible."""
+        v = self.var_of(x)
+        if not kinds and x.ty.kinds:
+            return None
+        if v and not (v.captured and v.owner is not self.f and v.writers - {v.owner}):
+            st.kinds[v] = frozenset(kinds)
+        return st
+
+    def cond_(self, e):
+        if isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.Not):
+            yes, no = self.cond(e.operand, self.st)
+            e.nar, e.ty, e.ok = None, T("bool"), {}
+            e.cg = lambda: f"(!{self.truth(e.operand)})"
+            return no, yes
+        if isinstance(e, ast.BoolOp):
+            is_and = isinstance(e.op, ast.And)
+            st, out, used = self.st.copy(), None, 0
+            for x in e.values:
+                try:
+                    yes, no = self.cond(x, st)
+                except Dead as d:
+                    if not used:
+                        raise
+                    self.dead_part(e, x, d)
+                    break
+                used += 1
+                out = join(out, no if is_and else yes)
+                st = yes if is_and else no
+                if st is None:
+                    break
+            e.nar, e.ty = None, T("bool")
+            vals = e.values[:used]
+            e.cg = lambda: "(" + (" && " if is_and else " || ").join(self.truth(x) for x in vals) + ")"
+            return (st, out) if is_and else (out, st)
+        t = self.ev(e)
+        yes, no = self.st.copy(), self.st.copy()
+        if isinstance(e, ast.Constant):
+            return (yes, None) if e.value else (None, no)
+        if isinstance(e, ast.Compare):
+            if len(e.ops) == 1:
+                yes, no = self.test(e.ops[0], e.left, e.comparators[0], yes, no)
+            else:
+                xs = [e.left] + e.comparators
+                for i, op in enumerate(e.ops):
+                    if yes is not None:
+                        yes, _ = self.test(op, xs[i], xs[i + 1], yes, no.copy())
+            return yes, no
+        if isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id == "isinstance" and e.func.d is None:
+            x, k = e.args[0], e.isin
+            return self.narrow(yes, x, x.ty.kinds & k), self.narrow(no, x, x.ty.kinds - k)
+        if isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) and e.func.attr in ("isdigit", "isdecimal", "isascii") and not e.args:
+            s = self.term(e.func.value)
+            if s:
+                yes.f.add(({"isdigit": "dig", "isdecimal": "dec", "isascii": "asc"}[e.func.attr], s))
+            return yes, no
+        x = e
+        if t.kinds - {"none"}:
+            always = {k for k in t.kinds if k in ("func",) or k.startswith("obj:")} | ({"tuple"} if "tuple" in t.kinds and t.p("tuple").items else set())
+            yes = self.narrow(yes, x, t.kinds - {"none"})
+            no = self.narrow(no, x, t.kinds - always)
+        else:
+            return None, no
+        if self.final and yes is not None:
+            s = self.term(x)
+            if s and t.kinds - {"none"} <= {"int", "bool"}:
+                yes.f.add(("ne0", s))
+                if t.kinds <= {"int", "bool"}:
+                    lo, hi = yes.range(s)
+                    if lo == 0:
+                        yes.add("0", s, -1)
+                    if hi == 0:
+                        yes.add(s, "0", -1)
+                    if no is not None:
+                        no.add(s, "0", 0), no.add("0", s, 0)
+            elif t.kinds - {"none"} <= {"list", "dict", "set", "deque", "str"}:
+                L = self.lenterm(x)
+                if L:
+                    yes.add("0", L, -1)
+                    if no is not None and "none" not in t.kinds:
+                        no.add(L, "0", 0)
+        return yes, no
+
+    def test(self, op, x, y, yes, no):
+        n = type(op).__name__
+        if n in ("NotEq", "NotIn", "IsNot"):
+            flip = {"NotEq": ast.Eq(), "NotIn": ast.In(), "IsNot": ast.Is()}[n]
+            no, yes = self.test(flip, x, y, no, yes)
+            return yes, no
+        if n == "Is" and isinstance(y, ast.Constant) and y.value is None:
+            k = x.ty.kinds
+            return self.narrow(yes, x, k & {"none"}), self.narrow(no, x, k - {"none"})
+        if n == "Eq":
+            if isinstance(y, ast.Constant) and y.value is not None:
+                # x == constant rules out None and other unrelated kinds
+                k = NUM if isinstance(y.value, (int, float)) else y.ty.kinds
+                yes = self.narrow(yes, x, x.ty.kinds & k)
+                if yes is None:
+                    return None, no
+            if isinstance(y, ast.Constant) and isinstance(y.value, str) and y.value.isascii() and y.value.isdigit() and self.term(x):
+                yes.f.add(("dec", self.term(x)))
+        if n == "In":
+            k, c = self.term(x), self.cont(y)
+            if k and c:
+                yes.f.add(("in", k, c))
+            return yes, no
+        if not self.final:
+            return yes, no
+        a, b = self.lin(x), self.lin(y)
+        if a and b and n in ("Lt", "LtE", "Gt", "GtE", "Eq"):
+            if n in ("Gt", "GtE"):
+                a, b, n = b, a, {"Gt": "Lt", "GtE": "LtE"}[n]
+            c = b[1] - a[1]
+            if n == "Eq":
+                yes.add(a[0], b[0], c), yes.add(b[0], a[0], -c)
+                if b == ("0", 0) or a == ("0", 0):
+                    s, off = a if b == ("0", 0) else b
+                    if off == 0:
+                        no.f.add(("ne0", s))
+                        if no.range(s)[0] == 0:
+                            no.add("0", s, -1)
+            else:
+                s = 1 if n == "Lt" else 0
+                yes.add(a[0], b[0], c - s)
+                no.add(b[0], a[0], -c - 1 + s)
+        return yes, no
+
+    # ----- containers -----
+    def e_List(self, e):
+        t, p = self.fresh(e, "list")
+        if any(isinstance(x, ast.Starred) for x in e.elts):
+            p = resized(p)
+            for x in e.elts:
+                flow(self.elem(x.value, self.ev(x.value)) if isinstance(x, ast.Starred) else self.ev(x), p.e)
+            e.cg = lambda: self.starred(e, t)
+            return t
+        ts = [self.item(x) for x in e.elts]
+        if not hasattr(e, "shaped"):
+            e.shaped = True
+            p.n = len(ts)
+            if ts:
+                p.shape = [T() for _ in ts]
+            ty.bump()
+        p = p.find()
+        if p.shape is not None:
+            for a, b in zip(ts, p.shape):
+                flow(a, b)
+        else:
+            for a in ts:
+                flow(a, p.e)
+
+        def cg():
+            p = t.p("list")
+            slots = p.shape if p.shape is not None else [p.e] * len(e.elts)
+            cs = [self.gs(x, s) for x, s in zip(e.elts, slots)]
+            if p.shape is not None:
+                return self.seq(e.elts, cs, lambda *q: f"mk<{ctype(t)[4:-1]}>({', '.join(q)})")
+            if not cs:
+                return f"mk<{ctype(t)[4:-1]}>()"
+            return f"({{ auto r = mk<{ctype(t)[4:-1]}>(); r->v.reserve({len(cs)}); " + " ".join(f"r->v.push_back({c});" for c in cs) + " r; })"
+        e.cg = cg
+        return t
+
+    def item(self, x):
+        t = self.ev(x)
+        return t
+
+    def starred(self, e, t):
+        p = t.p("list")
+        el = ctype(p.e)
+        out = f"({{ auto r = mk<List<{el}>>(); "
+        for x in e.elts:
+            if isinstance(x, ast.Starred):
+                out += f"each({self.g(x.value)}, {e.lineno}, [&](auto&& y) {{ r->v.push_back(co<{el}>(y)); return true; }}); "
+            else:
+                out += f"r->v.push_back({self.gs(x, p.e)}); "
+        return out + "r; })"
+
+    def e_Tuple(self, e):
+        t, p = self.fresh(e, "tuple")
+        if any(isinstance(x, ast.Starred) for x in e.elts):
+            for x in e.elts:
+                flow(self.elem(x.value, self.ev(x.value)) if isinstance(x, ast.Starred) else self.ev(x), p.e)
+            lt = T()
+            lt.ks["list"] = q = e.made.setdefault("list", P("list"))
+            if q.find().e.find() is not p.e.find():
+                merge(q.find().e, p.e)
+            e.cg = lambda: f"{ctype(t)}{{{self.starred(e, lt)}}}"
+            return t
+        ts = [self.item(x) for x in e.elts]
+        if p.items is None:
+            p.items = [T() for _ in ts]
+            ty.bump()
+        for a, b in zip(ts, p.items):
+            flow(a, b)
+        e.cg = lambda: self.seq(e.elts, [self.gs(x, s) for x, s in zip(e.elts, p.items)], lambda *q: f"{ctype(t)}({', '.join(q)})")
+        return t
+
+    def e_Set(self, e):
+        t, p = self.fresh(e, "set")
+        for x in e.elts:
+            if isinstance(x, ast.Starred):
+                raise Refused(e.lineno, "* in a set is not supported yet")
+            flow(self.ev(x), p.e)
+        e.cg = lambda: f"({{ auto r = mk<{ctype(t)[4:-1]}>(); " + " ".join(f"r->set({self.gs(x, p.e)}, None());" for x in e.elts) + " r; })"
+        return t
+
+    def e_Dict(self, e):
+        t, p = self.fresh(e, "dict")
+        for k, v in zip(e.keys, e.values):
+            if k is None:
+                d = self.only(v, self.ev(v), {"dict"}, "** in a dict")
+                flow(d.p("dict").k, p.k), flow(d.p("dict").v, p.v)
+            else:
+                flow(self.ev(k), p.k), flow(self.ev(v), p.v)
+
+        def cg():
+            if not e.keys:
+                return f"mk<{ctype(t)[4:-1]}>()"
+            out = f"({{ auto r = mk<{ctype(t)[4:-1]}>(); "
+            for k, v in zip(e.keys, e.values):
+                if k is None:
+                    out += f"d_update(r, {self.g(v)}, {e.lineno}); "
+                else:
+                    out += f"{{ auto k = {self.gs(k, p.k)}; r->set(k, {self.gs(v, p.v)}); }} "
+            return out + "r; })"
+        e.cg = cg
+        return t
+
+    def elem(self, e, t):
+        """Element type when iterating over a value of type t."""
+        t = self.no_empty(e, t)
+        if getattr(e, "nar", None) is None or not getattr(e, "empty_ok", False):
+            t = self.only(e, t, {"list", "tuple", "set", "deque", "dict", "str", "iter", "range"}, "iteration")
+        if len(t.kinds) != 1:
+            raise Refused(e.lineno, f"iterating over {' or '.join(sorted(t.kinds))} is not supported yet")
+        k = next(iter(t.kinds))
+        if k == "str":
+            return T("str")
+        if k == "range":
+            return T("int")
+        p = t.p(k)
+        if k == "dict":
+            return p.k
+        if k == "tuple" and p.items is not None:
+            if not hasattr(e, "elt"):
+                e.elt = T()
+            for i in p.items:
+                flow(i, e.elt)
+            return e.elt
+        return collapse(p).e
+
+    def itcode(self, e):
+        """C++ that can be passed to cur() or each()."""
+        c = self.g(e)
+        t = e.nar if getattr(e, "nar", None) is not None else e.ty
+        if t.kinds == {"tuple"} and t.p("tuple").items is not None:
+            el = ctype(e.elt)
+            if isinstance(e, ast.Tuple) and e.elts:
+                return f"arr<{el}>({', '.join(self.g(x) for x in e.elts)})" if not any(self.impure(x) for x in e.elts) else f"std::apply([](auto... a) {{ return arr<{el}>(a...); }}, {c})"
+            return f"std::apply([](auto... a) {{ return arr<{el}>(a...); }}, {c})" if t.p("tuple").items else f"mk<List<{el}>>()"
+        return c
+
+    def slice_parts(self, s):
+        for x in (s.lower, s.upper, s.step):
+            if x is not None:
+                self.only(x, self.ev(x), {"int", "bool", "none"}, "slicing")
+
+    def slice_code(self, s):
+        def one(x):
+            if x is None or x.ty.kinds == {"none"}:
+                return "OI()"
+            if "none" in x.ty.kinds:
+                return f"({{ auto o = {self.g(x)}; is_none(o) ? OI() : OI(int_(o, 0)); }})"
+            return f"OI(num({self.g(x)}))"
+        return ", ".join(one(x) for x in (s.lower, s.upper, s.step))
+
+    def e_Subscript(self, e):
+        b = self.ev(e.value)
+        L = e.lineno
+        if self.lazy(e.value):
+            raise Refused(L, "indexing an iterator is not supported")
+        b = self.no_empty(e.value, b, True)
+        b = self.only(e.value, b, {"list", "dict", "str", "tuple", "deque"}, "indexing") if e.value.nar is None else b
+        if len(b.kinds) != 1:
+            raise Refused(L, f"indexing a value that may be {' or '.join(sorted(b.kinds))} is not supported yet")
+        k = next(iter(b.kinds))
+        e.k, e.at = k, None
+        p = b.p(k) if k != "str" else None
+        if isinstance(e.slice, ast.Slice):
+            self.slice_parts(e.slice)
+            code = lambda: f"slice({self.g(e.value)}, {self.slice_code(e.slice)}, {L})"
+            e.cg = code
+            if k == "str":
+                return T("str")
+            if k == "tuple" and p.items is not None:
+                lo, hi, st = (x and const_int(x) for x in (e.slice.lower, e.slice.upper, e.slice.step))
+                if any(x is not None and const_int(x) is None for x in (e.slice.lower, e.slice.upper, e.slice.step)):
+                    raise Refused(L, "slicing this tuple needs constant bounds")
+                idx = range(len(p.items))[slice(lo, hi, st)]
+                t, r = self.fresh(e, "tuple")
+                if r.items is None:
+                    r.items = [T() for _ in idx]
+                    ty.bump()
+                for i, x in zip(idx, r.items):
+                    flow(p.items[i], x)
+                e.cg = lambda: f"({{ auto a = {self.g(e.value)}; {ctype(t)}({', '.join(f'at<{i}>(a)' for i in idx)}); }})"
+                return t
+            if k == "tuple":
+                return b
+            if k != "list":
+                raise Refused(L, f"a {k} cannot be sliced")
+            p = collapse(p)
+            t, r = self.fresh(e, "list")
+            r = collapse(r)
+            merge(r.e, p.e)
+            return t
+        i = self.ev(e.slice)
+        if k == "dict":
+            flow(i, p.k)
+            missing = "default" not in p.modes and "counter" not in p.modes or "plain" in p.modes
+            c, kt = self.cont(e.value), self.term(e.slice)
+            self.ob(e, "key", not missing or (c and kt and ("in", kt, c) in self.st.f), "KeyError", f"{ast.unparse(e.slice)} is a key of {ast.unparse(e.value)}")
+            if "default" in p.modes:
+                self.mutate(p, "grow")
+            else:
+                if c and kt:
+                    self.st.f.add(("in", kt, c))
+            proved = lambda: "true" if self.ok(e, "key") == "true" and not p.find().modes else "false"
+            e.cg = lambda: self.seq([e.value, e.slice], [self.g(e.value), self.gs(e.slice, p.k)], lambda x, y: f"idx<{proved()}>({x}, {y}, {L})")
+            return p.v
+        self.only(e.slice, i, {"int", "bool"}, "indexing")
+        c = const_int(e.slice)
+        items = p and (p.items if k == "tuple" else p.shape if k == "list" else None)
+        if items is not None and c is not None:
+            if not -len(items) <= c < len(items):
+                raise Dead(f"index {c} is outside the {len(items)} items of {ast.unparse(e.value)}")
+            e.at = c % len(items)
+            self.ob(e, "index", True, "IndexError", "index in range")
+            e.cg = lambda: f"at<{e.at}>({self.g(e.value)})"
+            return items[e.at]
+        if k == "tuple" and p.items is not None:
+            r = self.result(e)
+            for x in p.items:
+                flow(x, r)
+            self.ob(e, "index", self.rng(e.slice)[0] >= 0 and self.rng(e.slice)[1] < len(p.items), "IndexError", f"{ast.unparse(e.slice)} is a valid index of {ast.unparse(e.value)}")
+            e.cg = lambda: f"std::apply([&](auto... a) {{ {ctype(r)} z[] = {{co<{ctype(r)}>(a)...}}; return z[norm_idx<false>(num({self.g(e.slice)}), {len(p.items)}, {L}, \"tuple index out of range\")]; }}, {self.g(e.value)})"
+            return r
+        if p:
+            p = collapse(p)
+        ok = self.in_range(e.value, e.slice)
+        self.ob(e, "index", ok, "IndexError", f"{ast.unparse(e.slice)} is a valid index of {ast.unparse(e.value)}")
+        if not ok:
+            self.learn_index(e)
+        e.cg = lambda: self.seq([e.value, e.slice], [self.g(e.value), self.g(e.slice)], lambda x, y: f"idx<{self.ok(e, 'index')}>({x}, num({y}), {L})")
+        return T("str") if k == "str" else p.e
+
+    def learn_index(self, e):
+        """After x[i] succeeds, i was in range."""
+        L, c, l = self.lenterm(e.value), const_int(e.slice), self.lin(e.slice)
+        if L and c is not None:
+            self.st.add("0", L, -(c + 1) if c >= 0 else c)
+        elif L and l and self.rng(e.slice)[0] >= 0:
+            self.st.add(l[0], L, -1 - l[1])
+
+    def e_Attribute(self, e):
+        if isinstance(e.value, ast.Name) and self.is_module(e.value):
+            m = f"{self.modname(e.value)}.{e.attr}"
+            if m == "sys.stdin":
+                t, p = self.fresh(e, "iter")
+                flow(T("str"), p.e)
+                e.lazy = True
+                e.cg = lambda: f"StdinCur{{{e.lineno}, Str()}}"
+                return t
+            if m == "sys.argv":
+                t, p = self.fresh(e, "list")
+                flow(T("str"), p.e)
+                resized(p)
+                e.cg = lambda: "argv_()"
+                return t
+            if m in ("math.inf", "math.pi", "math.e", "math.nan"):
+                e.cg = lambda: {"math.inf": "INFINITY", "math.pi": "M_PI", "math.e": "M_E", "math.nan": "NAN"}[m]
+                return T("float")
+            if m == "sys.maxsize":
+                e.cg = lambda: "Int(9223372036854775807L)"
+                return T("int")
+            raise Refused(e.lineno, f"{m} is not supported yet")
+        b = self.ev(e.value)
+        f = self.field(e, b)
+        e.cg = lambda: f"{self.g(e.value)}->m_{e.attr}"
+        return f
+
+    def field(self, e, b):
+        b = self.only(e.value, b, {"obj"}, "attribute access", "AttributeError")
+        if len(b.kinds) != 1:
+            raise Refused(e.lineno, "attributes on several classes are not supported yet")
+        c = b.p(next(iter(b.kinds))).cls
+        if e.attr not in c.sure:
+            raise Refused(e.lineno, f"{e.attr} is not assigned at the top level of {c.name}.__init__")
+        e.fld = c.fields.setdefault(e.attr, T())
+        return e.fld
+
+    def is_module(self, x):
+        return self.modname(x) is not None
+
+    def modname(self, x):
+        if getattr(x, "d", None) is None:
+            return None
+        return getattr(x.d.find().var, "module", None)
+
+    # ----- comprehensions -----
+    def clauses(self, e, body):
+        """Walk the clauses in order, then body, to a fixed point. Returns False if body never runs."""
+        first = e.generators[0]
+        self.iterate(first.iter)
+        ran = False
+        head = self.st.copy()
+        for _ in range(12):
+            st = head.copy()
+            old, self.st = self.st, st
+            try:
+                ran = True
+                for i, g in enumerate(e.generators):
+                    g.dead = True
+                    if i:
+                        self.iterate(g.iter)
+                    self.bind_loop(g.target, g.iter, False)
+                    for c in g.ifs:
+                        yes, _no = self.cond(c, self.st)
+                        if yes is None:
+                            raise Dead
+                        self.st = yes
+                    g.dead = False
+                body()
+                e.dead = False
+            except Dead:
+                e.dead = True
+                ran = False
+            end, self.st = self.st, old
+            new = self.widen(head, end)
+            if new.same(head):
+                break
+            head = new
+        self.st.become(head)
+        return ran
+
+    def widen(self, head, end):
+        if end is None:
+            return head
+        new = join(head, end)
+        new.d = {k: c for k, c in new.d.items() if head.d.get(k) == c}
+        return new
+
+    def iterate(self, x):
+        t = self.ev(x)
+        x.el = self.elem(x, t)
+        if self.final and isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "range" and x.func.d is None:
+            self.range_bounds(x)
+        return x.el
+
+    def bind_loop(self, target, x, mutated):
+        """Bind a loop target to the next item of x, with what iteration tells us about it."""
+        el = x.el
+        if not el.kinds:
+            raise Dead
+        self.assign(target, el)
+        if not self.final:
+            return
+        name = lambda y: isinstance(y, ast.Name)
+        fn = x.func.id if isinstance(x, ast.Call) and name(x.func) and x.func.d is None else None
+        if fn == "enumerate" and isinstance(target, ast.Tuple) and len(target.elts) == 2 and name(target.elts[0]):
+            i = self.term(target.elts[0])
+            start = const_int(x.args[1]) if len(x.args) > 1 else 0 if not x.keywords else const_int(x.keywords[0].value)
+            if start is not None:
+                self.st.add("0", i, -start)
+                L = self.lenterm(x.args[0])
+                if L and not self.lazy(x.args[0]) and self.terms.info[i][0].isdisjoint(self.terms.info[L][0]):
+                    self.st.add(i, L, start - 1)
+        elif fn == "range" and name(target):
+            i = self.term(target)
+            a = x.args
+            step = const_int(a[2]) if len(a) > 2 else 1
+            lo, hi = (None, a[0]) if len(a) == 1 else (a[0], a[1])
+            if step and step < 0:
+                lo, hi = hi, lo
+            if step:
+                # Bounds were evaluated before the loop, so only use terms the loop leaves alone.
+                off = 1 if step < 0 else 0
+                l = ("0", 0) if lo is None else self.lin(lo) if self.steady(lo, x) else None
+                if l:
+                    self.st.add(l[0], i, -l[1] - off)
+                r = self.lin(hi) if self.steady(hi, x) else None
+                if r:
+                    self.st.add(i, r[0], r[1] - 1 + off)
+                lo_, hi_ = x.bounds
+                if lo_ is not None:
+                    self.st.add("0", i, -lo_)
+                if hi_ is not None:
+                    self.st.add(i, "0", hi_)
+        src, pairs = self.origin(x)
+        key = target
+        if pairs:
+            key = target.elts[0] if isinstance(target, (ast.Tuple, ast.List)) else None
+        if src is not None and key is not None and name(key):
+            self.member(self.term(key), src, src is x)
+
+    def origin(self, x):
+        """The dict or set whose keys x yields, and whether x yields (key, value) pairs."""
+        if isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.d is None and x.func.id in ("sorted", "list", "reversed", "iter") and x.args:
+            return self.origin(x.args[0])
+        if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr in ("keys", "items") and hasattr(x.func.value, "ty") and x.func.value.ty.kinds == {"dict"}:
+            return x.func.value, x.func.attr == "items"
+        if hasattr(x, "ty") and x.ty.kinds and x.ty.kinds <= {"dict", "set"}:
+            return x, False
+        return None, False
+
+    def member(self, k, src, live=False):
+        c = self.cont(src)
+        if c and k and self.terms.info[k][0].isdisjoint(self.terms.info[c][0]) and (live or not self.shrinks(src)):
+            self.st.f.add(("in", k, c))
+
+    def steady(self, e, loop):
+        """No name or container in e changes inside the current loops."""
+        if const_int(e) is not None:
+            return True
+        l = self.lin(e)
+        if not l:
+            return False
+        vs, reads, sub = self.terms.info[l[0]]
+        for w in self.writes_now:
+            vars_, ps = w
+            if vs & vars_:
+                return False
+            if any(p.find() is q.find() for p in list(reads) + ([sub] if sub else []) for q, _ in ps):
+                return False
+        return True
+
+    def shrinks(self, src):
+        ps = [src.ty.p(k) for k in src.ty.kinds & {"dict", "set"}]
+        return any(q.find() is p and m == "any" for _, w in self.writes_now for q, m in w for p in ps)
+
+    writes_now = ()
+
+    def loops_code(self, e, body, depth=0):
+        """Nested C++ loops for the clauses of e around body."""
+        if depth == len(e.generators):
+            return body
+        g = e.generators[depth]
+        self.n += 1
+        c = f"c{self.n}"
+        out = f"{{ auto {c} = cur({self.itcode(g.iter)}, {g.iter.lineno}); while ({c}.next()) {{ {self.locals(g.target)} {self.put(g.target, g.iter.el, c + '.get()')} "
+        for x in g.ifs:
+            out += f"if (!{self.truth(x)}) continue; "
+        return out + self.loops_code(e, body, depth + 1) + " } }"
+
+    def locals(self, target):
+        out = ""
+        for n in ast.walk(target):
+            if isinstance(n, ast.Name):
+                v = n.d.find().var
+                v.local = True
+                out += f"{ctype(v.t)} {v.c}{{}}; "
+        return out
+
+    def none_if_dead(self, e, code):
+        """A comprehension whose body cannot run still evaluates its first iterable."""
+        return code
+
+    def e_ListComp(self, e):
+        t, p = self.fresh(e, "list")
+        p = resized(p)
+        self.clauses(e, lambda: flow(self.item(e.elt), p.e))
+        e.cg = lambda: f"mk<{ctype(t)[4:-1]}>()" if e.dead else f"({{ auto r{id(e) % 99991} = mk<{ctype(t)[4:-1]}>(); " + self.loops_code(e, f"r{id(e) % 99991}->v.push_back({self.gs(e.elt, p.e)});") + f" r{id(e) % 99991}; }})"
+        return t
+
+    def e_SetComp(self, e):
+        t, p = self.fresh(e, "set")
+        self.clauses(e, lambda: flow(self.item(e.elt), p.e))
+        e.cg = lambda: f"mk<{ctype(t)[4:-1]}>()" if e.dead else f"({{ auto r{id(e) % 99991} = mk<{ctype(t)[4:-1]}>(); " + self.loops_code(e, f"r{id(e) % 99991}->set({self.gs(e.elt, p.e)}, None());") + f" r{id(e) % 99991}; }})"
+        return t
+
+    def e_DictComp(self, e):
+        t, p = self.fresh(e, "dict")
+
+        def body():
+            flow(self.ev(e.key), p.k)
+            flow(self.ev(e.value), p.v)
+        self.clauses(e, body)
+        e.cg = lambda: f"mk<{ctype(t)[4:-1]}>()" if e.dead else f"({{ auto r{id(e) % 99991} = mk<{ctype(t)[4:-1]}>(); " + self.loops_code(e, f"{{ auto k = {self.gs(e.key, p.k)}; r{id(e) % 99991}->set(k, {self.gs(e.value, p.v)}); }}") + f" r{id(e) % 99991}; }})"
+        return t
+
+    def e_GeneratorExp(self, e):
+        t, p = self.fresh(e, "iter")
+        e.lazy = True
+        self.clauses(e, lambda: flow(self.item(e.elt), p.e))
+
+        def cg():
+            el = ctype(p.e)
+            if e.dead:
+                return f"mk<List<{el}>>()"
+            if len(e.generators) == 1:
+                g = e.generators[0]
+                ifs = "".join(f"if (!{self.truth(x)}) return {{}}; " for x in g.ifs)
+                it = self.itcode(g.iter)
+                return f"gen<{el}>(cur({it}, {e.lineno}), [&](auto&& x) -> std::optional<{el}> {{ {self.locals(g.target)} {self.put(g.target, g.iter.el, 'x')} {ifs}return {self.gs(e.elt, p.e)}; }})"
+            return f"push([&](auto&& sink) {{ {self.loops_code(e, f'if (!sink({self.gs(e.elt, p.e)})) return;')} }})"
+        e.cg = cg
+        return t
+
+    def e_Lambda(self, e):
+        """A lambda kept as a value. Its body must hold for any later call."""
+        f = self.r.funs[e]
+        t, p = self.fresh(e, "func")
+        if p.ret is None:
+            p.params, p.ret = [v.t for v in f.params], T()
+        for a, v in zip(p.params, f.params):
+            merge(a, v.t)
+        p.fs.add(f)
+        if e.args.defaults:
+            raise Refused(e.lineno, "lambda defaults are not supported yet")
+        old = self.st
+        self.st = State(self.terms)
+        try:
+            if all(v.t.kinds for v in f.params):
+                flow(self.lam(f), p.ret)
+        except Dead:
+            pass
+        self.st = old
+        e.cg = lambda: f"[&]({', '.join(f'{ctype(v.t)} {v.c}' for v in f.params)}) -> {ctype(p.ret)} {{ return {self.gs(e.body, p.ret)}; }}"
+        return t
+
+    def lam(self, f, reset=True):
+        self.lams = getattr(self, "lams", []) + [f]
+        for v in f.params:
+            if reset:
+                self.st.kinds.pop(v, None)
+                self.st.kill_var(v)
+            v.local = True
+        try:
+            return self.ev(f.node.body)
+        finally:
+            self.lams = self.lams[:-1]
+
+    def apply(self, fn, args, at, source=None):
+        """Type of fn(*args) for a function-valued expression. Sets fn.fcode, C++ for a callable."""
+        L = at.lineno
+        if isinstance(fn, ast.Lambda):
+            f = self.r.funs[fn]
+            if len(f.params) != len(args):
+                raise Refused(L, "wrong number of lambda parameters")
+            for v, a in zip(f.params, args):
+                flow(a, v.t)
+            if not all(a.kinds for a in args):
+                raise Dead
+            st = self.st.copy()
+            old, self.st = self.st, st
+            res = self.result(fn)
+            for v in f.params:
+                self.st.kinds.pop(v, None)
+                self.st.kill_var(v)
+            if source is not None and self.final:
+                d, pairs = self.origin(source)
+                if d is not None and not pairs:
+                    self.member(self.terms.add(f"v{f.params[0].id}", {f.params[0]}, ()), d)
+            try:
+                flow(self.lam(f, False), res)
+            finally:
+                self.st = old
+            fn.fcode = lambda: f"[&]({', '.join(f'const auto& p{i}_{f.id}' for i in range(len(args)))}) {{ {' '.join(f'{ctype(v.t)} {v.c} = co<{ctype(v.t)}>(p{i}_{f.id});' for i, v in enumerate(f.params))} return {self.gs(fn.body, res)}; }}"
+            return res
+        params = [ast.copy_location(ast.Name(f"p{i}", ast.Load()), at) for i in range(len(args))]
+        # Named functions, builtins and methods such as str.split: type them as a call on placeholders.
+        if not hasattr(fn, "probe"):
+            fn.probe = ast.copy_location(ast.Call(fn, params, []), at)
+            fn.probe.pure = False
+        call = fn.probe
+        for x, a in zip(call.args, args):
+            x.fixed = a
+        if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id == "str" and fn.value.d is None:
+            if not hasattr(fn, "probe2"):
+                fn.probe2 = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(call.args[0], fn.attr, ast.Load()), at), call.args[1:], []), at)
+            call = fn.probe2
+        for x in fn.probe.args:
+            x.__class__ = Slot
+        r = self.ev(call)
+        if self.lazy(call):
+            raise Refused(L, "this function returns an iterator, which is not supported here")
+        fn.fcode = lambda: f"[&]({', '.join(f'const auto& p{i}' for i in range(len(args)))}) {{ return {self.gs(call, r)}; }}"
+        return r
+
+    def e_Slot(self, e):
+        e.cg = lambda: f"co<{ctype(e.fixed)}>({e.id})"
+        return e.fixed
+
+    # ----- calls -----
+    def e_Call(self, e):
+        import calls
+        e.lazy = e.never = False
+        return calls.call(self, e)
+
+    def call_fun(self, e, f, given, kws, self_arg=None):
+        """Direct call of a user function. given: list of (expr, type)."""
+        a = f.node.args
+        names = [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs]
+        npos = len(a.posonlyargs + a.args)
+        defaults = dict(zip([x.arg for x in (a.posonlyargs + a.args)][npos - len(a.defaults):], a.defaults))
+        defaults.update({x.arg: d for x, d in zip(a.kwonlyargs, a.kw_defaults) if d is not None})
+        slots = {}
+        if len(given) > npos:
+            raise Refused(e.lineno, f"{f.name} takes {npos} arguments but {len(given)} were given")
+        for n, g in zip(names, given):
+            slots[n] = g
+        for k in kws:
+            if k.arg is None or k.arg not in names or k.arg in slots:
+                raise Refused(e.lineno, f"unexpected argument {k.arg} for {f.name}")
+            slots[k.arg] = (k.value, self.ev(k.value))
+        for n in names:
+            if n not in slots:
+                if n not in defaults:
+                    raise Refused(e.lineno, f"{f.name} needs an argument for {n}")
+                d = defaults[n]
+                if not isinstance(d, (ast.Constant, ast.UnaryOp, ast.Tuple)):
+                    raise Refused(d.lineno, "only constant default values are supported")
+                slots[n] = (d, self.ev(d))
+        f.live = True
+        for n, v in zip(names, f.params):
+            x, t = slots[n]
+            flow(t, v.t)
+            if x is not None and self.lazy(x):
+                pass
+        self.uses_of(f)
+        for v in f.uses:
+            if v.owner is self.f and v in self.st.unbound and self.final and not hasattr(v, "fun"):
+                raise Refused(e.lineno, f"{v.name} may not be assigned before {f.name} uses it")
+        self.effects(f)
+        cover = [c for cs in self.cover for c in cs]
+        self.sites.append((self.f, f, cover))
+        order = [slots[n] for n in names]
+
+        def cg():
+            es = [x for x, _ in order]
+            cs = [self.gs(x, v.t) if x is not None else self_arg() for (x, _), v in zip(order, f.params)]
+            return self.seq([x if x is not None else ast.Constant(0) for x in es], cs, lambda *q: f"{f.c}({', '.join(self.caps(f) + list(q))})")
+        e.cg = cg
+        return f.ret
+
+    # ----- statements -----
+    def block(self, body, st):
+        self.st = st
+        for s in body:
+            s.live = False
+        for s in body:
+            if st is None:
+                break
+            s.live = True
+            s.cut = False
+            self.st = st
+            try:
+                st = self.stmt(s)
+            except Dead as d:
+                s.cut, s.why = True, str(d)
+                st = None
+        self.st = st
+        return st
+
+    def stmt(self, s):
+        m = getattr(self, "s_" + type(s).__name__, None)
+        if not m:
+            raise Refused(s.lineno, f"{type(s).__name__.lower()} statements are not supported yet")
+        return m(s)
+
+    def s_Expr(self, s):
+        if not isinstance(s.value, ast.Constant):
+            self.ev(s.value)
+        return self.st
+
+    def s_Pass(self, s):
+        return self.st
+
+    s_Global = s_Nonlocal = s_Pass
+
+    def s_Import(self, s):
+        for a in s.names:
+            m = a.name
+            if m not in MODULES:
+                raise Refused(s.lineno, f"module {m} is not supported yet")
+            v = a.d.find().var
+            v.module = m
+            self.st.unbound.discard(v)
+        return self.st
+
+    def s_ImportFrom(self, s):
+        if s.module not in MODULES:
+            raise Refused(s.lineno, f"module {s.module} is not supported yet")
+        for a in s.names:
+            if hasattr(a, "d"):
+                v = a.d.find().var
+                v.module = f"{s.module}.{a.name}"
+                self.st.unbound.discard(v)
+        return self.st
+
+    def s_FunctionDef(self, s):
+        if s.decorator_list:
+            raise Refused(s.lineno, "decorators are not supported yet")
+        v = s.d.find().var
+        if getattr(v, "fun", None) not in (None, self.r.funs[s]):
+            raise Refused(s.lineno, f"{s.name} is defined twice")
+        v.fun = self.r.funs[s]
+        self.st.unbound.discard(v)
+        return self.st
+
+    def s_ClassDef(self, s):
+        v = s.d.find().var
+        v.cls = s.name
+        self.st.unbound.discard(v)
+        return self.st
+
+    def s_Assign(self, s):
+        t = self.ev(s.value)
+        if self.lazy(s.value) and (len(s.targets) > 1):
+            raise Refused(s.lineno, "assigning an iterator to several names is not supported yet")
+        for x in s.targets:
+            self.assign(x, t, s.value)
+        return self.st
+
+    def s_AnnAssign(self, s):
+        if s.value is None:
+            return self.st
+        self.assign(s.target, self.ev(s.value), s.value)
+        return self.st
+
+    def s_AugAssign(self, s):
+        op = type(s.op).__name__
+        t = s.target
+        if isinstance(t, ast.Name):
+            cur = self.ev(s.read)
+            src = s.read
+        else:
+            load = getattr(s, "load", None)
+            if load is None:
+                load = s.load = ast.copy_location(type(t)(**{f: getattr(t, f) for f in t._fields if f != "ctx"}, ctx=ast.Load()), t)
+            cur, src = self.ev(load), load
+        val = self.ev(s.value)
+        k = cur.kinds
+        s.how = "op"
+        if op == "Add" and "list" in k and not k & NUM and not isinstance(t, ast.Attribute):
+            b = self.only(src, cur, {"list"}, "+=")
+            p = resized(b.p("list"))
+            el = self.elem(s.value, val)
+            self.same_or_flow(el, p.e, s.value)
+            self.mutate(p, "grow")
+            s.how = "extend"
+            return self.st
+        if "set" in k and op in ("BitOr", "BitAnd", "Sub", "BitXor") or "dict" in k and op == "BitOr":
+            kind = "set" if "set" in k else "dict"
+            b = self.only(src, cur, {kind}, "this operation")
+            v = self.asset(s.value, val)
+            v = self.only(s.value, v, {kind}, "this operation")
+            unify(v.p(kind), b.p(kind)) if kind == "dict" else merge(v.p(kind).e, b.p(kind).e)
+            self.mutate(b.p(kind), "grow" if op == "BitOr" else "any")
+            s.how = op
+            return self.st
+        if isinstance(t, ast.Attribute) and "list" in k:
+            raise Refused(s.lineno, "+= on a list attribute is not supported yet; use extend")
+        # Reuse the binary operator rules on a synthetic expression.
+        if not hasattr(s, "bin"):
+            s.bin = ast.copy_location(ast.BinOp(src, s.op, s.value), s)
+        s.bin.left = src
+        r = self.ev_bin(s, src, cur, val)
+        s.bin.ty = r
+        s.res = r
+        s.fast = op == "Add" and k == {"str"} and isinstance(t, ast.Name)
+        if isinstance(t, ast.Name):
+            self.set_var(t.d.find().var, r, s.bin)
+        else:
+            self.assign(t, r)
+        return self.st
+
+    def ev_bin(self, s, src, cur, val):
+        """Type s.bin using operand types that were already computed."""
+        keep = self.ev
+        types = {id(src): cur, id(s.value): val}
+
+        def ev(e, st=None):
+            return types[id(e)] if id(e) in types else keep(e, st)
+        self.ev = ev
+        try:
+            s.bin.nar = None
+            return self.e_BinOp(s.bin)
+        finally:
+            del self.ev
+
+    def same_or_flow(self, a, b, e):
+        flow(a, b)
+
+    def loop(self, s, step, st):
+        """Walk a loop body until the state at its head is stable. Returns (head, break states)."""
+        head = st
+        for i in range(30):
+            self.brk.append(([], []))
+            w = (set(), set())
+            keep, self.writes_now = self.writes_now, self.writes_now + (self.loop_writes(s),)
+            try:
+                end = step(head.copy())
+            except Dead:
+                end = None
+            self.writes_now = keep
+            brk, cont = self.brk.pop()
+            new = head
+            for x in [end] + cont:
+                if x is not None:
+                    new = self.widen(new, x)
+            if new.same(head):
+                return head, brk
+            head = new
+        raise Refused(s.lineno, "this loop is too complex to analyse")
+
+    def loop_writes(self, s):
+        """Variables and containers a loop body may change, from the previous walk."""
+        vs, ps = set(), set()
+        for n in ast.walk(s):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and getattr(n, "d", None) is not None:
+                vs.add(n.d.find().var)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and getattr(n.func, "d", None) is not None:
+                f = getattr(n.func.d.find().var, "fun", None)
+                if f:
+                    vs |= f.assigns
+        # Any container effect recorded for this function counts, which is conservative.
+        ps |= self.f.effects
+        return vs, ps
+
+    def s_For(self, s):
+        self.iterate(s.iter)
+        x = s.iter
+
+        def step(st):
+            self.st = st
+            self.bind_loop(s.target, s.iter, True)
+            return self.block(s.body, self.st)
+        head, brk = self.loop(s, step, self.st)
+        # A for loop ends unless its body keeps feeding the sequence it walks.
+        src = x.args[0] if isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "enumerate" and x.args else x
+        grows = hasattr(src, "ty") and src.ty.kinds & {"list", "deque"} and any(p.find() is src.ty.p(k) and m == "grow" for k in src.ty.kinds & {"list", "deque"} for p, m in self.body_effects(s, head))
+        self.loops_open[s] = (not grows, s.lineno, f"for loop over {ast.unparse(x)}, which its body extends")
+        after = self.block(s.orelse, head.copy()) if s.orelse else head
+        for b in brk:
+            after = join(after, b)
+        return after
+
+    def range_bounds(self, x):
+        a = x.args
+        step = const_int(a[2]) if len(a) > 2 else 1
+        lo, hi = ((0, 0), self.rng(a[0])) if len(a) == 1 else (self.rng(a[0]), self.rng(a[1]))
+        x.bounds = (None, None)
+        if step and step > 0:
+            x.bounds = (lo[0] if lo[0] > -INF else None, hi[1] - 1 if hi[1] < INF else None)
+        elif step:
+            x.bounds = (hi[0] + 1 if hi[0] > -INF else None, lo[1] if lo[1] < INF else None)
+
+    def body_effects(self, s, head):
+        """Container effects of the calls and assignments inside a loop body."""
+        keep, self.f.effects = self.f.effects, set()
+        st, cover, brk, obs, loops, sites = head.copy(), self.cover, self.brk, dict(self.obs), dict(self.loops_open), list(self.sites)
+        self.brk = [([], [])]
+        self.quiet += 1
+        try:
+            self.st = st
+            try:
+                self.bind_loop(s.target, s.iter, True) if isinstance(s, ast.For) else None
+                self.block(s.body, self.st)
+            except Dead:
+                pass
+            return self.f.effects
+        finally:
+            self.quiet -= 1
+            self.f.effects = keep | self.f.effects
+            self.brk, self.cover, self.st = brk, cover, st
+            self.obs, self.loops_open, self.sites = obs, loops, sites
+
+    def s_While(self, s):
+        always = [False]
+        outs = []
+
+        def step(st):
+            yes, no = self.cond(s.test, st)
+            outs[:] = [no]
+            if yes is None:
+                return None
+            return self.block(s.body, yes)
+        head, brk = self.loop(s, step, self.st)
+        self.loops_open[s] = (self.ends(s, head), s.lineno, f"while {ast.unparse(s.test)}")
+        after = outs[0]
+        if after is not None and s.orelse:
+            after = self.block(s.orelse, after)
+        for b in brk:
+            after = join(after, b)
+        return after
+
+    def ends(self, s, head):
+        """Simple measures that show a while loop finishes."""
+        if not self.final:
+            return False
+        tests = s.test.values if isinstance(s.test, ast.BoolOp) and isinstance(s.test.op, ast.And) else [s.test]
+        top = [x for b in s.body for x in self.always_runs(b)]
+        if any(isinstance(n, ast.Continue) for b in s.body for n in ast.walk(b)):
+            top = [x for b in s.body[:1] for x in self.always_runs(b)]
+        for t in tests:
+            if isinstance(t, ast.Name) and hasattr(t, "ty") and t.ty.kinds & {"list", "deque", "set", "dict"} and len(t.ty.kinds) == 1:
+                p = t.ty.p(next(iter(t.ty.kinds)))
+                pops = any(isinstance(n, ast.Call) and (isinstance(n.func, ast.Attribute) and n.func.attr in ("pop", "popleft", "popitem") and isinstance(n.func.value, ast.Name) and n.func.value.id == t.id and len(n.args) < 2
+                           or ast.unparse(n.func) in ("heapq.heappop", "heappop") and ast.unparse(n.args[0]) == t.id) for x in top for n in ast.walk(x))
+                v = self.var_of(t)
+                if pops and v not in self.loop_writes(s)[0] and not any(q.find() is p and m == "grow" for q, m in self.body_effects(s, head)):
+                    return True
+            if isinstance(t, ast.Compare) and len(t.ops) == 1 and isinstance(t.ops[0], (ast.Lt, ast.LtE, ast.Gt, ast.GtE)):
+                up = isinstance(t.ops[0], (ast.Lt, ast.LtE))
+                for x, y, sign in ((t.left, t.comparators[0], 1 if up else -1), (t.comparators[0], t.left, -1 if up else 1)):
+                    if isinstance(x, ast.Name) and self.is_steady(y, s):
+                        steps = [b for b in top if isinstance(b, ast.AugAssign) and isinstance(b.target, ast.Name) and b.target.id == x.id]
+                        writes = [n for b in s.body for n in ast.walk(b) if isinstance(n, ast.Name) and n.id == x.id and isinstance(n.ctx, ast.Store)]
+                        if len(steps) == 1 and len(writes) == 1 and isinstance(steps[0].op, (ast.Add, ast.Sub)):
+                            c = const_int(steps[0].value)
+                            if c is not None and c * (1 if isinstance(steps[0].op, ast.Add) else -1) * sign > 0 and x.ty.kinds == {"int"} and not self.var_of(x).captured:
+                                return True
+        return False
+
+    def is_steady(self, y, s):
+        self.writes_now, keep = (self.loop_writes(s),), self.writes_now
+        try:
+            return self.steady(y, s)
+        finally:
+            self.writes_now = keep
+
+    @staticmethod
+    def always_runs(b):
+        return [b] if isinstance(b, (ast.Assign, ast.AugAssign, ast.Expr, ast.AnnAssign)) else []
+
+    def s_If(self, s):
+        yes, no = self.cond(s.test, self.st)
+        for b in s.body + s.orelse:
+            b.live = False
+        a = self.block(s.body, yes) if yes is not None else None
+        b = self.block(s.orelse, no) if no is not None else None
+        return join(a, b)
+
+    def s_Break(self, s):
+        self.brk[-1][0].append(self.st)
+        return None
+
+    def s_Continue(self, s):
+        self.brk[-1][1].append(self.st)
+        return None
+
+    def s_Return(self, s):
+        if self.f is self.main:
+            raise Refused(s.lineno, "return outside a function")
+        if s.value is None:
+            flow(T("none"), self.f.ret)
+        else:
+            t = self.ev(s.value)
+            if "iter" in t.kinds:
+                raise Refused(s.lineno, "returning an iterator is not supported yet; return a list")
+            flow(t, self.f.ret)
+        return None
+
+    def s_Assert(self, s):
+        yes, no = self.cond(s.test, self.st)
+        if s.msg and no is not None:
+            try:
+                self.ev(s.msg, no)
+            except Dead:
+                pass
+        # The author wrote this stop, so it counts as intended behavior.
+        return yes
+
+    def s_Raise(self, s):
+        s.exc_name = None
+        if s.exc is None:
+            if not getattr(self, "handling", 0):
+                raise Refused(s.lineno, "raise without an active exception")
+            return None
+        x, args = (s.exc.func, s.exc.args) if isinstance(s.exc, ast.Call) else (s.exc, [])
+        if not isinstance(x, ast.Name) or x.id not in self.excs or len(args) > 1:
+            raise Refused(s.lineno, "this raise is not supported yet")
+        for a in args:
+            self.ev(a)
+        s.exc_name, s.arg = x.id, args[0] if args else None
+        return None
+
+    def s_Try(self, s):
+        catches = []
+        for h in s.handlers:
+            ts = h.type.elts if isinstance(h.type, ast.Tuple) else [h.type] if h.type else []
+            h.names = [t.id if isinstance(t, ast.Name) else "?" for t in ts] or ["BaseException"]
+            for n in h.names:
+                if n not in self.excs:
+                    raise Refused(s.lineno, f"catching {n} is not supported yet")
+            catches += h.names
+        before = self.st
+        self.cover.append(catches)
+        eff = set(self.f.effects)
+        body = self.block(s.body, before.copy())
+        self.cover.pop()
+        out = body
+        if s.orelse and body is not None:
+            out = self.block(s.orelse, body)
+        # A handler may start after any part of the body ran, so forget what the body can change.
+        for h in s.handlers:
+            st = before.copy()
+            for n in ast.walk(ast.Module(s.body, [])):
+                if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)) and getattr(n, "d", None) is not None:
+                    v = n.d.find().var
+                    st.kill_var(v)
+                    st.kinds.pop(v, None)
+            for v in list(self.f.assigns) + [v for g in self.f.calls for v in g.assigns]:
+                st.kill_var(v)
+                st.kinds.pop(v, None)
+            for p, m in self.f.effects:
+                st.kill_p(p.find(), "any")
+            if h.name:
+                self.st = st
+                h.var = h.d.find().var
+                self.set_var(h.var, T("exc"))
+            self.handling = getattr(self, "handling", 0) + 1
+            end = self.block(h.body, st)
+            self.handling -= 1
+            out = join(out, end)
+        return out
+
+    def s_Delete(self, s):
+        for t in s.targets:
+            if isinstance(t, ast.Name):
+                v = t.d.find().var
+                self.st.unbound.add(v)
+                self.st.kill_var(v)
+                continue
+            if not isinstance(t, ast.Subscript):
+                raise Refused(s.lineno, "this del is not supported yet")
+            b = self.only(t.value, self.ev(t.value), {"list", "dict"}, "del")
+            k = next(iter(b.kinds))
+            p, t.k = b.p(k), k
+            if isinstance(t.slice, ast.Slice):
+                self.slice_parts(t.slice)
+                p = resized(p)
+            elif k == "dict":
+                flow(self.ev(t.slice), p.k)
+                c, kt = self.cont(t.value), self.term(t.slice)
+                self.ob(t, "key", c and kt and ("in", kt, c) in self.st.f, "KeyError", f"{ast.unparse(t.slice)} is a key of {ast.unparse(t.value)}")
+            else:
+                p = resized(p)
+                self.only(t.slice, self.ev(t.slice), {"int", "bool"}, "indexing")
+                self.ob(t, "index", self.in_range(t.value, t.slice), "IndexError", f"{ast.unparse(t.slice)} is a valid index of {ast.unparse(t.value)}")
+            self.mutate(p, "any")
+        return self.st
+
+
+class Slot(ast.Name):
+    """A placeholder argument whose type is already known."""
+    d = None

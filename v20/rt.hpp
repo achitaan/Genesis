@@ -1,0 +1,1046 @@
+// Runtime for the Genesis 2 experiment: Python values with static types.
+#pragma once
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <functional>
+#include <gmpxx.h>
+#include <memory>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <unistd.h>
+#include <utility>
+#include <variant>
+#include <vector>
+#include "unicode.inc"
+
+// CHECK(P, bad): the test disappears once the compiler has proved P.
+#ifdef PARANOID  // keep every test and abort if a proof was wrong
+#define CHECK(P, ...) ((__VA_ARGS__) ? ((P) ? (fputs("WRONG PROOF\n", stderr), abort(), true) : true) : false)
+#else
+#define CHECK(P, ...) (!(P) && (__VA_ARGS__))
+#endif
+#define HOT inline __attribute__((always_inline))
+#define COLD __attribute__((noinline, cold))
+#define LIKELY(x) __builtin_expect(!!(x), 1)
+#define UNLIKELY(x) __builtin_expect(!!(x), 0)
+
+// ---------- memory: free lists for small blocks (programs are single-threaded) ----------
+struct Pool {
+  static constexpr size_t MAX = 512;
+  static inline void *lists[MAX / 16 + 1];
+  static inline char *at = nullptr, *end = nullptr;
+  static HOT void *get(size_t n) {
+    if (UNLIKELY(n > MAX)) return ::operator new(n);
+    size_t k = (n + 15) / 16; void *p = lists[k];
+    if (LIKELY(p)) { lists[k] = *(void **)p; return p; }
+    return more(k * 16);
+  }
+  static __attribute__((noinline)) void *more(size_t n) {
+    if (!n) n = 16;
+    if ((size_t)(end - at) < n) { at = (char *)::operator new(1 << 18); end = at + (1 << 18); }
+    void *p = at; at += n; return p;
+  }
+  static HOT void put(void *p, size_t n) { if (UNLIKELY(n > MAX)) return ::operator delete(p); size_t k = (n + 15) / 16; *(void **)p = lists[k]; lists[k] = p; }
+};
+struct Pooled {
+  static void *operator new(size_t n) { return Pool::get(n); }
+  static void operator delete(void *p, size_t n) { Pool::put(p, n); }
+};
+#ifdef PARANOID  // plain allocation lets the sanitizers see every block
+template <class T> using Al = std::allocator<T>;
+#else
+template <class T> struct Al {
+  using value_type = T;
+  Al() = default;
+  template <class U> Al(const Al<U> &) {}
+  T *allocate(size_t n) { return (T *)Pool::get(n * sizeof(T)); }
+  void deallocate(T *p, size_t n) { Pool::put(p, n * sizeof(T)); }
+  template <class U> bool operator==(const Al<U> &) const { return true; }
+};
+#endif
+template <class T> using Vec = std::vector<T, Al<T>>;
+
+// ---------- references ----------
+template <class T> struct Ref {
+  T *p = nullptr;
+  Ref() = default;
+  explicit Ref(T *q) : p(q) { if (p) ++p->rc; }
+  Ref(const Ref &o) : p(o.p) { if (p) ++p->rc; }
+  Ref(Ref &&o) noexcept : p(o.p) { o.p = nullptr; }
+  Ref &operator=(Ref o) noexcept { std::swap(p, o.p); return *this; }
+  ~Ref() { if (p && --p->rc == 0) delete p; }
+  T *operator->() const { return p; }
+  T &operator*() const { return *p; }
+};
+template <class T, class... A> Ref<T> mk(A &&...a) { return Ref<T>(new T(std::forward<A>(a)...)); }
+struct None {};
+
+// ---------- strings: views into shared buffers ----------
+struct Buf { int64_t rc; size_t cap; bool ascii; char d[]; };
+HOT void freebuf(Buf *b) { Pool::put(b, sizeof(Buf) + b->cap + 1); }
+inline bool all_ascii(const char *p, size_t n) {
+  size_t i = 0;
+  for (; i + 8 <= n; i += 8) { uint64_t w; memcpy(&w, p + i, 8); if (w & 0x8080808080808080ull) return false; }
+  for (; i < n; ++i) if (p[i] & 0x80) return false;
+  return true;
+}
+struct Str {
+  Buf *b = nullptr;
+  const char *p = "";
+  size_t n = 0;
+  Str() = default;
+  Str(const char *lit, size_t len) : p(lit), n(len) {}          // static storage
+  Str(Buf *q, const char *s, size_t len) : b(q), p(s), n(len) { if (b) ++b->rc; }
+  Str(const Str &o) : b(o.b), p(o.p), n(o.n) { if (b) ++b->rc; }
+  Str(Str &&o) noexcept : b(o.b), p(o.p), n(o.n) { o.b = nullptr; o.p = ""; o.n = 0; }
+  Str &operator=(Str o) noexcept { std::swap(b, o.b); std::swap(p, o.p); std::swap(n, o.n); return *this; }
+  ~Str() { if (b && --b->rc == 0) freebuf(b); }
+  bool ascii() const { return (b && b->ascii) || all_ascii(p, n); }
+  Str sub(size_t i, size_t len) const { return len ? Str(b, p + i, len) : Str(); }
+  std::string s() const { return std::string(p, n); }
+};
+inline Buf *newbuf(size_t n) {
+  Buf *b = (Buf *)Pool::get(sizeof(Buf) + n + 1);
+  b->rc = 0; b->cap = n; b->ascii = false; b->d[n] = 0;
+  return b;
+}
+inline Str mkstr(const char *p, size_t n) {
+  if (!n) return Str();
+  Buf *b = newbuf(n); memcpy(b->d, p, n); b->ascii = all_ascii(p, n);
+  return Str(b, b->d, n);
+}
+inline Str mkstr(const std::string &s) { return mkstr(s.data(), s.size()); }
+#define S_(x) Str(x, sizeof(x) - 1)
+
+// ---------- errors ----------
+struct PyErr { int kind; Str msg; int line; };
+enum { E_Base, E_Exception, E_Arith, E_ZeroDiv, E_Lookup, E_Key, E_Index, E_Value, E_Type, E_Attr, E_Runtime,
+       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_User };
+extern const int err_parent[];
+extern const char *const err_name[];
+inline bool err_is(int k, int want) { while (k != want) { if (k == E_Base) return false; k = err_parent[k]; } return true; }
+[[noreturn]] COLD inline void fail(int k, const char *m, int L) { throw PyErr{k, mkstr(m, strlen(m)), L}; }
+[[noreturn]] COLD inline void fail(int k, Str m, int L) { throw PyErr{k, m, L}; }
+
+// ---------- integers: 63-bit inline, GMP beyond that ----------
+struct Int {
+  int64_t v = 0;  // even: value*2. odd: mpz_class* | 1 (never freed)
+  Int() = default;
+  constexpr Int(int64_t x, bool) : v(x) {}
+  template <class I, class = std::enable_if_t<std::is_integral_v<I> && !std::is_same_v<I, bool>>>
+  HOT Int(I x) {
+    if (LIKELY(!__builtin_mul_overflow(x, (int64_t)2, &v))) return;
+    mpz_class *z = new mpz_class;
+    if constexpr (std::is_signed_v<I>) mpz_set_si(z->get_mpz_t(), (long)x); else mpz_set_ui(z->get_mpz_t(), (unsigned long)x);
+    v = (int64_t)z | 1;
+  }
+  bool small() const { return LIKELY(!(v & 1)); }
+  int64_t i() const { return v >> 1; }
+  mpz_class z() const { return v & 1 ? *(mpz_class *)(v ^ 1) : mpz_class((long)(v >> 1)); }
+};
+COLD inline Int norm(const mpz_class &z) {
+  if (z.fits_slong_p()) { long x = z.get_si(); if (x >= -(1L << 62) && x < (1L << 62)) return Int(x); }
+  return Int((int64_t)(new mpz_class(z)) | 1, true);
+}
+COLD inline Int add_big(Int a, Int b) { return norm(a.z() + b.z()); }
+COLD inline Int sub_big(Int a, Int b) { return norm(a.z() - b.z()); }
+COLD inline Int mul_big(Int a, Int b) { return norm(a.z() * b.z()); }
+HOT Int add(Int a, Int b) { int64_t r; if (LIKELY(!((a.v | b.v) & 1) && !__builtin_add_overflow(a.v, b.v, &r))) return Int(r, true); return add_big(a, b); }
+HOT Int sub(Int a, Int b) { int64_t r; if (LIKELY(!((a.v | b.v) & 1) && !__builtin_sub_overflow(a.v, b.v, &r))) return Int(r, true); return sub_big(a, b); }
+HOT Int mul(Int a, Int b) { int64_t r; if (LIKELY(!((a.v | b.v) & 1) && !__builtin_mul_overflow(a.v >> 1, b.v, &r))) return Int(r, true); return mul_big(a, b); }
+HOT int cmp(Int a, Int b) {
+  if (LIKELY(!((a.v | b.v) & 1))) return (a.v > b.v) - (a.v < b.v);
+  int c = ::cmp(a.z(), b.z()); return (c > 0) - (c < 0);
+}
+HOT Int neg(Int a) { return sub(Int(0), a); }
+HOT Int abs_(Int a) { return a.small() ? (a.v < 0 ? neg(a) : a) : norm(abs(a.z())); }
+COLD inline Int fdiv_big(Int a, Int b) { mpz_class q; mpz_fdiv_q(q.get_mpz_t(), a.z().get_mpz_t(), b.z().get_mpz_t()); return norm(q); }
+COLD inline Int fmod_big(Int a, Int b) { mpz_class q; mpz_fdiv_r(q.get_mpz_t(), a.z().get_mpz_t(), b.z().get_mpz_t()); return norm(q); }
+template <bool P = false> HOT Int floordiv(Int a, Int b, int L) {
+  if (CHECK(P, UNLIKELY(b.v == 0))) fail(E_ZeroDiv, "integer division or modulo by zero", L);
+  if (UNLIKELY((a.v | b.v) & 1)) return fdiv_big(a, b);
+  int64_t x = a.v >> 1, y = b.v >> 1, q = x / y;
+  if (x % y && ((x < 0) != (y < 0))) --q;
+  return Int(q);
+}
+template <bool P = false> HOT Int mod(Int a, Int b, int L) {
+  if (CHECK(P, UNLIKELY(b.v == 0))) fail(E_ZeroDiv, "integer modulo by zero", L);
+  if (UNLIKELY((a.v | b.v) & 1)) return fmod_big(a, b);
+  int64_t x = a.v >> 1, y = b.v >> 1, r = x % y;
+  if (r && ((r < 0) != (y < 0))) r += y;
+  return Int(r);
+}
+inline Int ipow(Int a, Int b, int L) {
+  if (b.v < 0) fail(E_Value, "negative integer powers are not supported", L);
+  if (!b.small()) fail(E_Overflow, "exponent too large", L);
+  mpz_class r; mpz_pow_ui(r.get_mpz_t(), a.z().get_mpz_t(), b.i()); return norm(r);
+}
+inline Int ipow3(Int a, Int b, Int m, int L) {
+  if (m.v == 0) fail(E_Value, "pow() 3rd argument cannot be 0", L);
+  if (b.v < 0) fail(E_Value, "negative exponents with a modulus are not supported", L);
+  mpz_class r; mpz_powm(r.get_mpz_t(), a.z().get_mpz_t(), b.z().get_mpz_t(), m.z().get_mpz_t());
+  if (sgn(r) && sgn(m.z()) < 0) r += m.z();
+  return norm(r);
+}
+inline Int shl(Int a, Int b, int L) {
+  if (b.v < 0) fail(E_Value, "negative shift count", L);
+  if (!b.small()) fail(E_Overflow, "too many digits in integer", L);
+  mpz_class r; mpz_mul_2exp(r.get_mpz_t(), a.z().get_mpz_t(), b.i()); return norm(r);
+}
+inline Int shr(Int a, Int b, int L) {
+  if (b.v < 0) fail(E_Value, "negative shift count", L);
+  if (a.small()) return Int(a.i() >> (b.small() && b.i() < 63 ? b.i() : 63));
+  mpz_class r; mpz_fdiv_q_2exp(r.get_mpz_t(), a.z().get_mpz_t(), b.i()); return norm(r);
+}
+#define BIT(NAME, OP) inline Int NAME(Int a, Int b) { if (LIKELY(!((a.v | b.v) & 1))) return Int(a.v OP b.v, true); return norm(mpz_class(a.z() OP b.z())); }
+BIT(band, &) BIT(bor, |) BIT(bxor, ^)
+inline Int inv(Int a) { return sub(Int(-1), a); }
+inline Int isqrt_(Int a, int L) { if (a.v < 0) fail(E_Value, "isqrt() argument must be nonnegative", L); return norm(sqrt(a.z())); }
+inline Int gcd_(Int a, Int b) { return norm(gcd(a.z(), b.z())); }
+inline double todbl(Int a) { return a.small() ? (double)a.i() : a.z().get_d(); }
+HOT Int num(Int a) { return a; }
+HOT Int num(bool a) { return Int((int64_t)a * 2, true); }
+HOT double num(double a) { return a; }
+template <class T> HOT double dbl(const T &a) { if constexpr (std::is_same_v<T, double>) return a; else return todbl(num(a)); }
+
+// ---------- compound types ----------
+template <class... T> struct Un { std::variant<T...> v; };
+template <class... T> using Tup = std::tuple<T...>;
+template <class T> struct List : Pooled { using E = T; int64_t rc = 0; Vec<T> v; List() = default; List(Vec<T> &&x) : v(std::move(x)) {} };
+template <class... T> struct Rec : Pooled { int64_t rc = 0; std::tuple<T...> v; Rec(T... a) : v(std::move(a)...) {} };
+template <class T> struct Vt { using E = T; Ref<List<T>> r; };
+template <class T> struct Deque : Pooled { using E = T; int64_t rc = 0; std::deque<T> v; std::optional<Int> cap; };
+template <class T> struct Iter { using E = T; int64_t rc = 0; std::function<bool(T *)> f; };
+template <class S> using Fn = std::function<S>;
+// A bool with its own storage, so vector elements are addressable.
+struct Bool { bool x = false; Bool() = default; Bool(bool b) : x(b) {} operator bool() const { return x; } };
+HOT Int num(Bool a) { return num(a.x); }
+
+template <class T> struct is_un : std::false_type {};
+template <class... T> struct is_un<Un<T...>> : std::true_type {};
+template <class T> struct is_tup : std::false_type {};
+template <class... T> struct is_tup<std::tuple<T...>> : std::true_type {};
+template <class T> struct is_ref : std::false_type {};
+template <class T> struct is_ref<Ref<T>> : std::true_type {};
+template <class T> struct is_vt : std::false_type {};
+template <class T> struct is_vt<Vt<T>> : std::true_type {};
+template <class T, class U> struct in_un : std::false_type {};
+template <class T, class... U> struct in_un<T, Un<U...>> : std::disjunction<std::is_same<T, U>...> {};
+template <class T> constexpr bool is_num = std::is_same_v<T, Int> || std::is_same_v<T, bool> || std::is_same_v<T, Bool> || std::is_same_v<T, double>;
+template <class T> using D = std::decay_t<T>;
+
+// Convert a value to its storage type. Every conversion here is one inference has allowed.
+template <class To, class From> HOT decltype(auto) co(From &&x) {
+  using F = D<From>;
+  if constexpr (std::is_same_v<To, F>) return To(std::forward<From>(x));
+  else if constexpr (std::is_same_v<To, Bool> || (std::is_same_v<To, bool> && std::is_same_v<F, Bool>)) return To((bool)x);
+  else if constexpr (is_un<F>::value) {
+    if constexpr (is_un<To>::value) return std::visit([](auto &&y) -> To {
+      if constexpr (in_un<D<decltype(y)>, To>::value) return To{y}; else __builtin_unreachable(); }, x.v);
+    else return To(*std::get_if<To>(&x.v));
+  } else if constexpr (is_un<To>::value) {
+    if constexpr (in_un<F, To>::value) return To{std::forward<From>(x)};
+    else if constexpr (std::is_same_v<F, bool>) return To{Bool(x)};
+    else return std::apply([&](auto... t) { To r; ((void)([&] { using C = typename decltype(t)::type;
+      if constexpr (is_tup<C>::value && is_tup<F>::value) { if constexpr (std::tuple_size_v<C> == std::tuple_size_v<F>) r.v = co<C>(x); }
+      else if constexpr (is_vt<C>::value && (is_tup<F>::value || is_vt<F>::value)) r.v = co<C>(x); }()), ...); return r; },
+      []<class... C>(std::type_identity<Un<C...>>) { return std::tuple<std::type_identity<C>...>{}; }(std::type_identity<To>{}));
+  } else if constexpr (is_tup<To>::value && is_tup<F>::value)
+    return [&]<size_t... I>(std::index_sequence<I...>) { return To(co<std::tuple_element_t<I, To>>(std::get<I>(x))...); }(std::make_index_sequence<std::tuple_size_v<To>>{});
+  else if constexpr (is_vt<To>::value && is_tup<F>::value) {
+    auto l = mk<List<typename To::E>>(); std::apply([&](auto &&...a) { (l->v.push_back(co<typename To::E>(a)), ...); }, x); return To{l};
+  } else if constexpr (is_vt<To>::value && is_vt<F>::value) {
+    auto l = mk<List<typename To::E>>(); for (auto &a : x.r->v) l->v.push_back(co<typename To::E>(a)); return To{l};
+  } else return To(std::forward<From>(x));
+}
+// Narrow to a subset of the possible types, or raise TypeError.
+template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type) {
+  if constexpr (std::is_same_v<To, F>) return x;
+  else return std::visit([&](auto &&y) -> To {
+    using Y = D<decltype(y)>;
+    if constexpr (std::is_same_v<Y, To> || in_un<Y, To>::value) return co<To>(y);
+    else fail(kind, std::is_same_v<Y, None> ? "unsupported operation on None" : "unsupported operand type", L);
+  }, x.v);
+}
+
+template <class To, class F> To or_empty(const F &x) {
+  if constexpr (std::is_same_v<To, F>) return x;
+  else { auto p = std::get_if<To>(&x.v); return p ? *p : mk<D<decltype(*std::declval<To>())>>(); }
+}
+
+// ---------- truth, equality, order, hash ----------
+template <class K, class V> struct Dict;
+template <class T> bool truth(const T &x);
+template <class A, class B> bool eq(const A &a, const B &b);
+template <class A, class B> bool lt(const A &a, const B &b, int L);
+template <class R> HOT bool ref_truth(const Ref<R> &r) {
+  if constexpr (requires { r->v.empty(); }) return !r->v.empty();
+  else if constexpr (requires { r->live; }) return r->live != 0;
+  else return true;
+}
+template <class T> HOT bool truth(const T &x) {
+  if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) return x;
+  else if constexpr (std::is_same_v<T, Int>) return x.v != 0;
+  else if constexpr (std::is_same_v<T, double>) return x != 0;
+  else if constexpr (std::is_same_v<T, Str>) return x.n != 0;
+  else if constexpr (std::is_same_v<T, None>) return false;
+  else if constexpr (is_un<T>::value) return std::visit([](auto &&y) { return truth(y); }, x.v);
+  else if constexpr (is_tup<T>::value) return std::tuple_size_v<T> != 0;
+  else if constexpr (is_vt<T>::value) return !x.r->v.empty();
+  else if constexpr (is_ref<T>::value) return ref_truth(x);
+  else return true;
+}
+template <class T> struct seq_of { static constexpr bool ok = false; };
+template <class T> struct seq_of<Ref<List<T>>> { static constexpr bool ok = true; static auto &get(const Ref<List<T>> &r) { return r->v; } };
+template <class T> struct seq_of<Ref<Deque<T>>> { static constexpr bool ok = true; static auto &get(const Ref<Deque<T>> &r) { return r->v; } };
+template <class T> struct seq_of<Vt<T>> { static constexpr bool ok = true; static auto &get(const Vt<T> &r) { return r.r->v; } };
+template <class T> struct tup_of { static constexpr bool ok = false; };
+template <class... T> struct tup_of<std::tuple<T...>> { static constexpr bool ok = true; static constexpr size_t n = sizeof...(T); static auto &get(const std::tuple<T...> &t) { return t; } };
+template <class... T> struct tup_of<Ref<Rec<T...>>> { static constexpr bool ok = true; static constexpr size_t n = sizeof...(T); static auto &get(const Ref<Rec<T...>> &t) { return t->v; } };
+template <class T> struct is_table : std::false_type {};
+template <class K, class V> struct is_table<Ref<Dict<K, V>>> : std::true_type {};
+
+template <size_t I, class A, class B> bool tup_eq(const A &a, const B &b) {
+  if constexpr (I == std::tuple_size_v<A>) return true; else return eq(std::get<I>(a), std::get<I>(b)) && tup_eq<I + 1>(a, b);
+}
+template <class A, class B> HOT bool eq(const A &a, const B &b) {
+  if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return eq(x, b); }, a.v);
+  else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return eq(a, x); }, b.v);
+  else if constexpr (is_num<A> && is_num<B>) {
+    if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) == dbl(b);
+    else { Int x = num(a), y = num(b); return x.v == y.v || (UNLIKELY(x.v & y.v & 1) && cmp(x, y) == 0); }
+  } else if constexpr (std::is_same_v<A, Str> && std::is_same_v<B, Str>) return a.n == b.n && (a.p == b.p || memcmp(a.p, b.p, a.n) == 0);
+  else if constexpr (std::is_same_v<A, None> && std::is_same_v<B, None>) return true;
+  else if constexpr (tup_of<A>::ok && tup_of<B>::ok && is_tup<A>::value == is_tup<B>::value) {
+    if constexpr (tup_of<A>::n != tup_of<B>::n) return false; else return tup_eq<0>(tup_of<A>::get(a), tup_of<B>::get(b));
+  } else if constexpr (seq_of<A>::ok && seq_of<B>::ok && std::is_same_v<A, B>) {
+    auto &x = seq_of<A>::get(a); auto &y = seq_of<B>::get(b);
+    if (x.size() != y.size()) return false;
+    for (size_t i = 0; i < x.size(); ++i) if (!eq(x[i], y[i])) return false;
+    return true;
+  } else if constexpr (is_table<A>::value && is_table<B>::value) return a->same(*b);
+  else if constexpr (is_ref<A>::value && std::is_same_v<A, B>) return a.p == b.p;
+  else return false;
+}
+template <class A, class B> HOT bool lt(const A &a, const B &b, int L);
+template <size_t I, class A, class B> HOT bool tup_lt(const A &a, const B &b, int L) {
+  constexpr size_t n = std::tuple_size_v<A>, m = std::tuple_size_v<B>;
+  if constexpr (I == n) return n < m;
+  else if constexpr (I == m) return false;
+  else {
+    auto &x = std::get<I>(a); auto &y = std::get<I>(b);
+    if constexpr (std::is_same_v<D<decltype(x)>, Int> && std::is_same_v<D<decltype(y)>, Int>) { int c = cmp(x, y); if (c) return c < 0; }
+    else if constexpr (std::is_same_v<D<decltype(x)>, Str> && std::is_same_v<D<decltype(y)>, Str>) {
+      size_t k = std::min(x.n, y.n); int c = memcmp(x.p, y.p, k); if (c) return c < 0; if (x.n != y.n) return x.n < y.n;
+    } else if (!eq(x, y)) return lt(x, y, L);
+    return tup_lt<I + 1>(a, b, L);
+  }
+}
+template <class A, class B> HOT bool lt(const A &a, const B &b, int L) {
+  if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return lt(x, b, L); }, a.v);
+  else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return lt(a, x, L); }, b.v);
+  else if constexpr (is_num<A> && is_num<B>) {
+    if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) < dbl(b);
+    else return cmp(num(a), num(b)) < 0;
+  } else if constexpr (std::is_same_v<A, Str> && std::is_same_v<B, Str>) {
+    int c = memcmp(a.p, b.p, std::min(a.n, b.n)); return c ? c < 0 : a.n < b.n;
+  } else if constexpr (tup_of<A>::ok && tup_of<B>::ok && is_tup<A>::value == is_tup<B>::value) return tup_lt<0>(tup_of<A>::get(a), tup_of<B>::get(b), L);
+  else if constexpr (seq_of<A>::ok && seq_of<B>::ok) {
+    auto &x = seq_of<A>::get(a); auto &y = seq_of<B>::get(b);
+    for (size_t i = 0; i < x.size() && i < y.size(); ++i) if (!eq(x[i], y[i])) return lt(x[i], y[i], L);
+    return x.size() < y.size();
+  } else if constexpr (is_table<A>::value && std::is_same_v<A, B>) return a->live < b->live && a->subset(*b);
+  else if constexpr (requires { a->m_lt(b); }) return a->m_lt(b);
+  else fail(E_Type, "'<' not supported between these types", L);
+}
+template <class A, class B> HOT bool le(const A &a, const B &b, int L) {
+  if constexpr (is_num<A> && is_num<B>) {
+    if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) <= dbl(b); else return cmp(num(a), num(b)) <= 0;
+  } else if constexpr (is_table<A>::value && std::is_same_v<A, B>) return a->subset(*b);
+  else return eq(a, b) || lt(a, b, L);
+}
+HOT uint64_t mix(uint64_t x) { unsigned __int128 r = (unsigned __int128)(x ^ 0x9e3779b97f4a7c15ull) * 0xa0761d6478bd642full; return (uint64_t)r ^ (uint64_t)(r >> 64); }
+HOT uint64_t hash_(Int a) { return a.small() ? mix(a.v) : mix(mpz_fdiv_ui(a.z().get_mpz_t(), 4294967291ul) + 77); }
+HOT uint64_t hash_(bool a) { return hash_(num(a)); }
+HOT uint64_t hash_(Bool a) { return hash_(num(a)); }
+inline uint64_t hash_(double a) { if (a == std::floor(a) && std::fabs(a) < 1e18) return hash_(Int((int64_t)a)); uint64_t w; memcpy(&w, &a, 8); return mix(w); }
+HOT uint64_t hash_(None) { return 12345; }
+HOT uint64_t hash_(const Str &s) {
+  uint64_t h = s.n * 0x9e3779b97f4a7c15ull; size_t i = 0; uint64_t w;
+  for (; i + 8 <= s.n; i += 8) { memcpy(&w, s.p + i, 8); h = mix(h ^ w); }
+  w = 0; for (size_t k = 0; i < s.n; ++i, k += 8) w |= (uint64_t)(unsigned char)s.p[i] << k;
+  return mix(h ^ w);
+}
+template <class... T> uint64_t hash_(const std::tuple<T...> &t);
+template <class T> uint64_t hash_(const Vt<T> &t);
+template <class... T> uint64_t hash_(const Un<T...> &u) { return std::visit([](auto &&x) { return hash_(x); }, u.v); }
+template <class T> uint64_t hash_(const Ref<T> &r) { return mix((uint64_t)r.p); }
+template <class... T> HOT uint64_t hash_(const std::tuple<T...> &t) {
+  uint64_t h = 7; std::apply([&](auto &&...a) { ((h = h * 0x9e3779b97f4a7c15ull + hash_(a)), ...); }, t); return mix(h);
+}
+template <class T> uint64_t hash_(const Vt<T> &t) { uint64_t h = 7; for (auto &a : t.r->v) h = h * 0x9e3779b97f4a7c15ull + hash_(a); return mix(h); }
+
+// ---------- insertion-ordered hash table; a set is Dict<T, None> ----------
+template <class K, class V> struct Dict : Pooled {
+  struct Ent { uint64_t h; K k; [[no_unique_address]] V v; bool on; };
+  int64_t rc = 0;
+  Vec<Ent> e;
+  Vec<int32_t> tab;
+  size_t live = 0, first = 0, used = 0;  // used: slots taken, including deleted ones
+  int mode = 0;  // 1: defaultdict, 2: Counter
+  std::function<V()> make;
+  int64_t find(const K &k, uint64_t h) const {
+    if (tab.empty()) return -1;
+    size_t m = tab.size() - 1;
+    for (size_t i = h & m;; i = (i + 1) & m) {
+      int32_t t = tab[i];
+      if (t == -1) return -1;
+      if (t >= 0 && e[t].h == h && eq(e[t].k, k)) return t;
+    }
+  }
+  int64_t find(const K &k) const { return find(k, hash_(k)); }
+  void rebuild() {
+    if (live != e.size()) {
+      size_t j = 0;
+      for (size_t i = 0; i < e.size(); ++i) if (e[i].on) { if (i != j) e[j] = std::move(e[i]); ++j; }
+      e.erase(e.begin() + j, e.end());
+    }
+    first = 0;
+    size_t n = 8; while (n < live * 3 + 3) n *= 2;
+    tab.assign(n, -1); used = 0;
+    for (size_t i = 0; i < e.size(); ++i) place(e[i].h, i);
+  }
+  void place(uint64_t h, size_t t) { size_t m = tab.size() - 1, i = h & m; while (tab[i] != -1) i = (i + 1) & m; tab[i] = t; ++used; }
+  V &insert(const K &k, uint64_t h, V v) {
+    if ((used + 1) * 3 > tab.size() * 2) rebuild();
+    place(h, e.size()); e.push_back(Ent{h, k, std::move(v), true}); ++live;
+    return e.back().v;
+  }
+  void set(const K &k, V v) { uint64_t h = hash_(k); int64_t i = find(k, h); if (i >= 0) e[i].v = std::move(v); else insert(k, h, std::move(v)); }
+  bool has(const K &k) const { return find(k) >= 0; }
+  bool erase(const K &k) { int64_t i = find(k); if (i < 0) return false; drop(i); return true; }
+  void drop(size_t i) {
+    size_t m = tab.size() - 1, s = e[i].h & m; while (tab[s] != (int32_t)i) s = (s + 1) & m;
+    tab[s] = -2; e[i].on = false; e[i].k = K(); e[i].v = V(); --live;
+    if (i == first) while (first < e.size() && !e[first].on) ++first;
+    while (!e.empty() && !e.back().on && first < e.size()) e.pop_back();
+    if (!live) clear();
+  }
+  void clear() { e.clear(); tab.clear(); live = first = used = 0; }
+  bool subset(const Dict &o) const { for (auto &x : e) if (x.on && o.find(x.k, x.h) < 0) return false; return true; }
+  bool same(const Dict &o) const {
+    if (live != o.live) return false;
+    for (auto &x : e) if (x.on) { int64_t i = o.find(x.k, x.h); if (i < 0 || !eq(x.v, o.e[i].v)) return false; }
+    return true;
+  }
+  template <class A, class B> bool same(const Dict<A, B> &) const { return false; }
+};
+template <class T> using Set = Dict<T, None>;
+
+// ---------- UTF-8 ----------
+inline size_t u8len(unsigned char c) { return c < 0x80 ? 1 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4; }
+inline uint32_t u8get(const char *p, size_t &i) {
+  unsigned char c = p[i]; size_t n = u8len(c); uint32_t r = n == 1 ? c : n == 2 ? c & 31 : n == 3 ? c & 15 : c & 7;
+  for (size_t k = 1; k < n; ++k) r = r << 6 | (p[i + k] & 63);
+  i += n; return r;
+}
+inline void u8put(std::string &o, uint32_t c) {
+  if (c < 0x80) o += (char)c;
+  else if (c < 0x800) { o += (char)(0xc0 | c >> 6); o += (char)(0x80 | (c & 63)); }
+  else if (c < 0x10000) { o += (char)(0xe0 | c >> 12); o += (char)(0x80 | (c >> 6 & 63)); o += (char)(0x80 | (c & 63)); }
+  else { o += (char)(0xf0 | c >> 18); o += (char)(0x80 | (c >> 12 & 63)); o += (char)(0x80 | (c >> 6 & 63)); o += (char)(0x80 | (c & 63)); }
+}
+template <size_t N> bool in_ranges(const uint32_t (&r)[N][2], uint32_t c) {
+  size_t a = 0, b = N; while (a < b) { size_t m = (a + b) / 2; if (c > r[m][1]) a = m + 1; else if (c < r[m][0]) b = m; else return true; } return false;
+}
+inline bool sp(unsigned char c) { return c == ' ' || (c >= 9 && c <= 13) || (c >= 0x1c && c <= 0x1f); }
+inline size_t slen(const Str &s) { if (s.ascii()) return s.n; size_t k = 0; for (size_t i = 0; i < s.n; ++i) k += (s.p[i] & 0xc0) != 0x80; return k; }
+inline size_t bytepos(const Str &s, size_t cp) { size_t i = 0; while (cp-- && i < s.n) i += u8len(s.p[i]); return i; }
+
+// ---------- length and indexing ----------
+template <class T> HOT int64_t len_(const T &x) {
+  if constexpr (std::is_same_v<T, Str>) return slen(x);
+  else if constexpr (is_vt<T>::value) return x.r->v.size();
+  else if constexpr (is_table<T>::value) return x->live;
+  else if constexpr (tup_of<T>::ok) return tup_of<T>::n;
+  else return x->v.size();
+}
+template <bool P> HOT size_t norm_idx(Int i, size_t n, int L, const char *what) {
+  int64_t k = i.i(); if (k < 0) k += n;
+  if (CHECK(P, UNLIKELY((uint64_t)k >= n || !i.small()))) fail(E_Index, what, L);
+  return k;
+}
+template <bool P = false, class T> HOT T &idx(const Ref<List<T>> &x, Int i, int L) { return x->v[norm_idx<P>(i, x->v.size(), L, "list index out of range")]; }
+template <bool P = false, class T> HOT T &idx(const Ref<Deque<T>> &x, Int i, int L) { return x->v[norm_idx<P>(i, x->v.size(), L, "deque index out of range")]; }
+template <bool P = false, class T> HOT T &idx(const Vt<T> &x, Int i, int L) { return x.r->v[norm_idx<P>(i, x.r->v.size(), L, "tuple index out of range")]; }
+template <bool P = false> inline Str idx(const Str &x, Int i, int L) {
+  if (x.ascii()) return x.sub(norm_idx<P>(i, x.n, L, "string index out of range"), 1);
+  size_t k = bytepos(x, norm_idx<P>(i, slen(x), L, "string index out of range")); return x.sub(k, u8len(x.p[k]));
+}
+template <class T> Str repr_(const T &x);
+template <class T> [[noreturn]] COLD void key_fail(const T &k, int L) { fail(E_Key, repr_(k), L); }
+template <bool P = false, class K, class V> HOT V &idx(const Ref<Dict<K, V>> &x, const K &k, int L) {
+  uint64_t h = hash_(k); int64_t i = x->find(k, h);
+  if (CHECK(P, UNLIKELY(i < 0))) {
+    if (x->mode == 1) return x->insert(k, h, x->make());
+    if (x->mode == 2) { static V zero; zero = V(); return zero; }
+    key_fail(k, L);
+  }
+  return x->e[i].v;
+}
+template <size_t I, class... T> HOT auto &at(const std::tuple<T...> &t) { return std::get<I>(t); }
+template <size_t I, class... T> HOT auto &at(const Ref<Rec<T...>> &t) { return std::get<I>(t->v); }
+template <class K, class V> HOT V &slot(const Ref<Dict<K, V>> &x, const K &k) {
+  uint64_t h = hash_(k); int64_t i = x->find(k, h); return i >= 0 ? x->e[i].v : x->insert(k, h, V());
+}
+using OI = std::optional<Int>;
+inline bool slice_(OI a, OI b, OI c, int64_t n, int64_t &s, int64_t &e, int64_t &st, int L) {
+  auto clampi = [](Int x) { return x.small() ? x.i() : (sgn(x.z()) < 0 ? INT64_MIN / 4 : INT64_MAX / 4); };
+  st = c ? clampi(*c) : 1; if (!st) fail(E_Value, "slice step cannot be zero", L);
+  auto fix = [&](OI x, int64_t d) { if (!x) return d; int64_t k = clampi(*x); if (k < 0) { k += n; if (k < 0) k = st < 0 ? -1 : 0; } else if (k >= n) k = st < 0 ? n - 1 : n; return k; };
+  s = fix(a, st < 0 ? n - 1 : 0); e = fix(b, st < 0 ? -1 : n); return st == 1;
+}
+template <class C> C slice_vec(const C &v, OI a, OI b, OI c, int L) {
+  int64_t s, e, st; C r;
+  if (slice_(a, b, c, v.size(), s, e, st, L)) { if (s < e) r.assign(v.begin() + s, v.begin() + e); }
+  else for (int64_t i = s; st > 0 ? i < e : i > e; i += st) r.push_back(v[i]);
+  return r;
+}
+template <class T> Ref<List<T>> slice(const Ref<List<T>> &x, OI a, OI b, OI c, int L) { return mk<List<T>>(slice_vec(x->v, a, b, c, L)); }
+template <class T> Vt<T> slice(const Vt<T> &x, OI a, OI b, OI c, int L) { return Vt<T>{mk<List<T>>(slice_vec(x.r->v, a, b, c, L))}; }
+inline Str slice(const Str &x, OI a, OI b, OI c, int L) {
+  int64_t s, e, st; bool as = x.ascii();
+  if (slice_(a, b, c, as ? x.n : slen(x), s, e, st, L)) {
+    if (s >= e) return Str();
+    if (as) return x.sub(s, e - s);
+    size_t i = bytepos(x, s), j = bytepos(x, e); return x.sub(i, j - i);
+  }
+  std::string o; Vec<Str> cs; size_t i = 0;
+  if (!as) while (i < x.n) { size_t k = u8len(x.p[i]); cs.push_back(x.sub(i, k)); i += k; }
+  for (int64_t k = s; st > 0 ? k < e : k > e; k += st) { if (as) o += x.p[k]; else o.append(cs[k].p, cs[k].n); }
+  return mkstr(o);
+}
+template <class T> None del_slice(const Ref<List<T>> &x, OI a, OI b, OI c, int L) {
+  int64_t s, e, st; if (!slice_(a, b, c, x->v.size(), s, e, st, L)) fail(E_Value, "stepped slice deletion is not supported", L);
+  if (s < e) x->v.erase(x->v.begin() + s, x->v.begin() + e); return {};
+}
+template <class T> None set_slice(const Ref<List<T>> &x, OI a, OI b, OI c, const Ref<List<T>> &y, int L) {
+  int64_t s, e, st; if (!slice_(a, b, c, x->v.size(), s, e, st, L)) fail(E_Value, "stepped slice assignment is not supported", L);
+  auto w = y->v; if (e < s) e = s; x->v.erase(x->v.begin() + s, x->v.begin() + e); x->v.insert(x->v.begin() + s, w.begin(), w.end()); return {};
+}
+
+// ---------- iteration: a cursor has next() then get() ----------
+template <class C> struct is_cur { static constexpr bool value = requires(C c) { c.next(); c.get(); }; };
+template <class R> struct SeqCur { R r; size_t i = (size_t)-1; bool next() { return ++i < seq_of<R>::get(r).size(); } auto &get() { return seq_of<R>::get(r)[i]; } };
+template <class K, class V, int M> struct TabCur {
+  Ref<Dict<K, V>> r; size_t n, i; int L;
+  TabCur(const Ref<Dict<K, V>> &x, int l) : r(x), n(x->live), i(x->first - 1), L(l) {}
+  HOT bool next() {
+    if (UNLIKELY(r->live != n)) fail(E_Runtime, "dictionary changed size during iteration", L);
+    while (++i < r->e.size()) if (r->e[i].on) return true;
+    return false;
+  }
+  HOT auto get() { auto &e = r->e[i]; if constexpr (M == 0) return K(e.k); else if constexpr (M == 1) return V(e.v); else return std::tuple<K, V>(e.k, e.v); }
+};
+struct RangeCur {
+  Int a, b, c; bool on = false;
+  bool next() { if (on) a = add(a, c); on = true; return c.v > 0 ? cmp(a, b) < 0 : cmp(a, b) > 0; }
+  Int get() { return a; }
+};
+struct StrCur { Str s; size_t i = 0, k = 0; bool next() { i += k; if (i >= s.n) return false; k = u8len(s.p[i]); return true; } Str get() { return s.sub(i, k); } };
+template <class T> struct IterCur { Ref<Iter<T>> r; T v; bool next() { return r->f(&v); } T &get() { return v; } };
+template <class T, size_t N> struct ArrCur { T a[N]; size_t i = (size_t)-1; bool next() { return ++i < N; } T &get() { return a[i]; } };
+template <class T> SeqCur<Ref<List<T>>> cur(const Ref<List<T>> &x, int) { return {x}; }
+template <class T> SeqCur<Ref<Deque<T>>> cur(const Ref<Deque<T>> &x, int) { return {x}; }
+template <class T> SeqCur<Vt<T>> cur(const Vt<T> &x, int) { return {x}; }
+template <class T> IterCur<T> cur(const Ref<Iter<T>> &x, int) { return {x, T()}; }
+template <class K, class V> TabCur<K, V, 0> cur(const Ref<Dict<K, V>> &x, int L) { return {x, L}; }
+inline StrCur cur(const Str &x, int) { return {x}; }
+template <class C> requires(is_cur<C>::value) C cur(C c, int) { return c; }
+template <class T, class... A> ArrCur<T, sizeof...(A)> arr(A &&...a) { return {{co<T>(std::forward<A>(a))...}}; }
+template <class C> using El = D<decltype(std::declval<C &>().get())>;
+template <class C> struct EnumCur { C c; Int i; bool on = false; bool next() { if (on) i = add(i, Int(1)); on = true; return c.next(); } auto get() { return std::tuple<Int, El<C>>(i, c.get()); } };
+template <class... C> struct ZipCur { std::tuple<C...> c; bool next() { return std::apply([](auto &...x) { return (x.next() && ...); }, c); } auto get() { return std::apply([](auto &...x) { return std::tuple<El<C>...>(x.get()...); }, c); } };
+template <class C, class F> struct MapCur { C c; F f; bool next() { return c.next(); } auto get() { return f(c.get()); } };
+template <class C, class F> struct GenCur {  // comprehension with one clause
+  C c; F f; using O = std::invoke_result_t<F, El<C>>; O v; bool next() { while (c.next()) { v = f(c.get()); if (v) return true; } return false; } auto &get() { return *v; }
+};
+template <class F> struct Push { F f; };  // comprehension with several clauses
+template <class T> struct is_push : std::false_type {};
+template <class F> struct is_push<Push<F>> : std::true_type {};
+template <class T> struct RevCur { Vec<T> v; size_t i; bool next() { return i-- > 0; } T &get() { return v[i]; } };
+template <class C> EnumCur<C> enum_(C c, Int s) { return {std::move(c), s}; }
+template <class... C> ZipCur<C...> zip_(C... c) { return {std::tuple<C...>(std::move(c)...)}; }
+template <class C, class F> MapCur<C, F> map_(F f, C c) { return {std::move(c), std::move(f)}; }
+template <class O, class C, class F> GenCur<C, F> gen(C c, F f) { return {std::move(c), std::move(f), {}}; }
+template <class F> Push<F> push(F f) { return {std::move(f)}; }
+inline RangeCur range_(Int a, Int b, Int c, int L) { if (c.v == 0) fail(E_Value, "range() arg 3 must not be zero", L); return {a, b, c}; }
+inline RangeCur rev_range(RangeCur r) {
+  if (r.next()) { Int one(1), last = add(r.a, mul(floordiv(sub(sub(r.b, r.a), r.c.v > 0 ? one : Int(-1)), r.c, 0), r.c)); return {last, sub(r.a, r.c.v > 0 ? one : Int(-1)), neg(r.c)}; }
+  return {Int(0), Int(0), Int(1)};
+}
+// Feed every item to a sink that returns false to stop.
+template <class X, class F> HOT void each(X &&x, int L, F &&f) {
+  if constexpr (is_push<D<X>>::value) x.f(f);
+  else { auto c = cur(std::forward<X>(x), L); while (c.next()) if (!f(c.get())) return; }
+}
+template <class T, class X> Ref<List<T>> list_(X &&x, int L) { auto r = mk<List<T>>(); if constexpr (std::is_same_v<D<X>, Ref<List<T>>>) r->v = x->v; else each(x, L, [&](auto &&y) { r->v.push_back(co<T>(y)); return true; }); return r; }
+template <class T, class X> Vt<T> tuple_(X &&x, int L) { return Vt<T>{list_<T>(x, L)}; }
+template <class T, class X> RevCur<T> rev_(X &&x, int L) { auto l = list_<T>(x, L); size_t n = l->v.size(); return {std::move(l->v), n}; }
+template <class T, class X> Ref<Set<T>> set_(X &&x, int L) { auto r = mk<Set<T>>(); each(x, L, [&](auto &&y) { r->set(co<T>(y), None()); return true; }); return r; }
+template <class T, class X> Ref<Deque<T>> deque_(X &&x, OI cap, int L) { auto r = mk<Deque<T>>(); r->cap = cap; each(x, L, [&](auto &&y) { r->v.push_back(co<T>(y)); if (cap && (int64_t)r->v.size() > cap->i()) r->v.pop_front(); return true; }); return r; }
+template <class T, class C> Ref<Iter<T>> iter_(C c, int L) {
+  auto r = mk<Iter<T>>(); auto s = std::make_shared<D<decltype(cur(std::move(c), L))>>(cur(std::move(c), L));
+  r->f = [s](T *o) { if (!s->next()) return false; *o = co<T>(s->get()); return true; }; return r;
+}
+template <class K, class V, class X> None update_pairs(const Ref<Dict<K, V>> &d, X &&x, int L) { each(x, L, [&](auto &&y) { d->set(co<K>(at<0>(y)), co<V>(at<1>(y))); return true; }); return {}; }
+template <class K, class V, class X> Ref<Dict<K, V>> dict_(X &&x, int L) {
+  auto d = mk<Dict<K, V>>();
+  if constexpr (is_table<D<X>>::value) { for (auto &e : x->e) if (e.on) d->set(co<K>(e.k), co<V>(e.v)); } else update_pairs(d, x, L);
+  return d;
+}
+
+// ---------- aggregates ----------
+template <class R, class X, class I> R sum_(X &&x, I init, int L) {
+  R acc = [&] { if constexpr (std::is_same_v<R, double>) return dbl(init); else if constexpr (is_num<I>) return num(init); else return co<R>(init); }();
+  each(x, L, [&](auto &&y) {
+    if constexpr (std::is_same_v<R, double>) acc += dbl(y);
+    else if constexpr (std::is_same_v<R, Int>) acc = add(acc, num(y));
+    else { auto n = mk<D<decltype(*acc)>>(); n->v = acc->v; n->v.insert(n->v.end(), y->v.begin(), y->v.end()); acc = n; }
+    return true; });
+  return acc;
+}
+template <class X> bool any_(X &&x, int L) { bool r = false; each(x, L, [&](auto &&y) { return !(r = truth(y)); }); return r; }
+template <class X> bool all_(X &&x, int L) { bool r = true; each(x, L, [&](auto &&y) { return r = truth(y); }); return r; }
+struct Id { template <class T> HOT const T &operator()(const T &x) const { return x; } };
+template <bool MAX, class T, class X, class F> std::optional<T> best(X &&x, F key, int L) {
+  std::optional<T> r;
+  if constexpr (std::is_same_v<F, Id>) each(x, L, [&](auto &&y) { if (!r || (MAX ? lt(*r, y, L) : lt(y, *r, L))) r = co<T>(y); return true; });
+  else { std::optional<D<decltype(key(std::declval<T>()))>> k; each(x, L, [&](auto &&y) { auto q = key(y); if (!r || (MAX ? lt(*k, q, L) : lt(q, *k, L))) { r = co<T>(y); k = q; } return true; }); }
+  return r;
+}
+template <class T> T some(std::optional<T> x, const char *m, int k, int L) { if (!x) fail(k, m, L); return *std::move(x); }
+template <class T, class X> std::optional<T> next_(X &&x, int L) { std::optional<T> r; if constexpr (is_ref<D<X>>::value) { T v; if (x->f(&v)) r = v; } else each(x, L, [&](auto &&y) { r = co<T>(y); return false; }); return r; }
+template <class T, class F> void sort_vec(Vec<T> &v, F key, bool rev, int L) {
+  if constexpr (std::is_same_v<F, Id>) { auto w = v; if (rev) std::stable_sort(w.begin(), w.end(), [&](auto &a, auto &b) { return lt(b, a, L); }); else std::stable_sort(w.begin(), w.end(), [&](auto &a, auto &b) { return lt(a, b, L); }); v = std::move(w); }
+  else {
+    using K = D<decltype(key(v[0]))>; Vec<std::pair<K, size_t>> k; k.reserve(v.size());
+    for (size_t i = 0; i < v.size(); ++i) k.emplace_back(key(v[i]), i);
+    if (rev) std::stable_sort(k.begin(), k.end(), [&](auto &a, auto &b) { return lt(b.first, a.first, L); }); else std::stable_sort(k.begin(), k.end(), [&](auto &a, auto &b) { return lt(a.first, b.first, L); });
+    Vec<T> w; w.reserve(v.size()); for (auto &x : k) w.push_back(v[x.second]); v = std::move(w);
+  }
+}
+template <class T, class X, class F> Ref<List<T>> sorted_(X &&x, F key, bool rev, int L) { auto r = list_<T>(x, L); sort_vec(r->v, key, rev, L); return r; }
+template <class T, class F> None m_sort(const Ref<List<T>> &x, F key, bool rev, int L) { sort_vec(x->v, key, rev, L); return {}; }
+
+// ---------- membership ----------
+inline bool in_range(Int x, RangeCur r) { return r.c.v > 0 ? cmp(r.a, x) <= 0 && cmp(x, r.b) < 0 && mod(sub(x, r.a), r.c, 0).v == 0 : cmp(x, r.a) <= 0 && cmp(x, r.b) > 0 && mod(sub(r.a, x), neg(r.c), 0).v == 0; }
+template <class A, class B> bool in_(const A &a, const B &b, int L) {
+  if constexpr (is_table<B>::value) {
+    using K = D<decltype(b->e[0].k)>;
+    if constexpr (std::is_same_v<A, K>) return b->has(a);
+    else if constexpr (in_un<A, K>::value) return b->has(co<K>(a));
+    else { if (!b->live) return false; bool r = false; for (auto &x : b->e) if (x.on && eq(a, x.k)) { r = true; break; } return r; }
+  } else if constexpr (std::is_same_v<B, Str>) {
+    if constexpr (std::is_same_v<A, Str>) return a.n == 0 || (a.n <= b.n && memmem(b.p, b.n, a.p, a.n)); else fail(E_Type, "'in <string>' requires string as left operand", L);
+  } else if constexpr (tup_of<B>::ok) return std::apply([&](auto &&...x) { return (eq(a, x) || ...); }, tup_of<B>::get(b));
+  else if constexpr (std::is_same_v<B, RangeCur>) { if constexpr (std::is_same_v<A, Int>) return in_range(a, b); else return false; }
+  else { bool r = false; each(b, L, [&](auto &&y) { return !(r = eq(a, y)); }); return r; }
+}
+
+// ---------- list, deque, dict and set methods ----------
+template <class T, class U> HOT None m_append(const Ref<List<T>> &x, U &&y, int) { if (!x->v.capacity()) x->v.reserve(4); x->v.push_back(co<T>(std::forward<U>(y))); return {}; }
+template <class T, class U> HOT None m_append(const Ref<Deque<T>> &x, U &&y, int) { x->v.push_back(co<T>(std::forward<U>(y))); if (x->cap && (int64_t)x->v.size() > x->cap->i()) x->v.pop_front(); return {}; }
+template <class T, class U> None m_appendleft(const Ref<Deque<T>> &x, U &&y, int) { x->v.push_front(co<T>(y)); if (x->cap && (int64_t)x->v.size() > x->cap->i()) x->v.pop_back(); return {}; }
+template <class T, class X> None m_extend(const Ref<List<T>> &x, X &&y, int L) { if constexpr (std::is_same_v<D<X>, Ref<List<T>>>) { size_t n = y->v.size(); x->v.reserve(x->v.size() + n); for (size_t i = 0; i < n; ++i) x->v.push_back(T(y->v[i])); } else each(y, L, [&](auto &&z) { x->v.push_back(co<T>(z)); return true; }); return {}; }
+template <class T, class X> None m_extend(const Ref<Deque<T>> &x, X &&y, int L) { each(y, L, [&](auto &&z) { m_append(x, z, L); return true; }); return {}; }
+template <class T, class U> None m_insert(const Ref<List<T>> &x, Int i, U &&y, int) { int64_t n = x->v.size(), k = i.i(); if (k < 0) k = std::max<int64_t>(0, k + n); if (k > n) k = n; x->v.insert(x->v.begin() + k, co<T>(y)); return {}; }
+template <bool P = false, class T> HOT T m_pop(const Ref<List<T>> &x, int L) { if (CHECK(P, x->v.empty())) fail(E_Index, "pop from empty list", L); T r = std::move(x->v.back()); x->v.pop_back(); return r; }
+template <bool P = false, class T> HOT T m_pop(const Ref<Deque<T>> &x, int L) { if (CHECK(P, x->v.empty())) fail(E_Index, "pop from an empty deque", L); T r = std::move(x->v.back()); x->v.pop_back(); return r; }
+template <bool P = false, class T> HOT T m_popleft(const Ref<Deque<T>> &x, int L) { if (CHECK(P, x->v.empty())) fail(E_Index, "pop from an empty deque", L); T r = std::move(x->v.front()); x->v.pop_front(); return r; }
+template <bool P = false, class T> T m_pop(const Ref<List<T>> &x, Int i, int L) { if (CHECK(P, x->v.empty())) fail(E_Index, "pop from empty list", L); size_t k = norm_idx<P>(i, x->v.size(), L, "pop index out of range"); T r = std::move(x->v[k]); x->v.erase(x->v.begin() + k); return r; }
+template <class T, class U> None m_remove(const Ref<List<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) { x->v.erase(x->v.begin() + i); return {}; } fail(E_Value, "list.remove(x): x not in list", L); }
+template <class T, class U> None m_remove(const Ref<Deque<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) { x->v.erase(x->v.begin() + i); return {}; } fail(E_Value, "deque.remove(x): x not in deque", L); }
+template <bool P = false, class T> None del_(const Ref<List<T>> &x, Int i, int L) { x->v.erase(x->v.begin() + norm_idx<P>(i, x->v.size(), L, "list assignment index out of range")); return {}; }
+template <bool P = false, class K, class V> None del_(const Ref<Dict<K, V>> &x, const K &k, int L) { if (!x->erase(k)) key_fail(k, L); return {}; }
+template <class T, class U> Int m_index(const Ref<List<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) return Int(i); fail(E_Value, "value is not in list", L); }
+template <class T, class U> Int m_count(const Ref<List<T>> &x, const U &y, int) { int64_t n = 0; for (auto &z : x->v) n += eq(z, y); return Int(n); }
+template <class T> None m_reverse(const Ref<List<T>> &x, int) { std::reverse(x->v.begin(), x->v.end()); return {}; }
+template <class T> None m_clear(const Ref<T> &x, int) { if constexpr (requires { x->live; }) x->clear(); else x->v.clear(); return {}; }
+template <class T> Ref<List<T>> m_copy(const Ref<List<T>> &x, int) { return mk<List<T>>(Vec<T>(x->v)); }
+template <class T> Ref<Deque<T>> m_copy(const Ref<Deque<T>> &x, int) { auto r = mk<Deque<T>>(); r->v = x->v; r->cap = x->cap; return r; }
+template <class... T> Ref<Rec<T...>> m_copy(const Ref<Rec<T...>> &x, int) { return Ref<Rec<T...>>(new Rec<T...>(std::make_from_tuple<Rec<T...>>(x->v))); }
+template <class K, class V> Ref<Dict<K, V>> m_copy(const Ref<Dict<K, V>> &x, int) { auto r = mk<Dict<K, V>>(); r->e = x->e; r->tab = x->tab; r->live = x->live; r->first = x->first; r->used = x->used; r->mode = x->mode; r->make = x->make; return r; }
+template <class K, class V> TabCur<K, V, 0> m_keys(const Ref<Dict<K, V>> &x, int L) { return {x, L}; }
+template <class K, class V> TabCur<K, V, 1> m_values(const Ref<Dict<K, V>> &x, int L) { return {x, L}; }
+template <class K, class V> TabCur<K, V, 2> m_items(const Ref<Dict<K, V>> &x, int L) { return {x, L}; }
+template <class R, class K, class V, class Q> HOT R m_get(const Ref<Dict<K, V>> &x, const K &k, const Q &d, int) { int64_t i = x->find(k); if (i >= 0) return co<R>(x->e[i].v); return co<R>(d); }
+template <class K, class V, class Q> V m_setdefault(const Ref<Dict<K, V>> &x, const K &k, const Q &d, int) { uint64_t h = hash_(k); int64_t i = x->find(k, h); if (i >= 0) return x->e[i].v; return x->insert(k, h, co<V>(d)); }
+template <bool P = false, class K, class V> V m_pop(const Ref<Dict<K, V>> &x, const K &k, int L) requires(!std::is_same_v<V, None>) { int64_t i = x->find(k); if (i < 0) key_fail(k, L); V r = std::move(x->e[i].v); x->drop(i); return r; }
+template <class R, class K, class V, class Q> R m_popd(const Ref<Dict<K, V>> &x, const K &k, const Q &d, int) { int64_t i = x->find(k); if (i < 0) return co<R>(d); R r = co<R>(x->e[i].v); x->drop(i); return r; }
+template <class K, class V> std::tuple<K, V> m_popitem(const Ref<Dict<K, V>> &x, int L) { if (!x->live) fail(E_Key, "'popitem(): dictionary is empty'", L); size_t i = x->e.size() - 1; while (!x->e[i].on) --i; std::tuple<K, V> r(x->e[i].k, x->e[i].v); x->drop(i); return r; }
+template <class T> T m_spop(const Ref<Set<T>> &x, int L) { if (!x->live) fail(E_Key, "'pop from an empty set'", L); T r = x->e[x->first].k; x->drop(x->first); return r; }
+template <class T, class U> HOT None m_add(const Ref<Set<T>> &x, const U &y, int) { x->set(co<T>(y), None()); return {}; }
+template <class T, class U> None m_discard(const Ref<Set<T>> &x, const U &y, int) { x->erase(co<T>(y)); return {}; }
+template <class T> None m_remove(const Ref<Set<T>> &x, const T &y, int L) { if (!x->erase(y)) key_fail(y, L); return {}; }
+template <class T, class X> None s_update(const Ref<Set<T>> &x, X &&y, int L) { if constexpr (std::is_same_v<D<X>, Ref<Set<T>>>) { if (x.p == y.p) return {}; } each(y, L, [&](auto &&z) { x->set(co<T>(z), None()); return true; }); return {}; }
+template <class K, class V, class X> None d_update(const Ref<Dict<K, V>> &d, X &&x, int L) {
+  if constexpr (is_table<D<X>>::value) { if ((void *)d.p != (void *)x.p) for (auto &e : x->e) if (e.on) d->set(co<K>(e.k), co<V>(e.v)); } else update_pairs(d, x, L); return {}; }
+template <class T> Ref<Set<T>> s_or(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = m_copy(a, 0); s_update(r, b, 0); return r; }
+template <class T> Ref<Set<T>> s_and(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = mk<Set<T>>(); for (auto &e : a->e) if (e.on && b->find(e.k, e.h) >= 0) r->insert(e.k, e.h, None()); return r; }
+template <class T> Ref<Set<T>> s_sub(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = mk<Set<T>>(); for (auto &e : a->e) if (e.on && b->find(e.k, e.h) < 0) r->insert(e.k, e.h, None()); return r; }
+template <class T> Ref<Set<T>> s_xor(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = s_sub(a, b); s_update(r, s_sub(b, a), 0); return r; }
+template <class T> bool s_disj(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { for (auto &e : a->e) if (e.on && b->find(e.k, e.h) >= 0) return false; return true; }
+template <class T> None s_assign(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { a->e = b->e; a->tab = b->tab; a->live = b->live; a->first = b->first; a->used = b->used; return {}; }
+template <class T> Ref<List<T>> cat(const Ref<List<T>> &a, const Ref<List<T>> &b) { auto r = mk<List<T>>(); r->v.reserve(a->v.size() + b->v.size()); r->v = a->v; r->v.insert(r->v.end(), b->v.begin(), b->v.end()); return r; }
+template <class T> Vt<T> cat(const Vt<T> &a, const Vt<T> &b) { return Vt<T>{cat(a.r, b.r)}; }
+template <class T> Ref<List<T>> rep(const Ref<List<T>> &a, Int n, int L) { auto r = mk<List<T>>(); if (!n.small()) fail(E_Overflow, "repeat count too large", L); int64_t k = n.i(); if (k > 0) { r->v.reserve(a->v.size() * k); while (k-- > 0) r->v.insert(r->v.end(), a->v.begin(), a->v.end()); } return r; }
+inline Str rep(const Str &a, Int n, int L) { std::string o; if (!n.small()) fail(E_Overflow, "repeat count too large", L); for (int64_t k = n.i(); k > 0; --k) o.append(a.p, a.n); return mkstr(o); }
+template <class T, class X> Ref<Dict<T, Int>> counter_(X &&x, int L) { auto d = mk<Dict<T, Int>>(); d->mode = 2; each(x, L, [&](auto &&y) { Int &r = slot(d, co<T>(y)); r = add(r, Int(1)); return true; }); return d; }
+template <class T, class X> None c_update(const Ref<Dict<T, Int>> &d, X &&x, int L) { each(x, L, [&](auto &&y) { Int &r = slot(d, co<T>(y)); r = add(r, Int(1)); return true; }); return {}; }
+template <class T> Ref<List<std::tuple<T, Int>>> m_most_common(const Ref<Dict<T, Int>> &d, OI n, int L) {
+  auto r = list_<std::tuple<T, Int>>(m_items(d, L), L); sort_vec(r->v, [](auto &x) { return std::get<1>(x); }, true, L);
+  if (n && n->i() < (int64_t)r->v.size()) r->v.erase(r->v.begin() + std::max<int64_t>(0, n->i()), r->v.end()); return r; }
+// heapq keeps CPython's sift order, so heap[i] agrees at every position.
+template <class T> void sift_down(Vec<T> &h, size_t s, size_t pos, int L) { T x = std::move(h[pos]); while (pos > s) { size_t p = (pos - 1) >> 1; if (lt(x, h[p], L)) { h[pos] = std::move(h[p]); pos = p; } else break; } h[pos] = std::move(x); }
+template <class T> void sift_up(Vec<T> &h, size_t pos, int L) { size_t n = h.size(), s = pos, c = 2 * pos + 1; T x = std::move(h[pos]); while (c < n) { size_t r = c + 1; if (r < n && !lt(h[c], h[r], L)) c = r; h[pos] = std::move(h[c]); pos = c; c = 2 * pos + 1; } h[pos] = std::move(x); sift_down(h, s, pos, L); }
+template <class T, class U> None heappush(const Ref<List<T>> &h, U &&x, int L) { h->v.push_back(co<T>(x)); sift_down(h->v, 0, h->v.size() - 1, L); return {}; }
+template <bool P = false, class T> T heappop(const Ref<List<T>> &h, int L) { if (h->v.empty()) fail(E_Index, "index out of range", L); T last = std::move(h->v.back()); h->v.pop_back(); if (h->v.empty()) return last; std::swap(last, h->v[0]); sift_up(h->v, 0, L); return last; }
+template <class T> None heapify(const Ref<List<T>> &h, int L) { for (size_t i = h->v.size() / 2; i-- > 0;) sift_up(h->v, i, L); return {}; }
+template <class T, class U> T heappushpop(const Ref<List<T>> &h, U &&y, int L) { T x = co<T>(y); if (!h->v.empty() && lt(h->v[0], x, L)) { std::swap(x, h->v[0]); sift_up(h->v, 0, L); } return x; }
+template <bool P = false, class T, class U> T heapreplace(const Ref<List<T>> &h, U &&y, int L) { if (h->v.empty()) fail(E_Index, "index out of range", L); T x = co<T>(y); std::swap(x, h->v[0]); sift_up(h->v, 0, L); return x; }
+template <class T, class U> Int bisect_left(const Ref<List<T>> &a, const U &x, int L) { size_t lo = 0, hi = a->v.size(); while (lo < hi) { size_t m = (lo + hi) / 2; if (lt(a->v[m], x, L)) lo = m + 1; else hi = m; } return Int(lo); }
+template <class T, class U> Int bisect_right(const Ref<List<T>> &a, const U &x, int L) { size_t lo = 0, hi = a->v.size(); while (lo < hi) { size_t m = (lo + hi) / 2; if (lt(x, a->v[m], L)) hi = m; else lo = m + 1; } return Int(lo); }
+template <class T, class U> None insort(const Ref<List<T>> &a, const U &x, int L) { int64_t i = bisect_right(a, x, L).i(); a->v.insert(a->v.begin() + i, co<T>(x)); return {}; }
+
+// ---------- text ----------
+inline void put_int(std::string &o, Int a) { if (a.small()) { char b[24]; auto r = std::to_chars(b, b + 24, a.i()); o.append(b, r.ptr - b); } else o += a.z().get_str(); }
+inline std::string fstr(double d) {
+  if (std::isnan(d)) return "nan";
+  if (std::isinf(d)) return d < 0 ? "-inf" : "inf";
+  char b[40]; auto r = std::to_chars(b, b + 40, d, std::chars_format::scientific); std::string s(b, r.ptr - b);
+  size_t e = s.find('e'); int x = atoi(s.c_str() + e + 1);
+  if (x < -4 || x >= 16) { return s; }
+  auto q = std::to_chars(b, b + 40, d, std::chars_format::fixed); s.assign(b, q.ptr - b); if (s.find('.') == std::string::npos) s += ".0"; return s;
+}
+inline void put_quoted(std::string &o, const Str &s) {
+  char q = memchr(s.p, '\'', s.n) && !memchr(s.p, '"', s.n) ? '"' : '\''; o += q; char b[12];
+  for (size_t i = 0; i < s.n;) {
+    unsigned char c = s.p[i];
+    if (c < 0x80) { ++i; if (c == q || c == '\\') { o += '\\'; o += c; } else if (c == '\n') o += "\\n"; else if (c == '\r') o += "\\r"; else if (c == '\t') o += "\\t"; else if (c < 32 || c == 127) { snprintf(b, 12, "\\x%02x", c); o += b; } else o += c; }
+    else { size_t j = i; uint32_t u = u8get(s.p, i); if (in_ranges(uni_print, u)) o.append(s.p + j, i - j); else { snprintf(b, 12, u < 256 ? "\\x%02x" : u < 65536 ? "\\u%04x" : "\\U%08x", u); o += b; } }
+  }
+  o += q;
+}
+template <class T> void put_repr(std::string &o, const T &x);
+template <class T> HOT void put(std::string &o, const T &x) {
+  if constexpr (std::is_same_v<T, Str>) o.append(x.p, x.n);
+  else if constexpr (std::is_same_v<T, Int>) put_int(o, x);
+  else if constexpr (std::is_same_v<T, PyErr>) o.append(x.msg.p, x.msg.n);
+  else if constexpr (is_un<T>::value) std::visit([&](auto &&y) { put(o, y); }, x.v);
+  else if constexpr (requires { x->m_str(); }) put(o, x->m_str());
+  else put_repr(o, x);
+}
+template <class C> void put_seq(std::string &o, const C &c, char a, char b) { o += a; bool f = true; for (auto &x : c) { if (!f) o += ", "; f = false; put_repr(o, x); } o += b; }
+template <class K, class V> void put_tab(std::string &o, const Ref<Dict<K, V>> &d) {
+  if constexpr (std::is_same_v<V, None>) { if (!d->live) { o += "set()"; return; } }
+  if (d->mode == 2) o += d->live ? "Counter(" : "Counter("; if (d->mode == 1) fail(E_Type, "printing a defaultdict is not supported", 0);
+  o += '{'; bool f = true; Vec<const typename Dict<K, V>::Ent *> es; for (auto &e : d->e) if (e.on) es.push_back(&e);
+  if constexpr (std::is_same_v<V, Int>) if (d->mode == 2) std::stable_sort(es.begin(), es.end(), [](auto *a, auto *b) { return cmp(a->v, b->v) > 0; });
+  for (auto *p : es) { auto &e = *p; if (!f) o += ", "; f = false; put_repr(o, e.k); if constexpr (!std::is_same_v<V, None>) { o += ": "; put_repr(o, e.v); } }
+  o += '}'; if (d->mode == 2) o += ')';
+}
+template <class T> void put_repr(std::string &o, const T &x) {
+  if constexpr (std::is_same_v<T, Str>) put_quoted(o, x);
+  else if constexpr (std::is_same_v<T, Int>) put_int(o, x);
+  else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) o += (bool)x ? "True" : "False";
+  else if constexpr (std::is_same_v<T, None>) o += "None";
+  else if constexpr (std::is_same_v<T, double>) o += fstr(x);
+  else if constexpr (is_un<T>::value) std::visit([&](auto &&y) { put_repr(o, y); }, x.v);
+  else if constexpr (is_tup<T>::value) { o += '('; size_t i = 0; std::apply([&](auto &&...a) { ((o += i++ ? ", " : "", put_repr(o, a)), ...); }, x); if (i == 1) o += ','; o += ')'; }
+  else if constexpr (is_vt<T>::value) { put_seq(o, x.r->v, '(', ')'); if (x.r->v.size() == 1) { o.pop_back(); o += ",)"; } }
+  else if constexpr (is_table<T>::value) put_tab(o, x);
+  else if constexpr (tup_of<T>::ok) { o += '['; size_t i = 0; std::apply([&](auto &&...a) { ((o += i++ ? ", " : "", put_repr(o, a)), ...); }, x->v); o += ']'; }
+  else if constexpr (requires { x->cap; }) { o += "deque("; put_seq(o, x->v, '[', ']'); if (x->cap) { o += ", maxlen="; put_int(o, *x->cap); } o += ')'; }
+  else if constexpr (requires { x->m_repr(); }) put(o, x->m_repr());
+  else if constexpr (seq_of<T>::ok) put_seq(o, x->v, '[', ']');
+  else fail(E_Type, "this value cannot be printed", 0);
+}
+template <class T> Str repr_(const T &x) { std::string o; put_repr(o, x); return mkstr(o); }
+template <class T> HOT Str str_(const T &x) { if constexpr (std::is_same_v<T, Str>) return x; else { char b[24]; if constexpr (std::is_same_v<T, Int>) if (x.small()) { auto r = std::to_chars(b, b + 24, x.i()); return mkstr(b, r.ptr - b); } std::string o; put(o, x); return mkstr(o); } }
+// Reuses one growing buffer; taking it by move keeps nested calls safe.
+struct Scratch { static inline std::string keep; std::string o; Scratch() : o(std::move(keep)) { o.clear(); } ~Scratch() { if (o.capacity() < 1 << 20) keep = std::move(o); } };
+template <class... A> Str concat(const A &...a) { Scratch s; (put(s.o, a), ...); return mkstr(s.o); }
+inline Str cat(const Str &a, const Str &b) {
+  if (!a.n) return b; if (!b.n) return a;
+  Buf *q = newbuf(a.n + b.n); memcpy(q->d, a.p, a.n); memcpy(q->d + a.n, b.p, b.n); q->ascii = a.ascii() && b.ascii(); return Str(q, q->d, a.n + b.n);
+}
+// s += t reuses the buffer when nothing else refers to it.
+inline void append_str(Str &a, const Str &t) {
+  if (!t.n) return;
+  bool as = a.ascii() && t.ascii();
+  if (a.b && a.b->rc == 1 && a.p == a.b->d && a.n + t.n <= a.b->cap && t.b != a.b) { memcpy(a.b->d + a.n, t.p, t.n); a.n += t.n; a.b->ascii = as; return; }
+  Buf *q = newbuf((a.n + t.n) * 2); memcpy(q->d, a.p, a.n); memcpy(q->d + a.n, t.p, t.n); q->ascii = as; size_t n = a.n + t.n; a = Str(q, q->d, n);
+}
+struct Lit { const char *p; size_t n; };
+inline void put(std::string &o, const Lit &x) { o.append(x.p, x.n); }
+#define T_(x) Lit{x, sizeof(x) - 1}
+// Format specs: [[fill]align][sign][#][0][width][,|_][.precision][type]
+struct Fv { std::string s; };
+inline void put(std::string &o, const Fv &x) { o += x.s; }
+template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
+  if constexpr (is_un<T>::value) return std::visit([&](auto &&y) { return fmt_(y, spec, L); }, x0.v);
+  else {
+    if (!spec.n) { Fv r; put(r.s, x0); return r; }
+    std::string sp0 = spec.s(), fill = " "; size_t i = 0; char al = 0, sign = '-', ty = 0, grp = 0; bool alt = false; long w = 0, pr = -1;
+    auto isal = [](char c) { return c == '<' || c == '>' || c == '^' || c == '='; };
+    size_t f = sp0.empty() ? 0 : u8len(sp0[0]);
+    if (f < sp0.size() && isal(sp0[f])) { fill = sp0.substr(0, f); al = sp0[f]; i = f + 1; } else if (isal(sp0[0])) { al = sp0[0]; i = 1; }
+    if (i < sp0.size() && (sp0[i] == '+' || sp0[i] == '-' || sp0[i] == ' ')) sign = sp0[i++];
+    if (i < sp0.size() && sp0[i] == '#') { alt = true; ++i; }
+    bool zero = false; if (i < sp0.size() && sp0[i] == '0') { zero = true; ++i; }
+    while (i < sp0.size() && isdigit(sp0[i])) w = w * 10 + sp0[i++] - '0';
+    if (i < sp0.size() && (sp0[i] == ',' || sp0[i] == '_')) grp = sp0[i++];
+    if (i < sp0.size() && sp0[i] == '.') { ++i; pr = 0; while (i < sp0.size() && isdigit(sp0[i])) pr = pr * 10 + sp0[i++] - '0'; }
+    if (i < sp0.size()) ty = sp0[i++];
+    if (i != sp0.size()) fail(E_Value, "Invalid format specifier", L);
+    std::string body, sg; bool number = false;
+    if constexpr (is_num<T>) {
+      number = true;
+      if (ty == 's') fail(E_Value, "Unknown format code 's' for a number", L);
+      constexpr bool isf = std::is_same_v<T, double>;
+      if (isf || ty == 'f' || ty == 'F' || ty == 'e' || ty == 'g' || ty == '%') {
+        double d = dbl(x0); if (ty == '%') d *= 100;
+        if (std::signbit(d) && !std::isnan(d)) { sg = "-"; d = -d; }
+        if (!ty && pr < 0) body = fstr(d);
+        else { if (!ty) fail(E_Value, "this float format is not supported", L); char pat[16]; snprintf(pat, 16, "%%.%ld%c", pr < 0 ? 6 : pr, ty == '%' ? 'f' : ty); char b[512]; int k = snprintf(b, 512, pat, d); if (k >= 512) { body.resize(k + 1); snprintf(body.data(), k + 1, pat, d); body.resize(k); } else body.assign(b, k); if (ty == '%') body += '%'; }
+      } else {
+        if constexpr (!isf) {
+          if (pr >= 0) fail(E_Value, "Precision not allowed in integer format specifier", L);
+          if constexpr (!std::is_same_v<T, Int>) { if (!ty) ty = 'd'; }
+          Int a = num(x0); if (a.v < 0 || (!a.small() && sgn(a.z()) < 0)) { sg = "-"; a = neg(a); }
+          if (!ty || ty == 'd' || ty == 'n') put_int(body, a);
+          else if (ty == 'x' || ty == 'X' || ty == 'o' || ty == 'b') { body = a.z().get_str(ty == 'b' ? 2 : ty == 'o' ? 8 : 16); if (ty == 'X') for (auto &c : body) c = toupper(c); if (alt) { sg += '0'; sg += ty; } }
+          else if (ty == 'c') { u8put(body, a.i()); number = false; }
+          else fail(E_Value, "Unknown format code", L);
+        }
+      }
+      if (sg.empty() || sg[0] != '-') { if (sign != '-') sg = sign + sg; }
+      size_t ip = 0; while (ip < body.size() && isxdigit(body[ip])) ++ip; int g = ty == 'x' || ty == 'X' || ty == 'b' || ty == 'o' ? 4 : 3;
+      if (grp) {
+        std::string in = body.substr(0, ip), out; if (zero && !al) { while (true) { size_t dl = in.size() + (in.size() - 1) / g + sg.size() + body.size() - ip; if ((long)dl >= w) break; in = "0" + in; } }
+        for (size_t k = 0; k < in.size(); ++k) { if (k && (in.size() - k) % g == 0) out += grp; out += in[k]; } body = out + body.substr(ip);
+      }
+    } else {
+      if constexpr (!std::is_same_v<T, Str>) fail(E_Type, "unsupported format string for this type", L);
+      if (ty && ty != 's') fail(E_Value, "Unknown format code for object of type 'str'", L);
+      if (al == '=' || sign != '-') fail(E_Value, "sign or '=' alignment not allowed in string format specifier", L);
+      put(body, x0);
+      if (pr >= 0) { size_t k = 0; while (pr-- > 0 && k < body.size()) k += u8len(body[k]); body.resize(k); }
+    }
+    if (zero && !al) { fill = "0"; al = number ? '=' : '<'; }
+    if (!al) al = number ? '>' : '<';
+    long have = sg.size(); for (char c : body) have += (c & 0xc0) != 0x80;
+    long pad = std::max(0L, w - have), left = al == '<' ? 0 : al == '^' ? pad / 2 : pad; std::string o;
+    if (al == '=') o += sg; for (long k = 0; k < left; ++k) o += fill; if (al != '=') o += sg; o += body; for (long k = left; k < pad; ++k) o += fill;
+    return Fv{o};
+  }
+}
+inline bool is_space_at(const Str &s, size_t i, size_t &k) { unsigned char c = s.p[i]; if (c < 0x80) { k = 1; return sp(c); } size_t j = i; uint32_t u = u8get(s.p, j); k = j - i; return in_ranges(uni_space, u); }
+inline Ref<List<Str>> m_split(const Str &s, int) {
+  auto r = mk<List<Str>>(); r->v.reserve(8); size_t i = 0;
+  if (s.ascii()) { const char *p = s.p; size_t n = s.n; while (true) { while (i < n && sp(p[i])) ++i; if (i >= n) break; size_t j = i; while (i < n && !sp(p[i])) ++i; r->v.push_back(s.sub(j, i - j)); } return r; }
+  size_t k; while (true) { while (i < s.n && is_space_at(s, i, k)) i += k; if (i >= s.n) break; size_t j = i; while (i < s.n && !is_space_at(s, i, k)) i += k; r->v.push_back(s.sub(j, i - j)); }
+  return r;
+}
+inline Str m_strip(const Str &s, int);
+inline Ref<List<Str>> m_split(const Str &s, None, Int m, int L) { // whitespace, limited
+  auto r = mk<List<Str>>(); if (m.v < 0) return m_split(s, L); size_t i = 0, k; int64_t c = 0;
+  while (true) { while (i < s.n && is_space_at(s, i, k)) i += k; if (i >= s.n) break; if (c++ >= m.i()) { size_t e = s.n; r->v.push_back(s.sub(i, e - i)); break; } size_t j = i; while (i < s.n && !is_space_at(s, i, k)) i += k; r->v.push_back(s.sub(j, i - j)); }
+  return r;
+}
+inline Ref<List<Str>> m_split(const Str &s, const Str &d, Int m, int L) {
+  if (!d.n) fail(E_Value, "empty separator", L);
+  auto r = mk<List<Str>>(); size_t i = 0; int64_t c = m.v < 0 ? INT64_MAX : m.i();
+  while (c-- > 0) { const char *q = d.n == 1 ? (const char *)memchr(s.p + i, d.p[0], s.n - i) : (const char *)memmem(s.p + i, s.n - i, d.p, d.n); if (!q) break; r->v.push_back(s.sub(i, q - s.p - i)); i = q - s.p + d.n; }
+  r->v.push_back(s.sub(i, s.n - i)); return r;
+}
+inline Ref<List<Str>> m_split(const Str &s, const Str &d, int L) { return m_split(s, d, Int(-1), L); }
+inline int64_t bfind(const Str &s, const Str &d, size_t from = 0) { if (from > s.n) return -1; if (!d.n) return from; auto q = (const char *)memmem(s.p + from, s.n - from, d.p, d.n); return q ? q - s.p : -1; }
+inline int64_t brfind(const Str &s, const Str &d) { for (int64_t i = (int64_t)s.n - (int64_t)d.n; i >= 0; --i) if (!memcmp(s.p + i, d.p, d.n)) return i; return -1; }
+inline Ref<List<Str>> m_rsplit(const Str &s, const Str &d, Int m, int L) {
+  if (!d.n) fail(E_Value, "empty separator", L); auto r = mk<List<Str>>(); Str t = s; int64_t c = m.v < 0 ? INT64_MAX : m.i();
+  while (c-- > 0) { int64_t q = brfind(t, d); if (q < 0) break; r->v.push_back(t.sub(q + d.n, t.n - q - d.n)); t = t.sub(0, q); }
+  r->v.push_back(t); std::reverse(r->v.begin(), r->v.end()); return r;
+}
+inline Int cpos(const Str &s, int64_t b) { if (b < 0) return Int(-1); return Int(s.ascii() ? b : (int64_t)slen(s.sub(0, b))); }
+inline Int m_find(const Str &s, const Str &d, int) { return cpos(s, bfind(s, d)); }
+inline Int m_find(const Str &s, const Str &d, Int a, int) { int64_t n = len_(s), k = a.small() ? a.i() : n + 1; if (k < 0) k = std::max<int64_t>(0, k + n); if (k > n) return Int(-1); return cpos(s, bfind(s, d, s.ascii() ? k : bytepos(s, k))); }
+inline Int m_rfind(const Str &s, const Str &d, int) { return cpos(s, brfind(s, d)); }
+inline Int m_index(const Str &s, const Str &d, int L) { int64_t k = bfind(s, d); if (k < 0) fail(E_Value, "substring not found", L); return cpos(s, k); }
+inline Int m_rindex(const Str &s, const Str &d, int L) { int64_t k = brfind(s, d); if (k < 0) fail(E_Value, "substring not found", L); return cpos(s, k); }
+inline Int m_count(const Str &s, const Str &d, int) { if (!d.n) return Int((int64_t)slen(s) + 1); int64_t c = 0, i = 0; while ((i = bfind(s, d, i)) >= 0) { ++c; i += d.n; } return Int(c); }
+inline Str m_lstrip(const Str &s, int) { size_t i = 0, k; while (i < s.n && is_space_at(s, i, k)) i += k; return s.sub(i, s.n - i); }
+inline Str m_rstrip(const Str &s, int) { size_t e = s.n; while (e) { size_t j = e - 1, k; while (j && (s.p[j] & 0xc0) == 0x80) --j; if (!is_space_at(s, j, k)) break; e = j; } return s.sub(0, e); }
+inline Str m_strip(const Str &s, int L) { return m_rstrip(m_lstrip(s, L), L); }
+inline bool has_cp(const Str &c, const char *p, size_t n) { for (size_t i = 0; i < c.n;) { size_t k = u8len(c.p[i]); if (k == n && !memcmp(c.p + i, p, n)) return true; i += k; } return false; }
+inline Str m_lstrip(const Str &s, const Str &c, int) { size_t i = 0; while (i < s.n) { size_t k = u8len(s.p[i]); if (!has_cp(c, s.p + i, k)) break; i += k; } return s.sub(i, s.n - i); }
+inline Str m_rstrip(const Str &s, const Str &c, int) { size_t e = s.n; while (e) { size_t j = e - 1; while (j && (s.p[j] & 0xc0) == 0x80) --j; if (!has_cp(c, s.p + j, e - j)) break; e = j; } return s.sub(0, e); }
+inline Str m_strip(const Str &s, const Str &c, int L) { return m_rstrip(m_lstrip(s, c, L), c, L); }
+inline bool m_startswith(const Str &s, const Str &d, int) { return s.n >= d.n && !memcmp(s.p, d.p, d.n); }
+inline bool m_endswith(const Str &s, const Str &d, int) { return s.n >= d.n && !memcmp(s.p + s.n - d.n, d.p, d.n); }
+template <class... T> bool m_startswith(const Str &s, const std::tuple<T...> &d, int L) { return std::apply([&](auto &...x) { return (m_startswith(s, x, L) || ...); }, d); }
+template <class... T> bool m_endswith(const Str &s, const std::tuple<T...> &d, int L) { return std::apply([&](auto &...x) { return (m_endswith(s, x, L) || ...); }, d); }
+inline Str m_removeprefix(const Str &s, const Str &d, int L) { return m_startswith(s, d, L) ? s.sub(d.n, s.n - d.n) : s; }
+inline Str m_removesuffix(const Str &s, const Str &d, int L) { return d.n && m_endswith(s, d, L) ? s.sub(0, s.n - d.n) : s; }
+template <class F> bool all_cp(const Str &s, F f) { if (!s.n) return false; for (size_t i = 0; i < s.n;) if (!f(u8get(s.p, i))) return false; return true; }
+#define CLS(NAME, TEST, TAB) inline bool NAME(const Str &s, int) { return all_cp(s, [](uint32_t c) { return c < 128 ? (bool)(TEST) : in_ranges(TAB, c); }); }
+CLS(m_isdigit, c >= '0' && c <= '9', uni_digit)
+CLS(m_isdecimal, c >= '0' && c <= '9', uni_decimal)
+CLS(m_isnumeric, c >= '0' && c <= '9', uni_numeric)
+CLS(m_isalpha, isalpha(c), uni_alpha)
+CLS(m_isalnum, isalnum(c), uni_alnum)
+CLS(m_isspace, sp(c), uni_space)
+inline bool m_isascii(const Str &s, int) { return s.ascii(); }
+inline void need_ascii(const Str &s, int L) { if (!s.ascii()) fail(E_Value, "changing case of non-ASCII text is not supported by this experiment", L); }
+inline bool m_isupper(const Str &s, int L) { need_ascii(s, L); bool r = false; for (size_t i = 0; i < s.n; ++i) { if (islower(s.p[i])) return false; r |= !!isupper(s.p[i]); } return r; }
+inline bool m_islower(const Str &s, int L) { need_ascii(s, L); bool r = false; for (size_t i = 0; i < s.n; ++i) { if (isupper(s.p[i])) return false; r |= !!islower(s.p[i]); } return r; }
+inline Str m_upper(const Str &s, int L) { need_ascii(s, L); std::string o = s.s(); for (auto &c : o) c = toupper(c); return mkstr(o); }
+inline Str m_lower(const Str &s, int L) { need_ascii(s, L); std::string o = s.s(); for (auto &c : o) c = tolower(c); return mkstr(o); }
+inline Str m_capitalize(const Str &s, int L) { Str t = m_lower(s, L); std::string o = t.s(); if (!o.empty()) o[0] = toupper(o[0]); return mkstr(o); }
+inline Str m_title(const Str &s, int L) { need_ascii(s, L); std::string o = s.s(); bool w = false; for (auto &c : o) { c = w ? tolower(c) : toupper(c); w = isalpha(c); } return mkstr(o); }
+inline Str m_replace(const Str &s, const Str &a, const Str &b, int) {
+  std::string o; if (!a.n) { for (size_t i = 0; i < s.n;) { o.append(b.p, b.n); size_t k = u8len(s.p[i]); o.append(s.p + i, k); i += k; } o.append(b.p, b.n); return mkstr(o); }
+  size_t i = 0; int64_t q = bfind(s, a); if (q < 0) return s; while (q >= 0) { o.append(s.p + i, q - i); o.append(b.p, b.n); i = q + a.n; q = bfind(s, a, i); } o.append(s.p + i, s.n - i); return mkstr(o);
+}
+inline std::tuple<Str, Str, Str> m_partition(const Str &s, const Str &d, int L) { if (!d.n) fail(E_Value, "empty separator", L); int64_t k = bfind(s, d); if (k < 0) return {s, Str(), Str()}; return {s.sub(0, k), d, s.sub(k + d.n, s.n - k - d.n)}; }
+inline std::tuple<Str, Str, Str> m_rpartition(const Str &s, const Str &d, int L) { if (!d.n) fail(E_Value, "empty separator", L); int64_t k = brfind(s, d); if (k < 0) return {Str(), Str(), s}; return {s.sub(0, k), d, s.sub(k + d.n, s.n - k - d.n)}; }
+inline Ref<List<Str>> m_splitlines(const Str &s, int) {
+  auto r = mk<List<Str>>(); size_t i = 0;
+  while (i < s.n) { size_t j = i, k = 0; while (i < s.n) { unsigned char c = s.p[i]; if ((c >= 10 && c <= 13) || (c >= 0x1c && c <= 0x1e)) { k = c == 13 && i + 1 < s.n && s.p[i + 1] == 10 ? 2 : 1; break; } if (c == 0xc2 && (unsigned char)s.p[i + 1] == 0x85) { k = 2; break; } if (c == 0xe2 && (unsigned char)s.p[i + 1] == 0x80 && ((unsigned char)s.p[i + 2] == 0xa8 || (unsigned char)s.p[i + 2] == 0xa9)) { k = 3; break; } ++i; } r->v.push_back(s.sub(j, i - j)); i += k; }
+  return r;
+}
+inline Str pad(const Str &s, Int w, const Str &f, int mode, int L) { if (slen(f) != 1) fail(E_Type, "The fill character must be exactly one character long", L); int64_t n = slen(s), p = w.i() - n; if (p <= 0) return s; int64_t l = mode == 0 ? 0 : mode == 1 ? p : p / 2 + (p & w.i() & 1); std::string o; for (int64_t i = 0; i < l; ++i) o.append(f.p, f.n); o.append(s.p, s.n); for (int64_t i = l; i < p; ++i) o.append(f.p, f.n); return mkstr(o); }
+inline Str m_ljust(const Str &s, Int w, const Str &f, int L) { return pad(s, w, f, 0, L); }
+inline Str m_rjust(const Str &s, Int w, const Str &f, int L) { return pad(s, w, f, 1, L); }
+inline Str m_center(const Str &s, Int w, const Str &f, int L) { return pad(s, w, f, 2, L); }
+inline Str m_ljust(const Str &s, Int w, int L) { return pad(s, w, S_(" "), 0, L); }
+inline Str m_rjust(const Str &s, Int w, int L) { return pad(s, w, S_(" "), 1, L); }
+inline Str m_center(const Str &s, Int w, int L) { return pad(s, w, S_(" "), 2, L); }
+inline Str m_zfill(const Str &s, Int w, int) { int64_t p = w.i() - (int64_t)slen(s); if (p <= 0) return s; std::string o; size_t k = s.n && (s.p[0] == '-' || s.p[0] == '+'); o.append(s.p, k); o.append(p, '0'); o.append(s.p + k, s.n - k); return mkstr(o); }
+template <class X> Str m_join(const Str &s, X &&x, int L) {
+  Scratch q; std::string &o = q.o; bool f = true;
+  each(x, L, [&](auto &&y) { if (!f) o.append(s.p, s.n); f = false; if constexpr (std::is_same_v<D<decltype(y)>, Str>) o.append(y.p, y.n); else { Str z = want<Str>(y, L); o.append(z.p, z.n); } return true; });
+  return mkstr(o);
+}
+COLD inline Int int_slow(const Str &s, Int base, int L) {
+  Str t = m_strip(s, L); std::string o; bool dig = false, ok = t.n > 0; size_t i = 0; int b = base.i();
+  if (i < t.n && (t.p[i] == '-' || t.p[i] == '+')) { if (t.p[i] == '-') o = "-"; ++i; }
+  if (i + 1 < t.n && t.p[i] == '0') { char c = t.p[i + 1] | 32; int w = c == 'x' ? 16 : c == 'b' ? 2 : c == 'o' ? 8 : 0; if (w && (b == w || b == 0)) { i += 2; b = w; if (i < t.n && t.p[i] == '_') ++i; } }
+  if (b == 0) b = 10;
+  while (i < t.n && ok) {
+    if (t.p[i] == '_') { ok = dig; dig = false; ++i; continue; }
+    uint32_t c = u8get(t.p, i); int v = c < 128 ? (isdigit(c) ? c - '0' : isalpha(c) ? (c | 32) - 'a' + 10 : 99) : 99;
+    if (c >= 128 && in_ranges(uni_decimal, c)) for (auto &r : uni_decimal) if (c >= r[0] && c <= r[1]) v = (c - r[0]) % 10;
+    if (v >= b) { ok = false; break; } o += v < 10 ? '0' + v : 'a' + v - 10; dig = true;
+  }
+  if (!ok || !dig) { std::string m = "invalid literal for int() with base "; put_int(m, base); m += ": "; std::string q; put_quoted(q, s); size_t k = 0; for (int i = 0; i < 200 && k < q.size(); ++i) k += u8len(q[k]); m += q.substr(0, k); fail(E_Value, mkstr(m), L); }
+  return norm(mpz_class(o, b));
+}
+template <bool P = false> HOT Int int_(const Str &s, int L) {
+  if (LIKELY(s.n && s.n <= 18)) { int64_t v = 0; size_t i = s.p[0] == '-' && s.n > 1; for (; i < s.n; ++i) { unsigned d = (unsigned char)s.p[i] - '0'; if (UNLIKELY(d > 9)) return int_slow(s, Int(10), L); v = v * 10 + d; } return Int(s.p[0] == '-' ? -v : v); }
+  return int_slow(s, Int(10), L);
+}
+template <bool P = false> HOT Int int_(Int a, int) { return a; }
+template <bool P = false> HOT Int int_(bool a, int) { return num(a); }
+template <bool P = false> inline Int int_(double d, int L) { if (std::isnan(d)) fail(E_Value, "cannot convert float NaN to integer", L); if (std::isinf(d)) fail(E_Overflow, "cannot convert float infinity to integer", L); return norm(mpz_class(std::trunc(d))); }
+inline double float_(const Str &s, int L) {
+  Str t = m_strip(s, L); std::string o; bool ok = t.n > 0 && t.ascii(); for (size_t i = 0; i < t.n; ++i) { char c = t.p[i]; if (c == '_') { ok = ok && i && i + 1 < t.n && isdigit(t.p[i - 1]) && isdigit(t.p[i + 1]); continue; } o += c; if (c == 'x' || c == 'X' || c == 'p' || c == 'P' || c == '(') ok = false; }
+  char *e = nullptr; double d = ok ? strtod(o.c_str(), &e) : 0; if (!ok || e != o.c_str() + o.size()) { std::string m = "could not convert string to float: "; put_quoted(m, s); fail(E_Value, mkstr(m), L); } return d;
+}
+template <class T> requires(is_num<T>) double float_(T a, int) { return dbl(a); }
+template <class A, class B> double truediv(A a, B b, int L) {
+  double y = dbl(b); if (y == 0) fail(E_ZeroDiv, "division by zero", L);
+  if constexpr (!std::is_same_v<A, double> && !std::is_same_v<B, double>) { Int p = num(a), q = num(b); if (!(p.small() && q.small() && std::llabs(p.i()) < (1LL << 53) && std::llabs(q.i()) < (1LL << 53))) {
+    // Correctly rounded: scale to 55+ quotient bits and fold the remainder into a sticky bit.
+    mpz_class n = abs(p.z()), d = abs(q.z()); if (sgn(n) == 0) return 0; long s = (long)mpz_sizeinbase(d.get_mpz_t(), 2) - (long)mpz_sizeinbase(n.get_mpz_t(), 2) + 66; if (s > 0) n <<= s; else d <<= -s;
+    mpz_class z, r; mpz_tdiv_qr(z.get_mpz_t(), r.get_mpz_t(), n.get_mpz_t(), d.get_mpz_t()); long k = (long)mpz_sizeinbase(z.get_mpz_t(), 2) - 64; mpz_class lo = z & ((mpz_class(1) << k) - 1); z >>= k; unsigned long m = z.get_ui() | (sgn(r) || sgn(lo) ? 1ul : 0ul);
+    double o = std::ldexp((double)m, k - s); if (std::isinf(o)) fail(E_Overflow, "integer division result too large for a float", L); return (sgn(p.z()) < 0) != (sgn(q.z()) < 0) ? -o : o; } }
+  return dbl(a) / y;
+}
+inline double fmod_(double a, double b, int L) { if (b == 0) fail(E_ZeroDiv, "float modulo by zero", L); double r = std::fmod(a, b); if (r != 0) { if ((b < 0) != (r < 0)) r += b; } else r = std::copysign(0.0, b); return r; }
+inline double ffloor(double a, double b, int L) { if (b == 0) fail(E_ZeroDiv, "float floor division by zero", L); double m = std::fmod(a, b), q = (a - m) / b; if (m != 0 && ((b < 0) != (m < 0))) q -= 1; if (q != 0) { double f = std::floor(q); if (q - f > 0.5) f += 1; return f; } return std::copysign(0.0, a / b); }
+inline double fpow(double a, double b, int L) { if (a == 0 && b < 0) fail(E_ZeroDiv, "zero to a negative power", L); if (a < 0 && b != std::floor(b)) fail(E_Value, "complex results are not supported", L); double r = std::pow(a, b); if (std::isinf(r) && !std::isinf(a) && !std::isinf(b)) fail(E_Overflow, "Result too large", L); return r; }
+inline Int round_(double d, int L) { return int_(std::nearbyint(d), L); }
+inline double round_(double d, Int n, int) { if (std::isnan(d) || std::isinf(d) || n.i() > 300) return d; if (n.v < 0) { double p = std::pow(10.0, (double)-n.i()); return std::nearbyint(d / p) * p; } char b[700]; snprintf(b, 700, "%.*f", (int)n.i(), d); return strtod(b, nullptr); }
+inline Int round_(Int a, int) { return a; }
+inline Int ord_(const Str &s, int L) { if (slen(s) != 1) fail(E_Type, "ord() expected a character", L); size_t i = 0; return Int((int64_t)u8get(s.p, i)); }
+inline Str chr_(Int a, int L) { if (a.v < 0 || !a.small() || a.i() > 0x10ffff) fail(E_Value, "chr() arg not in range(0x110000)", L); std::string o; u8put(o, a.i()); return mkstr(o); }
+
+
+// ---------- unpacking ----------
+[[noreturn]] COLD inline void unpack_fail(size_t want, size_t got, int L, const char *least = "") {
+  char b[99]; if (got > want) snprintf(b, 99, "too many values to unpack (expected %zu)", want); else snprintf(b, 99, "not enough values to unpack (expected %s%zu, got %zu)", least, want, got);
+  fail(E_Value, mkstr(b, strlen(b)), L); }
+template <class T, size_t N> struct Pack { T a[N]; };
+template <size_t N, bool P, class T, class X> Pack<T, N> unpack(X &&x, int L) {
+  Pack<T, N> r; size_t n = 0; each(x, L, [&](auto &&y) { if (n == N) { ++n; return false; } r.a[n++] = co<T>(y); return true; });
+if (CHECK(P, n != N)) unpack_fail(N, n, L);
+  return r;
+}
+template <class T> void need(const Ref<List<T>> &x, size_t n, int L) { if (x->v.size() < n) unpack_fail(n, x->v.size(), L, "at least "); }
+
+// ---------- input and output ----------
+extern std::string out_buf;
+inline void flush_out() { size_t i = 0; while (i < out_buf.size()) { ssize_t k = ::write(1, out_buf.data() + i, out_buf.size() - i); if (k <= 0) break; i += k; } out_buf.clear(); }
+template <class... A> None print_(const Str &sep, const Str &end, bool err, const A &...a) {
+  std::string e; std::string &o = err ? e : out_buf; bool f = true; ((f ? void(f = false) : put(o, sep), put(o, a)), ...); put(o, end);
+  if (err) { flush_out(); fwrite(e.data(), 1, e.size(), stderr); } else if (out_buf.size() > 1 << 16) flush_out(); return {};
+}
+struct Out { const Str &sep; bool first = true;
+  template <class T> void one(const T &x) { if (!first) put(out_buf, sep); first = false; put(out_buf, x); }
+  template <class X> void all(X &&x, int L) { each(x, L, [&](auto &&y) { one(y); return true; }); } };
+inline Int write_(const Str &s) { put(out_buf, s); if (out_buf.size() > 1 << 16) flush_out(); return Int((int64_t)slen(s)); }
+struct In { Str all; size_t at = 0; bool got = false; };
+extern In stdin_;
+inline bool valid_utf8(const char *p, size_t n) { for (size_t i = 0; i < n;) { unsigned char c = p[i]; if (c < 0x80) { ++i; continue; } size_t k = u8len(c); if (c < 0xc2 || c > 0xf4 || i + k > n) return false; for (size_t j = 1; j < k; ++j) if ((p[i + j] & 0xc0) != 0x80) return false; size_t t = i; uint32_t u = u8get(p, t); if ((k == 3 && (u < 0x800 || (u >= 0xd800 && u < 0xe000))) || (k == 4 && (u < 0x10000 || u > 0x10ffff))) return false; i += k; } return true; }
+inline void slurp(int L) {
+  if (stdin_.got) return; stdin_.got = true; std::string s; size_t n = 0; s.resize(1 << 16);
+  while (true) { ssize_t k = ::read(0, s.data() + n, s.size() - n); if (k <= 0) break; n += k; if (n == s.size()) s.resize(n * 2); }
+  if (!all_ascii(s.data(), n) && !valid_utf8(s.data(), n)) fail(E_Unicode, "input is not valid UTF-8", L); stdin_.all = mkstr(s.data(), n);
+}
+inline Str read_(int L) { slurp(L); Str r = stdin_.all.sub(stdin_.at, stdin_.all.n - stdin_.at); stdin_.at = stdin_.all.n; return r; }
+inline Str readline_(int L) { slurp(L); if (stdin_.at >= stdin_.all.n) return Str(); auto q = (const char *)memchr(stdin_.all.p + stdin_.at, '\n', stdin_.all.n - stdin_.at); size_t e = q ? q - stdin_.all.p + 1 : stdin_.all.n; Str r = stdin_.all.sub(stdin_.at, e - stdin_.at); stdin_.at = e; return r; }
+inline Str input_(int L) { Str r = readline_(L); if (!r.n) fail(E_EOF, "EOF when reading a line", L); return r.p[r.n - 1] == '\n' ? r.sub(0, r.n - 1) : r; }
+struct StdinCur { int L; Str s; bool next() { s = readline_(L); return s.n; } Str get() { return s; } };
+template <class T> [[noreturn]] None exit_(const T &x, int L) {
+  if constexpr (std::is_same_v<T, Int>) throw PyErr{E_Exit, str_(x), -1}; else if constexpr (std::is_same_v<T, None>) throw PyErr{E_Exit, S_("0"), -1}; else throw PyErr{E_Exit, str_(x), L}; }
+struct Depth { int L; Depth(int l) : L(l) { if (++d > 990) { --d; fail(E_Recursion, "maximum recursion depth exceeded", l); } } ~Depth() { --d; } static inline int d = 0; };
+template <class A, class... K> HOT bool isk(const A &x) {
+  if constexpr (is_un<A>::value) return std::visit([](auto &&y) { return (std::is_same_v<D<decltype(y)>, K> || ...); }, x.v); else return (std::is_same_v<A, K> || ...); }
+template <class... T> Int int_(const Un<T...> &u, int L) { return std::visit([&](auto &&y) -> Int { if constexpr (requires { int_(y, L); }) return int_(y, L); else fail(E_Type, "int() argument must be a string or a number", L); }, u.v); }
+template <class T> [[noreturn]] T dead(int L) { fail(E_Runtime, "unreachable code reached", L); }
+// Numeric operators on values that may be int or float.
+#define NUMOP(NAME, II, DD) template <class A, class B> HOT auto NAME(const A &a, const B &b, int L) { (void)L; auto x = num(a); auto y = num(b); if constexpr (std::is_same_v<decltype(x), Int> && std::is_same_v<decltype(y), Int>) return II; else { double p = dbl(x), q = dbl(y); return DD; } }
+NUMOP(o_add, add(x, y), p + q) NUMOP(o_sub, sub(x, y), p - q) NUMOP(o_mul, mul(x, y), p * q)
+NUMOP(o_fdiv, floordiv<>(x, y, L), ffloor(p, q, L)) NUMOP(o_mod, mod<>(x, y, L), fmod_(p, q, L)) NUMOP(o_div, truediv(x, y, L), truediv(p, q, L)) NUMOP(o_pow, ipow(x, y, L), fpow(p, q, L))
+template <class R, class A, class B, class F> R bin(const A &a, const B &b, F f) {
+  if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return bin<R>(x, b, f); }, a.v); else if constexpr (is_un<B>::value) return std::visit([&](auto &&y) { return bin<R>(a, y, f); }, b.v); else return co<R>(f(a, b)); }
+template <class R, class A, class F> R una(const A &a, F f) { if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return una<R>(x, f); }, a.v); else return co<R>(f(a)); }
+#define DYN(NAME, STR1, STR2) template <class R, class A, class B> R NAME(const A &a, const B &b, int L) { \
+  if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return NAME<R>(x, b, L); }, a.v); else if constexpr (is_un<B>::value) return std::visit([&](auto &&y) { return NAME<R>(a, y, L); }, b.v); \
+  else if constexpr (is_num<A> && is_num<B>) return co<R>(NAME##_n(num(a), num(b))); STR1 STR2 else fail(E_Type, "unsupported operand types", L); }
+HOT Int dyn_add_n(Int a, Int b) { return add(a, b); } HOT Int dyn_mul_n(Int a, Int b) { return mul(a, b); }
+DYN(dyn_add, else if constexpr (std::is_same_v<A, Str> && std::is_same_v<B, Str>) return co<R>(cat(a, b));, )
+DYN(dyn_mul, else if constexpr (std::is_same_v<A, Str> && is_num<B>) return co<R>(rep(a, num(b), L));, else if constexpr (is_num<A> && std::is_same_v<B, Str>) return co<R>(rep(b, num(a), L));)
+inline double neg(double a) { return -a; } inline double abs_(double a) { return std::fabs(a); }
+template <class T> HOT bool same_obj(const T &a, const T &b) { if constexpr (is_ref<T>::value) return a.p == b.p; else return eq(a, b); }
+template <class T> HOT bool is_none(const T &x) { if constexpr (std::is_same_v<T, None>) return true; else if constexpr (is_un<T>::value) return std::holds_alternative<None>(x.v); else return false; }

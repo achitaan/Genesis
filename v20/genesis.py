@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Genesis 2 experiment: check and compile ordinary Python programs."""
+import argparse
+import ast
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+from emit import Emit  # noqa: E402
+from infer import Infer  # noqa: E402
+from types_ import Refused  # noqa: E402
+
+CXX = os.environ.get("GENESIS_CXX", "g++-14")
+FLAGS = ["-std=c++20", "-O2", "-w", "-fno-plt"]
+
+
+class Report:
+    def __init__(self, proved, handled, open_):
+        self.proved, self.handled, self.open = proved, handled, open_
+
+
+def analyse(path):
+    src = Path(path).read_text()
+    sys.setrecursionlimit(20000)
+    s = Infer(ast.parse(src, str(path)), Path(path).name)
+    s.run()
+    return s
+
+
+def report(s):
+    """Split the obligations into proved, covered by a handler, and open."""
+    proved, unproved = 0, []
+    for ok, exc, text, line, cover, f in s.obs.values():
+        if ok:
+            proved += 1
+        else:
+            unproved.append([exc, text, line, cover, f])
+    # An uncovered failure in f is still handled if every call that can reach f sits under a handler.
+    escapes = {}
+
+    def escaping(f, exc, busy):
+        if f is s.main:
+            return True
+        if (f, exc) in busy:
+            return False
+        sites = [(g, c) for g, h, c in s.sites if h is f]
+        sites += [(g, []) for g in s.r.funs.values() if f in g.calls and not any(a is g for a, _ in sites)]
+        return any(not any(s.is_exc(exc, c) for c in cover) and escaping(g, exc, busy | {(f, exc)}) for g, cover in sites)
+    open_, handled = [], []
+    for exc, text, line, cover, f in unproved:
+        if cover or not escapes.setdefault((f, exc), escaping(f, exc, frozenset())):
+            handled.append((line, exc, text))
+        else:
+            open_.append((line, exc, text))
+    for ok, line, text in s.loops_open.values():
+        if ok:
+            proved += 1
+        else:
+            open_.append((line, "endless loop", text))
+    return Report(proved, sorted(set(handled)), sorted(set(open_)))
+
+
+def compile_(s, out, extra=()):
+    code = Emit(s).program()
+    extra = (*extra, *os.environ.get("GENESIS_CXXFLAGS", "").split())
+    pch = HERE / "build"
+    pch.mkdir(exist_ok=True)
+    tag = "".join(c if c.isalnum() else "_" for c in "".join(extra))
+    gch = pch / f"rt{tag}" / "rt.hpp.gch"
+    if not gch.exists() or gch.stat().st_mtime < max((HERE / f).stat().st_mtime for f in ("rt.hpp", "unicode.inc")):
+        gch.parent.mkdir(exist_ok=True)
+        tmp = gch.with_suffix(f".{os.getpid()}")
+        subprocess.run([CXX, *FLAGS, *extra, "-x", "c++-header", HERE / "rt.hpp", "-o", tmp], check=True)
+        tmp.replace(gch)
+    with tempfile.TemporaryDirectory() as tmp:
+        cpp = Path(tmp) / "program.cpp"
+        cpp.write_text(code)
+        if os.environ.get("GENESIS_KEEP"):
+            Path(os.environ["GENESIS_KEEP"]).write_text(code)
+        r = subprocess.run([CXX, *FLAGS, *extra, "-I", gch.parent, "-I", HERE, cpp, "-o", out, *([] if any("sanitize" in x for x in extra) else ["-static-libstdc++", "-static-libgcc"]), "-l:libgmp.a"], capture_output=True, text=True)
+        if r.returncode:
+            raise Refused(0, "internal error: the generated C++ does not compile\n" + "\n".join(x for x in r.stderr.splitlines() if "error" in x)[:3000])
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("command", choices=["prove", "build", "run"])
+    p.add_argument("source")
+    p.add_argument("-o", dest="out")
+    p.add_argument("--strict", action="store_true", help="refuse a program unless everything is proved or handled")
+    p.add_argument("args", nargs="*")
+    a = p.parse_args()
+    try:
+        s = analyse(a.source)
+        r = report(s)
+        if a.command == "prove" or (a.strict and r.open):
+            to = sys.stdout if a.command == "prove" else sys.stderr
+            for line, exc, text in r.open:
+                kind = "not proved to end" if exc == "endless loop" else "checked at run time"
+                print(f"{a.source}:{line}: {kind}: {text}" + ("" if exc == "endless loop" else f" ({exc})"), file=to)
+            loops = sum(e == "endless loop" for _, e, _ in r.open)
+            print(f"{r.proved} proved, {len(r.handled)} handled by except, {len(r.open) - loops} checked at run time, {loops} loops not proved to end", file=to)
+        if a.strict and r.open:
+            print("refused by --strict", file=sys.stderr)
+            return 1
+        if a.command == "prove":
+            return 0
+        if a.command == "build":
+            compile_(s, a.out or Path(a.source).stem)
+            return 0
+        with tempfile.TemporaryDirectory() as tmp:
+            compile_(s, f"{tmp}/program")
+            return subprocess.run([f"{tmp}/program", *a.args]).returncode
+    except SyntaxError as e:
+        print(f"{a.source}:{e.lineno}: {e.msg}", file=sys.stderr)
+    except Refused as e:
+        print(f"{a.source}:{e.line}: {e.msg}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

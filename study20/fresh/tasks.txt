@@ -1,0 +1,17 @@
+Write EIGHT independent command line tools in Python 3, standard library only. Each reads all of stdin and prints plain text. Input always has the described shape. Fields are separated by single spaces.
+
+inventory: lines "add NAME QTY PRICE", "remove NAME QTY" or "report". PRICE is a decimal such as 12.50. add increases the quantity and sets the current price. remove for more than is held prints "short NAME MISSING" and changes nothing. report prints each held item sorted by name as "NAME QTY VALUE", VALUE being quantity times price with two decimals, then "total VALUE" with two decimals.
+
+calc: each line is an arithmetic expression with nonnegative integers, + - * / ( ) and optional spaces. Normal precedence, / is integer division rounding toward minus infinity. Print the value, "error" for a malformed expression, or "zero" for a division by zero.
+
+grid: line 1 is "ROWS COLS", then ROWS lines of . and # with one S and one E. Print the length of the shortest path from S to E moving up, down, left and right through cells that are not #, then the grid with the path marked by *, keeping S and E. Print "no path" if there is none. Any shortest path is accepted.
+
+words: any text. Lowercase it and treat every maximal run of letters a-z as a word. Print the ten most frequent words as "COUNT WORD", by count descending then word ascending, then "distinct N" and "longest WORD" (the longest word, smallest alphabetically on ties, or - if there are none).
+
+bank: lines "deposit ACCOUNT AMOUNT", "withdraw ACCOUNT AMOUNT", "transfer FROM TO AMOUNT", "undo". An account exists once it has received money. An operation that would make a balance negative or names a missing account prints "rejected LINE" (1-based). undo reverses the most recent accepted operation that has not been undone, or prints "nothing LINE". Finally print each account sorted by name with its balance.
+
+deps: lines "PACKAGE: DEP DEP ..." with zero or more dependencies. Dependencies may be missing from the left side, and are then packages without dependencies. Print an install order with every package after its dependencies, always choosing the alphabetically smallest available package next, one per line. If there is a cycle print only "cycle" followed by the packages of one cycle in order.
+
+stats: line 1 is a list of numbers, possibly decimals and negatives. Print count, mean, median, population standard deviation, minimum and maximum, each on its own line as "NAME VALUE" with three decimals except count. Then print a histogram with five equal bins from minimum to maximum as "LOW..HIGH COUNT" with two decimals for the bounds.
+
+life: line 1 is "STEPS", the remaining lines are a rectangle of . and # cells. Run Conway's game of life for STEPS steps with everything outside the rectangle always dead. Print the final rectangle and then "alive N".

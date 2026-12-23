@@ -1,0 +1,202 @@
+[
+ {
+  "task": "ledger",
+  "stdin": "f0b5c2c2211c8d67ed15e75e656c7862d086e9245420892a7de62cd9ec582a06",
+  "stdout": "d2ea945bf9a24c9a64d5ee9871917e131c78e73c707dc71cf591754058afbbca"
+ },
+ {
+  "task": "ledger",
+  "stdin": "d2c3ea2ab51d3f3133e2bb2628364571f09a94a8046a8fd0bb391f07b157f82a",
+  "stdout": "8c7ded4191d05b6da1d011306a852ea85c87aba4e23d58703ee0001f772f10e8"
+ },
+ {
+  "task": "ledger",
+  "stdin": "989d0efc669f192706a9fea0fa8756edf7a40aeeab6f85980b0ce9e7cc561f13",
+  "stdout": "9ad9fcf9ff7d4e9d6ce1769de8161c3e8f7209ce89f3347c9ff4450a60a93116"
+ },
+ {
+  "task": "ledger",
+  "stdin": "a0bcbdb22bc12c8c44ec091a495ab75ac939424c29108d32b3dcea1a2f88d00d",
+  "stdout": "1535b558abd9561335c81d880668557071146ca14f3ce160703af09d83fdccfe"
+ },
+ {
+  "task": "ledger",
+  "stdin": "c77b0b3b28c58610763c9550436056dff5ad6b1d8464004dd6879f9e7dbd1240",
+  "stdout": "666a6d680cdf53ab6a0a2f693679ebaf8d148885eb68021538151cb3a0f27b95"
+ },
+ {
+  "task": "ledger",
+  "stdin": "f7c6edcb757b03f9d602329b7590482224ea886f9bb99c2d940676b3da56abcd",
+  "stdout": "5b273ef7e44dd13bc5d0a15d134b84d7befe3608036fec15ac69c3ae2562ccc3"
+ },
+ {
+  "task": "ledger",
+  "stdin": "5ffdfc30065acc8cd7fb2ce419e956642ba3772d7af5a836ddb1476447980a0b",
+  "stdout": "4563b1d039c7bbcfa8f8f04d079de029304b8eaef54b63ebec7a5c40dbd4be82"
+ },
+ {
+  "task": "ledger",
+  "stdin": "ae8087df3d6c930a4654572bf9d168c07a3cfa39dd45e55528b53d583ac42205",
+  "stdout": "045ba026f59eef523ccde105c2fcf9a2f81edc5facb21090e7ed92fa732b9d45"
+ },
+ {
+  "task": "ledger",
+  "stdin": "f05787358b30704dcfa5b1ec187c7e01fad4d1870455d1da44ca29079dc0d156",
+  "stdout": "38c02b932e76bb2efe42fdf529b9c11a77de81e17ad6f6987e288733f05694ea"
+ },
+ {
+  "task": "ledger",
+  "stdin": "7dc2c9c5a3abb761583cbbb15da15514129bdb2ba17807e11388eb5f75d130b7",
+  "stdout": "e6e514ed1b2fc9dbca374647fc1b86e35086f2c06bcc7f0fbc5f1d223f4aee65"
+ },
+ {
+  "task": "rooms",
+  "stdin": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+  "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "task": "rooms",
+  "stdin": "caf3234f412ca76293e95e7df682e4947c6db7b5e3ac2eeb1775b1e7e614779e",
+  "stdout": "4324c4289aefd3693aed1f782636458f23b413e65b4a3c750916294d7717c2b4"
+ },
+ {
+  "task": "rooms",
+  "stdin": "eb15a4f69906a71c8ae978bbd28c069030b445b7623df571573d7d65f98bede5",
+  "stdout": "ba7c327c2aa116caae3646c9dcea3d8f09a644cd417861cd976f2dfb126380d3"
+ },
+ {
+  "task": "rooms",
+  "stdin": "489aef16cbbc8b9280e9f7698507dc5222dad0b9aca0b8d2b1c90c670f4920f7",
+  "stdout": "aa6aaf409eb9616909269c7e0b2a1528da1596ac3afeb80cd7925898510fcdc4"
+ },
+ {
+  "task": "rooms",
+  "stdin": "4eacb6b3c9cd0e1aacd3e6974471319b60ee3151e0781c98ac701ca9d93c1182",
+  "stdout": "3907f1994c102c9abf894da5983684852d05e3332268eb7c3ace678c913e7db5"
+ },
+ {
+  "task": "rooms",
+  "stdin": "0717c8647c43ee7ca97f0331814d8589be093decfb04782b315d897235cca65d",
+  "stdout": "b409ad1fe19efc0e1c3efdc0d1bfea703b417dfcf184c4b7d05de880440c48a7"
+ },
+ {
+  "task": "rooms",
+  "stdin": "298c038e0f7e2ad4c2bd1c0221fce1933516fe56305a060cc3b5bf621ad1efbc",
+  "stdout": "f2af7f85bc700dba84eef0a8f27ce71cc4fffa7cb724fab153e79d3c556ace50"
+ },
+ {
+  "task": "rooms",
+  "stdin": "5689d86aeb9988f38d0bac1c14d252d9f5857354c86386095eb813dec8120dbf",
+  "stdout": "4690a6951fea7a1b870a091c4f8e53aa83549d90f79bce5203d7c57eb96fae44"
+ },
+ {
+  "task": "rooms",
+  "stdin": "a4cd05d7f0eecadd4d6b4292054817058ef4a212c115bb0fffeeb424ae8ec975",
+  "stdout": "0659d2807ac3e64ec4c408ee83783ba02aa47a2f8388995d01c18217ab437c12"
+ },
+ {
+  "task": "rooms",
+  "stdin": "a2e9a253794a03d95269e18ed9919268690073e427eb266e07b178436b0f50b4",
+  "stdout": "e2251b25a58044994c00664f41d99133a17a0704b524f444909240340d8ffdd8"
+ },
+ {
+  "task": "config",
+  "stdin": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+  "stdout": "071d98ef34005bced98269cb6e81cfa6b99a605eb9eccc162c7c147e84fc567c"
+ },
+ {
+  "task": "config",
+  "stdin": "554d04b70e3e28a98bfd01f1eb1c1e32f1abf9f54fb168b641d8b9d4b00c62b3",
+  "stdout": "3f964399281e2893ec5b99d6afccf3e074c27f53e142edeedc349e84bda1fc68"
+ },
+ {
+  "task": "config",
+  "stdin": "4bed1c62ba763795308ef899334b3663349f506a24338e2afb7a40bfb9928d75",
+  "stdout": "188c36b17a4da05983202af1bd8fde639e6cf86ef27f6dcc70f92895fa7498b7"
+ },
+ {
+  "task": "config",
+  "stdin": "4893e0e4e2d86656aaed2220b869e0a3661038e8a6f68c5b9fe2ff32eeae8098",
+  "stdout": "7c6b37511c61556209bd2fd2a5688b05054ab818dfc7b933a52f4d3c6a376909"
+ },
+ {
+  "task": "config",
+  "stdin": "f320f29fd09a42e5325dfa4a618b835164ed6f940222bb8bcad783fead399f66",
+  "stdout": "00b70d616e95c39c1804ef977234e9667df0051e38bd5be2b8dff03d30c007c3"
+ },
+ {
+  "task": "config",
+  "stdin": "7ebb73d7b48b140440059707de0d37246ccfacd372f6386c66499743d620ebfb",
+  "stdout": "59404f3f618d93c5d4d550df9fa6b5d36af707fa27bb59a6689c11c0212047d6"
+ },
+ {
+  "task": "config",
+  "stdin": "3a095939dca110a427c00d730c8867bbdae4c942913f4b97a78ac5487e842ddd",
+  "stdout": "b608a4a7d0c860dacae81fe917fce55941090ef90158f4000942851e070cbdf9"
+ },
+ {
+  "task": "config",
+  "stdin": "941095bce4b4e4046af54cd5bcbcda10565bc1277759ab69d3f65a785a3aeae7",
+  "stdout": "748d213a978adb8354e7ce2167019c9122dde763edc3796c889273896f0eaa27"
+ },
+ {
+  "task": "config",
+  "stdin": "cf2025a9d2bf5f9d12cc515b3d797a60387f0182f0d5f363d207d234690aacbd",
+  "stdout": "d01f6fc2b3818df1755d60e8356a86baaa7c8f7cbb4421a1b690b497de04c032"
+ },
+ {
+  "task": "config",
+  "stdin": "2861806c181e51eaf31d54dc243dd76602a9cc156a2e3a81fcbd0c4e09abc6e1",
+  "stdout": "540633931f8c9d536284dfc1622503073bef733373158cc3bb6ceadd841e6813"
+ },
+ {
+  "task": "rank",
+  "stdin": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+  "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "task": "rank",
+  "stdin": "30f4ddd4ada003d82337ff68032a0d62bbad9457636d6775dfa9a01542fbc767",
+  "stdout": "f7ab1b357d774c6c8213a3f3508be134bbf17c20ded931a1676d7825e6d46243"
+ },
+ {
+  "task": "rank",
+  "stdin": "661bbafc35b15902eab5e2a8cf34e4ac7842f7f4efe8a2ba67d59797325223bd",
+  "stdout": "88fec3660834abe7e5a8e76a626e726815635ae87472e903a4270f022548e0b2"
+ },
+ {
+  "task": "rank",
+  "stdin": "18e2101d702ca44defd2cf20c707b488697b566775651439aaaf7fb68dce50d5",
+  "stdout": "697dfae72af74d2d1c3256cdae01fcf265eac9bd38190902cf114a332d6763f1"
+ },
+ {
+  "task": "rank",
+  "stdin": "204ebb34a439bacf8abd9d6cf6c1690783fd453f6691889982beb0c1195d4eba",
+  "stdout": "fcd70b6bc05202ff153829473cdb37062992573227c2162f81497e128d8b05ec"
+ },
+ {
+  "task": "rank",
+  "stdin": "fd4fd94ea7c845f2be75d49943573ce7a67defc893c805d14682016b7081168e",
+  "stdout": "48c83cf153c5923e39c3d5a25e8384a9a0623bb555e943e11095d99af3f232ee"
+ },
+ {
+  "task": "rank",
+  "stdin": "1e611b1ef9ea3fa2ccba21e1e9b87d603cdf41ccb88e045e5191667667863899",
+  "stdout": "62a6629948a0221e8131aee62f2b4cf566fc4f480181d8b4b4758b2116de53d9"
+ },
+ {
+  "task": "rank",
+  "stdin": "51081379ebb7a42a226dc9117d8439dd16e10303b61cfb9c415eb41eaf352a89",
+  "stdout": "8c62315619881b27742122f58a4ea3a395a90aff46fa7b4c95aa30016d6f60ed"
+ },
+ {
+  "task": "rank",
+  "stdin": "11556137ed6f5d62fdab16a1391c8aaf2a75c2582894414c368f10ddeace36eb",
+  "stdout": "90886082fe950dcdbfd4c75bc175aa196b79dbe7c4710c70ab0f7b4f78b8e287"
+ },
+ {
+  "task": "rank",
+  "stdin": "fa064df26e092851f25726e11a0e58ba001b8ed2d556f582cca415a3b77492c6",
+  "stdout": "ddcefa40c00e61df1a9ab4864dc0b164e2744e1ad06653a9afb3a6c1651cf13a"
+ }
+]

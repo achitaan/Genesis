@@ -238,5 +238,101 @@
   "programs": 4,
   "checks": 43,
   "bytes": 2658
+ },
+ {
+  "round": "1.6 unseen",
+  "compiler": "075ba1f",
+  "session": "a",
+  "model": "Opus",
+  "effort": "medium",
+  "language": "genesis",
+  "seconds": 43.28,
+  "programs": 4,
+  "checks": 40,
+  "bytes": 2917
+ },
+ {
+  "round": "1.6 unseen",
+  "compiler": "075ba1f",
+  "session": "a",
+  "model": "Opus",
+  "effort": "medium",
+  "language": "python",
+  "seconds": 13.03,
+  "programs": 4,
+  "checks": 40,
+  "bytes": 3306
+ },
+ {
+  "round": "1.6 unseen",
+  "compiler": "075ba1f",
+  "session": "b",
+  "model": "Opus",
+  "effort": "medium",
+  "language": "genesis",
+  "seconds": 48.96,
+  "programs": 4,
+  "checks": 40,
+  "bytes": 2707
+ },
+ {
+  "round": "1.6 unseen",
+  "compiler": "075ba1f",
+  "session": "b",
+  "model": "Opus",
+  "effort": "medium",
+  "language": "python",
+  "seconds": 13.51,
+  "programs": 4,
+  "checks": 40,
+  "bytes": 3498
+ },
+ {
+  "round": "1.6 unseen",
+  "compiler": "075ba1f",
+  "session": "c",
+  "model": "Sonnet",
+  "effort": "medium",
+  "language": "genesis",
+  "seconds": 29.79,
+  "programs": 4,
+  "checks": 40,
+  "bytes": 2778
+ },
+ {
+  "round": "1.6 unseen",
+  "compiler": "075ba1f",
+  "session": "c",
+  "model": "Sonnet",
+  "effort": "medium",
+  "language": "python",
+  "seconds": 10.25,
+  "programs": 4,
+  "checks": 40,
+  "bytes": 3799
+ },
+ {
+  "round": "1.6 unseen",
+  "compiler": "075ba1f",
+  "session": "d",
+  "model": "Sonnet",
+  "effort": "medium",
+  "language": "genesis",
+  "seconds": 27.29,
+  "programs": 1,
+  "checks": 10,
+  "bytes": 2925
+ },
+ {
+  "round": "1.6 unseen",
+  "compiler": "075ba1f",
+  "session": "d",
+  "model": "Sonnet",
+  "effort": "medium",
+  "language": "python",
+  "seconds": 10.34,
+  "programs": 4,
+  "checks": 40,
+  "bytes": 3754
  }
 ]

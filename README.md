@@ -10,7 +10,7 @@ Genesis is a programming language for coding agents. The compiler checks arithme
 - **Familiar spellings.** `and`, `or`, `not`, `elif`, `x in "a b"`, `key in table` and `0<=a<b<=n` work alongside the existing operators. `min`, `max` and `satAdd` accept more than two arguments.
 - **Fewer declarations.** Tables written through `$`, `?` or `<<` need no declaration. A name assigned with one type in every branch that continues stays visible afterward.
 - **Ordinary sums.** Bounds on `ceilMulDiv` results now reach the verifier, so sums of charges are proved without `satAdd`. Inferred helpers can call each other. One charging example went from about 20 seconds of proof time to under one.
-- **Agent trials.** [Results](study16/README.md) cover Opus and Sonnet. Python remained faster for both, and the first 1.6 build rejected two Sonnet programs before the branch rule was added.
+- **Agent trials.** [Results](study16/README.md) cover Opus and Sonnet. Python remained faster for both. On four unseen tasks Genesis took about three times as long, and three of eight Sonnet programs failed the integer range proof.
 
 Programs accepted by 1.5 keep their meaning unless they use the new words as names. Genesis compiles directly to native x86-64 through LLVM. It uses its own proof rules and Z3. The compiler and native executables require neither JavaScript nor Lean. The Linux kit is a preview for local development.
 

@@ -120,14 +120,25 @@ def compile_(s, out, extra=()):
             raise Refused(0, "internal error: the generated C++ does not compile\n" + "\n".join(x for x in r.stderr.splitlines() if "error" in x)[:3000])
 
 
+def keep_python(source, out):
+    """An executable that runs the unchanged source with CPython."""
+    text = Path(source).read_text(encoding="utf-8")
+    Path(out).unlink(missing_ok=True)
+    Path(out).write_text(f"#!/usr/bin/env python3\n# Not compiled by Genesis: this runs {Path(source).name} with CPython.\nexec(compile({ascii(text)}, {ascii(str(source))}, 'exec', dont_inherit=True))\n", encoding="utf-8")
+    Path(out).chmod(0o755)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("command", choices=["prove", "build", "run"])
     p.add_argument("source")
     p.add_argument("-o", dest="out")
     p.add_argument("--strict", action="store_true", help="refuse a program unless everything is proved or handled")
+    p.add_argument("--fallback", action="store_true", help="when a program can't be compiled, say why and let CPython run it")
     p.add_argument("args", nargs="*")
     a = p.parse_args()
+    if a.fallback and (a.strict or a.command == "prove"):
+        p.error("--fallback goes with build or run, and not with --strict")
     try:
         s = analyse(a.source)
         r = report(s)
@@ -152,8 +163,25 @@ def main():
     except SyntaxError as e:
         print(f"{a.source}:{e.lineno}: {e.msg}", file=sys.stderr)
     except Refused as e:
-        print(f"{a.source}:{e.line}: {e.msg}", file=sys.stderr)
+        return refused(a, f"{a.source}:{e.line}: {e.msg}")
+    except Exception as e:
+        if not a.fallback:
+            raise
+        return refused(a, f"{a.source}: internal error: {type(e).__name__}: {e}")
     return 1
+
+
+def refused(a, why):
+    print(why, file=sys.stderr)
+    if not a.fallback:
+        return 1
+    print(f"{a.source}: not compiled, runs with CPython", file=sys.stderr)
+    if a.command == "build":
+        keep_python(a.source, a.out or Path(a.source).stem)
+        return 0
+    with tempfile.TemporaryDirectory() as tmp:
+        keep_python(a.source, f"{tmp}/program")
+        return subprocess.run([f"{tmp}/program", *a.args]).returncode
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ sudo apt-get install g++-14 libgmp-dev      # Python 3.13 is also needed to run 
 ./genesis20 run program.py -- arguments
 ./genesis20 prove program.py                # list what is checked at run time
 ./genesis20 build --strict program.py       # refuse anything not proved or handled by except
+./genesis20 build --fallback program.py     # if it can't be compiled, say why and run it with CPython
 ```
 
 ## What it guarantees
@@ -15,6 +16,8 @@ sudo apt-get install g++-14 libgmp-dev      # Python 3.13 is also needed to run 
 Types are inferred for the whole program. Each step that could raise an error (an index, a key, a division, `int()`, unpacking and so on) is then proved safe, covered by an `except` in the source, or compiled with a check that stops the program with the file, line and Python's error type.
 
 This is weaker than Genesis 1.6, which refuses anything unproved. Achita approved run-time checks for this experiment only. A loop that is not proved to end is reported by `prove` but still built, so an endless loop is not caught. A program outside the supported subset is refused with the line and the reason.
+
+With `--fallback` such a program is not refused. The build prints the reason and `not compiled, runs with CPython`, and writes a file that runs the unchanged source with the installed Python. That program behaves as it always did, but nothing about it is proved and it is no faster. It does not help a program that compiles and then stops with a message that something is not supported by the experiment.
 
 ## Results
 
@@ -50,6 +53,8 @@ The third set is a table store with a query language, a logic circuit simulator,
 What the other 11 needed is now supported in general form: counters with any numbers, more library modules, classes based on `dict` and `list`, `yield` in an exception handler, builtins as values, and unpacking tuples of different shapes. Two fallbacks are new. If the types of a small function don't fit all its calls, each call gets its own copy. If types keep growing, they are folded into one type that contains itself.
 
 The fourth set is a memory manager, a family register, a tool for regular languages and a program for sound changes in words, 330 to 808 lines each and 7,291 in all. Only one of the 16 built at the first attempt, and it matches CPython. The version from before the third set (be1f38f) builds none. Ten of the 15 refusals had one cause: a regular expression passed to a function, which was not supported. So the first-attempt rate over the four longer sets is 0, 0, 5 and 1 of 16. **It is not climbing steadily.** Each new subject still brings a common feature that the compiler lacks, and adding what one set needs does little for the next. The four sessions' programs agree on all 104 inputs in [inputs.py](../study20/longer4/inputs.py).
+
+With `--fallback` added to the compiler that was frozen for this set, all 16 programs run and match CPython in 1,088 runs. Only one of them is native, so this makes the tool usable on any program but says nothing about the compiler. The table counts native builds only. [Cython](https://cython.org) 3.3.2 was tried as a faster fallback. It builds all 16 unchanged with no differences, but without type declarations 12 of the 16 run slower than CPython (0.35 to 1.6 times its speed, median 0.5), so it is not used.
 
 New in general form after it: regular expressions chosen or put together at run time, `getattr` and `setattr` with field names, `cached_property` on dataclasses, methods taken from their class such as `frozenset.union`, and `index` and `count` on a value that may be a tuple or text.
 

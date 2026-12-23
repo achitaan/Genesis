@@ -104,6 +104,22 @@ def count(src):
         return genesis.report(genesis.analyse(p)).open
 
 
+def falls_back():
+    """--fallback runs a program that can't be compiled with CPython, says so, and leaves the others native."""
+    unusual = "from __future__ import annotations\nimport sys, hashlib\nfrom dataclasses import dataclass\n@dataclass\nclass P:\n    x: int\nprint(P(3), __name__, sys.argv[1:], '\u00e9', hashlib.md5(b'x').hexdigest())\nsys.exit(3)\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, text, native in (("a", unusual, False), ("b", "print(1)\n", True)):
+            src, out = Path(tmp) / f"{name}.py", Path(tmp) / name
+            src.write_text(text, encoding="utf-8")
+            r = subprocess.run([sys.executable, HERE / "genesis.py", "build", "--fallback", src, "-o", out], capture_output=True, text=True)
+            if r.returncode or ("runs with CPython" in r.stderr) == native or (out.read_bytes()[:4] == b"\x7fELF") != native:
+                return f"building {name}: {r.stderr}"
+            want, got = (subprocess.run([*cmd, "q"], capture_output=True) for cmd in ([sys.executable, src], [out]))
+            if (want.stdout, want.returncode) != (got.stdout, got.returncode):
+                return f"running {name}: {got.stdout} {got.stderr}"
+    return None
+
+
 def main():
     bad = 0
     with ThreadPoolExecutor(os.cpu_count()) as ex:
@@ -130,7 +146,10 @@ def main():
         if s:
             bad += 1
             print(f"FAIL {name} was accepted")
-    print(f"{len(SAME) + len(PROOFS) + len(REFUSED) - bad} passed, {bad} failed")
+    if problem := falls_back():
+        bad += 1
+        print(f"FAIL fallback: {problem}")
+    print(f"{len(SAME) + len(PROOFS) + len(REFUSED) + 1 - bad} passed, {bad} failed")
     return bad != 0
 
 

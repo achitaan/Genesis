@@ -22,7 +22,7 @@ class Emit:
         from infer import EXC
         order = ["E_Base", "E_Exception", "E_Arith", "E_ZeroDiv", "E_Lookup", "E_Key", "E_Index", "E_Value", "E_Type", "E_Attr", "E_Runtime",
                  "E_Recursion", "E_StopIter", "E_Name", "E_Unbound", "E_Overflow", "E_Unicode", "E_Assert", "E_OS", "E_EOF", "E_Exit",
-                 "E_Syntax", "E_NotImpl", "E_InvalidOp", "E_DivZero", "E_DecimalEx", "E_Stats", "E_NoFile", "E_Interrupt", "E_Csv"]
+                 "E_Syntax", "E_NotImpl", "E_InvalidOp", "E_DivZero", "E_DecimalEx", "E_Stats", "E_NoFile", "E_Interrupt", "E_Csv", "E_Json"]
         back = {v: k for k, v in EXC.items()}
         known = [back[o] for o in order]
         table = known + users
@@ -76,27 +76,28 @@ int main(int argc, char **argv) {
     def special(self, c):
         """Member functions the runtime calls to compare, hash and print objects of class c."""
         me = f"Ref<O_{c.name}>"
-        out = []
+        out, two = [], object()
 
         def use(m, sig, call):
             f = c.methods.get(m)
             if f and f.live:
-                out.append((sig, call(f.c)))
+                out.append((sig, f"return truth({f.c}({me}(this), co<{ctype(f.params[1].t)}>(o)));" if call is two else call(f.c)))
             return m in c.methods
         fields = [n for n, _ in c.order if c.fields[n].kinds]
         if len(fields) != len(c.order):
             return out
         use("__str__", "Str m_str()", lambda f: f"return {f}({me}(this));")
         if not use("__repr__", "Str m_repr()", lambda f: f"return {f}({me}(this));") and c.data:
-            parts = ", ".join(f"T_(\"{', ' if i else ''}{n}=\"), repr_(m_{n})" for i, n in enumerate(fields))
+            parts = ", ".join(f"T_(\"{', ' if i else ''}{n}=\"), repr_(m_{n})" for i, n in enumerate(n for n in fields if n not in c.hide["repr"]))
             out.append(("Str m_repr()", f"return concat(T_(\"{c.name}(\"), {parts}{', ' if parts else ''}T_(\")\"));"))
-        if not use("__lt__", f"bool m_lt(const {me}& o)", lambda f: f"return truth({f}({me}(this), o));") and c.cmp:
+        fields = [n for n in fields if n not in c.hide["compare"]]
+        if not use("__lt__", f"bool m_lt(const {me}& o)", two) and c.cmp:
             out.append((f"bool m_lt(const {me}& o)", f"return lt({self.tie(fields)}, {self.tie(fields, 'o->')}, 0);"))
         for m, how in (("__bool__", "truth({})"), ("__len__", "{}.v != 0")):
             if m in c.methods:
                 use(m, "bool m_truth()", lambda f, how=how: "return " + how.format(f"{f}({me}(this))") + ";")
                 break
-        eq = use("__eq__", f"bool m_eq(const {me}& o)", lambda f: f"return truth({f}({me}(this), o));")
+        eq = use("__eq__", f"bool m_eq(const {me}& o)", two)
         if not eq and c.data:
             out.append((f"bool m_eq(const {me}& o)", f"return eq({self.tie(fields)}, {self.tie(fields, 'o->')});"))
         if not use("__hash__", "uint64_t m_hash()", lambda f: f"return hash_({f}({me}(this)));") and (eq or c.data):
@@ -182,6 +183,9 @@ int main(int argc, char **argv) {
         read = s.read if isinstance(t, ast.Name) else s.load
         if s.how == "extend":
             return S.seq([read, s.value], [S.g(read), S.itcode(s.value)], lambda a, b: f"m_extend({a}, {b}, {L})") + ";"
+        if s.how == "counter":
+            self.n += 1
+            return f"{{ auto z{self.n} = {S.g(read)}; c_assign(z{self.n}, c_op<{s.cop}>(z{self.n}, {S.g(s.value)})); }}"
         if s.how != "op":
             a, b = S.g(read), S.setcode(s.value)
             if s.how == "BitOr":

@@ -25,8 +25,11 @@ def stmts(text, old, **subs):
     class Put(ast.NodeTransformer):
         def visit_Name(self, n):
             return copy.deepcopy(subs[n.id]) if n.id in subs else n
-    m = ast.parse(text)
+    m = ast.parse(text.replace("$", "_dollar_"))
     for x in ast.walk(m):
+        for f in ("id", "name", "arg", "attr"):
+            if isinstance(getattr(x, f, None), str):
+                setattr(x, f, getattr(x, f).replace("_dollar_", "$"))
         if hasattr(x, "lineno"):
             x.lineno, x.col_offset = old.lineno, old.col_offset
     return Put().visit(m).body
@@ -44,6 +47,8 @@ def me(f):
 class Classes:
     def __init__(self, d):
         self.d, self.module = d, d.module
+        from rewrites import Rewrites
+        Rewrites(d).run()
         self.order = [s for s in self.module.body if isinstance(s, ast.ClassDef)]
         self.by, self.subs, self.kinds, self.errors = {}, {}, set(), {}
 

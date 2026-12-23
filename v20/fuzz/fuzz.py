@@ -1,5 +1,6 @@
 """Compare library behavior with CPython on random inputs. Usage: fuzz.py [seed] [program names]."""
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -46,7 +47,30 @@ def table():
     return "".join(r.choice('aab1 ",,;;~~^""') for _ in range(r.randrange(1, 22)))
 
 
-D = {"decimals": lambda: "\n".join(f"{num()} {num()} {r.randrange(-9, 99)}" for _ in range(1500)), "fractions_": lambda: "\n".join(f"{frac()} {frac()} {r.randrange(-9, 9)}" for _ in range(1500)),
+def node(d=0):
+    k = r.randrange(9 if d < 3 else 6)
+    sp = lambda: r.choice(["", "", "", " ", "^"])
+    if k < 2: return r.choice(["0", "-1", "1.5", "2e3", "1E-7", "-0.0", "123456789012345678901", "0.1", "-0", "1e400", "NaN", "-Infinity", "1.0"])
+    if k < 5: return '"' + "".join(r.choice(['a', 'b', ' ', "'", "é", "漢", "\\n", "\\u00e9", '\\"', "\\\\", "\\/", "\\ud83d\\ude00", "\\u0001", "\x7f"]) for _ in range(r.randrange(5))) + '"'
+    if k == 5: return r.choice(["null", "true", "false"])
+    if k < 8: return "[" + sp() + ("," + sp()).join(node(d + 1) for _ in range(r.randrange(4))) + sp() + "]"
+    return "{" + sp() + ("," + sp()).join(f'"{r.choice("abc")}"{sp()}:{sp()}{node(d + 1)}' for _ in range(r.randrange(4))) + sp() + "}"
+
+
+def broken():
+    s = node()
+    if r.random() < .4:
+        i = r.randrange(len(s))
+        s = r.choice([s[:i], s[:i] + s[i + 1:], s[:i] + r.choice('{}[],:"\\0a^-') + s[i:]])
+    # Unpaired surrogates stop the native program, so leave them out.
+    return "[]" if re.search(r"\\u(d[89ab]..(?!\\ud[c-f])|d[c-f])", re.sub(r"\\\\", "", s).replace("\\ud83d\\ude00", "")) or "\\\\ud83d" in s else s
+
+
+def words():
+    return "".join(r.choice(["a", "b", "C", "word", "well-known", "e-mail", "--", "---", "-", " ", " ", " ", "  ", "^", "~", "'", '"', ".", "!", "1", "2-3", "é", "漢", "_", "\\", "#", "--opt", "x-y-z", "I-m"]) for _ in range(r.randrange(0, 22)))
+
+
+D = {"jsons": lambda: "\n".join(broken() for _ in range(4000)) + "\n", "words": lambda: "\n".join(words() for _ in range(3000)) + "\n", "decimals": lambda: "\n".join(f"{num()} {num()} {r.randrange(-9, 99)}" for _ in range(1500)), "fractions_": lambda: "\n".join(f"{frac()} {frac()} {r.randrange(-9, 9)}" for _ in range(1500)),
      "stats": lambda: "\n".join(" ".join(fl() for _ in range(r.randrange(2, 30) if r.random() < .95 else 1)) for _ in range(800)) + "\n\n", "patterns": lambda: "|~|".join(text() for _ in range(600)),
      "dates": lambda: "\n".join(when() for _ in range(6000)) + "\n", "csvs": lambda: "\n".join(table() for _ in range(6000)) + "\n"}
 

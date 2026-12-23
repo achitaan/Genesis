@@ -16,28 +16,28 @@ EXC = {"BaseException": "E_Base", "Exception": "E_Exception", "ArithmeticError":
        "NameError": "E_Name", "UnboundLocalError": "E_Unbound", "OverflowError": "E_Overflow", "UnicodeDecodeError": "E_Unicode",
        "AssertionError": "E_Assert", "OSError": "E_OS", "EOFError": "E_EOF", "SystemExit": "E_Exit",
        "SyntaxError": "E_Syntax", "NotImplementedError": "E_NotImpl", "InvalidOperation": "E_InvalidOp", "DivisionByZero": "E_DivZero",
-       "DecimalException": "E_DecimalEx", "StatisticsError": "E_Stats", "FileNotFoundError": "E_NoFile", "KeyboardInterrupt": "E_Interrupt", "csv.Error": "E_Csv"}
+       "DecimalException": "E_DecimalEx", "StatisticsError": "E_Stats", "FileNotFoundError": "E_NoFile", "KeyboardInterrupt": "E_Interrupt", "csv.Error": "E_Csv", "json.JSONDecodeError": "E_Json"}
 PARENT = {"Exception": "BaseException", "ArithmeticError": "Exception", "ZeroDivisionError": "ArithmeticError", "LookupError": "Exception",
           "KeyError": "LookupError", "IndexError": "LookupError", "ValueError": "Exception", "TypeError": "Exception", "AttributeError": "Exception",
           "RuntimeError": "Exception", "RecursionError": "RuntimeError", "StopIteration": "Exception", "NameError": "Exception",
           "UnboundLocalError": "NameError", "OverflowError": "ArithmeticError", "UnicodeDecodeError": "ValueError", "AssertionError": "Exception",
           "OSError": "Exception", "EOFError": "Exception", "SystemExit": "BaseException", "SyntaxError": "Exception", "NotImplementedError": "RuntimeError",
           "DecimalException": "ArithmeticError", "InvalidOperation": "DecimalException", "DivisionByZero": "ZeroDivisionError", "StatisticsError": "ValueError",
-          "FileNotFoundError": "OSError", "KeyboardInterrupt": "BaseException", "csv.Error": "Exception"}
+          "FileNotFoundError": "OSError", "KeyboardInterrupt": "BaseException", "csv.Error": "Exception", "json.JSONDecodeError": "ValueError"}
 SEQ = {"list", "deque"}
-STR_BOOL = {"isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii", "isupper", "islower", "startswith", "endswith"}
-STR_STR = {"strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix", "removesuffix", "ljust", "rjust", "center", "zfill"}
+STR_BOOL = {"isidentifier", "isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii", "isupper", "islower", "startswith", "endswith"}
+STR_STR = {"swapcase", "casefold", "expandtabs", "strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix", "removesuffix", "ljust", "rjust", "center", "zfill"}
 STR_INT = {"find", "rfind", "index", "rindex", "count"}
 DUNDER = {f"__{n}__" for n in ("init lt gt le ge str repr eq hash post_init add sub mul truediv floordiv mod pow matmul and or xor lshift rshift radd rsub rmul rtruediv rfloordiv rmod rpow rand ror rxor "
-                               "iadd isub imul neg pos invert abs len bool contains getitem setitem call iter").split()}
+                               "iadd isub imul neg pos invert abs len bool contains getitem setitem call iter next enter exit").split()}
 NONE_ERRORS = {"int": "int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
                "float": "float() argument must be a string or a real number, not 'NoneType'",
                "decimal.Decimal": "conversion from NoneType to Decimal is not supported"}
-MODULES = {"abc", "sys", "heapq", "math", "bisect", "collections", "functools", "itertools", "dataclasses", "typing", "__future__",
+MODULES = {"json", "textwrap", "shlex", "calendar", "copy", "time", "contextlib", "abc", "sys", "heapq", "math", "bisect", "collections", "functools", "itertools", "dataclasses", "typing", "__future__",
            "re", "decimal", "fractions", "statistics", "operator", "string", "enum", "datetime", "csv", "io", "os", "os.path"}
 
 
-QUALIFIED = {"csv.Error": "_csv.Error", "InvalidOperation": "decimal.InvalidOperation", "DivisionByZero": "decimal.DivisionByZero", "StatisticsError": "statistics.StatisticsError"}
+QUALIFIED = {"json.JSONDecodeError": "json.decoder.JSONDecodeError", "csv.Error": "_csv.Error", "InvalidOperation": "decimal.InvalidOperation", "DivisionByZero": "decimal.DivisionByZero", "StatisticsError": "statistics.StatisticsError"}
 
 
 class Dead(Exception):
@@ -47,6 +47,9 @@ class Dead(Exception):
 def cstr(s):
     b = s.encode()
     return '"' + "".join(chr(c) if 32 <= c < 127 and c not in b'"\\?' else f"\\{c:03o}" for c in b) + '"'
+
+
+COUNTER_OPS = {"Add": 0, "Sub": 1, "BitOr": 2, "BitAnd": 3}
 
 
 def text_const(e):
@@ -97,17 +100,25 @@ class Infer:
         p = P("obj")
         c = p.cls = type("Class", (), {})()
         c.name, c.node, c.p, c.fields, c.methods, c.data, c.order = s.name, s, p, {}, {}, bool(deco) or named, []
+        c.hide = {"repr": set(), "compare": set(), "init": set()}
         c.named, c.frozen, c.cmp, c.props = named, bool(opts.get("frozen")), bool(opts.get("order")), set()
         for b in s.body:
             if isinstance(b, ast.FunctionDef):
-                if named or b.decorator_list and [ast.unparse(d) for d in b.decorator_list] != ["property"]:
-                    raise Refused(b.lineno, "this method decorator is not supported yet" if b.decorator_list else "methods of a NamedTuple are not supported yet")
+                if b.decorator_list and [ast.unparse(d) for d in b.decorator_list] != ["property"]:
+                    raise Refused(b.lineno, "this method decorator is not supported yet")
+                if named and b.name.startswith("__"):
+                    raise Refused(b.lineno, f"{b.name} on a NamedTuple is not supported yet")
                 if b.decorator_list:
                     c.props.add(b.name)
                 c.methods[b.name] = self.r.funs[b]
             elif isinstance(b, ast.AnnAssign) and c.data:
                 c.order.append((b.target.id, b.value))
                 c.fields[b.target.id] = T()
+                if isinstance(b.value, ast.Call) and ast.unparse(b.value.func).split(".")[-1] == "field":
+                    for k in b.value.keywords:
+                        if k.arg in c.hide and isinstance(k.value, ast.Constant) and not k.value.value:
+                            c.hide[k.arg].add(b.target.id)
+                    b.value.keywords = [k for k in b.value.keywords if not (k.arg in c.hide and isinstance(k.value, ast.Constant))]
             elif isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant) or isinstance(b, ast.Pass):
                 pass
             elif isinstance(b, ast.Assign) and ast.unparse(b.targets[0]) == "__slots__":
@@ -1022,10 +1033,16 @@ class Infer:
                 t = self.dunder(e, e.right, b, f"__r{n}__", [e.left])
             if t is not None:
                 return t
+        if self.several(op, a.kinds - {"none"}, b.kinds - {"none"}):
+            return self.pairs(e, op, a, b)
         if op == "Mult" and ("list" in a.kinds or "str" in a.kinds or "list" in b.kinds or "str" in b.kinds or "tuple" in a.kinds | b.kinds):
             return self.repeat(e, a, b)
         if (a.kinds | b.kinds) & TIMES:
             return self.time_op(e, op, a, b)
+        if self.counters(a, b) and op in ("Add", "Sub"):
+            unify(a.p("dict"), b.p("dict"))
+            e.cg = lambda: self.seq([e.left, e.right], [self.g(e.left), self.g(e.right)], lambda x, y: f"c_op<{COUNTER_OPS[op]}>({x}, {y})")
+            return a
         cats = {"Add": "add", "Sub": "sub", "BitAnd": "bit", "BitOr": "bit", "BitXor": "bit"}.get(op, "num")
         a, b = self.asset(e.left, a), self.asset(e.right, b)
         both = [c for c in self.CATS[cats] if a.kinds & c and b.kinds & c]
@@ -1087,11 +1104,18 @@ class Infer:
             fn = {"Sub": "s_sub", "BitAnd": "s_and", "BitOr": "s_or", "BitXor": "s_xor"}[op]
             e.cg = lambda: two(lambda x, y: f"{fn}({x}, {y})")
             return t
+        if self.counters(a, b) and op in COUNTER_OPS:
+            unify(a.p("dict"), b.p("dict"))
+            e.cg = lambda: two(lambda x, y: f"c_op<{COUNTER_OPS[op]}>({x}, {y})")
+            return a
         if op != "BitOr":
             raise Refused(L, "this dict operation is not supported yet")
         unify(a.p("dict"), b.p("dict"))
         e.cg = lambda: two(lambda x, y: f"({{ auto r = m_copy({x}, 0); d_update(r, {y}, {L}); r; }})")
         return a
+
+    def counters(self, a, b):
+        return all(t.kinds == {"dict"} and "counter" in t.p("dict").modes for t in (a, b))
 
     def time_op(self, e, op, a, b):
         a, b = self.only(e.left, a, TIMES | {"int"}, "this operation"), self.only(e.right, b, TIMES | {"int"}, "this operation")
@@ -1110,6 +1134,54 @@ class Infer:
         fn = {"Add": "add", "Sub": "sub", "Mult": "mul", "FloorDiv": "fdiv", "Mod": "mod", "Div": "div"}[op]
         e.cg = lambda: self.seq([e.left, e.right], [self.g(e.left), self.g(e.right)], lambda p, q: f"t_{fn}({p}, {q}, {e.lineno})")
         return T(r)
+
+    def several(self, op, a, b):
+        """Whether the operands' types leave open which operation this is."""
+        if len(a) == len(b) == 1 or not a or not b or a | b <= {"int", "bool", "float", "dec", "frac"} or a | b <= {"int", "bool", "str"} and op in ("Add", "Mult"):
+            return False
+        if op == "Mult":
+            seq = {"str", "list", "tuple"}
+            return not (len(a) == 1 and a <= seq and b <= {"int", "bool"} or len(b) == 1 and b <= seq and a <= {"int", "bool"})
+        return len(a) > 1 and len(b) > 1 or not (a | b) & TIMES
+
+    def pairs(self, e, op, a, b):
+        """One case for each pair of operand types."""
+        if not hasattr(e, "pair"):
+            e.pair = {}
+        st, out, res = self.st, None, self.result(e)
+        self.ob(e, "mixed", False, "TypeError", f"the operands of {ast.unparse(e)} fit together")
+        for x in sorted(a.kinds):
+            for y in sorted(b.kinds):
+                if (x, y) not in e.pair:
+                    p, q = (ast.copy_location(Slot(f"{n}{id(e) % 9999991}", ast.Load()), e) for n in "pq")
+                    e.pair[x, y] = p, q, ast.copy_location(ast.BinOp(p, e.op, q), e)
+                p, q, node = e.pair[x, y]
+                p.fixed, q.fixed = a.view({x}), b.view({y})
+                self.st = st.copy()
+                node.dead = False
+                try:
+                    if (x == "none") or y == "none":
+                        raise Dead
+                    flow(self.ev(node), res)
+                    out = join(out, self.st)
+                except Dead:
+                    node.dead = True
+        self.st = st
+        if out is None:
+            raise Dead(f"{ast.unparse(e)} mixes {'/'.join(sorted(a.kinds))} and {'/'.join(sorted(b.kinds))}")
+        st.become(out)
+        sign = {"Add": "+", "Sub": "-", "Mult": "*", "Div": "/", "FloorDiv": "//", "Mod": "%", "Pow": "** or pow()", "BitAnd": "&", "BitOr": "|", "BitXor": "^", "LShift": "<<", "RShift": ">>"}.get(op, op)
+
+        def cg():
+            r, live = ctype(res), [c for c in (e.pair[x, y] for x in sorted(a.kinds) for y in sorted(b.kinds)) if not c[2].dead]
+            p, q = live[0][0].id, live[0][1].id
+            for x, y, _ in live:
+                x.id, y.id = p, q
+            arms = [f"if constexpr (std::is_same_v<D<decltype({p})>, {ctype(x.fixed)}> && std::is_same_v<D<decltype({q})>, {ctype(y.fixed)}>) return {self.gs(node, res)};" for x, y, node in live]
+            get = lambda c, t: f"as_un({c})"
+            return self.seq([e.left, e.right], [self.g(e.left), self.g(e.right)], lambda c, d: f"std::visit([&](auto&& {p}, auto&& {q}) -> {r} {{ {' else '.join(arms)} else bad_op(\"{sign}\", {p}, {q}, {e.lineno}); }}, as_un({c}), as_un({d}))")
+        e.cg = cg
+        return res
 
     def mixed(self, e, op, a, b):
         """Text or numbers, decided when the program runs."""
@@ -1267,17 +1339,25 @@ class Infer:
     def bare(self, e):
         if self.lazy(e):
             raise Refused(e.lineno, "printing an iterator is not supported")
-        self.printable(e.ty, e.lineno)
+        self.printable(e.ty, e.lineno, top=True)
+        c = self.named(e.ty)
+        if c:
+            return f"named_repr({self.g(e)}, {cstr(c.name)}, {{{', '.join(cstr(n) for n in e.ty.p('tuple').names)}}})"
         return self.g(e)
 
-    def printable(self, t, line, busy=()):
+    def named(self, t):
+        """The class of a value that is certainly a named tuple."""
+        n = t.p("tuple").names if t.kinds == {"tuple"} and t.p("tuple").items is not None else None
+        return n.owner if n else None
+
+    def printable(self, t, line, busy=(), top=False):
         t = t.find()
         if t in busy:
             return
         for k, p in list(t.ks.items()):
             if p is not None and not k.startswith("obj:"):
                 p = p.find()
-                if p.names:
+                if p.names and not (top and self.named(t) and not {"__str__", "__repr__"} & set(p.names.owner.methods)):
                     raise Refused(line, "printing a NamedTuple is not supported yet")
                 for x in [p.e, p.k, p.vals, *(p.items or ()), *(p.shape or ())]:
                     if x is not None:
@@ -1362,6 +1442,14 @@ class Infer:
                 raise Refused(L, "'is' is only supported with None, booleans and containers")
             align(a, b)
             return lambda p, q: f"({neg}same_obj({p}, {q}))"
+        if n in ("Eq", "NotEq") and len(e.ops) == 1:
+            # An object against something else, when its class says how.
+            for p, s, q, t in ((x, a, y, b), (y, b, x, a)):
+                k = next(iter(s.kinds), "")
+                if len(s.kinds) == 1 and k.startswith("obj:") and "__eq__" in s.p(k).cls.methods and t.kinds and not any(z.startswith("obj:") for z in t.kinds) and t.kinds != {"none"}:
+                    if self.dunder(e, p, s, "__eq__", [q], "duneq") is not None:
+                        node = e.duneq
+                        return lambda p, q: f"({'!' if n == 'NotEq' else ''}truth({self.g(node)}))"
         if n in ("Eq", "NotEq"):
             align(a, b)
             if any(k in a.kinds for k in ("iter", "func", "pat", "match")):
@@ -1693,7 +1781,13 @@ class Infer:
         if getattr(e, "nar", None) is None or not getattr(e, "empty_ok", False):
             t = self.only(e, t, {"list", "tuple", "set", "deque", "dict", "str", "iter", "range"}, "iteration")
         if len(t.kinds) != 1:
-            raise Refused(e.lineno, f"iterating over {' or '.join(sorted(t.kinds))} is not supported yet")
+            if t.kinds & {"iter", "range"} or "tuple" in t.kinds and t.p("tuple").items is not None:
+                raise Refused(e.lineno, f"iterating over {' or '.join(sorted(t.kinds))} is not supported yet")
+            if not hasattr(e, "elt"):
+                e.elt = T()
+            for k in sorted(t.kinds):
+                flow(T("str") if k == "str" else t.p(k).k if k == "dict" else collapse(t.p(k)).e, e.elt)
+            return e.elt
         k = next(iter(t.kinds))
         if k == "str":
             return T("str")
@@ -1732,6 +1826,8 @@ class Infer:
             if isinstance(e, ast.Tuple) and e.elts:
                 return f"arr<{el}>({', '.join(self.g(x) for x in e.elts)})" if not any(self.impure(x) or self.fails(x) for x in e.elts) else f"std::apply([](auto... a) {{ return arr<{el}>(a...); }}, {c})"
             return f"std::apply([](auto... a) {{ return arr<{el}>(a...); }}, {c})" if t.p("tuple").items else f"mk<List<{el}>>()"
+        if len(t.kinds) > 1:
+            return f"any_cur<{ctype(e.elt)}>({c}, {e.lineno})"
         return c
 
     def slice_parts(self, s):
@@ -1901,6 +1997,12 @@ class Infer:
         if b.kinds and b.kinds <= {"tuple", "none"} and "tuple" in b.kinds:
             b = self.only(e.value, b, {"tuple"}, "attribute access", "AttributeError")
             p = b.p("tuple")
+            if p.names and p.names.owner is not None and e.attr in p.names.owner.props:
+                if not hasattr(e, "alias"):
+                    e.alias = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(e.value, e.attr, ast.Load()), e), [], []), e)
+                t = self.ev(e.alias)
+                e.cg = lambda: self.g(e.alias)
+                return t
             if not p.names or p.items is None or e.attr not in p.names:
                 raise Refused(e.lineno, f"a tuple has no attribute {e.attr}")
             i = p.names.index(e.attr)
@@ -2481,6 +2583,11 @@ class Infer:
             self.same_or_flow(el, p.e, s.value)
             self.mutate(p, "grow")
             s.how = "extend"
+            return self.st
+        if self.counters(cur, val) and op in COUNTER_OPS:
+            unify(cur.p("dict"), val.p("dict"))
+            self.mutate(cur.p("dict"), "any")
+            s.how, s.cop = "counter", COUNTER_OPS[op]
             return self.st
         if "set" in k and op in ("BitOr", "BitAnd", "Sub", "BitXor") or "dict" in k and op == "BitOr":
             kind = "set" if "set" in k else "dict"

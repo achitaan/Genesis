@@ -128,7 +128,7 @@ inline Str mkstr(const std::string &s) { return mkstr(s.data(), s.size()); }
 // ---------- errors ----------
 struct PyErr { int kind; Str msg; int line; };
 enum { E_Base, E_Exception, E_Arith, E_ZeroDiv, E_Lookup, E_Key, E_Index, E_Value, E_Type, E_Attr, E_Runtime,
-       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_User };
+       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_Json, E_User };
 extern const int err_parent[];
 extern const char *const err_name[];
 inline bool err_is(int k, int want) { while (k != want) { if (k == E_Base) return false; k = err_parent[k]; } return true; }
@@ -284,7 +284,8 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
     auto l = mk<List<typename To::E>>(); std::apply([&](auto &&...a) { (l->v.push_back(co<typename To::E>(a)), ...); }, x); return To{l};
   } else if constexpr (is_vt<To>::value && is_vt<F>::value) {
     auto l = mk<List<typename To::E>>(); for (auto &a : x.r->v) l->v.push_back(co<typename To::E>(a)); return To{l};
-  } else return To(std::forward<From>(x));
+  } else if constexpr (std::is_same_v<F, None> && !std::is_constructible_v<To, From>) return []() -> To { fail(E_Type, "unexpected type", 0); }();  // from an always empty collection
+  else return To(std::forward<From>(x));
 }
 // Narrow to a subset of the possible types, or raise TypeError.
 template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type, const char *none = "unsupported operation on None") {
@@ -566,12 +567,20 @@ inline Str slice(const Str &x, OI a, OI b, OI c, int L) {
   for (int64_t k = s; st > 0 ? k < e : k > e; k += st) { if (as) o += x.p[k]; else o.append(cs[k].p, cs[k].n); }
   return mkstr(o);
 }
+[[noreturn]] void slice_fail(int64_t have, int64_t want, int L);
 template <class T> None del_slice(const Ref<List<T>> &x, OI a, OI b, OI c, int L) {
-  int64_t s, e, st; if (!slice_(a, b, c, x->v.size(), s, e, st, L)) fail(E_Value, "stepped slice deletion is not supported", L);
+  int64_t s, e, st; if (!slice_(a, b, c, x->v.size(), s, e, st, L)) {
+    std::vector<bool> gone(x->v.size()); for (int64_t i = s; st > 0 ? i < e : i > e; i += st) gone[i] = true;
+    size_t j = 0; for (size_t i = 0; i < gone.size(); ++i) if (!gone[i]) { if (i != j) x->v[j] = std::move(x->v[i]); ++j; } x->v.erase(x->v.begin() + j, x->v.end()); return {};
+  }
   if (s < e) x->v.erase(x->v.begin() + s, x->v.begin() + e); return {};
 }
 template <class T> None set_slice(const Ref<List<T>> &x, OI a, OI b, OI c, const Ref<List<T>> &y, int L) {
-  int64_t s, e, st; if (!slice_(a, b, c, x->v.size(), s, e, st, L)) fail(E_Value, "stepped slice assignment is not supported", L);
+  int64_t s, e, st; if (!slice_(a, b, c, x->v.size(), s, e, st, L)) {
+    auto w = y->v; std::vector<int64_t> at; for (int64_t i = s; st > 0 ? i < e : i > e; i += st) at.push_back(i);
+    if (at.size() != w.size()) slice_fail(w.size(), at.size(), L);
+    for (size_t i = 0; i < at.size(); ++i) x->v[at[i]] = w[i]; return {};
+  }
   auto w = y->v; if (e < s) e = s; x->v.erase(x->v.begin() + s, x->v.begin() + e); x->v.insert(x->v.begin() + s, w.begin(), w.end()); return {};
 }
 
@@ -833,6 +842,7 @@ template <class T> void put_repr(std::string &o, const T &x) {
   else if constexpr (requires { x->cap; }) { o += "deque("; put_seq(o, x->v, '[', ']'); if (x->cap) { o += ", maxlen="; put_int(o, *x->cap); } o += ')'; }
   else if constexpr (requires { x->m_repr(); }) put(o, x->m_repr());
   else if constexpr (seq_of<T>::ok) put_seq(o, x->v, '[', ']');
+  else if constexpr (std::is_same_v<T, PyErr>) { Str n = tyname_(x); o.append(n.p, n.n); o += '('; if (x.kind == E_Key) o.append(x.msg.p, x.msg.n); else if (x.msg.n) put_repr(o, x.msg); o += ')'; }
   else fail(E_Type, "this value cannot be printed", 0);
 }
 template <class T> Str repr_(const T &x) { std::string o; put_repr(o, x); return mkstr(o); }
@@ -1179,3 +1189,4 @@ inline void on_big_stack(void (*f)()) {
 #endif
   f();
 }
+template <class T> decltype(auto) as_un(const T &x) { if constexpr (wrapped<T>) return as_un(plain(x)); else if constexpr (is_un<T>::value) return (x.v); else return std::variant<T>(x); }

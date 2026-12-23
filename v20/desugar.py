@@ -4,10 +4,12 @@ This covers match statements, finally, caching decorators, class attributes, sta
 the operator module, and itertools functions, which are copied from the templates below for each use.
 """
 import ast
+import calendar
 import copy
 import string
 
 from classes import Classes
+from templates import BUFFER, MORE
 from types_ import Refused
 
 OPS = {"add": "a + b", "sub": "a - b", "mul": "a * b", "floordiv": "a // b", "truediv": "a / b", "mod": "a % b", "pow": "a ** b", "neg": "-a", "pos": "+a", "abs": "abs(a)",
@@ -205,8 +207,9 @@ def reduce_3(f, xs, total):
         total = f(total, x)
     return total
 """
-TEMPLATES = {f.name: f for f in ast.parse(TEMPLATES).body}
+TEMPLATES = {f.name: f for f in ast.parse(TEMPLATES + MORE).body}
 BUILTINS = {"max": "max(a, b)", "min": "min(a, b)"} | {f: "{}(a)" for f in ("int", "str", "float", "bool", "len", "abs", "sum", "sorted", "list", "tuple", "set", "ord", "chr", "round", "repr")}
+CALENDAR = {"day_name": list(calendar.day_name), "day_abbr": list(calendar.day_abbr), "month_name": list(calendar.month_name), "month_abbr": list(calendar.month_abbr)}
 ERRORS = {"decimal": {"InvalidOperation", "DivisionByZero", "DecimalException"}, "statistics": {"StatisticsError"}}
 
 
@@ -259,6 +262,8 @@ class Desugar(ast.NodeTransformer):
         self.bound = self.functions | {n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(module) if isinstance(n, ast.arg)}
         self.shared, self.static, self.cls = {}, {}, None
         self.enums = {}
+        self.caught = {h.name for h in ast.walk(module) if isinstance(h, ast.ExceptHandler) and h.name}
+        self.find_writers()
 
     def run(self):
         # Point = namedtuple("Point", "x y") becomes a class.
@@ -327,8 +332,8 @@ class Desugar(ast.NodeTransformer):
         """Move class attributes, static and class methods out of the class body."""
         bases = [self.full(b) or ast.unparse(b) for b in c.bases]
         deco = {(self.full(d.func if isinstance(d, ast.Call) else d) or ast.unparse(d)).split(".")[-1] for d in c.decorator_list}
-        if bases in (["enum.Enum"], ["enum.IntEnum"]):
-            return self.enum(c, bases[0])
+        if bases in (["enum.Enum"], ["enum.IntEnum"], ["enum.StrEnum"], ["str", "enum.Enum"], ["int", "enum.Enum"]):
+            return self.enum(c, "+".join(bases))
         data = "dataclass" in deco or bases in (["typing.NamedTuple"], ["$namedtuple"])
         c.before, c.after, body = [], [], []
         written = {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}
@@ -365,7 +370,7 @@ class Desugar(ast.NodeTransformer):
             if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name):
                 v = s.value
                 if isinstance(v, ast.Call) and (self.full(v.func) == "enum.auto"):
-                    v = ast.copy_location(ast.Constant(count + 1), v)
+                    v = ast.copy_location(ast.Constant(s.targets[0].id.lower() if base == "enum.StrEnum" else count + 1), v)
                 count = v.value if isinstance(v, ast.Constant) and type(v.value) is int else count
                 names.append(s.targets[0].id)
                 g = f"{c.name}${names[-1]}"
@@ -375,15 +380,46 @@ class Desugar(ast.NodeTransformer):
                 methods.append(s)
             elif not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant) or isinstance(s, ast.Pass)):
                 raise Refused(s.lineno, "this enumeration body is not supported yet")
-        if base != "enum.Enum" or not names:
+        given = {m.name for m in methods}
+        values = [s.value for s in c.body if isinstance(s, ast.Assign)]
+        if not names or given & {"__init__", "__new__", "_missing_", "_generate_next_value_"} or any(ast.unparse(x) == "staticmethod" or ast.unparse(x) == "classmethod" for m in methods for x in m.decorator_list):
             raise Refused(c.lineno, "this kind of enumeration is not supported yet")
+        if len({ast.dump(v) for v in values}) < len(values) - sum(isinstance(v, ast.Call) for v in values):
+            raise Refused(c.lineno, "two names for one enumeration value are not supported yet")
+        find = {}
+        for key, var, err in (("name", "x", "KeyError(x)"), ("value", "x", f"ValueError(f'{{x!r}} is not a valid {c.name}')")):
+            find[key] = f"{c.name}$by_{key}"
+            f = ast.parse(f"def f(x):\n for m in M:\n  if m.{key} == x: return m\n raise {err}").body[0]
+            f.name, f.body[0].iter = find[key], ast.List([ast.Name(f"{c.name}${n}", ast.Load()) for n in names], ast.Load())
+            for x in ast.walk(f):
+                if "lineno" in x._attributes:
+                    x.lineno, x.col_offset = c.lineno, 0
+            self.extra.append(f)
         self.enums[c.name] = names
         c.bases = []
         new = ast.parse(f"class C:\n def __init__(self, name, value):\n  self.name = name\n  self.value = value\n def __str__(self):\n  return '{c.name}.' + self.name\n def __repr__(self):\n  return f'<{c.name}.{{self.name}}: {{self.value!r}}>'").body[0].body
         for n in new:
             for x in ast.walk(n):
                 x.lineno, x.col_offset = c.lineno, 0
-        given = {m.name for m in methods}
+        text = ""
+        if base != "enum.Enum":
+            text = "def __str__(self):\n return str(self.value)\n"
+            other = f"(o.value if isinstance(o, {c.name}) else o)"
+            both = {"__eq__": "==", "__lt__": "<", "__le__": "<=", "__gt__": ">", "__ge__": ">="}
+            kind = "int" if "int" in base.lower() else "str"
+            text += "def __hash__(self):\n return self.value\n"
+            if kind == "int":
+                both.update({"__add__": "+", "__sub__": "-", "__mul__": "*", "__floordiv__": "//", "__mod__": "%", "__truediv__": "/", "__radd__": "+", "__rmul__": "*", "__rsub__": "-"})
+            for m, op in both.items():
+                a, b = ("o", "self.value") if m[2] == "r" else ("self.value", "o" if m in ("__rsub__",) else other)
+                text += f"def {m}(self, o):\n return {a} {op} {b}\n"
+            if base in ("str+enum.Enum", "int+enum.Enum"):
+                text = text.replace("return str(self.value)", f"return '{c.name}.' + self.name")
+        extra = ast.parse(text).body
+        for n in extra:
+            for x in ast.walk(n):
+                x.lineno, x.col_offset = c.lineno, 0
+        new = [n for n in new if n.name not in {x.name for x in extra}] + extra
         c.body = [n for n in new if n.name not in given] + methods
 
     def visit_ClassDef(self, c):
@@ -423,6 +459,12 @@ class Desugar(ast.NodeTransformer):
             return ast.copy_location(ast.Constant(f), n)
         if f in ERRORS.get(mod, ()):
             return name(f, n)
+        if mod == "calendar" and f in CALENDAR:
+            return ast.copy_location(ast.List([ast.copy_location(ast.Constant(x), n) for x in CALENDAR[f]], ast.Load()), n)
+        if mod == "calendar" and f in ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"):
+            return ast.copy_location(ast.Constant(int(getattr(calendar, f))), n)
+        if m in ("json.JSONDecodeError", "json.decoder.JSONDecodeError"):
+            return name("json.JSONDecodeError", n)
         if mod == "csv" and f == "Error":
             return name("csv.Error", n)
         return None
@@ -484,6 +526,10 @@ class Desugar(ast.NodeTransformer):
 
     def visit_Call(self, e):
         m = self.full(e.func) or (e.func.id if isinstance(e.func, ast.Name) else "")
+        if isinstance(e.func, ast.Name) and e.func.id in self.enums and len(e.args) == 1 and not e.keywords:
+            return ast.copy_location(ast.Call(name(f"{e.func.id}$by_value", e), [self.visit(e.args[0])], []), e)
+        if m != "isinstance":
+            e.args = [self.members_of(x) for x in e.args]
         if m in ("sys.set_int_max_str_digits",):
             return ast.copy_location(ast.Constant(None), e)
         if m == "hasattr" and len(e.args) == 2 and isinstance(e.args[0], ast.Name) and self.mods.get(e.args[0].id) == "sys" and isinstance(e.args[1], ast.Constant):
@@ -524,6 +570,9 @@ class Desugar(ast.NodeTransformer):
             if None not in names and len(names) > len(ks):
                 a[1] = ast.copy_location(ast.Tuple([name(n, e) for n in dict.fromkeys(names)], ast.Load()), e)
             return e
+        new = self.more(e, m, a, kw)
+        if new is not None:
+            return new
         if m == "csv.DictReader":
             e.fixed = self.only_fields(e)
             return e
@@ -564,12 +613,189 @@ class Desugar(ast.NodeTransformer):
             return self.template("accumulate_2", e, [a[0], func]) if func is not None else self.template(f, e, a)
         if f == "groupby":
             return self.template(f, e, [a[0], a[1] if len(a) > 1 else kw.get("key") or expr("lambda x: x", e)])
+        if f == "starmap" and len(a) == 2:
+            n = self.arity(a[0])
+            if n and isinstance(a[0], ast.Name) and a[0].id in self.functions:
+                return self.template(ast.parse(f"def starmap(xs):\n for t in xs:\n  yield {a[0].id}(" + ", ".join(f"t[{i}]" for i in range(n)) + ")").body[0], e, a[1:])
+            if n:
+                return self.template(ast.parse("def starmap(f, xs):\n for " + ", ".join("abcdefgh"[:n]) + ("," if n == 1 else "") + " in xs:\n  yield f(" + ", ".join("abcdefgh"[:n]) + ")").body[0], e, a)
+        if f == "zip_longest" and len(a) in (3, 4) and not any(isinstance(x, ast.Starred) for x in a):
+            q = range(len(a))
+            text = f"def zip_longest({', '.join(f'x{i}' for i in q)}, fill):\n" + "".join(f" l{i} = list(x{i})\n" for i in q) + f" for i in range(max({', '.join(f'len(l{i})' for i in q)})):\n  yield ({', '.join(f'l{i}[i] if i < len(l{i}) else fill' for i in q)})"
+            return self.template(ast.parse(text).body[0], e, [*a, kw.get("fillvalue") or ast.copy_location(ast.Constant(None), e)])
+        if f == "compress" and len(a) == 2 and not kw:
+            return self.template(f, e, a)
         if f == "zip_longest" and len(a) == 2:
             return self.template("zip_longest_2", e, [*a, kw.get("fillvalue") or ast.copy_location(ast.Constant(None), e)])
         key = f if len(a) < 2 or f in ("takewhile", "dropwhile", "filterfalse", "batched") or (f == "islice" and len(a) == 2) else f"{f}_{len(a)}"
         if key in TEMPLATES and not kw:
             return self.template(key, e, a)
         raise Refused(e.lineno, f"{m} is not supported yet")
+
+    def arity(self, f):
+        if isinstance(f, ast.Lambda):
+            return len(f.args.args)
+        if isinstance(f, ast.Name) and f.id in self.functions:
+            return next((len(g.args.args) - len(g.args.defaults) for g in ast.walk(self.module) if isinstance(g, ast.FunctionDef) and g.name == f.id), None)
+        return 2 if isinstance(f, ast.Name) and f.id in ("max", "min", "pow", "divmod") else None
+
+    def more(self, e, m, a, kw):
+        """Library functions that are written in Python, in templates.py, or that reduce to simpler calls."""
+        const = lambda x: ast.copy_location(ast.Constant(x), e)
+        opts = lambda names, *defaults: [kw.get(n) or const(d) for n, d in zip(names.split(), defaults)] if not set(kw) - set(names.split()) else None
+        native = lambda f, *xs: ast.copy_location(ast.Call(name(f, e), list(xs), []), e)
+        if any(isinstance(x, ast.Starred) for x in a) and m not in ("heapq.merge",) and not (isinstance(e.func, ast.Attribute) and e.func.attr in ("union", "intersection")):
+            return None
+        if m in ("math.gcd", "math.lcm") and len(a) > 2 and not kw:
+            out = a[0]
+            for x in a[1:]:
+                out = ast.copy_location(ast.Call(e.func, [out, x], []), e)
+            return out
+        if m == "math.isclose" and len(a) == 2:
+            o = opts("rel_tol abs_tol", 1e-9, 0.0)
+            return self.template("isclose", e, [*a, *o])
+        if m == "heapq.merge" and a and not set(kw) - {"key"}:
+            xs = a[0].value if len(a) == 1 and isinstance(a[0], ast.Starred) else ast.copy_location(ast.List(a, ast.Load()), e)
+            return self.template("heap_merge", e, [xs, kw.get("key") or expr("lambda x: x", e)]) if not any(isinstance(x, ast.Starred) for x in a) or len(a) == 1 else None
+        if m in ("bisect.bisect_left", "bisect.bisect_right", "bisect.bisect", "bisect.insort", "bisect.insort_right") and set(kw) == {"key"} and len(a) == 2:
+            return self.template({"bisect_left": "bisect_left_key", "insort": "insort_key", "insort_right": "insort_key"}.get(m[7:], "bisect_right_key"), e, [*a, kw["key"]])
+        if (m == "sorted" and m not in self.bound and len(a) == 1) and isinstance(kw.get("key"), ast.Call) and self.full(kw["key"].func) == "functools.cmp_to_key":
+            out = self.template("sorted_cmp", e, [a[0], kw["key"].args[0]])
+            if "reverse" in kw:
+                raise Refused(e.lineno, "reverse with cmp_to_key is not supported yet")
+            return out
+        if m == "functools.partial" and a:
+            f, given = a[0], a[1:]
+            if isinstance(f, ast.Name) and f.id in self.functions and all(isinstance(x, (ast.Constant, ast.Name)) for x in [*given, *kw.values()]):
+                g = next(g for g in ast.walk(self.module) if isinstance(g, ast.FunctionDef) and g.name == f.id)
+                rest = [x.arg for x in g.args.args[len(given):] if x.arg not in kw]
+                last = len(rest) - max(0, len(g.args.defaults) - sum(1 for k in kw if k in [x.arg for x in g.args.args[len(g.args.args) - len(g.args.defaults):]]))
+                lam = expr(f"lambda {', '.join('p_' + r for r in rest[:last])}: 0", e)
+                lam.body = ast.copy_location(ast.Call(f, [*given], [*e.keywords, *(ast.copy_location(ast.keyword(r, name("p_" + r, e)), e) for r in rest[:last])]), e)
+                return lam
+            if isinstance(f, ast.Name) and f.id == "int" and f.id not in self.bound and set(kw) == {"base"}:
+                return expr("lambda a: int(a, b)", e, b=kw["base"])
+            if isinstance(f, ast.Name) and f.id in ("pow", "max", "min") and f.id not in self.bound and len(given) == 1 and isinstance(given[0], (ast.Constant, ast.Name)) and not kw:
+                return expr("lambda a: f(b, a)", e, f=f, b=given[0])
+        if m == "copy.copy" and len(a) == 1:
+            return native("native_copy", a[0])
+        if m == "copy.deepcopy" and len(a) == 1:
+            return native("native_deepcopy", a[0])
+        if m in ("textwrap.wrap", "textwrap.fill") and 1 <= len(a) <= 2:
+            o = opts("width initial_indent subsequent_indent break_long_words break_on_hyphens", 70, "", "", True, True)
+            if o is None or not isinstance(o[4], ast.Constant):
+                raise Refused(e.lineno, "these textwrap options are not supported yet")
+            if len(a) > 1:
+                o[0] = a[1]
+            out = self.template("wrap", e, [a[0], *o])
+            return out if m.endswith("wrap") else ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(const("\n"), "join", ast.Load()), e), [out], []), e)
+        if m == "textwrap.shorten" and 1 <= len(a) <= 2 and not set(kw) - {"width", "placeholder"}:
+            return self.template("shorten", e, [a[0], a[1] if len(a) > 1 else kw["width"], kw.get("placeholder") or const(" [...]")])
+        if m in ("textwrap.dedent", "textwrap.indent") and not kw and len(a) == (1 if m.endswith("dedent") else 2):
+            return self.template(m[9:], e, a)
+        if m == "shlex.split" and len(a) == 1 and not set(kw) - {"comments"}:
+            return self.template("shell_split", e, [a[0], kw.get("comments") or const(False)])
+        if m == "shlex.quote":
+            return self.template("shell_quote", e, a)
+        if m == "shlex.join" and len(a) == 1:
+            f = copy.deepcopy(TEMPLATES["shell_quote"])
+            q = self.template(f, e, [name("w_", e)])
+            return expr("' '.join([Q for w_ in X])", e, Q=q, X=a[0])
+        if m in ("calendar.isleap", "calendar.monthrange") and not kw:
+            return self.template(m[9:], e, a)
+        if m in ("json.loads", "json.load") and len(a) == 1 and not kw:
+            x = a[0]
+            if m == "json.load":
+                if ast.unparse(x) != "sys.stdin":
+                    raise Refused(e.lineno, "json.load is only supported on sys.stdin")
+                x = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(x, "read", ast.Load()), e), [], []), e)
+            return native("native_loads", x)
+        if m in ("json.dumps", "json.dump") and not set(kw) - {"sort_keys", "indent", "separators", "ensure_ascii"} and len(a) == (1 if m == "json.dumps" else 2):
+            sep = kw.get("separators")
+            if sep is not None and not (isinstance(sep, ast.Tuple) and all(isinstance(x, ast.Constant) for x in sep.elts)) or any(not isinstance(v, ast.Constant) for k, v in kw.items() if k != "separators"):
+                raise Refused(e.lineno, "json options need constant values")
+            ind = kw["indent"].value if "indent" in kw else None
+            item, key = [x.value for x in sep.elts] if sep is not None else (", " if ind is None else ",", ": ")
+            pad = " " * ind if isinstance(ind, int) else ind
+            out = native("native_dumps", a[0], const(item), const(key), const(pad), const(bool("sort_keys" in kw and kw["sort_keys"].value)), const("ensure_ascii" not in kw or bool(kw["ensure_ascii"].value)))
+            return out if m == "json.dumps" else ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(a[1], "write", ast.Load()), e), [out], []), e)
+        if m in ("time.time", "time.perf_counter", "time.monotonic", "time.process_time") and not a:
+            return native("native_now" if m == "time.time" else "native_clock")
+        if m == "io.StringIO" and not a and not kw:
+            c = "$Buffer"
+            if c not in self.classes:
+                b = ast.parse(BUFFER).body[0]
+                b.name = c
+                for x in ast.walk(b):
+                    if hasattr(x, "lineno"):
+                        x.lineno, x.col_offset = e.lineno, 0
+                self.classes[c] = b
+                self.extra.append(b)
+            return ast.copy_location(ast.Call(name(c, e), [], []), e)
+        f = e.func
+        if isinstance(f, ast.Name) and f.id == "len" and f.id not in self.bound and len(a) == 1 and isinstance(a[0], ast.Call) and isinstance(a[0].func, ast.Attribute) and a[0].func.attr == "encode" and (not a[0].args or isinstance(a[0].args[0], ast.Constant) and str(a[0].args[0].value).lower() in ("utf-8", "utf8")) and not a[0].keywords:
+            return native("native_bytelen", a[0].func.value)
+        if isinstance(f, ast.Name) and f.id == "print" and f.id not in self.bound and "file" in kw and ast.unparse(kw["file"]) not in ("sys.stdout", "sys.stderr"):
+            # Printing to an object with a write method.
+            if not set(kw) - {"file", "sep", "end"}:
+                parts = [expr("str(x)", e, x=x) for x in a]
+                text = expr("s.join(xs) + t", e, s=kw.get("sep") or const(" "), xs=ast.copy_location(ast.List(parts, ast.Load()), e), t=kw.get("end") or const("\n"))
+                return ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(kw["file"], "write", ast.Load()), e), [text], []), e)
+        if not isinstance(f, ast.Attribute):
+            return None
+        if ast.unparse(f.value) == "str" and f.attr == "maketrans":
+            return native("native_maketrans", *a, *([const("")] if len(a) == 2 else [])) if len(a) in (2, 3) else self.template("maketrans_dict", e, a)
+        if ast.unparse(f) == "sys.stdout.writelines" and len(a) == 1:
+            return expr("sys_write(''.join(x))", e, sys_write=ast.copy_location(ast.Attribute(f.value, "write", ast.Load()), e), x=a[0])
+        if f.attr in ("union", "intersection") and not kw:
+            if isinstance(f.value, ast.Name) and f.value.id == "set" and "set" not in self.bound:
+                xs = a[0].value if len(a) == 1 and isinstance(a[0], ast.Starred) else ast.copy_location(ast.List(a, ast.Load()), e) if not any(isinstance(x, ast.Starred) for x in a) else None
+                if xs is not None:
+                    return self.template("intersection", e, [xs]) if f.attr == "intersection" else self.template("union", e, [ast.copy_location(ast.List([], ast.Load()), e), xs])
+            elif f.attr == "union" and (len(a) > 1 or a and isinstance(a[0], ast.Starred)):
+                xs = a[0].value if len(a) == 1 else ast.copy_location(ast.List(a, ast.Load()), e) if not any(isinstance(x, ast.Starred) for x in a) else None
+                if xs is not None:
+                    return self.template("union", e, [f.value, xs])
+        if (f.attr, len(a)) in (("elements", 0), ("subtract", 1)) and not kw and not any(f.attr in [x.name for x in c.body if isinstance(x, ast.FunctionDef)] for c in self.classes.values()):
+            return self.template(f.attr, e, [f.value, *a])
+        w = self.writers.get(f.value.id) if isinstance(f.value, ast.Name) else None
+        if w and len(a) == 1 or w and f.attr == "writeheader":
+            out, delim, end, fields, fill = w
+            row = a[0] if a else fields
+            put = lambda r: ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(copy.deepcopy(out), "write", ast.Load()), e), [native("native_csvrow", r, const(delim), const(end))], []), e)
+            if fields is not None and f.attr != "writeheader":
+                one = lambda r: self.template("dict_row", e, [r, copy.deepcopy(fields), const(fill)])
+            else:
+                one = lambda r: r
+            if f.attr in ("writerow", "writeheader"):
+                return put(one(row))
+            if f.attr == "writerows":
+                return expr("[P for r_ in X]", e, P=put(one(name("r_", e))), X=row)
+        return None
+
+    def find_writers(self):
+        """Names bound once to a csv writer; their methods become plain writes."""
+        self.writers = {}
+        stores = [n.id for n in ast.walk(self.module) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+
+        class Drop(ast.NodeTransformer):
+            def visit_Assign(this, s):
+                v, t = s.value, s.targets[0]
+                m = self.full(v.func) if isinstance(v, ast.Call) else None
+                if m not in ("csv.writer", "csv.DictWriter") or not isinstance(t, ast.Name) or stores.count(t.id) != 1 or not v.args:
+                    return s
+                kw = {k.arg: k.value for k in v.keywords}
+                fields = (v.args[1] if len(v.args) > 1 else kw.pop("fieldnames", None)) if m == "csv.DictWriter" else None
+                if set(kw) - {"delimiter", "lineterminator", "restval"} or any(not isinstance(x, ast.Constant) for x in kw.values()) or m == "csv.DictWriter" and fields is None or not isinstance(v.args[0], (ast.Name, ast.Attribute)):
+                    raise Refused(s.lineno, "this csv writer is not supported yet")
+                val = lambda k, d: kw[k].value if k in kw else d
+                self.writers[t.id] = v.args[0], val("delimiter", ","), val("lineterminator", "\r\n"), None, val("restval", "")
+                if fields is None:
+                    return ast.copy_location(ast.Pass(), s)
+                f = t.id + "$fields"
+                self.writers[t.id] = *self.writers[t.id][:3], name(f, s), val("restval", "")
+                return ast.copy_location(ast.Assign([name(f, s, ast.Store())], ast.copy_location(ast.Call(name("list", s), [fields], []), s)), s)
+        Drop().visit(self.module)
 
     def stdin(self, e, f, opts):
         enc, bad = (opts[k].value if k in opts else None for k in ("encoding", "errors"))
@@ -588,13 +814,49 @@ class Desugar(ast.NodeTransformer):
         s.target = self.visit(s.target)
         return s
 
+    def members_of(self, x):
+        """An enumeration used as a collection."""
+        if isinstance(x, ast.Name) and x.id in self.enums:
+            return ast.copy_location(ast.List([name(f"{x.id}${n}", x) for n in self.enums[x.id]], ast.Load()), x)
+        return x
+
     def visit_For(self, s):
-        if isinstance(s.iter, ast.Name) and s.iter.id in self.enums:
-            s.iter = ast.copy_location(ast.List([name(f"{s.iter.id}${n}", s) for n in self.enums[s.iter.id]], ast.Load()), s.iter)
+        s.iter = self.members_of(s.iter)
         self.generic_visit(s)
         return s
 
+    def visit_comprehension(self, s):
+        s.iter = self.members_of(s.iter)
+        self.generic_visit(s)
+        return s
+
+    def visit_Subscript(self, n):
+        if isinstance(n.value, ast.Name) and n.value.id in self.enums and isinstance(n.ctx, ast.Load):
+            return ast.copy_location(ast.Call(name(f"{n.value.id}$by_name", n), [self.visit(n.slice)], []), n)
+        # The value an exception was made with: e.args[0].
+        self.generic_visit(n)
+        if isinstance(n.value, ast.Attribute) and n.value.attr == "args" and isinstance(n.slice, ast.Constant) and n.slice.value == 0 and isinstance(n.value.value, ast.Name) and n.value.value.id in self.caught:
+            return ast.copy_location(ast.Call(name("native_excarg", n), [n.value.value], []), n)
+        return n
+
+    def visit_Compare(self, n):
+        """type(x) is C compares the names of the types."""
+        kind = lambda x: isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "type" and "type" not in self.bound and len(x.args) == 1
+        xs = [n.left, *n.comparators]
+        if len(xs) == 2 and any(kind(x) for x in xs) and isinstance(n.ops[0], (ast.Is, ast.IsNot, ast.Eq, ast.NotEq, ast.In, ast.NotIn)):
+            known = {"int", "str", "float", "bool", "list", "dict", "set", "tuple", "frozenset"} - self.bound | set(self.classes)
+            text = lambda x: ast.copy_location(ast.Constant(x.id), x) if isinstance(x, ast.Name) and x.id in known else ast.copy_location(ast.Attribute(x, "__name__", ast.Load()), x) if kind(x) else ast.copy_location(ast.Tuple([text(y) for y in x.elts], ast.Load()), x) if isinstance(x, ast.Tuple) else x
+            n.left, n.comparators = text(n.left), [text(n.comparators[0])]
+            n.ops = [{ast.Is: ast.Eq, ast.IsNot: ast.NotEq}.get(type(n.ops[0]), type(n.ops[0]))()]
+        self.generic_visit(n)
+        return n
+
     def visit_Expr(self, s):
+        c = s.value
+        if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr == "sort" and not c.args and len(c.keywords) == 1 and c.keywords[0].arg == "key" and isinstance(c.keywords[0].value, ast.Call) and self.full(c.keywords[0].value.func) == "functools.cmp_to_key":
+            new = expr("sorted(x, key=k)", s, x=c.func.value, k=c.keywords[0].value)
+            t = ast.copy_location(ast.Subscript(c.func.value, ast.copy_location(ast.Slice(), s), ast.Store()), s)
+            return self.visit(ast.copy_location(ast.Assign([t], new), s))
         if isinstance(s.value, ast.YieldFrom):
             x = self.fresh("item")
             out = ast.For(name(x, s, ast.Store()), s.value.value, [ast.copy_location(ast.Expr(ast.copy_location(ast.Yield(name(x, s)), s)), s)], [], None)
@@ -634,15 +896,15 @@ class Desugar(ast.NodeTransformer):
         if not s.finalbody:
             return s
         last, s.finalbody = s.finalbody, []
-        inside = s.body + s.orelse + [x for h in s.handlers for x in h.body]
-        loops = [n for n in own(inside) if isinstance(n, (ast.For, ast.While))]
-        nested = {id(x) for l in loops for x in own(l.body)}
-        if any(isinstance(n, (ast.Return, ast.Yield)) or isinstance(n, (ast.Break, ast.Continue)) and id(n) not in nested for n in own(inside)):
-            raise Refused(s.lineno, "leaving a try block that has finally is not supported yet")
-        inner = [s] if s.handlers else s.body
+        from rewrites import contain, leaves
+        if any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in own(s.body + s.orelse + [x for h in s.handlers for x in h.body])):
+            raise Refused(s.lineno, "yield inside a try block that has finally is not supported yet")
+        if leaves(last):
+            raise Refused(s.lineno, "leaving a finally block is not supported yet")
+        inner, after = contain([s] if s.handlers else s.body, self.fresh, s)
         again = ast.copy_location(ast.Raise(), s)
         h = ast.copy_location(ast.ExceptHandler(None, None, copy.deepcopy(last) + [again]), s)
-        return [ast.copy_location(ast.Try(inner, [h], [], []), s), *last]
+        return [ast.copy_location(ast.Try(inner, [h], [], []), s), *last, *after]
 
     visit_TryStar = None
 

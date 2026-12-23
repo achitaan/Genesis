@@ -187,3 +187,223 @@ template <class V, class C> CsvDict<V, C> csv_dict(C c, char d, int L, bool fixe
 
 template <class K, class V> None move_to_end(const Ref<Dict<K, V>> &x, const K &k, int L) { int64_t i = x->find(k); if (i < 0) key_fail(k, L); K q = x->e[i].k; V v = std::move(x->e[i].v); uint64_t h = x->e[i].h; x->drop(i); x->insert(q, h, std::move(v)); return {}; }
 template <class K, class V> std::tuple<K, V> pop_first(const Ref<Dict<K, V>> &x, int L) { if (!x->live) fail(E_Key, "'dictionary is empty'", L); size_t i = x->first; while (!x->e[i].on) ++i; std::tuple<K, V> r(x->e[i].k, x->e[i].v); x->drop(i); return r; }
+
+// ---------- text helpers ----------
+inline Str m_swapcase(const Str &s, int L) { need_ascii(s, L); std::string o = s.s(); for (auto &c : o) c = isupper((unsigned char)c) ? tolower(c) : toupper(c); return mkstr(o); }
+inline Str m_casefold(const Str &s, int L) { need_ascii(s, L); return m_lower(s, L); }
+inline Str m_expandtabs(const Str &s, Int n, int) {
+  std::string o; int64_t w = n.i(), col = 0;
+  for (size_t i = 0; i < s.n;) { size_t k = u8len(s.p[i]); if (s.p[i] == '\t') { if (w > 0) { int64_t d = w - col % w; o.append(d, ' '); col += d; } } else { o.append(s.p + i, k); col = s.p[i] == '\n' || s.p[i] == '\r' ? 0 : col + 1; } i += k; }
+  return mkstr(o);
+}
+inline Str m_expandtabs(const Str &s, int L) { return m_expandtabs(s, Int(8), L); }
+inline bool m_isidentifier(const Str &s, int L) { need_ascii(s, L); if (!s.n || isdigit(s.p[0])) return false; for (size_t i = 0; i < s.n; ++i) if (!isalnum(s.p[i]) && s.p[i] != '_') return false; return true; }
+inline Ref<List<Str>> splitlines_keep(const Str &s) {
+  auto r = mk<List<Str>>(); auto plain = m_splitlines(s, 0); size_t at = 0;
+  for (auto &x : plain->v) { size_t e = at + x.n; if (e < s.n) e += s.p[e] == '\r' && e + 1 < s.n && s.p[e + 1] == '\n' ? 2 : u8len(s.p[e]); r->v.push_back(s.sub(at, e - at)); at = e; }
+  return r;
+}
+inline Ref<Dict<Int, Un<None, Str>>> maketrans_(const Str &a, const Str &b, const Str &c, int L) {
+  auto r = mk<Dict<Int, Un<None, Str>>>(); if (slen(a) != slen(b)) fail(E_Value, "the first two maketrans arguments must have equal length", L);
+  size_t j = 0; for (size_t i = 0; i < a.n;) { size_t k = u8len(b.p[j]); size_t q = j; j += k; r->set(Int((int64_t)u8get(a.p, i)), Un<None, Str>{b.sub(q, k)}); }
+  for (size_t i = 0; i < c.n;) r->set(Int((int64_t)u8get(c.p, i)), Un<None, Str>{None()}); return r;
+}
+template <class V> Str m_translate(const Str &s, const Ref<Dict<Int, V>> &d, int L) {
+  std::string o;
+  auto one = [&](auto &&v) { using T = D<decltype(v)>; if constexpr (std::is_same_v<T, Str>) o.append(v.p, v.n); else if constexpr (std::is_same_v<T, Int>) { Str c = chr_(v, L); o.append(c.p, c.n); } else if constexpr (!std::is_same_v<T, None>) fail(E_Type, "character mapping must return integer, None or str", L); };
+  for (size_t i = 0; i < s.n;) { size_t q = i; Int c((int64_t)u8get(s.p, i)); int64_t f = d->find(c); if (f < 0) o.append(s.p + q, i - q); else if constexpr (is_un<V>::value) std::visit(one, d->e[f].v.v); else one(d->e[f].v); }
+  return mkstr(o);
+}
+inline Int byte_len(const Str &s) { return Int((int64_t)s.n); }
+
+// The pieces that textwrap may break between, as in its regular expression.
+inline Ref<List<Str>> chunks_(const Str &t0, bool hyphens, int L) {
+  std::string t = m_expandtabs(t0, L).s(); for (auto &c : t) if (c == '\n' || c == '\v' || c == '\f' || c == '\r') c = ' ';
+  Str t1 = mkstr(t); std::vector<uint32_t> u; std::vector<size_t> at;
+  for (size_t i = 0; i < t1.n;) { at.push_back(i); u.push_back(u8get(t1.p, i)); } at.push_back(t1.n);
+  size_t n = u.size(); auto r = mk<List<Str>>(); auto cut = [&](size_t a, size_t b) { r->v.push_back(t1.sub(at[a], at[b] - at[a])); };
+  auto word = [&](size_t i) { return u[i] < 128 ? isalnum(u[i]) || u[i] == '_' : m_isalnum(t1.sub(at[i], at[i + 1] - at[i]), 0); };
+  auto letter = [&](size_t i) { return i < n && word(i) && !(u[i] < 128 ? isdigit(u[i]) : m_isdecimal(t1.sub(at[i], at[i + 1] - at[i]), 0)); };
+  auto before = [&](size_t i) { return i > 0 && (word(i - 1) || (u[i - 1] < 128 && strchr("!\"'&.,?", (int)u[i - 1]))); };
+  auto dash = [&](size_t i) { size_t j = i; while (j < n && u[j] == '-') ++j; return j - i >= 2 && j < n && word(j) ? j : 0; };
+  for (size_t i = 0; i < n;) {
+    size_t j = i + 1; if (u[i] == ' ') { while (j < n && u[j] == ' ') ++j; cut(i, j); i = j; continue; }
+    if (hyphens) {
+      if (u[i] == '-' && before(i) && (j = dash(i))) { cut(i, j); i = j; continue; }
+      for (j = i + 1;; ++j) {
+        if (j < n && u[j] == '-' && ((j >= 2 && letter(j - 1) && letter(j - 2)) || (j >= 3 && letter(j - 1) && u[j - 2] == '-' && letter(j - 3))) && letter(j + 1) && (letter(j + 2) || (j + 2 < n && u[j + 2] == '-' && letter(j + 3)))) { ++j; break; }
+        if (j >= n || u[j] == ' ') break;
+        if (u[j] == '-' && before(j) && dash(j)) break;
+      }
+    } else while (j < n && u[j] != ' ') ++j;
+    cut(i, j); i = j;
+  }
+  return r;
+}
+inline Int month_len(Int y, Int m) { int64_t a = y.i(), b = m.i(); static const int len[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}; return Int(len[b - 1] + (b == 2 && a % 4 == 0 && (a % 100 || a % 400 == 0))); }
+inline Int month_day(Int y, Int m) { return weekday_(days_from(y.i(), m.i(), 1)); }
+
+// ---------- Counter arithmetic ----------
+template <int OP, class K> Ref<Dict<K, Int>> c_op(const Ref<Dict<K, Int>> &a, const Ref<Dict<K, Int>> &b) {  // 0 +, 1 -, 2 |, 3 &
+  auto r = mk<Dict<K, Int>>(); r->mode = 2; auto keep = [&](auto &e, Int n) { if (cmp(n, Int(0)) > 0) r->insert(e.k, e.h, Int(n)); };
+  for (auto &e : a->e) if (e.on) { int64_t i = b->find(e.k, e.h); Int o = i < 0 ? Int(0) : b->e[i].v; keep(e, OP == 0 ? add(e.v, o) : OP == 1 ? sub(e.v, o) : (cmp(e.v, o) < 0) == (OP == 2) ? o : e.v); }
+  if (OP != 3) for (auto &e : b->e) if (e.on && a->find(e.k, e.h) < 0) keep(e, OP == 1 ? neg(e.v) : e.v);
+  return r;
+}
+template <class K> None c_assign(const Ref<Dict<K, Int>> &a, const Ref<Dict<K, Int>> &b) { a->e = b->e; a->tab = b->tab; a->live = b->live; a->first = b->first; a->used = b->used; return {}; }
+template <class K> Int c_total(const Ref<Dict<K, Int>> &a) { Int r(0); for (auto &e : a->e) if (e.on) r = add(r, e.v); return r; }
+template <class K, class X> Ref<Dict<K, Int>> counter_from(const X &d, int L) { auto r = mk<Dict<K, Int>>(); r->mode = 2; for (auto &e : d->e) if (e.on) r->set(co<K>(e.k), co<Int>(e.v)); return r; }
+
+// ---------- deque ----------
+template <class T> None m_rotate(const Ref<Deque<T>> &x, Int n, int) { int64_t k = x->v.size(); if (k < 2) return {}; int64_t r = mod(n, Int(k), 0).i(); std::rotate(x->v.begin(), x->v.end() - r, x->v.end()); return {}; }
+template <class T> None m_rotate(const Ref<Deque<T>> &x, int L) { return m_rotate(x, Int(1), L); }
+template <class T, class X> None m_extendleft(const Ref<Deque<T>> &x, X &&y, int L) { auto l = list_<T>(std::forward<X>(y), L); for (auto &a : l->v) m_appendleft(x, a, L); return {}; }
+template <class T> None m_reverse(const Ref<Deque<T>> &x, int) { std::reverse(x->v.begin(), x->v.end()); return {}; }
+template <class T, class U> Int m_count(const Ref<Deque<T>> &x, const U &y, int) { int64_t n = 0; for (auto &a : x->v) n += eq(a, y); return Int(n); }
+template <class T, class U> Int m_index(const Ref<Deque<T>> &x, const U &y, int L) { int64_t i = 0; for (auto &a : x->v) { if (eq(a, y)) return Int(i); ++i; } fail(E_Value, concat(T_(""), repr_(y), T_(" is not in deque")), L); }
+
+// ---------- copies ----------
+template <class T> T deepcopy_(const T &x, int L) {
+  if constexpr (wrapped<T>) return T(deepcopy_(plain(x), L));
+  else if constexpr (is_un<T>::value) return std::visit([&](auto &&y) -> T { return T{deepcopy_(y, L)}; }, x.v);
+  else if constexpr (is_list<T>::value) { auto r = mk<List<typename D<decltype(*x)>::E>>(); r->v.reserve(x->v.size()); for (auto &a : x->v) r->v.push_back(deepcopy_(a, L)); return r; }
+  else if constexpr (is_vt<T>::value) { auto r = mk<List<typename T::E>>(); for (auto &a : x.r->v) r->v.push_back(deepcopy_(a, L)); return T{r}; }
+  else if constexpr (is_tup<T>::value) return std::apply([&](auto &&...a) { return T(deepcopy_(a, L)...); }, x);
+  else if constexpr (tup_of<T>::ok) return std::apply([&](auto &...a) { return mk<D<decltype(*x)>>(deepcopy_(a, L)...); }, x->v);
+  else if constexpr (is_table<T>::value) { auto r = m_copy(x, L); for (auto &e : r->e) if (e.on) if constexpr (!std::is_same_v<D<decltype(e.v)>, Unit>) e.v = deepcopy_(e.v, L); return r; }
+  else if constexpr (requires { x->cap; }) { auto r = mk<D<decltype(*x)>>(); r->cap = x->cap; for (auto &a : x->v) r->v.push_back(deepcopy_(a, L)); return r; }
+  else if constexpr (requires { x->m_deep(L); }) return x->m_deep(L);
+  else return x;
+}
+
+// ---------- csv writing ----------
+template <class T> void csv_cell(std::string &o, const T &x, char delim, const Str &end, bool alone) {
+  if constexpr (is_un<T>::value) std::visit([&](auto &&y) { csv_cell(o, y, delim, end, alone); }, x.v);
+  else {
+    std::string s; bool quote = false; if constexpr (std::is_same_v<T, None>) quote = alone; else put(s, x);
+    if (s.empty() && alone) quote = true;
+    for (char c : s) if (c == delim || c == '"' || c == '\n' || c == '\r' || memchr(end.p, c, end.n)) quote = true;
+    if (!quote) { o += s; return; } o += '"'; for (char c : s) { if (c == '"') o += '"'; o += c; } o += '"';
+  }
+}
+template <class X> Str csv_row(X &&row, char delim, const Str &end, int L) {
+  std::string o; std::vector<std::function<void(bool)>> cells; int64_t n = 0, k = 0;
+  if constexpr (is_tup<D<X>>::value) { constexpr size_t m = std::tuple_size_v<D<X>>; std::apply([&](auto &&...a) { ((o += k++ ? std::string(1, delim) : "", csv_cell(o, a, delim, end, m == 1)), ...); }, row); }
+  else { auto l = cur(row, L); std::string first; bool one = false; while (l.next()) { std::string s; auto x = l.get(); if (n) o += delim; csv_cell(s, x, delim, end, false); if (!n) { first = s; one = true; } o += s; ++n; } if (one && n == 1 && first.empty()) o = "\"\""; }
+  o.append(end.p, end.n); return mkstr(o);
+}
+
+// ---------- json ----------
+inline void json_str(std::string &o, const Str &s, bool ascii) {
+  o += '"'; char b[16];
+  for (size_t i = 0; i < s.n;) {
+    size_t q = i; uint32_t c = u8get(s.p, i);
+    if (c == '"') o += "\\\""; else if (c == '\\') o += "\\\\"; else if (c == '\n') o += "\\n"; else if (c == '\r') o += "\\r"; else if (c == '\t') o += "\\t"; else if (c == '\b') o += "\\b"; else if (c == '\f') o += "\\f";
+    else if (c < 32 || (ascii && c == 127)) { snprintf(b, 16, "\\u%04x", c); o += b; }
+    else if (c < 128 || !ascii) o.append(s.p + q, i - q);
+    else if (c < 0x10000) { snprintf(b, 16, "\\u%04x", c); o += b; } else { c -= 0x10000; snprintf(b, 16, "\\u%04x\\u%04x", 0xd800 + (c >> 10), 0xdc00 + (c & 1023)); o += b; }
+  }
+  o += '"';
+}
+struct JsonOut { Str item, key; int64_t indent; Str pad; bool sort, ascii; };
+template <class T> void json_put(std::string &o, const T &x, const JsonOut &j, int d, int L);
+inline void json_line(std::string &o, const JsonOut &j, int d) { if (j.indent < 0) return; o += '\n'; for (int i = 0; i < d; ++i) o.append(j.pad.p, j.pad.n); }
+template <class C> void json_seq(std::string &o, const C &c, const JsonOut &j, int d, int L) { if (c.empty()) { o += "[]"; return; } o += '['; bool f = true; for (auto &x : c) { if (!f) o.append(j.item.p, j.item.n); f = false; json_line(o, j, d + 1); json_put(o, x, j, d + 1, L); } json_line(o, j, d); o += ']'; }
+template <class T> std::string json_key(const T &k, int L) {
+  if constexpr (is_un<T>::value) return std::visit([&](auto &&y) { return json_key(y, L); }, k.v);
+  else if constexpr (std::is_same_v<T, Str>) return k.s(); else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) return (bool)k ? "true" : "false"; else if constexpr (std::is_same_v<T, None>) return "null";
+  else if constexpr (is_num<T>) { std::string s; put(s, k); return s; } else fail(E_Type, concat(T_("keys must be str, int, float, bool or None, not "), tyname_(k)), L);
+}
+template <class T> void json_put(std::string &o, const T &x, const JsonOut &j, int d, int L) {
+  if constexpr (wrapped<T>) json_put(o, plain(x), j, d, L);
+  else if constexpr (is_un<T>::value) std::visit([&](auto &&y) { json_put(o, y, j, d, L); }, x.v);
+  else if constexpr (std::is_same_v<T, None>) o += "null"; else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) o += (bool)x ? "true" : "false";
+  else if constexpr (std::is_same_v<T, Str>) json_str(o, x, j.ascii);
+  else if constexpr (std::is_same_v<T, double>) { if (std::isnan(x)) o += "NaN"; else if (std::isinf(x)) o += x > 0 ? "Infinity" : "-Infinity"; else put(o, x); }
+  else if constexpr (std::is_same_v<T, Int>) put(o, x);
+  else if constexpr (is_tup<T>::value) { if constexpr (std::tuple_size_v<T> == 0) o += "[]"; else { o += '['; bool f = true; std::apply([&](auto &&...a) { ((f ? void() : void(o.append(j.item.p, j.item.n)), f = false, json_line(o, j, d + 1), json_put(o, a, j, d + 1, L)), ...); }, x); json_line(o, j, d); o += ']'; } }
+  else if constexpr (is_vt<T>::value) json_seq(o, x.r->v, j, d, L);
+  else if constexpr (is_list<T>::value) json_seq(o, x->v, j, d, L);
+  else if constexpr (tup_of<T>::ok) json_put(o, tup_of<T>::get(x), j, d, L);
+  else if constexpr (is_table<T>::value && !std::is_same_v<D<decltype(x->e[0].v)>, Unit>) {
+    if (!x->live) { o += "{}"; return; } using E = D<decltype(x->e[0])>; std::vector<const E *> es; for (auto &e : x->e) if (e.on) es.push_back(&e);
+    if (j.sort) std::stable_sort(es.begin(), es.end(), [&](auto *a, auto *b) { return lt(a->k, b->k, L); });
+    o += '{'; bool f = true; for (auto *e : es) { if (!f) o.append(j.item.p, j.item.n); f = false; json_line(o, j, d + 1); json_str(o, mkstr(json_key(e->k, L)), j.ascii); o.append(j.key.p, j.key.n); json_put(o, e->v, j, d + 1, L); } json_line(o, j, d); o += '}';
+  }
+  else fail(E_Type, concat(T_("Object of type "), tyname_(x), T_(" is not JSON serializable")), L);
+}
+template <class T> Str json_dumps(const T &x, const JsonOut &j, int L) { std::string o; json_put(o, x, j, 0, L); return mkstr(o); }
+
+template <class R> struct JsonIn {
+  const Str &s; int L; size_t i = 0; int depth = 0;
+  using A = Ref<List<R>>; using O = Ref<Dict<Str, R>>;
+  [[noreturn]] void bad(const char *m, size_t at) { int64_t line = 1, col = 1, ch = 0; for (size_t k = 0; k < at && k < s.n;) { ++ch; if (s.p[k] == '\n') { ++line; col = 1; } else ++col; k += u8len(s.p[k]); } fail(E_Json, concat(mkstr(m, strlen(m)), T_(": line "), Int(line), T_(" column "), Int(col), T_(" (char "), Int(ch), T_(")")), L); }
+  void ws() { while (i < s.n && (s.p[i] == ' ' || s.p[i] == '\t' || s.p[i] == '\n' || s.p[i] == '\r')) ++i; }
+  bool word(const char *w) { size_t n = strlen(w); if (i + n > s.n || memcmp(s.p + i, w, n)) return false; i += n; return true; }
+  Str text() {
+    size_t open = i++; std::string o;
+    auto hex = [&](size_t at) -> uint32_t { uint32_t v = 0; for (int k = 0; k < 4; ++k) { char c = at + k < s.n ? s.p[at + k] : 0; if (!isxdigit((unsigned char)c)) bad("Invalid \\uXXXX escape", at - 1); v = v * 16 + (c <= '9' ? c - '0' : (c | 32) - 'a' + 10); } return v; };
+    while (true) {
+      if (i >= s.n) bad("Unterminated string starting at", open); unsigned char c = s.p[i];
+      if (c == '"') { ++i; return mkstr(o); }
+      if (c < 32) bad("Invalid control character at", i);
+      if (c != '\\') { o += c; ++i; continue; }
+      if (i + 1 >= s.n) bad("Unterminated string starting at", open); char e = s.p[i + 1];
+      if (e == 'u') {
+        uint32_t v = hex(i + 2); i += 6; if (v >= 0xd800 && v < 0xdc00 && i + 1 < s.n && s.p[i] == '\\' && s.p[i + 1] == 'u') { uint32_t w = hex(i + 2); if (w >= 0xdc00 && w < 0xe000) { v = 0x10000 + ((v - 0xd800) << 10) + (w - 0xdc00); i += 6; } }
+        if (v >= 0xd800 && v < 0xe000) fail(E_Runtime, "unpaired surrogates are not supported by the experiment", L); u8put(o, v); continue;
+      }
+      const char *from = "\"\\/bfnrt", *to = "\"\\/\b\f\n\r\t", *q = strchr(from, e); if (!e || !q) bad("Invalid \\escape", i); o += to[q - from]; i += 2;
+    }
+  }
+  R value() {
+    if (i >= s.n) bad("Expecting value", i); char c = s.p[i]; struct Deep { JsonIn &j; Deep(JsonIn &j) : j(j) { if (++j.depth > 900) fail(E_Recursion, "maximum recursion depth exceeded while decoding a JSON document from a unicode string", j.L); } ~Deep() { --j.depth; } } deep(*this);
+    if (c == '"') return R(text());
+    if (c == '[') {
+      auto r = mk<List<R>>(); ++i; ws(); if (i < s.n && s.p[i] == ']') { ++i; return R(r); }
+      while (true) { r->v.push_back(value()); ws(); if (i < s.n && s.p[i] == ']') { ++i; return R(r); } if (i >= s.n || s.p[i] != ',') bad("Expecting ',' delimiter", i); size_t comma = i++; ws(); if (i < s.n && s.p[i] == ']') bad("Illegal trailing comma before end of array", comma); }
+    }
+    if (c == '{') {
+      auto r = mk<Dict<Str, R>>(); ++i; ws(); if (i < s.n && s.p[i] == '}') { ++i; return R(r); }
+      while (true) {
+        if (i >= s.n || s.p[i] != '"') bad("Expecting property name enclosed in double quotes", i); Str k = text(); ws(); if (i >= s.n || s.p[i] != ':') bad("Expecting ':' delimiter", i); ++i; ws(); R v = value(); r->set(k, std::move(v)); ws();
+        if (i < s.n && s.p[i] == '}') { ++i; return R(r); } if (i >= s.n || s.p[i] != ',') bad("Expecting ',' delimiter", i); size_t comma = i++; ws(); if (i < s.n && s.p[i] == '}') bad("Illegal trailing comma before end of object", comma);
+      }
+    }
+    if (word("null")) return R(None()); if (word("true")) return R(Bool(true)); if (word("false")) return R(Bool(false)); if (word("NaN")) return R((double)NAN); if (word("Infinity")) return R((double)INFINITY); if (word("-Infinity")) return R(-(double)INFINITY);
+    size_t a = i, k = i; if (k < s.n && s.p[k] == '-') ++k; if (k >= s.n || !dig(s.p[k])) bad("Expecting value", a);
+    if (s.p[k] == '0') ++k; else while (k < s.n && dig(s.p[k])) ++k; bool fl = false;
+    if (k + 1 < s.n && s.p[k] == '.' && dig(s.p[k + 1])) { fl = true; ++k; while (k < s.n && dig(s.p[k])) ++k; }
+    if (k < s.n && (s.p[k] == 'e' || s.p[k] == 'E')) { size_t q = k + 1; if (q < s.n && (s.p[q] == '+' || s.p[q] == '-')) ++q; if (q < s.n && dig(s.p[q])) { fl = true; while (q < s.n && dig(s.p[q])) ++q; k = q; } }
+    i = k; Str t = s.sub(a, k - a); if (fl) return R(float_(t, L)); return R(int_(t, L));
+  }
+};
+template <class R> R json_loads(const Str &s, int L) { JsonIn<R> j{s, L}; j.ws(); R r = j.value(); j.ws(); if (j.i != s.n) j.bad("Extra data", j.i); return r; }
+inline double clock_() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
+inline double now_() { timespec t; clock_gettime(CLOCK_REALTIME, &t); return t.tv_sec + t.tv_nsec / 1e9; }
+template <class T> T replace_(const T &x, OI y, OI m, OI d, int L) { Ymd c = ymd(x.d); T r = x; r.d = date_(y ? *y : Int(c.y), m ? *m : Int(c.m), d ? *d : Int(c.d), L).d; return r; }
+inline std::tuple<Int, Int, Int> isocal(int64_t d) { int64_t wd = (d + 6) % 7, th = d - wd + 3, y = ymd(th).y; return {Int(y), Int((th - days_from(y, 1, 1)) / 7 + 1), Int(wd + 1)}; }
+// Iterate over a value that may be one of several collections.
+template <class E> struct AnyCur { std::function<bool(E *)> f; E v; bool next() { return f(&v); } E &get() { return v; } };
+template <class E, class U> AnyCur<E> any_cur(const U &u, int L) {
+  if constexpr (wrapped<U>) return any_cur<E>(plain(u), L);
+  else return std::visit([&](auto &&x) -> AnyCur<E> {
+    if constexpr (requires { cur(x, L); }) return {[c = cur(x, L)](E *o) mutable { if (!c.next()) return false; *o = co<E>(c.get()); return true; }, E()};
+    else __builtin_trap();
+  }, u.v);
+}
+template <class A, class B> [[noreturn]] void bad_op(const char *op, const A &a, const B &b, int L) {
+  if constexpr (std::is_same_v<A, Str> || is_list<A>::value) if (!strcmp(op, "+")) fail(E_Type, concat(T_("can only concatenate "), tyname_(a), T_(" (not \""), tyname_(b), T_("\") to "), tyname_(a)), L);
+  if constexpr (std::is_same_v<A, Str> || is_list<A>::value || std::is_same_v<B, Str> || is_list<B>::value) if (!strcmp(op, "*")) { constexpr bool l = std::is_same_v<A, Str> || is_list<A>::value; if constexpr (l) fail(E_Type, concat(T_("can't multiply sequence by non-int of type '"), tyname_(b), T_("'")), L); else fail(E_Type, concat(T_("can't multiply sequence by non-int of type '"), tyname_(a), T_("'")), L); }
+  fail(E_Type, concat(T_("unsupported operand type(s) for "), mkstr(op, strlen(op)), T_(": '"), tyname_(a), T_("' and '"), tyname_(b), T_("'")), L);
+}
+template <class T> Str named_repr(const T &t, const char *name, std::initializer_list<const char *> fields) {
+  std::string o = name; o += '('; auto f = fields.begin(); bool first = true;
+  std::apply([&](auto &...x) { ((o += first ? "" : ", ", first = false, o += *f++, o += '=', o += repr_(x).s()), ...); }, t); o += ')'; return mkstr(o);
+}
+[[noreturn]] void slice_fail(int64_t have, int64_t want, int L) { fail(E_Value, concat(T_("attempt to assign sequence of size "), Int(have), T_(" to extended slice of size "), Int(want)), L); }
+inline Str exc_arg(const PyErr &e, int L) {
+  if (e.kind != E_Key) return e.msg;
+  const Str &m = e.msg; if (m.n >= 2 && (m.p[0] == '\'' || m.p[0] == '"') && !memchr(m.p, '\\', m.n)) return m.sub(1, m.n - 2);
+  fail(E_Runtime, "args of this KeyError is not supported by the experiment", L);
+}

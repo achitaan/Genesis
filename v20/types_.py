@@ -25,6 +25,22 @@ class Refused(Exception):
         self.line, self.msg = line, msg
 
 
+class Names(tuple):
+    """Field names of a named tuple, together with its class."""
+    def __new__(cls, names, owner=None):
+        self = super().__new__(cls, names)
+        self.owner = owner
+        return self
+
+    def __eq__(self, other):
+        return isinstance(other, Names) and tuple(self) == tuple(other) and self.owner is other.owner
+
+    def __ne__(self, other):
+        return not self == other
+
+    __hash__ = tuple.__hash__
+
+
 class P:
     """Payload of one container kind. Two values that may be the same object share a P."""
     ids = itertools.count()

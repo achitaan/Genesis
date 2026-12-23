@@ -381,6 +381,9 @@ class Resolver:
                 self.expr(d, env)
             self.store(s, s.name, env)
         elif isinstance(s, ast.ClassDef):
+            for b in s.body:
+                if isinstance(b, ast.AnnAssign) and b.value is not None:
+                    self.expr(b.value, env)
             self.store(s, s.name, env)
         elif isinstance(s, (ast.Import, ast.ImportFrom)):
             for a in s.names:

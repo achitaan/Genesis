@@ -4,6 +4,7 @@ Every class gets its own copy of the methods it inherits, so later stages see un
 belong to several of them has one case per class. An exception with fields becomes a plain exception plus a data object.
 """
 import ast
+import collections
 import builtins
 import copy
 
@@ -55,7 +56,7 @@ class Classes:
         self.last = {}  # exception with fields -> the class whose variable keeps the newest one
 
     def run(self):
-        generic = set()
+        generic, done = set(), []
         self.module.body = [s for s in self.module.body if not (isinstance(s, ast.Assign) and isinstance(s.value, ast.Call) and self.d.full(s.value.func) in ("typing.TypeVar", "typing.NewType"))]
         for c in self.order:
             keep = []
@@ -81,12 +82,17 @@ class Classes:
                 continue
             users = [x.id for x in c.bases if isinstance(x, ast.Name) and x.id in self.by]
             if not users:
-                self.finish(c)
+                self.ordering(c)
+                done.append(c)
                 continue
             if len(c.bases) > 1:
                 raise Refused(c.lineno, "a class with several base classes is not supported yet")
             self.inherit(c, self.by[users[0]])
-            self.finish(c)
+            self.ordering(c)
+            done.append(c)
+        # Only now, since a subclass copies methods in which type(self) must still name the subclass.
+        for c in done:
+            self.names(c)
         self.module.body = [x for s in self.module.body for x in (s if isinstance(s, list) else [s])]
         if generic:
             class Plain(ast.NodeTransformer):
@@ -155,6 +161,10 @@ class Classes:
         c.body = fields + c.body + rest
 
     def finish(self, c):
+        self.ordering(c)
+        self.names(c)
+
+    def names(self, c):
         """type(self) names the class of each copy; drop NotImplemented, which only reports an unsupported operand."""
         for m in c.body:
             if not isinstance(m, ast.FunctionDef):
@@ -186,6 +196,9 @@ class Classes:
                         return [*stmts("for item_ in xs: yield item_", n, xs=n.value.args[0]), at(ast.Return(None), n)]
                     return n
             Fix().visit(m)
+
+    def ordering(self, c):
+        """The methods that total_ordering adds."""
         if any(ast.unparse(x).split(".")[-1] == "total_ordering" for x in c.decorator_list):
             c.decorator_list = [x for x in c.decorator_list if ast.unparse(x).split(".")[-1] != "total_ordering"]
             have = {s.name for s in c.body if isinstance(s, ast.FunctionDef)}
@@ -348,6 +361,10 @@ class Classes:
                         calls = None
                         break
                     calls.append(p)
+            if c is not None and any(hasattr(k, f.name) for k in (list, dict, set, str, collections.deque)):
+                # The same name on a list or dictionary has nothing to do with this method.
+                mine = {id(n) for n in ast.walk(c)}
+                calls = [n for n in ast.walk(self.module) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == f.name and isinstance(n.func.value, ast.Name) and (n.func.value.id != "self" or id(n) in mine)]
             if f.name == "__init__":
                 calls = [n for n in ast.walk(self.module) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == c.name]
             if calls is None or len(same) > 1:

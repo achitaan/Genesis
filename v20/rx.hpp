@@ -54,6 +54,13 @@ template <class T> T rx_grp(const Ref<Mo> &m, int k) {
   if constexpr (std::is_same_v<T, Str>) return rx_part(m->s, m->g.data(), k); else return b < 0 ? T{None()} : T{rx_part(m->s, m->g.data(), k)};
 }
 template <class T> T rx_last(const Ref<Mo> &m) { const char *n = m->last ? m->rx->names[m->last] : nullptr; if constexpr (std::is_same_v<T, Str>) return Str(n, strlen(n)); else return n ? T{Str(n, strlen(n))} : T{None()}; }
+template <class K> int rx_which(const Ref<Mo> &m, const K &k, int L) {
+  if constexpr (wrapped<K>) return rx_which(m, plain(k), L);
+  else if constexpr (is_un<K>::value) return std::visit([&](auto &x) { return rx_which(m, x, L); }, k.v);
+  else if constexpr (std::is_same_v<K, Str>) { for (int i = 1; i <= m->rx->ng; ++i) if (const char *n = m->rx->names[i]) if (k.n == strlen(n) && !memcmp(k.p, n, k.n)) return i; }
+  else if constexpr (is_num<K> && !std::is_same_v<K, double>) { Int i = num(k); if (cmp(i, Int(0)) >= 0 && cmp(i, Int(m->rx->ng)) <= 0) return (int)i.i(); }
+  fail(E_Index, "no such group", L);
+}
 inline Int rx_off(const Ref<Mo> &m, int k) { int64_t b = m->g[k]; return Int(b < 0 ? -1 : m->s.ascii() ? b : (int64_t)slen(m->s.sub(0, b))); }
 template <class T> Ref<List<T>> rx_split(RxP r, const Str &t, Int max) {
   auto o = mk<List<T>>(); auto c = rx_iter(r, t); size_t at = 0; int64_t k = 0;

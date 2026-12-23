@@ -260,7 +260,8 @@ class Desugar(ast.NodeTransformer):
         module.subs = self.tree.subs
         self.classes = {c.name: c for c in module.body if isinstance(c, ast.ClassDef)}
         self.functions = {f.name for f in ast.walk(module) if isinstance(f, ast.FunctionDef)}
-        self.bound = self.functions | {n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(module) if isinstance(n, ast.arg)}
+        methods = {id(f) for c in self.classes.values() for f in c.body}
+        self.bound = {f.name for f in ast.walk(module) if isinstance(f, ast.FunctionDef) and id(f) not in methods} | {n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(module) if isinstance(n, ast.arg)}
         self.shared, self.static, self.cls = {}, {}, None
         self.enums = {}
         # Whether type(x) is compared with classes held in variables. Then int in a table or argument means the class.
@@ -516,6 +517,8 @@ class Desugar(ast.NodeTransformer):
         for x in a.posonlyargs + a.args + a.kwonlyargs + [y for y in (a.vararg, a.kwarg) if y]:
             x.annotation = None
         a.defaults = [self.visit(d) for d in a.defaults]
+        if self.cls is not None:
+            a.defaults = [Local(self, self.cls).visit(d) for d in a.defaults]
         a.kw_defaults = [d and self.visit(d) for d in a.kw_defaults]
         return a
 

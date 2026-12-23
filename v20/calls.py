@@ -13,11 +13,22 @@ PURE = {"len", "int", "str", "float", "bool", "abs", "ord", "chr", "repr", "isin
 
 def call(s, e):
     e.stars = []
+    e.ordered = False
     t = call_(s, e)
+    if (e.keywords or e.args) and not e.ordered:
+        in_order(s, e)
     if e.stars:
         inner, stars = e.cg, list(e.stars)
         e.cg = lambda: "({ " + " ".join(f"auto {a.parts[0].id} = {s.g(a.value)};" for a in stars) + f" {inner()}; }})"
     return t
+
+
+def in_order(s, e):
+    """Library calls place arguments where the C++ needs them. Compute them first when their order can matter."""
+    fn, inner = e.func, e.cg
+    receiver = [fn.value] if isinstance(fn, ast.Attribute) and not s.is_module(fn.value) and getattr(fn.value, "cg", None) else []
+    parts = receiver + e.args + [k.value for k in e.keywords]
+    e.cg = lambda: s.hoist(parts, inner)
 
 
 def call_(s, e):
@@ -96,9 +107,11 @@ def loose_call(s, e, p, args, star):
         raise Refused(e.lineno, "keyword arguments for this function value are not supported yet")
     for a in args:
         flow(a, p.e)
-    fit = [f for f in p.fs if star or len(f.params) == len(args)]
+    from infer import shape
+    fits = lambda low, n, rest, _: low <= len(args) and (rest or len(args) <= n)
+    fit = [f for f in p.fs if star or fits(*shape(f))]
     for f in fit:
-        for i, v in enumerate(f.params):
+        for i, v in enumerate(f.params[:shape(f)[1]]):
             for a in args if star else args[i:i + 1]:
                 flow(a, v.t)
     for f in p.fs:
@@ -205,10 +218,10 @@ def positional(s, e):
             t = s.ev(a.value)
             k = next(iter(t.kinds)) if len(t.kinds) == 1 else None
             items = t.p(k).items if k == "tuple" else t.p(k).shape if k == "list" else None
-            if items is None or len(e.args) - 1 > e.args.index(a) and s.impure(a.value):
+            if items is None:
                 raise Refused(e.lineno, "* arguments need a tuple of known length")
             if s.impure(a.value) and items:
-                if any(s.impure(x) for x in e.args if x is not a) or any(s.impure(k.value) for k in e.keywords):
+                if any(s.impure(x) for x in e.args[:e.args.index(a)]) or isinstance(e.func, ast.Attribute) and s.impure(e.func.value):
                     raise Refused(e.lineno, "a call inside * next to other calls is not supported yet")
                 e.stars.append(a)
             if not hasattr(a, "parts"):
@@ -524,9 +537,9 @@ def minmax(is_max):
         if not el.kinds:
             if d is None:
                 e.never = True
-                e.cg = lambda: f"dead<None>({e.lineno})"
+                e.cg = lambda: f"({{ only_empty({s.itcode(a)}, {e.lineno}); fail(E_Value, \"{'max' if is_max else 'min'}() iterable argument is empty\", {e.lineno}); dead<None>({e.lineno}); }})"
                 return res
-            e.cg = lambda: s.gs(d, res)
+            e.cg = lambda: f"({{ only_empty({s.itcode(a)}, {e.lineno}); {s.gs(d, res)}; }})"
             return res
         what = f'"{"max" if is_max else "min"}() iterable argument is empty"'
 
@@ -573,15 +586,15 @@ def b_sum(s, e):
         e.cg = lambda: f"sum_delta({s.itcode(a)}, {s.g(init)}, {e.lineno})"
         return T("delta")
     if not el.kinds:
-        e.cg = lambda: "Int(0)"
-        return T("int")
+        e.cg = lambda: f"({{ only_empty({s.itcode(a)}, {e.lineno}); {s.g(init) if init is not None else 'Int(0)'}; }})"
+        return init.ty if init is not None else T("int")
     bad = el.kinds - NUM
     if bad:
         if not el.kinds & NUM:
             raise Refused(e.lineno, f"summing {' or '.join(sorted(bad))} values is not supported")
         s.ob(e, "type", False, "TypeError", f"every item of {ast.unparse(a)[:60]} is a number")
     start = init.ty.kinds if init is not None else {"int"}
-    s.only(init, init.ty, NUM, "sum") if init is not None else None
+    start = s.only(init, init.ty, NUM, "sum").kinds if init is not None else start
     kinds = (el.kinds & NUM | start) - {"bool"}
     if len(kinds - {"int"}) > 1:
         raise Refused(e.lineno, "summing this mix of numbers is not supported yet")
@@ -708,7 +721,7 @@ def b_map(s, e):
     a = e.args[1]
     el = s.elem(a, s.ev(a))
     if not el.kinds:
-        e.cg = lambda: "mk<List<None>>()"
+        e.cg = lambda: f"({{ only_empty({s.itcode(a)}, {e.lineno}); mk<List<None>>(); }})"
         return lazy(e, s, T())
     r = s.apply(e.args[0], [el], e, a)
     e.cg = lambda: f"map_({e.args[0].fcode()}, cur({s.itcode(a)}, {e.lineno}))"
@@ -728,7 +741,7 @@ def b_filter(s, e):
         flow(el.view(el.kinds - {"none"}), e.kept)
         out = e.kept
     if not el.kinds:
-        e.cg = lambda: "mk<List<None>>()"
+        e.cg = lambda: f"({{ only_empty({s.itcode(a)}, {e.lineno}); mk<List<None>>(); }})"
         return lazy(e, s, T())
     test = lambda: "truth(x)" if none else f"truth({f.fcode()}(x))"
     e.cg = lambda: f"gen<{ctype(out)}>(cur({s.itcode(a)}, {e.lineno}), [&](auto&& x) -> std::optional<{ctype(out)}> {{ if (!{test()}) return {{}}; return co<{ctype(out)}>(x); }})"
@@ -857,7 +870,7 @@ def b_next(s, e):
     if not el.kinds:
         if len(ts) == 1:
             e.never = True
-        e.cg = lambda: s.gs(e.args[1], res)
+        e.cg = lambda: f"({{ only_empty({s.g(a)}, {e.lineno}); {s.gs(e.args[1], res) if len(ts) > 1 else f'fail(E_StopIter, {chr(34) * 2}, {e.lineno}); dead<None>({e.lineno})'}; }})"
         return res
 
     def cg():
@@ -926,11 +939,16 @@ def b_isinstance(s, e):
             return f"([&](const auto& x, const Cls& c) -> bool {{ return {' || '.join(parts) or 'false'}; }})({s.g(x)}, {s.g(k)})"
         e.cg = cg
         return T("bool")
-    if any(s.classes[n].named for n in names if n in s.classes):
-        raise Refused(e.lineno, "isinstance with a NamedTuple is not supported yet")
+    if any(s.classes[n].named for n in names if n in s.classes) and "tuple" in t.kinds:
+        have = t.p("tuple").names
+        if not have or have.owner is None or "tuple" in names:
+            raise Refused(e.lineno, "isinstance with a NamedTuple among other tuples is not supported yet")
+        names = ["tuple" if n == have.owner.name else n for n in names]
     if not names or any(n not in known and n not in s.classes for n in names):
         raise Refused(e.lineno, "this isinstance check is not supported yet")
     e.isin = set().union(*(known.get(n) or {"obj:" + n} for n in names))
+    if "tuple" in names:
+        e.isin |= {k for k in t.kinds if k.startswith("obj:") and "astuple_" in t.p(k).cls.methods}
     if getattr(e, "exact", False) and "bool" not in names:
         e.isin -= {"bool"}
 
@@ -939,7 +957,7 @@ def b_isinstance(s, e):
         cs += ["bool"] if "bool" in x.ty.kinds & e.isin else []
         if not cs:
             return f"((void){s.g(x)}, false)"
-        return f"isk<D<decltype({s.g(x)})>, {', '.join(cs)}>({s.g(x)})"
+        return f"isof<{', '.join(cs)}>({s.g(x)})"
     e.cg = cg
     return T("bool")
 
@@ -1022,9 +1040,17 @@ def library(s, e, m):
     if m in ("dataclasses.replace", "dataclasses.asdict", "dataclasses.astuple"):
         x = e.args[0]
         t = s.ev(x)
-        if len(t.kinds) != 1 or not next(iter(t.kinds)).startswith("obj:") or not isinstance(x, ast.Name):
-            raise Refused(L, f"{m} is only supported on a variable of one dataclass")
+        objs = {k for k in t.kinds if k.startswith("obj:")}
+        if len(objs) == 1 and objs != t.kinds:
+            t = s.only(x, t, objs, m, "TypeError")
+        if len(objs) > 1 and m.endswith("replace"):
+            return s.arms(e, x, t, lambda y: ast.Call(e.func, [y, *e.args[1:]], e.keywords))
+        if len(t.kinds) != 1 or not next(iter(t.kinds)).startswith("obj:") or s.impure(x):
+            raise Refused(L, f"{m} is only supported on a variable of one dataclass, not {ast.unparse(x)}: {'/'.join(sorted(t.kinds))}")
         c = t.p(next(iter(t.kinds))).cls
+        if m.endswith("replace") and any(k.arg not in c.fields for k in e.keywords):
+            from infer import Dead
+            raise Dead(f"{c.name} has no such field")
         if not hasattr(e, "alias"):
             get = lambda n: ast.Attribute(x, n, ast.Load())
             kw = {k.arg: k.value for k in e.keywords}
@@ -1037,7 +1063,7 @@ def library(s, e, m):
             names = [n for n, _ in c.order]
             f = ast.Name(c.name, ast.Load())
             f.d = None
-            e.alias = ast.Call(f, [], [ast.keyword(n, kw.get(n) or get(n)) for n in names]) if m.endswith("replace") else ast.Dict([ast.Constant(n) for n in names], [inner(n) for n in names]) if m.endswith("asdict") else ast.Tuple([inner(n) for n in names], ast.Load())
+            e.alias = ast.Call(f, [], [ast.keyword(n, y) for n, y in kw.items()] + [ast.keyword(n, get(n)) for n in names if n not in kw]) if m.endswith("replace") else ast.Dict([ast.Constant(n) for n in names], [inner(n) for n in names]) if m.endswith("asdict") else ast.Tuple([inner(n) for n in names], ast.Load())
             for q in ast.walk(e.alias):
                 if not hasattr(q, "lineno"):
                     q.lineno, q.col_offset = L, 0
@@ -1284,12 +1310,14 @@ def construct(s, e, c):
     if c is None:
         raise Refused(e.lineno, "exception values are only supported in raise")
     e.pure = False
+    e.ordered = True
     if c.named:
-        given = dict(zip([n for n, _ in c.order], positional(s, e)))
+        values = positional(s, e)
+        given = dict(zip([n for n, _ in c.order], values))
         given.update({k.arg: (k.value, s.ev(k.value)) for k in e.keywords})
         for n, d in c.order:
             if n not in given and d is not None:
-                if not isinstance(d, (ast.Constant, ast.UnaryOp, ast.Tuple)):
+                if not s.fixed(d):
                     raise Refused(d.lineno, "only constant default values are supported")
                 given[n] = d, s.ev(d)
         if len(e.args) > len(c.order) or set(given) != {n for n, _ in c.order}:
@@ -1299,12 +1327,17 @@ def construct(s, e, c):
         if p.items is None:
             p.items, p.names = [T() for _ in c.order], ty.Names((n for n, _ in c.order), c)
             ty.bump()
+        f = c.methods.get("__str__")
+        if f:
+            f.live = True
+            flow(t, f.params[0].t)
+            s.uses_of(f)
         if not c.order:
             raise Refused(e.lineno, "an empty NamedTuple is not supported")
         es = [given[n][0] for n, _ in c.order]
         for x, q in zip(es, p.items):
             flow(x.ty, q)
-        e.cg = lambda: s.seq(es, [s.gs(x, q) for x, q in zip(es, p.items)], lambda *q: f"{ctype(t)}({', '.join(q)})")
+        e.cg = lambda: s.seq(es, [s.gs(x, q) for x, q in zip(es, p.items)], lambda *q: f"{ctype(t)}({', '.join(q)})", written(e, values))
         return t
     t = of("obj:" + c.name, c.p)
     for m in ("__eq__", "__hash__", "__str__", "__repr__", "__bool__", "__len__"):
@@ -1326,13 +1359,19 @@ def construct(s, e, c):
             raise Refused(e.lineno, f"{c.name} takes no arguments")
         e.cg = lambda: f"mk<O_{c.name}>()"
         return t
-    given = dict(zip([n for n, _ in c.order if n not in c.hide["init"]], positional(s, e)))
+    taken = [n for n, _ in c.order if n not in c.hide["init"]]
+    values = positional(s, e)
+    if len(values) > len(taken):
+        raise Refused(e.lineno, f"{c.name} takes {len(taken)} values but {len(values)} were given")
+    given = dict(zip(taken, values))
     for k in e.keywords:
         if k.arg not in c.fields or k.arg in given or k.arg in c.hide["init"]:
             raise Refused(e.lineno, f"unexpected argument {k.arg} for {c.name}")
         given[k.arg] = (k.value, s.ev(k.value))
     for n, d in c.order:
         if n not in given:
+            if n in c.hide["init"] and isinstance(d, ast.Call) and not d.keywords and later(c, n):
+                continue
             if n in c.hide["init"] and isinstance(d, ast.Call) and not d.keywords:
                 raise Refused(e.lineno, "a field with init=False needs a default value")
             d = default(s, e, n, d)
@@ -1340,14 +1379,35 @@ def construct(s, e, c):
                 raise Refused(e.lineno, f"{c.name} needs a value for {n}")
             given[n] = (d, s.ev(d))
         flow(given[n][1], c.fields[n])
-    es = [given[n][0] for n, _ in c.order]
+    order = [n for n, _ in c.order if n in given]
+    es = [given[n][0] for n in order]
     post = c.methods.get("__post_init__")
     if post:
         if not hasattr(e, "post"):
             e.post = ast.copy_location(ast.Call(e.func, [], []), e)
         s.call_fun(e.post, post, [(None, t)], [], lambda: "self")
-    e.cg = lambda: s.seq(es, [s.gs(x, c.fields[n]) for x, (n, _) in zip(es, c.order)], lambda *q: f"({{ auto self = mk<O_{c.name}>(); " + " ".join(f"self->m_{n} = {x};" for x, (n, _) in zip(q, c.order)) + (f" {e.post.cg()};" if post else "") + " self; })")
+    e.cg = lambda: s.seq(es, [s.gs(x, c.fields[n]) for x, n in zip(es, order)], lambda *q: f"({{ auto self = mk<O_{c.name}>(); " + " ".join(f"self->m_{n} = {x};" for x, n in zip(q, order)) + (f" {e.post.cg()};" if post else "") + " self; })", written(e, values))
     return t
+
+
+def written(e, values):
+    """The arguments of a call in the order they are written, which can differ from the order of the fields."""
+    return [*(x for x, _ in values), *(k.value for k in e.keywords)]
+
+
+def later(c, n):
+    """Whether __post_init__ sets field n before anything can read it."""
+    post = c.methods.get("__post_init__")
+    for b in post.node.body if post else ():
+        if isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant):
+            continue
+        if not isinstance(b, ast.Assign) or any(isinstance(x, ast.Call) for x in ast.walk(b)):
+            return False
+        if any(isinstance(x, ast.Attribute) and x.attr == n and isinstance(x.ctx, ast.Load) for x in ast.walk(b)):
+            return False
+        if any(isinstance(x, ast.Attribute) and x.attr == n for x in b.targets):
+            return True
+    return False
 
 
 def default(s, e, n, d):
@@ -1606,6 +1666,16 @@ def group_index(s, r, a, line):
 def group(s, e, b, args):
     """m[1] and m.group(1, "name")."""
     r, sure, digits, _ = rx_info(b.p("match"), e.lineno)
+    if len(args) == 1 and not isinstance(args[0], ast.Constant):
+        # The name or number is only known at run time.
+        k = s.ev(args[0])
+        x = e.value if isinstance(e, ast.Subscript) else e.func.value
+        s.ob(e, "group", False, "IndexError", f"{ast.unparse(args[0])} is a group of the pattern")
+        every = r.groups and len(sure) >= r.groups
+        t = T("str") if every else T("none", "str")
+        e.pure = True
+        e.cg = lambda: f"({{ auto m = {s.g(x)}; rx_grp<{ctype(t)}>(m, rx_which(m, {s.g(args[0])}, {e.lineno})); }})"
+        return t
     idx = [group_index(s, r, a, e.lineno) for a in args] or [0]
     ts = [T("str") if i == 0 or i in sure else T("none", "str") for i in idx]
     x = e.value if isinstance(e, ast.Subscript) else e.func.value
@@ -1828,13 +1898,13 @@ def method(s, e):
         c = names.owner
         if m in c.methods:
             return s.call_fun(e, c.methods[m], [(fn.value, b)] + positional(s, e), e.keywords)
-        if m in ("_replace", "_asdict") and not e.args and (isinstance(fn.value, ast.Name) or m == "_asdict" and not s.impure(fn.value)):
+        if m in ("_replace", "_asdict") and not e.args and not s.impure(fn.value):
             if not hasattr(e, "alias"):
                 get = lambda n: ast.Attribute(fn.value, n, ast.Load())
                 kw = {k.arg: k.value for k in e.keywords}
                 if set(kw) - set(names):
                     raise Refused(L, "_replace with an unknown field")
-                e.alias = ast.Dict([ast.Constant(n) for n in names], [get(n) for n in names]) if m == "_asdict" else ast.Call(ast.Name(c.name, ast.Load()), [], [ast.keyword(n, kw.get(n) or get(n)) for n in names])
+                e.alias = ast.Dict([ast.Constant(n) for n in names], [get(n) for n in names]) if m == "_asdict" else ast.Call(ast.Name(c.name, ast.Load()), [], [ast.keyword(n, x) for n, x in kw.items()] + [ast.keyword(n, get(n)) for n in names if n not in kw])
                 for x in ast.walk(e.alias):
                     if not hasattr(x, "lineno"):
                         x.lineno, x.col_offset = L, 0
@@ -1845,12 +1915,17 @@ def method(s, e):
         if k.startswith("obj:") and m not in b.p(k).cls.methods and m in b.p(k).cls.sure:
             # A function stored in a field.
             return held_call(s, e, s.ev(fn))
+    objs = {k for k in b.kinds if k.startswith("obj:")}
+    if len(objs) > 1 and not any(m in own.get(k, ()) for k in b.kinds):
+        b = s.only(fn.value, b, objs, f".{m}()", "AttributeError")
+        return s.arms(e, fn.value, b, lambda x: ast.Call(ast.copy_location(ast.Attribute(x, m, ast.Load()), e), e.args, e.keywords))
     good = {k for k in b.kinds if m in own.get(k, ()) or k.startswith("obj:") and m in b.p(k).cls.methods}
     if not good:
         from infer import Dead
         if not b.kinds - {"none"}:
             raise Dead(f"{ast.unparse(fn.value)} is always None here")
-        if all(k.startswith("obj:") and m not in b.p(k).cls.sure and m not in b.p(k).cls.fields for k in b.kinds - {"none"}):
+        real = {"int": int, "str": str, "bool": bool, "float": float, "list": list, "dict": dict, "set": set, "tuple": tuple}
+        if all((m not in b.p(k).cls.sure and m not in b.p(k).cls.fields or not b.p(k).cls.fields.get(m, T("func")).kinds & {"func"}) if k.startswith("obj:") else k in real and not hasattr(real[k], m) for k in b.kinds - {"none"}):
             raise Dead(f"{ast.unparse(fn.value)} has no method {m}")
         raise Refused(L, f"{'/'.join(sorted(b.kinds))} has no supported method {m}")
     if s.lazy(fn.value):
@@ -2185,6 +2260,9 @@ def m_dict(s, e, b, m, L):
         e.cg = lambda: f"m_{m}({s.g(x)}, {L})"
         el = p.k if m == "keys" else p.vals if m == "values" else tup(s, e, [p.k, p.vals])
         return lazy(e, s, el)
+    if m in ("get", "setdefault", "pop") and not ts:
+        from infer import Dead
+        raise Dead(f"{m}() of a dict needs a key")
     if m == "get":
         e.pure = True
         flow(ts[0], p.k)

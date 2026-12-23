@@ -1,5 +1,6 @@
 """Types for the Genesis 2 experiment: sets of possible kinds plus shared container payloads."""
 import itertools
+import re
 
 ORDER = ["none", "bool", "int", "float", "str", "list", "tuple", "dict", "set", "deque", "iter", "range", "func", "exc", "dec", "frac", "pat", "match", "date", "dtm", "delta", "cls"]
 TIMES = {"date", "dtm", "delta"}
@@ -370,7 +371,30 @@ def structures():
         if not b.startswith("Un<"):
             out.append(f"template <> struct base_of<{n}> {{ using type = {b}; }};")
         out.append(f"template <> struct is_un<{n}> : std::true_type {{}}; template <class Y> struct in_un<Y, {n}> : in_un<Y, {b}> {{}};" + f" template <> struct un_of<{n}> {{ using type = {b}; }};" if b.startswith("Un<") else f"template <> struct is_ref<{n}> : std::true_type {{}};" if b.startswith("Ref<") else f"template <> struct is_vt<{n}> : std::true_type {{}};")
-    for t, b in named.items():
+    def held(b):
+        """Named types that are stored inside b, and not behind a reference."""
+        todo, depth, i, found = [], 0, 0, set()
+        while i < len(b):
+            m = re.compile(r"(Ref|Vt|std::function)<|R\d+|[<>]").match(b, i)
+            if not m:
+                i += 1
+                continue
+            i = m.end()
+            if m[0][-1] == "<":
+                todo.append(depth)
+                depth += m[1] is not None
+            elif m[0] == ">" and todo:
+                depth = todo.pop()
+            elif not depth and m[0] != ">":
+                found.add(m[0])
+        return found
+    order, left = [], list(named)
+    while left:
+        ready = [t for t in left if not held(named[t]) & {names[x] for x in left}] or left[:1]
+        order += ready
+        left = [t for t in left if t not in ready]
+    for t in order:
+        b = named[t]
         n = names[t]
         out.append(f"struct {n} : {b} {{ using Base = {b}; {n}() {{}} {n}(const Base &x) : Base(x) {{}} " + (f"template <class Y> requires(in_un<D<Y>, {b}>::value) {n}(Y &&y) : Base{{std::forward<Y>(y)}} {{}} " if b.startswith("Un<") else "") + "};")
     return out

@@ -384,6 +384,9 @@ class Resolver:
             for b in s.body:
                 if isinstance(b, ast.AnnAssign) and b.value is not None:
                     self.expr(b.value, env)
+                elif isinstance(b, ast.FunctionDef):
+                    for d in b.args.defaults + [k for k in b.args.kw_defaults if k]:
+                        self.expr(d, env)
             self.store(s, s.name, env)
         elif isinstance(s, (ast.Import, ast.ImportFrom)):
             for a in s.names:

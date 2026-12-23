@@ -392,6 +392,28 @@ template <class E, class U> AnyCur<E> any_cur(const U &u, int L) {
     else __builtin_trap();
   }, u.v);
 }
+// Stop the program if there is anything to iterate over.
+template <class X> None only_empty(X &&x, int L) {
+  if constexpr (is_tup<D<X>>::value) { if (std::tuple_size_v<D<X>> > 0) dead<None>(L); }
+  else if constexpr (is_push<D<X>>::value) each(x, L, [&](auto &&) -> bool { dead<None>(L); });
+  else { auto c = cur(x, L); if (c.next()) dead<None>(L); }
+  return {};
+}
+// a, b = x, where x may be one of several collections.
+template <class R, class U> R unpack_any(const U &u, int L) {
+  constexpr size_t N = std::tuple_size_v<R>;
+  if constexpr (wrapped<U>) return unpack_any<R>(plain(u), L);
+  else if constexpr (is_un<U>::value) return std::visit([&](auto &&x) -> R { return unpack_any<R>(x, L); }, u.v);
+  else if constexpr (is_tup<U>::value) {
+    if constexpr (std::tuple_size_v<U> == N) return [&]<size_t... I>(std::index_sequence<I...>) { return R(co<std::tuple_element_t<I, R>>(std::get<I>(u))...); }(std::make_index_sequence<N>());
+    else unpack_fail(N, std::tuple_size_v<U>, L);
+  } else if constexpr (requires { cur(u, L); }) {
+    auto c = cur(u, L); std::vector<D<decltype(c.get())>> v;
+    while (v.size() <= N && c.next()) v.push_back(c.get());
+    if (v.size() != N) unpack_fail(N, v.size(), L);
+    return [&]<size_t... I>(std::index_sequence<I...>) { return R(co<std::tuple_element_t<I, R>>(v[I])...); }(std::make_index_sequence<N>());
+  } else fail(E_Type, concat(T_("cannot unpack non-iterable "), tyname_(u), T_(" object")), L);
+}
 template <class A, class B> [[noreturn]] void bad_op(const char *op, const A &a, const B &b, int L) {
   if constexpr (std::is_same_v<A, Str> || is_list<A>::value) if (!strcmp(op, "+")) fail(E_Type, concat(T_("can only concatenate "), tyname_(a), T_(" (not \""), tyname_(b), T_("\") to "), tyname_(a)), L);
   if constexpr (std::is_same_v<A, Str> || is_list<A>::value || std::is_same_v<B, Str> || is_list<B>::value) if (!strcmp(op, "*")) { constexpr bool l = std::is_same_v<A, Str> || is_list<A>::value; if constexpr (l) fail(E_Type, concat(T_("can't multiply sequence by non-int of type '"), tyname_(b), T_("'")), L); else fail(E_Type, concat(T_("can't multiply sequence by non-int of type '"), tyname_(a), T_("'")), L); }
@@ -407,9 +429,10 @@ inline Str exc_arg(const PyErr &e, int L) {
   const Str &m = e.msg; if (m.n >= 2 && (m.p[0] == '\'' || m.p[0] == '"') && !memchr(m.p, '\\', m.n)) return m.sub(1, m.n - 2);
   fail(E_Runtime, "args of this KeyError is not supported by the experiment", L);
 }
-[[noreturn]] COLD void arity_fail(const char *name, std::initializer_list<const char *> params, size_t given, int L) {
+// params: the names that need a value; most: how many are named in all; own: 1 for a method, which also counts self.
+[[noreturn]] COLD void arity_fail(const char *name, std::initializer_list<const char *> params, size_t most, size_t own, size_t given, int L) {
   size_t n = params.size(); std::string o = std::string(name) + "() ";
-  if (given > n) o += "takes " + std::to_string(n) + " positional argument" + (n == 1 ? "" : "s") + " but " + std::to_string(given) + (given == 1 ? " was given" : " were given");
+  if (given >= n) { o += "takes " + (n == most ? "" : "from " + std::to_string(n + own) + " to ") + std::to_string(most + own) + " positional argument" + (most + own == 1 ? "" : "s") + " but " + std::to_string(given + own) + (given + own == 1 ? " was given" : " were given"); }
   else { size_t miss = n - given; o += "missing " + std::to_string(miss) + " required positional argument" + (miss == 1 ? "" : "s") + ": "; size_t i = 0; for (auto p : params) { if (i >= given) { size_t k = i - given; if (k) o += miss == 2 ? " and " : k + 1 == miss ? ", and " : ", "; o += std::string("'") + p + "'"; } ++i; } }
   fail(E_Type, mkstr(o), L);
 }

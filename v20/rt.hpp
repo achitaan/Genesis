@@ -227,6 +227,8 @@ template <class T> struct Vt { using E = T; Ref<List<T>> r; };
 template <class T> struct Deque : Pooled { using E = T; int64_t rc = 0; std::deque<T> v; std::optional<Int> cap; };
 template <class T> struct Iter { using E = T; int64_t rc = 0; std::function<bool(T *)> f; };
 template <class S> using Fn = std::function<S>;
+template <class T> struct is_fn : std::false_type {};
+template <class S> struct is_fn<Fn<S>> : std::true_type {};
 // A bool with its own storage, so vector elements are addressable.
 struct Bool { bool x = false; Bool() = default; Bool(bool b) : x(b) {} operator bool() const { return x; } };
 HOT Int num(Bool a) { return num(a.x); }
@@ -269,19 +271,24 @@ HOT Int num(const Un<Bool, Int> &a) { return std::visit([](auto &&x) { return nu
 template <class To, class From> HOT decltype(auto) co(From &&x) {
   using F = D<From>;
   if constexpr (std::is_same_v<To, F>) return To(std::forward<From>(x));
+  else if constexpr (wrapped<To> && !is_un<To>::value && !wrapped<F> && is_tup<typename base_of<To>::type>::value && is_tup<F>::value) return To(co<typename base_of<To>::type>(std::forward<From>(x)));
+  else if constexpr (std::is_same_v<F, None> && (std::is_same_v<To, Bool> || std::is_same_v<To, bool> || std::is_same_v<To, Int> || std::is_same_v<To, double>)) return []() -> To { fail(E_Type, "unexpected type", 0); }();
+  else if constexpr (std::is_same_v<To, None> && !is_un<F>::value) return []() -> None { fail(E_Type, "unexpected type", 0); }();
   else if constexpr ((std::is_same_v<To, Bool> || std::is_same_v<To, bool>) && is_un<F>::value) {
     return std::visit([](auto &&y) -> To { if constexpr (std::is_same_v<D<decltype(y)>, Bool> || std::is_same_v<D<decltype(y)>, bool>) return To((bool)y); else fail(E_Type, "unexpected type", 0); }, x.v); }
   else if constexpr (std::is_same_v<To, Bool> || (std::is_same_v<To, bool> && std::is_same_v<F, Bool>)) return To((bool)x);
   else if constexpr (is_un<F>::value) {
     if constexpr (is_un<To>::value) return std::visit([](auto &&y) -> To {
       if constexpr (in_un<D<decltype(y)>, To>::value) return To{y}; else if constexpr (is_tup<D<decltype(y)>>::value || is_vt<D<decltype(y)>>::value) return co<To>(y); else fail(E_Type, "unexpected type", 0); }, x.v);
+    else if constexpr (!in_un<To, F>::value) return []() -> To { fail(E_Type, "unexpected type", 0); }();
     else { if (auto *p = std::get_if<To>(&x.v); LIKELY(p)) return To(*p); fail(E_Type, "unexpected type", 0); }
   } else if constexpr (is_un<To>::value) {
     if constexpr (in_un<F, To>::value) return To{std::forward<From>(x)};
     else if constexpr (std::is_same_v<F, bool>) return To{Bool(x)};
-    else return std::apply([&](auto... t) { To r; ((void)([&] { using C = typename decltype(t)::type;
-      if constexpr (is_tup<C>::value && is_tup<F>::value) { if constexpr (std::tuple_size_v<C> == std::tuple_size_v<F>) r.v = co<C>(x); }
-      else if constexpr (is_vt<C>::value && (is_tup<F>::value || is_vt<F>::value)) r.v = co<C>(x); }()), ...); return r; },
+    else return std::apply([&](auto... t) { To r; bool hit = false; ((void)([&] { using C = typename decltype(t)::type;
+      if constexpr (is_tup<C>::value && is_tup<F>::value) { if constexpr (std::tuple_size_v<C> == std::tuple_size_v<F>) { r.v = co<C>(x); hit = true; } }
+      else if constexpr (is_vt<C>::value && (is_tup<F>::value || is_vt<F>::value)) { r.v = co<C>(x); hit = true; }
+      else if constexpr (is_fn<C>::value && std::is_class_v<F> && std::is_constructible_v<C, F>) { r.v = C(x); hit = true; } }()), ...); if (!hit) fail(E_Type, "unexpected type", 0); return r; },
       []<class... C>(std::type_identity<Un<C...>>) { return std::tuple<std::type_identity<C>...>{}; }(std::type_identity<typename un_of<To>::type>{}));
   } else if constexpr (is_tup<To>::value && is_tup<F>::value)
     return [&]<size_t... I>(std::index_sequence<I...>) { return To(co<std::tuple_element_t<I, To>>(std::get<I>(x))...); }(std::make_index_sequence<std::tuple_size_v<To>>{});
@@ -295,6 +302,7 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
 // Narrow to a subset of the possible types, or raise TypeError.
 template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type, const char *none = "unsupported operation on None") {
   if constexpr (std::is_same_v<To, F>) return x;
+  else if constexpr (std::is_same_v<F, None>) fail(kind, none, L);
   else return std::visit([&](auto &&y) -> To {
     using Y = D<decltype(y)>;
     if constexpr (std::is_same_v<Y, To> || in_un<Y, To>::value) return co<To>(y);
@@ -343,6 +351,9 @@ template <class... T> struct tup_of<Ref<Rec<T...>>> { static constexpr bool ok =
 template <class T> struct is_table : std::false_type {};
 template <class K, class V> struct is_table<Ref<Dict<K, V>>> : std::true_type {};
 
+struct RangeCur;
+bool range_eq(const RangeCur &a, const RangeCur &b);
+uint64_t hash_(const RangeCur &r);
 template <size_t I, class A, class B> bool tup_eq(const A &a, const B &b) {
   if constexpr (I == std::tuple_size_v<A>) return true; else return eq(std::get<I>(a), std::get<I>(b)) && tup_eq<I + 1>(a, b);
 }
@@ -353,6 +364,7 @@ template <class A, class B> HOT bool eq(const A &a, const B &b) {
   else if constexpr (is_ex<A> || is_ex<B>) { if constexpr ((is_ex<A> || is_num<A>) && (is_ex<B> || is_num<B>)) return cmpx(a, b) == 0; else return false; }
   else if constexpr (std::is_same_v<A, Cls> && std::is_same_v<B, Cls>) return a == b;
   else if constexpr (is_time<A> && std::is_same_v<A, B>) return tkey(a) == tkey(b);
+  else if constexpr (std::is_same_v<A, RangeCur> && std::is_same_v<B, RangeCur>) return range_eq(a, b);
   else if constexpr (is_num<A> && is_num<B>) {
     if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) == dbl(b);
     else { Int x = num(a), y = num(b); return x.v == y.v || (UNLIKELY(x.v & y.v & 1) && cmp(x, y) == 0); }
@@ -366,6 +378,8 @@ template <class A, class B> HOT bool eq(const A &a, const B &b) {
     for (size_t i = 0; i < x.size(); ++i) if (!eq(x[i], y[i])) return false;
     return true;
   } else if constexpr (is_table<A>::value && is_table<B>::value) return a->same(*b);
+  else if constexpr (is_tup<B>::value && requires { a->m_tuple(); }) return eq(a->m_tuple(), b);
+  else if constexpr (is_tup<A>::value && requires { b->m_tuple(); }) return eq(a, b->m_tuple());
   else if constexpr (is_ref<A>::value && std::is_same_v<A, B>) { if constexpr (requires { a->m_eq(b); }) return a.p == b.p || a->m_eq(b); else return a.p == b.p; }
   else return false;
 }
@@ -613,6 +627,16 @@ struct RangeCur {
   bool next() { if (on) a = add(a, c); on = true; return c.v > 0 ? cmp(a, b) < 0 : cmp(a, b) > 0; }
   Int get() { return a; }
 };
+// Ranges are equal when they hold the same numbers.
+inline Int range_len(const RangeCur &r) {
+  bool up = r.c.v > 0; Int span = up ? sub(r.b, r.a) : sub(r.a, r.b); if (cmp(span, Int(0)) <= 0) return Int(0);
+  return add(floordiv(sub(span, Int(1)), up ? r.c : neg(r.c), 0), Int(1));
+}
+inline bool range_eq(const RangeCur &a, const RangeCur &b) {
+  Int n = range_len(a); if (cmp(n, range_len(b)) != 0) return false;
+  return n.v == 0 || cmp(a.a, b.a) == 0 && (cmp(n, Int(1)) == 0 || cmp(a.c, b.c) == 0);
+}
+inline uint64_t hash_(const RangeCur &r) { Int n = range_len(r); return n.v == 0 ? 5 : cmp(n, Int(1)) == 0 ? hash_(r.a) + 1 : mix(hash_(n) ^ hash_(r.a) * 3 ^ hash_(r.c) * 5); }
 struct StrCur { Str s; size_t i = 0, k = 0; bool next() { i += k; if (i >= s.n) return false; k = u8len(s.p[i]); return true; } Str get() { return s.sub(i, k); } };
 template <class T> struct IterCur { Ref<Iter<T>> r; T v; bool next() { return r->f(&v); } T &get() { return v; } };
 template <class T, size_t N> struct ArrCur { T a[N]; size_t i = (size_t)-1; bool next() { return ++i < N; } T &get() { return a[i]; } };
@@ -640,6 +664,8 @@ template <class... C> ZipCur<C...> zip_(C... c) { return {std::tuple<C...>(std::
 template <class C, class F> MapCur<C, F> map_(F f, C c) { return {std::move(c), std::move(f)}; }
 template <class O, class C, class F> GenCur<C, F> gen(C c, F f) { return {std::move(c), std::move(f), {}}; }
 template <class F> Push<F> push(F f) { return {std::move(f)}; }
+template <class F> Push<F> cur(Push<F> c, int) { return c; }
+template <class G, class F> auto map_(F f, Push<G> c) { return push([f = std::move(f), c = std::move(c)](auto &&sink) mutable { return c.f([&](auto &&x) { return sink(f(x)); }); }); }
 inline RangeCur range_(Int a, Int b, Int c, int L) { if (c.v == 0) fail(E_Value, "range() arg 3 must not be zero", L); return {a, b, c}; }
 inline RangeCur rev_range(RangeCur r) {
   if (r.next()) { Int one(1), last = add(r.a, mul(floordiv(sub(sub(r.b, r.a), r.c.v > 0 ? one : Int(-1)), r.c, 0), r.c)); return {last, sub(r.a, r.c.v > 0 ? one : Int(-1)), neg(r.c)}; }
@@ -659,7 +685,7 @@ template <class T, class C> Ref<Iter<T>> iter_(C c, int L) {
   auto r = mk<Iter<T>>(); auto s = std::make_shared<D<decltype(cur(std::move(c), L))>>(cur(std::move(c), L));
   r->f = [s](T *o) { if (!s->next()) return false; *o = co<T>(s->get()); return true; }; return r;
 }
-template <class K, class V, class X> None update_pairs(const Ref<Dict<K, V>> &d, X &&x, int L) { each(x, L, [&](auto &&y) { d->set(co<K>(at<0>(y)), co<V>(at<1>(y))); return true; }); return {}; }
+template <class K, class V, class X> None update_pairs(const Ref<Dict<K, V>> &d, X &&x, int L) { each(x, L, [&](auto &&y) { if constexpr (std::is_same_v<D<decltype(y)>, None>) fail(E_Runtime, "unreachable code reached", L); else d->set(co<K>(at<0>(y)), co<V>(at<1>(y))); return true; }); return {}; }
 template <class K, class V, class X> Ref<Dict<K, V>> dict_(X &&x, int L) {
   auto d = mk<Dict<K, V>>();
   if constexpr (is_table<D<X>>::value) { for (auto &e : x->e) if (e.on) d->set(co<K>(e.k), co<V>(e.v)); } else update_pairs(d, x, L);
@@ -724,7 +750,7 @@ template <class A, class B> bool in_(const A &a, const B &b, int L) {
   } else if constexpr (std::is_same_v<B, Str>) {
     if constexpr (std::is_same_v<A, Str>) return a.n == 0 || (a.n <= b.n && memmem(b.p, b.n, a.p, a.n)); else fail(E_Type, "'in <string>' requires string as left operand", L);
   } else if constexpr (tup_of<B>::ok) return std::apply([&](auto &&...x) { return (eq(a, x) || ...); }, tup_of<B>::get(b));
-  else if constexpr (std::is_same_v<B, RangeCur>) { if constexpr (std::is_same_v<A, Int>) return in_range(a, b); else return false; }
+  else if constexpr (std::is_same_v<B, RangeCur>) { if constexpr (std::is_same_v<A, double>) return a == std::floor(a) && std::fabs(a) < 1e300 && in_range(fromq(mpq_class(a)).n, b); else if constexpr (is_num<A>) return in_range(num(a), b); else if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return in_(x, b, L); }, a.v); else return false; }
   else { bool r = false; each(b, L, [&](auto &&y) { return !(r = eq(a, y)); }); return r; }
 }
 
@@ -854,6 +880,7 @@ template <class T> void put_repr(std::string &o, const T &x) {
   else if constexpr (requires { x->m_repr(); }) put(o, x->m_repr());
   else if constexpr (seq_of<T>::ok) put_seq(o, x->v, '[', ']');
   else if constexpr (std::is_same_v<T, PyErr>) { Str n = tyname_(x); o.append(n.p, n.n); o += '('; if (x.kind == E_Key) o.append(x.msg.p, x.msg.n); else if (x.msg.n) put_repr(o, x.msg); o += ')'; }
+  else if constexpr (std::is_same_v<T, RangeCur>) { o += "range("; put_int(o, x.a); o += ", "; put_int(o, x.b); if (cmp(x.c, Int(1)) != 0) { o += ", "; put_int(o, x.c); } o += ')'; }
   else fail(E_Type, "this value cannot be printed", 0);
 }
 template <class T> Str repr_(const T &x) { std::string o; put_repr(o, x); return mkstr(o); }
@@ -1176,11 +1203,12 @@ inline Dec num(const Dec &a) { return a; } inline Frac num(const Frac &a) { retu
 template <class T, class U> HOT bool same_obj(const T &a, const U &b) {
   if constexpr (is_un<T>::value) return std::visit([&](auto &&x) { return same_obj(x, b); }, a.v);
   else if constexpr (is_un<U>::value) return std::visit([&](auto &&y) { return same_obj(a, y); }, b.v);
+  else if constexpr ((std::is_same_v<T, bool> || std::is_same_v<T, Bool>) && (std::is_same_v<U, bool> || std::is_same_v<U, Bool>)) return (bool)a == (bool)b;
   else if constexpr (std::is_same_v<T, U>) {
     // Whether equal text is the same object is up to the implementation; here it is when the characters are shared.
     if constexpr (is_ref<T>::value) return a.p == b.p; else if constexpr (std::is_same_v<T, Str>) return a.p == b.p && a.n == b.n; else return eq(a, b);
   } else return false; }
-template <class T> HOT bool is_none(const T &x) { if constexpr (std::is_same_v<T, None>) return true; else if constexpr (is_un<T>::value) return std::holds_alternative<None>(x.v); else return false; }
+template <class T> HOT bool is_none(const T &x) { if constexpr (std::is_same_v<T, None>) return true; else if constexpr (is_un<T>::value) { if constexpr (in_un<None, T>::value) return std::holds_alternative<None>(x.v); else return false; } else return false; }
 template <class T> Str tyname_(const T &x) {
   if constexpr (std::is_same_v<T, Cls>) return S_("type"); else
   if constexpr (wrapped<T>) return tyname_(plain(x)); else
@@ -1195,6 +1223,7 @@ template <class T> Str tyname_(const T &x) {
     return mkstr(n, strlen(n));
   }
 }
+template <class... K, class A> HOT bool isof(const A &x) { return isk<A, K...>(x); }
 #include "rx.hpp"
 #include "lib.hpp"
 

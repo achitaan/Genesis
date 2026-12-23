@@ -91,6 +91,9 @@ int main(int argc, char **argv) {
         if not use("__repr__", "Str m_repr()", lambda f: f"return {f}({me}(this));") and c.data:
             parts = ", ".join(f"T_(\"{', ' if i else ''}{n}=\"), repr_(m_{n})" for i, n in enumerate(n for n in fields if n not in c.hide["repr"]))
             out.append(("Str m_repr()", f"return concat(T_(\"{c.name}(\"), {parts}{', ' if parts else ''}T_(\")\"));"))
+        if "astuple_" in c.methods and "__eq__" not in c.methods and "__hash__" not in c.methods:
+            # A named tuple kept as an object still equals a plain tuple with the same items.
+            out.append(("auto m_tuple() const", f"return {self.tie(fields)};"))
         fields = [n for n in fields if n not in c.hide["compare"]]
         if not use("__lt__", f"bool m_lt(const {me}& o)", two) and c.cmp:
             out.append((f"bool m_lt(const {me}& o)", f"return lt({self.tie(fields)}, {self.tie(fields, 'o->')}, 0);"))
@@ -200,7 +203,18 @@ int main(int argc, char **argv) {
                 return f"append_str({t.d.find().var.c}, {S.g(s.value)});"
             return S.put(t, s.res, S.g(s.bin))
         if isinstance(t, ast.Attribute):
-            return S.put(t, s.res, S.g(s.bin))
+            x = t.value
+            if isinstance(x, ast.Name):
+                return S.put(t, s.res, S.g(s.bin))
+            # The object is used to read and to write, but computed once.
+            self.n += 1
+            old = x.cg, x.ty, x.nar = x.cg, x.ty, getattr(x, "nar", None)
+            pre, name = f"auto y{self.n} = {S.g(x)};", f"y{self.n}"
+            x.cg, x.ty, x.nar = lambda: name, old[1] if old[2] is None else old[2], None
+            try:
+                return f"{{ {pre} {S.put(t, s.res, S.g(s.bin))} }}"
+            finally:
+                x.cg, x.ty, x.nar = old
         # x[i] op= v: evaluate the container and index once, and the value before the slot is taken.
         self.n += 1
         n = self.n
@@ -260,8 +274,9 @@ int main(int argc, char **argv) {
         self.n += 1
         c = f"i{self.n}"
         it = S.itcode(s.iter)
-        if not s.iter.el.kinds:
-            return f"{{ auto {c} = cur({it}, {s.lineno}); (void){c}; }}" + (self.block(s.orelse) if s.orelse else "")
+        if s.unfit:
+            # The items have no known type, so there can't be any; or they don't fit the target.
+            return f"only_empty({it}, {s.lineno});" + (self.block(s.orelse) if s.orelse else "")
         body, label = self.loop_body(s)
         put = S.put(s.target, s.iter.el, f"{c}.get()")
         out = f"{{ auto {c} = cur({it}, {s.lineno}); while ({c}.next()) {{ {put}\n{body}\n}} }}"
@@ -333,9 +348,9 @@ int main(int argc, char **argv) {
                 v = t.d.find().var
                 out += f"{v.c} = {ctype(v.t)}{{}};" + (f" {v.c}_set = false;" if v.flag else "")
             elif isinstance(t.slice, ast.Slice):
-                out += f"del_slice({S.g(t.value)}, {S.slice_code(t.slice)}, {s.lineno});"
+                out += S.hoist([t.value, t.slice.lower, t.slice.upper, t.slice.step], lambda: f"del_slice({S.g(t.value)}, {S.slice_code(t.slice)}, {s.lineno})") + ";"
             else:
                 b = t.value.nar if getattr(t.value, "nar", None) is not None else t.value.ty
                 k = S.gs(t.slice, b.p("dict").k) if t.k == "dict" else f"num({S.g(t.slice)})"
-                out += f"del_<{S.ok(t, 'key' if t.k == 'dict' else 'index')}>({S.g(t.value)}, {k}, {s.lineno});"
+                out += S.seq([t.value, t.slice], [S.g(t.value), k], lambda a, b: f"del_<{S.ok(t, 'key' if t.k == 'dict' else 'index')}>({a}, {b}, {s.lineno})") + ";"
         return out

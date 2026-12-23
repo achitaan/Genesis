@@ -28,9 +28,21 @@ class Report:
 def analyse(path):
     src = Path(path).read_text()
     sys.setrecursionlimit(20000)
-    s = Infer(Desugar(ast.parse(src, str(path))).run(), Path(path).name)
-    s.run()
-    return s
+    first = None
+    # Named tuples are values unless the program needs their class at run time; then they become objects.
+    for objects in (False, True) if "amedtuple" in src or "amedTuple" in src else (False,):
+        try:
+            tree = ast.parse(src, str(path))
+            tree.tuple_objects = objects
+            s = Infer(Desugar(tree).run(), Path(path).name)
+            s.run()
+            s.code = Emit(s).program()
+            return s
+        except Refused as e:
+            if os.environ.get("GENESIS_DEBUG"):
+                print(f"objects={objects}: {e.line}: {e.msg}", file=sys.stderr)
+            first = first or e
+    raise first
 
 
 def report(s):
@@ -67,7 +79,7 @@ def report(s):
 
 
 def compile_(s, out, extra=()):
-    code = Emit(s).program()
+    code = s.code
     extra = (*extra, *os.environ.get("GENESIS_CXXFLAGS", "").split())
     pch = HERE / "build"
     pch.mkdir(exist_ok=True)

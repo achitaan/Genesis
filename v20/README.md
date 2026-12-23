@@ -25,9 +25,9 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | [First group](../study20/fresh/tasks.txt), compiler 65635ea | 12 of 32 | 32 | 1,540 | 0 |
 | [Second group](../study20/round2/tasks.txt), compiler c4e6eca | 16 of 32 | 32 | 1,608 | 0 |
 | [Third group](../study20/round3/tasks.txt), compiler d7cfe01 | 29 of 32 | 32 | 1,592 | 0 to 4 |
-| 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 2 |
-
 | [Longer programs](../study20/longer/tasks.txt), compiler 1066fc6 | 0 of 16 | 16 | 1,332 | 0 |
+| [Second set of longer programs](../study20/longer2/tasks.txt), compiler 04add5c | 0 of 16 | 16 | 1,124 | 0 |
+| 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 2 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
 
@@ -41,6 +41,29 @@ They also exposed three bugs that gave wrong output without an error, all in the
 
 The earlier comparisons had not hit them. [item_of_call.py](programs/item_of_call.py) and [defaults.py](programs/defaults.py) now guard them. The four sessions' programs give identical output on all 165 inputs in [inputs.py](../study20/longer/inputs.py), so the inputs also check the programs against each other.
 
+The second set of longer programs, a spreadsheet, a stock exchange, a chess referee and a firewall simulator, 383 to 831 lines each and 9,571 in all, asks how much of that gap was closed. Again none of the 16 built at the first attempt, so programs of this size still need features the compiler has not met before: classes that extend a named tuple, bound methods and `print` passed as values, tables of methods with optional arguments, generators returned from functions, and several more in each program. All 16 build now. That again says nothing about new programs. The four sessions' programs agree on all 113 inputs in [inputs.py](../study20/longer2/inputs.py) except for one firewall program on 2 of them, which reads the task differently.
+
+### Wrong output without an error
+
+This is the worst kind of fault, because nothing shows that it happened. After the first set of longer programs exposed three, a search with the new programs, hand-written probes and random programs found twelve more kinds. All were in the earlier versions, and all are fixed:
+
+- `stack.pop().count += 1` and any other `+=` on an attribute of a computed object computed the object twice, here popping two items.
+- Arguments could run in the wrong order: keyword arguments in the order of the parameters instead of as written, and the parts of some library calls, slices, formatted text, items and `del`.
+- `(a or b) and c` and `(a and b) or c` could give `True` or `False` instead of one of the values.
+- `(x != y) is FLAG` was always false.
+- Comparing two ranges was always false.
+- `True in range(3)` and `1.0 in range(3)` were false.
+- A part of an `and` or `or` condition that always fails was skipped instead of failing.
+- A comprehension or generator whose item always fails gave an empty result.
+- `sum([], start)` could lose its start.
+- A variable holding a function or `None` could always become `None`.
+- `type(self).__name__` in an inherited method named the parent class.
+- Too many values for a dataclass were dropped. This is now refused.
+
+None of the earlier comparisons had hit them. Programs in [programs](programs) guard them, and [fuzz/programs.py](fuzz/programs.py) writes random typed programs, compares them with CPython, and also checks the order in which steps run. Its last batch of 202 random tests had no differences, and the compiler refused 38 more. More faults of this kind may remain, in combinations that neither the programs nor the random tests reach.
+
+### Other details
+
 "Build now" is after adding what each group needed, so it is not evidence about new programs. Every refusal in the three groups was a missing feature, counting only the first one in each program:
 
 - First group: `re` (5), `statistics` (4), `decimal` (4), `match` (4) and `operator` (3).
@@ -51,7 +74,7 @@ Runs use the trial inputs and randomly damaged copies, and compare output, exit 
 
 The second group exposed a serious bug. When the compiler looked at one operation twice, as in `units[region][row["product"]] += n`, it could prove the second look from the success of the first and drop the check, and a missing key then read invalid memory. All proofs now have to hold on every look, and operands are evaluated in Python's order whenever one may fail. Four of the 2,052 proofs counted earlier for the 112 programs relied on this and are run-time checks again. No earlier comparison run had hit the bug.
 
-The longer programs run 1.6 to 7.5 times as fast as CPython. Median over the four programs for each task, from [bench.py](../study20/longer/bench.py): harbor 5.2x, vault 3.0x, wick 2.0x, folio 1.7x. The scripting language gains little because its values can be of any type, so most steps still test the type at run time.
+The longer programs run 1.6 to 7.5 times as fast as CPython. Median over the four programs for each task, from [bench.py](../study20/longer/bench.py): harbor 5.2x, vault 3.0x, wick 2.0x, folio 1.7x. The scripting language gains little because its values can be of any type, so most steps still test the type at run time. The second set runs 2.1 to 5.0 times as fast, from [its bench.py](../study20/longer2/bench.py): chess 3.7x, firewall 3.5x, exchange 2.6x, sheet 2.6x.
 
 Mean time per task over the four earlier programs for it, with 200,000 input lines and process startup included:
 
@@ -74,12 +97,13 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 ## Limits
 
 - Not supported: files, `bytes`, `complex`, `random`, `hashlib`, `argparse`, `struct`, most other modules, classes with several bases, decorators that are not known or defined in the program, and `yield` inside `try` with `finally`.
-- Supported in part: `re` (patterns must be constant), `datetime` (no time zones or separate times), `csv` (default quoting), `json` (no hooks, and no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), `Enum` (no aliases or flags), `with` (`__exit__` can't use its arguments), and named tuples (can be printed directly, but not inside a list).
+- Supported in part: `re` (patterns must be constant), `datetime` (no time zones or separate times), `csv` (default quoting), `json` (no hooks, and no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), `Enum` (no aliases or flags), and `with` (`__exit__` can't use its arguments).
 - Printing a `defaultdict` stops the program with an error.
 - Sets keep insertion order, so a program that prints an unsorted set can differ from CPython.
 - Objects in reference cycles and integers beyond 63 bits are not freed before exit.
 - `getattr` needs a constant name or a name that can be matched to the methods of one class.
 - Fields must be set at the top level of `__init__`. Threads only work when they are started and joined to run one function.
+- A variable that may hold text or a list can't be changed with `+=`.
 - `is` between two equal strings can answer differently from CPython, which does not specify it.
 - `int()` has no 4,300-digit limit.
 - The compiler is written in Python and uses GCC, not the LLVM backend of 1.6.
@@ -101,12 +125,12 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 | Decimals and fractions | [exact.hpp](exact.hpp) |
 | Dates, CSV, JSON and text helpers | [lib.hpp](lib.hpp) |
 
-Run `python3 v20/test.py` for the tests, and `python3 v20/fuzz/fuzz.py SEED` to compare the library functions with CPython on random inputs. To repeat the comparisons:
+Run `python3 v20/test.py` for the tests, and `python3 v20/fuzz/fuzz.py SEED` to compare the library functions with CPython on random inputs. `python3 v20/fuzz/programs.py SEED COUNT` compares random programs. To repeat the comparisons:
 
 ```sh
-python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer}/programs/*/*.py
+python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer,longer2}/programs/*/*.py
 python3 study20/compare.py OUT
 python3 study20/bench.py OUT SUBMISSIONS    # needs the earlier trial submissions built into OUT
 ```
 
-Set `GENESIS_CXXFLAGS="-DPARANOID -fsanitize=address,undefined"` to keep every check and abort if a proved one fails. 32 programs from the first two groups passed this way with no differences before this round, and all 32 of the third group and the 16 longer programs pass now, apart from the set order described above.
+Set `GENESIS_CXXFLAGS="-DPARANOID -fsanitize=address,undefined"` to keep every check and abort if a proved one fails. The 16 programs of the second longer set pass this way now with no differences. 32 programs from the first two groups, all 32 of the third group and the first 16 longer programs passed in earlier rounds, apart from the set order described above.

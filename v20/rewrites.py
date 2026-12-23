@@ -89,6 +89,8 @@ class Rewrites:
 
     def run(self):
         self.stars()
+        self.guards()
+        self.named_tuples()
         self.typed_dicts()
         self.managers = {f.name: f for f in self.module.body if isinstance(f, ast.FunctionDef) and any(self.d.full(x) == "contextlib.contextmanager" for x in f.decorator_list)}
         if any(isinstance(n, ast.With) for n in ast.walk(self.module)):
@@ -108,8 +110,15 @@ class Rewrites:
         self.getattrs()
         self.patterns()
         self.bound_methods()
+        self.forwarded()
         self.kwargs()
         self.spread()
+        self.setattrs()
+        self.held_views()
+        self.returned_generators()
+        self.small_calls()
+        self.either_iterator()
+        self.bytes_of()
 
     def stars(self):
         import importlib
@@ -122,6 +131,296 @@ class Rewrites:
                 for n in names:
                     self.d.froms[n] = f"{s.module}.{n}"
                 s.names = [ast.alias(n) for n in names] or [ast.alias(next(x for x in dir(m) if x[0] != "_"))]
+
+    def guards(self):
+        """A function that only raises when its argument is false, such as require(x): test the argument in place."""
+        found = {}
+        for f in self.module.body:
+            if not isinstance(f, ast.FunctionDef) or f.decorator_list or f.args.vararg or f.args.kwarg or f.args.kwonlyargs:
+                continue
+            body = [s for s in f.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
+            if len(body) == 1 and isinstance(body[0], ast.If) and not body[0].orelse and len(body[0].body) == 1 and isinstance(body[0].body[0], ast.Raise) and isinstance(body[0].body[0].exc, ast.Call):
+                ps = [a.arg for a in f.args.args]
+                test = body[0].test
+                bare = test.operand if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not) else test
+                if isinstance(bare, ast.Name) and bare.id in ps and sum(isinstance(n, ast.Name) and n.id == bare.id for n in ast.walk(f)) == 1:
+                    found[f.name] = f, body[0], ps, bare.id
+        names = {n.id for n in ast.walk(self.module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(self.module) if isinstance(n, ast.arg)}
+        count = {}
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.FunctionDef):
+                count[n.name] = count.get(n.name, 0) + 1
+        found = {k: v for k, v in found.items() if k not in names and count[k] == 1}
+
+        class Do(ast.NodeTransformer):
+            def visit_Expr(self, s):
+                n = s.value
+                if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in found) or any(isinstance(a, ast.Starred) for a in n.args) or any(k.arg is None for k in n.keywords):
+                    return s
+                f, test, ps, cond = found[n.func.id]
+                low = dict(zip(ps[len(ps) - len(f.args.defaults):], f.args.defaults))
+                given = {**low, **dict(zip(ps, n.args)), **{k.arg: k.value for k in n.keywords}}
+                simple = lambda x: isinstance(x, (ast.Constant, ast.Name)) or isinstance(x, ast.Attribute) and simple(x.value)
+                if set(given) != set(ps) or len(n.args) > len(ps) or not all(simple(v) for p, v in given.items() if p != cond):
+                    return s
+
+                class Put(ast.NodeTransformer):
+                    def visit_Name(self, x):
+                        return at(copy.deepcopy(given[x.id]), n) if x.id in given else x
+                return at(Put().visit(copy.deepcopy(test)), s)
+        Do().visit(self.module)
+        # Functions that nothing calls any more would only add steps to check.
+        for k, (f, *_) in found.items():
+            if not any(isinstance(n, ast.Name) and n.id == k for n in ast.walk(self.module)):
+                self.module.body.remove(f)
+
+    def bytes_of(self):
+        """int.from_bytes(bytes(xs), "big") and for b in n.to_bytes(4, "big")."""
+        this = self
+        order = lambda n: next((x.value for x in [*n.args[1:2], *(k.value for k in n.keywords if k.arg == "byteorder")] if isinstance(x, ast.Constant)), "big")
+
+        class Do(ast.NodeTransformer):
+            def visit_Call(self, n):
+                self.generic_visit(n)
+                if ast.unparse(n.func) == "int.from_bytes" and n.args and isinstance(n.args[0], ast.Call) and ast.unparse(n.args[0].func) == "bytes" and len(n.args[0].args) == 1 and not any(k.arg == "signed" for k in n.keywords):
+                    f = this.d.fresh("from_bytes")
+                    step = "n_ = n_ * 256 + b_" if order(n) == "big" else "n_, k_ = n_ + b_ * k_, k_ * 256"
+                    this.d.extra += stmts(f"def {f}(xs_):\n n_ = 0\n k_ = 1\n for b_ in list(xs_):\n  if not 0 <= b_ < 256: raise ValueError('bytes must be in range(0, 256)')\n  {step}\n return n_", n)
+                    return at(ast.Call(ast.Name(f, ast.Load()), [n.args[0].args[0]], []), n)
+                return n
+
+            def loop(self, n):
+                self.generic_visit(n)
+                x = n.iter
+                if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr == "to_bytes" and x.args and not any(k.arg != "byteorder" for k in x.keywords):
+                    f = this.d.fresh("to_bytes")
+                    this.d.extra += stmts(f"def {f}(n_, size_):\n if n_ < 0: raise OverflowError(\"can't convert negative int to unsigned\")\n if n_ >= 256 ** size_: raise OverflowError('int too big to convert')\n return [n_ // 256 ** i_ % 256 for i_ in range(size_)]" + ("[::-1]" if order(x) == "big" else ""), x)
+                    n.iter = at(ast.Call(ast.Name(f, ast.Load()), [x.func.value, x.args[0]], []), x)
+                return n
+
+            visit_For = visit_comprehension = loop
+        Do().visit(self.module)
+
+    def named_tuples(self):
+        """namedtuple("P", "x y"), assigned or as a base class, becomes a class with annotated fields."""
+        def fields(call, at_):
+            kw = {k.arg: k.value for k in call.keywords}
+            if len(call.args) != 2 or set(kw) - {"defaults"} or not isinstance(kw.get("defaults", ast.Tuple([])), (ast.Tuple, ast.List)):
+                raise Refused(at_.lineno, "this use of namedtuple is not supported yet")
+            a = call.args[1]
+            names = a.value.replace(",", " ").split() if isinstance(a, ast.Constant) else [x.value for x in a.elts]
+            low = kw["defaults"].elts if "defaults" in kw else []
+            low = [None] * (len(names) - len(low)) + low
+            return [at(ast.AnnAssign(ast.Name(f, ast.Store()), ast.Name("str", ast.Load()), d, 1), at_) for f, d in zip(names, low)]
+        make = lambda x: isinstance(x, ast.Call) and self.d.full(x.func) == "collections.namedtuple"
+        objects = getattr(self.module, "tuple_objects", False)
+        for i, s in enumerate(self.module.body):
+            if isinstance(s, ast.ClassDef) and len(s.bases) == 1 and make(s.bases[0]):
+                s.body = fields(s.bases[0], s) + s.body
+                s.bases = [at(ast.Name("$namedtuple", ast.Load()), s)]
+            elif isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and make(s.value) and (s.value.keywords or objects):
+                c = at(ast.ClassDef(s.targets[0].id, [ast.Name("$namedtuple", ast.Load())], [], fields(s.value, s), [], type_params=[]), s)
+                self.module.body[i] = c
+                self.classes.append(c)
+        if objects:
+            for n in ast.walk(self.module):
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "_replace" and not n.args:
+                    n.args, n.func = [n.func.value], stmts("dataclasses.replace", n)[0].value
+                elif isinstance(n, ast.Attribute) and n.attr in ("_asdict", "_fields"):
+                    raise Refused(n.lineno, "this use of a named tuple is not supported yet")
+            self.d.mods.setdefault("dataclasses", "dataclasses")
+            self.module.body.insert(0, stmts("import dataclasses", self.module.body[0])[0])
+        for c in self.classes if objects else ():
+            if len(c.bases) == 1 and (ast.unparse(c.bases[0]) == "$namedtuple" or self.d.full(c.bases[0]) == "typing.NamedTuple"):
+                names = [s.target.id for s in c.body if isinstance(s, ast.AnnAssign)]
+                have = {s.name for s in c.body if isinstance(s, ast.FunctionDef)}
+                c.bases, c.decorator_list = [], [stmts("dataclass(frozen=True, order=True)", c)[0].value]
+                if "__iter__" in have or "__len__" in have or not names:
+                    raise Refused(c.lineno, "this named tuple is not supported yet")
+                c.body += stmts(f"def astuple_(self): return ({''.join(f'self.{n}, ' for n in names)})\ndef __iter__(self):\n" + "".join(f" yield self.{n}\n" for n in names) + f"def __len__(self): return {len(names)}", c)
+
+    def forwarded(self):
+        """def f(x, **more) that only passes more on: give f the keywords that its callers use."""
+        for f in [n for n in ast.walk(self.module) if isinstance(n, ast.FunctionDef) and n.args.kwarg]:
+            k = f.args.kwarg.arg
+            passed = [(n, w) for n in ast.walk(f) if isinstance(n, ast.Call) for w in n.keywords if w.arg is None and isinstance(w.value, ast.Name) and w.value.id == k]
+            if sum(isinstance(n, ast.Name) and n.id == k for n in ast.walk(f)) != len(passed):
+                continue
+            calls = [n for n in ast.walk(self.module) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == f.name]
+            if any(w.arg is None for n in calls for w in n.keywords) or sum(isinstance(n, ast.Name) and n.id == f.name for n in ast.walk(self.module)) != len(calls):
+                continue
+            known = {a.arg for a in f.args.args + f.args.kwonlyargs}
+            extra = list(dict.fromkeys(w.arg for n in calls for w in n.keywords if w.arg not in known))
+            low = {}
+            for n, _ in passed:
+                c = next((c for c in self.classes if isinstance(n.func, ast.Name) and c.name == n.func.id), None)
+                for s in c.body if c else ():
+                    if isinstance(s, ast.AnnAssign) and s.target.id in extra and isinstance(s.value, ast.Constant):
+                        low.setdefault(s.target.id, []).append(s.value)
+            if any(len(low.get(x, ())) != len(passed) or len({ast.dump(v) for v in low[x]}) != 1 for x in extra):
+                continue
+            f.args.kwarg = None
+            for x in extra:
+                f.args.kwonlyargs.append(at(ast.arg(x), f))
+                f.args.kw_defaults.append(copy.deepcopy(low[x][0]))
+            for n, w in passed:
+                n.keywords = [y for y in n.keywords if y is not w] + [at(ast.keyword(x, ast.Name(x, ast.Load())), n) for x in extra]
+
+    def held_views(self):
+        """orders = levels[p].values(): keep the dictionary, and take the view again at each use."""
+        for f in [n for n in ast.walk(self.module) if isinstance(n, ast.FunctionDef)]:
+            names = [n for n in ast.walk(f) if isinstance(n, ast.Name)]
+            args = {a.arg for a in ast.walk(f) if isinstance(a, ast.arg)}
+            for s in list(inside(f.body)):
+                if not (isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Call) and isinstance(s.value.func, ast.Attribute) and s.value.func.attr in ("values", "keys", "items") and not s.value.args and not s.value.keywords):
+                    continue
+                k = s.targets[0].id
+                if k in args or sum(n.id == k and not isinstance(n.ctx, ast.Load) for n in names) != 1 or any(isinstance(c, ast.ClassDef) for c in ast.walk(f)):
+                    continue
+                m = s.value.func.attr
+                held = self.d.fresh("held")
+                s.value, s.targets[0].id = s.value.func.value, held
+
+                class Put(ast.NodeTransformer):
+                    def visit_Name(self, n):
+                        return stmts(f"{held}.{m}()", n)[0].value if n.id == k else n
+                for i, x in enumerate(f.body):
+                    f.body[i] = Put().visit(x)
+
+    def returned_generators(self):
+        """return (e for x in xs): xs is computed now, and a generator function does the rest."""
+        for f in [n for n in ast.walk(self.module) if isinstance(n, ast.FunctionDef)]:
+            mine = {a.arg for a in f.args.args + f.args.kwonlyargs} | {n.id for n in inside(f.body) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)}
+            if any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in inside(f.body)):
+                continue
+            for s in inside(f.body):
+                if isinstance(s, ast.Return) and isinstance(s.value, ast.GeneratorExp):
+                    g = s.value
+                    first = g.generators[0]
+                    if any(isinstance(n, ast.NamedExpr) for n in ast.walk(g)):
+                        continue
+                    source, first.iter = first.iter, at(ast.Name("source_", ast.Load()), first.iter)
+                    bound = {n.id for c in g.generators for n in ast.walk(c.target) if isinstance(n, ast.Name)}
+                    free = sorted({n.id for n in ast.walk(g) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)} & mine - bound)
+                    name = self.d.fresh("generator")
+                    text = f"def {name}({', '.join(['source_'] + free)}):\n"
+                    make = stmts(text + " pass", s)[0]
+                    inner = [at(ast.Expr(ast.Yield(g.elt)), s)]
+                    for c in reversed(g.generators):
+                        for t in reversed(c.ifs):
+                            inner = [at(ast.If(t, inner, []), s)]
+                        inner = [at(ast.For(c.target, c.iter, inner, [], None), s)]
+                    make.body = inner
+                    self.module.body.append(make)
+                    s.value = at(ast.Call(ast.Name(name, ast.Load()), [source, *(ast.Name(v, ast.Load()) for v in free)], []), s)
+
+    def small_calls(self):
+        this = self
+        plain = lambda f: not (f.args.vararg or f.args.kwarg or f.args.kwonlyargs or f.args.defaults or f.decorator_list)
+        counts = {f.name: len(f.args.args) for f in self.module.body if isinstance(f, ast.FunctionDef) and plain(f)}
+        empty = {c.name for c in self.classes if not c.bases and not any(isinstance(s, (ast.AnnAssign, ast.Assign)) or getattr(s, "name", "") == "__init__" for s in c.body)}
+        for c in self.classes:
+            init = [s for s in c.body if isinstance(s, ast.FunctionDef) and s.name == "__init__"]
+            if init and plain(init[0]):
+                counts[c.name] = len(init[0].args.args) - 1
+            elif not init and c.decorator_list and all(b in empty for b in map(ast.unparse, c.bases)) and all(s.value is None for s in c.body if isinstance(s, ast.AnnAssign)):
+                counts[c.name] = sum(isinstance(s, ast.AnnAssign) for s in c.body)
+
+        class Do(ast.NodeTransformer):
+            def visit_BinOp(self, n):
+                self.generic_visit(n)
+                # "%d.%02d" % f(x), where f returns a tuple.
+                if isinstance(n.op, ast.Mod) and isinstance(n.left, ast.Constant) and isinstance(n.left.value, str) and isinstance(n.right, (ast.Call, ast.Name, ast.Attribute)):
+                    count = n.left.value.replace("%%", "").count("%")
+                    if count > 1 and "%(" not in n.left.value and "*" not in n.left.value:
+                        f = this.d.fresh("format")
+                        this.d.extra += stmts(f"def {f}(t_):\n return {n.left.value!r} % ({', '.join(f't_[{i}]' for i in range(count))})", n)
+                        return at(ast.Call(ast.Name(f, ast.Load()), [n.right], []), n)
+                return n
+
+            def visit_Call(self, n):
+                self.generic_visit(n)
+                if isinstance(n.func, ast.Name) and n.func.id in ("max", "min") and len(n.args) > 1 and any(isinstance(a, ast.Starred) for a in n.args):
+                    n.args = [at(ast.List(n.args, ast.Load()), n)]
+                    return n
+                stars = [i for i, a in enumerate(n.args) if isinstance(a, ast.Starred)]
+                if isinstance(n.func, ast.Name) and n.func.id == "zip" and len(n.args) > 1 and len(stars) == 1 and not n.keywords:
+                    n.args = [at(ast.Starred(ast.List(n.args, ast.Load()), ast.Load()), n)]
+                    return n
+                if isinstance(n.func, ast.Name) and counts.get(n.func.id) and stars == [len(n.args) - 1] and not n.keywords and isinstance(n.args[-1].value, (ast.GeneratorExp, ast.ListComp)) and counts[n.func.id] >= len(n.args):
+                    # Fill the remaining parameters from a list whose length is checked at run time.
+                    f, first, rest = this.d.fresh("call"), len(n.args) - 1, counts[n.func.id] - len(n.args) + 1
+                    ps = [f"x{i}_" for i in range(first)]
+                    this.d.extra += stmts(f"def {f}({', '.join([*ps, 'rest_'])}):\n if len(rest_) != {rest}:\n  raise TypeError('wrong number of arguments')\n return {n.func.id}({', '.join([*ps, *(f'rest_[{i}]' for i in range(rest))])})", n)
+                    g = n.args[-1].value
+                    return at(ast.Call(ast.Name(f, ast.Load()), [*n.args[:-1], ast.ListComp(g.elt, g.generators)], []), n)
+                busy = lambda x: any(isinstance(y, ast.Call) for y in ast.walk(x))
+                if len(stars) == 1 and busy(n.args[stars[0]]) and any(busy(a) for a in n.args[:stars[0]]) and isinstance(n.func, ast.Attribute) and not isinstance(n.func.value, ast.Constant) and all(k.arg for k in n.keywords):
+                    # Every argument is computed first, in order, by the call of a helper.
+                    f = this.d.fresh("call")
+                    ps = [f"x{i}_" for i in range(len(n.args))]
+                    ks = [f"{k.arg}_k_" for k in n.keywords]
+                    inner = ", ".join([("*" if i in stars else "") + p for i, p in enumerate(ps)] + [f"{k.arg}={v}" for k, v in zip(n.keywords, ks)])
+                    this.d.extra += stmts(f"def {f}({', '.join(['o_', *ps, *ks])}):\n return o_.{n.func.attr}({inner})", n)
+                    return at(ast.Call(ast.Name(f, ast.Load()), [n.func.value, *(a.value if isinstance(a, ast.Starred) else a for a in n.args), *(k.value for k in n.keywords)], []), n)
+                return n
+        Do().visit(self.module)
+
+    def setattrs(self):
+        """setattr(x, name, value) with a name computed by the program: one of the fields that the function names."""
+        # Only names that some class of the program sets; any other name stops the program with an error.
+        every = {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)} | {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign)}
+        this = self
+
+        class Do(ast.NodeTransformer):
+            f = None
+
+            def visit_FunctionDef(self, f):
+                old, self.f = self.f, f
+                self.generic_visit(f)
+                self.f = old
+                return f
+
+            def visit_Expr(self, s):
+                n = s.value
+                if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "setattr" and len(n.args) == 3 and isinstance(n.args[0], ast.Name)):
+                    return s
+                x, key, value = n.args
+                if isinstance(key, ast.Constant):
+                    return at(ast.Assign([ast.Attribute(x, key.value, ast.Store())], value), s)
+                made = [s.value for s in ast.walk(self.f or this.module) if isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == x.id for t in s.targets)]
+                known = [c for c in this.classes if len(made) == 1 and isinstance(made[0], ast.Call) and isinstance(made[0].func, ast.Name) and made[0].func.id == c.name]
+                fields = {s.target.id for c in known for s in c.body if isinstance(s, ast.AnnAssign)} or every
+                names = sorted({c.value for c in ast.walk(self.f or this.module) if isinstance(c, ast.Constant) and isinstance(c.value, str) and c.value in fields})
+                if not names or not isinstance(key, ast.Name):
+                    raise Refused(s.lineno, "setattr with this name is not supported yet")
+                v = this.d.fresh("value")
+                out = stmts("raise AttributeError(K)", s, K=key)
+                for a in names:
+                    test = stmts(f"if K == {a!r}: X.{a} = {v}\nelse: pass", s, K=key, X=x)[0]
+                    test.orelse = out
+                    out = [test]
+                return [at(ast.Assign([ast.Name(v, ast.Store())], value), s), *out]
+        Do().visit(self.module)
+
+    def either_iterator(self):
+        """for x in (xs if c else reversed(xs)): both choices become iterators."""
+        lazy = lambda x: isinstance(x, ast.GeneratorExp) or isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id in ("reversed", "map", "filter", "zip", "enumerate")
+        both = lambda x: isinstance(x, ast.IfExp) and (lazy(x.body) or lazy(x.orelse))
+        homes = {id(n): f for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef) for n in ast.walk(f)}
+        for f in ast.walk(self.module):
+            for part in ("body", "orelse", "finalbody"):
+                body = getattr(f, part, None)
+                if not isinstance(body, list):
+                    continue
+                for s, t in zip(list(body), body[1:]):
+                    # A name that is only used by the loop that follows.
+                    if isinstance(s, ast.Assign) and both(s.value) and isinstance(s.targets[0], ast.Name) and isinstance(t, ast.For) and isinstance(t.iter, ast.Name) and t.iter.id == s.targets[0].id and sum(isinstance(n, ast.Name) and n.id == t.iter.id for n in ast.walk(homes.get(id(s), self.module))) == 2:
+                        t.iter = s.value
+                        body.remove(s)
+            if isinstance(f, ast.For) and isinstance(f.iter, ast.IfExp):
+                for x in ("body", "orelse"):
+                    setattr(f.iter, x, at(ast.Call(ast.Name("iter", ast.Load()), [getattr(f.iter, x)], []), f))
 
     def typed_dicts(self):
         gone = {c.name for c in self.classes if any(self.d.full(b) == "typing.TypedDict" for b in c.bases)}
@@ -445,9 +744,20 @@ class Rewrites:
         return at(ast.Call(ast.Name(c.name, ast.Load()), [], []), n)
 
     def streams(self):
-        """sys.stdout passed around as a value, and object() as a unique value."""
+        """sys.stdout or print passed around as a value, list.append bound to its list, and object() as a unique value."""
+        kinds = {c.name for c in self.classes}
+        made = {n.name for n in ast.walk(self.module) if isinstance(n, (ast.FunctionDef, ast.ClassDef))} | {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}
+        bound = {n.id for n in ast.walk(self.module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | made | {n.arg for n in ast.walk(self.module) if isinstance(n, ast.arg)}
         this, full = self, self.d.full
         skip = set()
+        modules = {a.asname or a.name for n in ast.walk(self.module) if isinstance(n, ast.Import) for a in n.names}
+        methods = {}
+        for c in self.classes:
+            for m in c.body:
+                if isinstance(m, ast.FunctionDef):
+                    methods.setdefault(m.name, []).append(m)
+        methods = {k: v[0] for k, v in methods.items() if len(v) == 1 and not v[0].decorator_list and not v[0].args.vararg and not v[0].args.kwonlyargs and k not in {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}}
+        fields = {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign)} | {w for n in ast.walk(self.module) if isinstance(n, ast.Call) and "namedtuple" in ast.unparse(n.func) for x in ast.walk(n) if isinstance(x, ast.Constant) and isinstance(x.value, str) for w in x.value.replace(",", " ").split()}
         for n in ast.walk(self.module):
             if isinstance(n, ast.Attribute):
                 skip.add(id(n.value))
@@ -462,10 +772,26 @@ class Rewrites:
                 self.generic_visit(n)
                 if id(n) in skip or not isinstance(n.ctx, ast.Load):
                     return n
+                if n.attr in ("append", "add", "extend", "appendleft") and n.attr not in made and ast.unparse(n.value) not in modules and not (isinstance(n.value, ast.Name) and n.value.id in ("list", "set", "deque")):
+                    # The list is looked up now, and the function keeps it.
+                    f = this.d.fresh("bound")
+                    this.d.extra += stmts(f"def {f}(xs_):\n def put_(x_): xs_.{n.attr}(x_)\n return put_", n)
+                    return at(ast.Call(ast.Name(f, ast.Load()), [n.value], []), n)
+                if n.attr in methods and n.attr not in fields and ast.unparse(n.value) not in modules and not full(n) and not (isinstance(n.value, ast.Name) and (n.value.id == "self" or n.value.id in kinds)):
+                    a = methods[n.attr].args
+                    ps = ", ".join(f"{x.arg}_" for x in a.args[1:len(a.args) - len(a.defaults)])
+                    f = this.d.fresh("bound")
+                    this.d.extra += stmts(f"def {f}(o_):\n def call_({ps}): return o_.{n.attr}({ps})\n return call_", n)
+                    return at(ast.Call(ast.Name(f, ast.Load()), [n.value], []), n)
                 if full(n) == "sys.stdout":
                     return this.synthetic("class Stdout_:\n def write(self, text): return sys.stdout.write(text)\n def flush(self): pass", n)
                 if full(n) == "sys.stdout.write" or ast.unparse(n) == "sys.stdout.write":
                     return stmts("lambda text_: sys.stdout.write(text_)", n)[0].value
+                return n
+
+            def visit_Name(self, n):
+                if n.id == "print" and id(n) not in skip and "print" not in bound:
+                    return stmts("lambda text_: print(text_)", n)[0].value
                 return n
 
             def visit_Call(self, n):
@@ -489,10 +815,12 @@ class Rewrites:
     def unbound(self):
         """Class.method used as a value, or called with the object as its first argument."""
         ms = {(c.name, m.name): m for c in self.classes for m in c.body if isinstance(m, ast.FunctionDef) and not m.decorator_list and not m.name.startswith("__")}
+        called = set()
 
         class Do(ast.NodeTransformer):
             def visit_Call(self, n):
                 f = n.func
+                called.update(map(id, [f, *n.args, *(k.value for k in n.keywords)]))
                 if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and (f.value.id, f.attr) in ms and n.args and not isinstance(n.args[0], ast.Starred):
                     f.value = n.args.pop(0)
                 self.generic_visit(n)
@@ -500,6 +828,8 @@ class Rewrites:
 
             def visit_Attribute(self, n):
                 self.generic_visit(n)
+                if isinstance(n.value, ast.Name) and n.value.id == "str" and n.attr in ("upper", "lower", "strip", "title", "capitalize", "swapcase", "isdigit", "isalpha", "isupper", "islower") and id(n) not in called:
+                    return stmts(f"lambda s_: s_.{n.attr}()", n)[0].value
                 if not (isinstance(n.value, ast.Name) and (n.value.id, n.attr) in ms and isinstance(n.ctx, ast.Load)):
                     return n
                 a = ms[n.value.id, n.attr].args
@@ -616,9 +946,25 @@ class Rewrites:
                 if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
                     stores[n.id] = stores.get(n.id, 0) + 1
             picks = {s.targets[0].id: s.value for s in inside(f.body) if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and stores[s.targets[0].id] == 1 and isinstance(s.value, ast.IfExp) and all(isinstance(x, ast.Constant) for x in (s.value.body, s.value.orelse))}
+            for s in inside(f.body):
+                # a, b = (x, y) if c else (z, w)
+                if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Tuple) and isinstance(s.value, ast.IfExp) and all(isinstance(x, ast.Tuple) and len(x.elts) == len(s.targets[0].elts) for x in (s.value.body, s.value.orelse)):
+                    for t, x, y in zip(s.targets[0].elts, s.value.body.elts, s.value.orelse.elts):
+                        if isinstance(t, ast.Name) and stores[t.id] == 1 and isinstance(x, ast.Constant) and isinstance(y, ast.Constant):
+                            picks[t.id] = ast.IfExp(s.value.test, x, y)
             for n in inside(f.body):
                 if isinstance(n, ast.Call) and (self.d.full(n.func) or "").startswith("re.") and n.args:
                     p = n.args[0]
+                    if isinstance(p, ast.JoinedStr) and len(p.values) == 2 and any(isinstance(v, ast.FormattedValue) and v.conversion == -1 and not v.format_spec for v in p.values) and any(isinstance(v, ast.Constant) for v in p.values):
+                        p = at(ast.BinOp(*(v.value if isinstance(v, ast.FormattedValue) else v for v in p.values[:1]), ast.Add(), *(v.value if isinstance(v, ast.FormattedValue) else v for v in p.values[1:])), p)
+                    if isinstance(p, ast.BinOp) and isinstance(p.op, ast.Add):
+                        # "[a-h]" + rank, where rank is one of two constants.
+                        a, b = (picks.get(x.id, x) if isinstance(x, ast.Name) else x for x in (p.left, p.right))
+                        text = lambda x: isinstance(x, ast.Constant) and isinstance(x.value, str)
+                        if text(a) and isinstance(b, ast.IfExp):
+                            p = ast.IfExp(b.test, ast.Constant(a.value + b.body.value), ast.Constant(a.value + b.orelse.value))
+                        elif text(b) and isinstance(a, ast.IfExp):
+                            p = ast.IfExp(a.test, ast.Constant(a.body.value + b.value), ast.Constant(a.orelse.value + b.value))
                     p = picks.get(p.id) if isinstance(p, ast.Name) else p
                     if isinstance(p, ast.IfExp) and not any(isinstance(x, ast.Call) for x in ast.walk(p.test)):
                         yes, no = (at(ast.Call(n.func, [x, *n.args[1:]], n.keywords), n) for x in (p.body, p.orelse))
@@ -631,6 +977,8 @@ class Rewrites:
             for f in ms.values():
                 this = me(f)
                 calls = {id(n.func) for n in ast.walk(f) if isinstance(n, ast.Call)}
+                # A method in a table or a variable may later be called with any of its arguments.
+                kept = {id(x) for n in ast.walk(f) for x in (n.values if isinstance(n, ast.Dict) else n.elts if isinstance(n, (ast.Tuple, ast.List)) else [n.value] if isinstance(n, ast.Assign) else [n.body, n.orelse] if isinstance(n, ast.IfExp) else ())}
 
                 class Do(ast.NodeTransformer):
                     def visit_Attribute(self, n):
@@ -638,6 +986,11 @@ class Rewrites:
                         if id(n) in calls or n.attr not in ms or not isinstance(n.ctx, ast.Load) or not isinstance(n.value, ast.Name) or n.value.id != this:
                             return n
                         a = ms[n.attr].args
+                        if id(n) in kept and not a.kwonlyargs and not a.kwarg:
+                            ps = [f"{x.arg}_" for x in a.args[1:]] + ([f"{a.vararg.arg}_"] if a.vararg else [])
+                            out = at(ast.parse(f"lambda {', '.join(ps)}: {this}.{n.attr}({', '.join(ps[:-1] + ['*' + ps[-1]] if a.vararg else ps)})", mode="eval").body, n)
+                            out.optional, out.rest, out.called = [copy.deepcopy(d) for d in a.defaults], bool(a.vararg), f"{c.name}.{n.attr}"
+                            return out
                         ps = [f"{x.arg}_" for x in a.args[1:len(a.args) - len(a.defaults)]]
                         return at(ast.parse(f"lambda {', '.join(ps)}: {this}.{n.attr}({', '.join(ps)})", mode="eval").body, n)
                 for i, s in enumerate(f.body):
@@ -684,6 +1037,8 @@ class Rewrites:
         class Do(ast.NodeTransformer):
             def visit_Call(self, n):
                 self.generic_visit(n)
+                # f(*map(g, (a, b))) is f(g(a), g(b)).
+                n.args = [ast.Starred(ast.List([ast.Call(copy.deepcopy(x.value.args[0]), [y], []) for y in x.value.args[1].elts], ast.Load()), ast.Load()) if isinstance(x, ast.Starred) and isinstance(x.value, ast.Call) and isinstance(x.value.func, ast.Name) and x.value.func.id == "map" and len(x.value.args) == 2 and isinstance(x.value.args[0], ast.Name) and isinstance(x.value.args[1], (ast.Tuple, ast.List)) and not any(isinstance(y, ast.Starred) for y in x.value.args[1].elts) else x for x in n.args]
                 n.args = [y for x in n.args for y in (x.value.elts if isinstance(x, ast.Starred) and isinstance(x.value, (ast.List, ast.Tuple)) else [x])]
                 n.keywords = [y for k in n.keywords for y in ([ast.keyword(a.value, b) for a, b in zip(k.value.keys, k.value.values)] if k.arg is None and isinstance(k.value, ast.Dict) and all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in k.value.keys) else [k])]
                 at(n, n)

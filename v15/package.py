@@ -13,6 +13,8 @@ files = {
     for name in (
         "genesis",
         "README.md",
+        "Agent.md",
+        "AGENTS.md",
         "v15/genesis",
         "v15/runtime.o",
         "v15/Makefile",

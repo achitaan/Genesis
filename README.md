@@ -2,7 +2,7 @@
 
 Genesis is a programming language for coding agents. The compiler checks arithmetic, indexing, termination and declared contracts before it emits LLVM IR. Version 1.5 runs [19 applications](applications/README.md) on Linux x86-64, from a tiny interpreter to a SQLite-backed dashboard.
 
-[Applications](applications/README.md) · [Benchmark results](study15/README.md) · [Validation log](v15/validation.txt) · [Sanitizer log](v15/sanitizers.txt) · [Verifier](v15/verify.hpp) · [LLVM backend](v15/llvm.hpp)
+[Agent guide](Agent.md) · [Applications](applications/README.md) · [Benchmark results](study15/README.md) · [Validation log](v15/validation.txt) · [Sanitizer log](v15/sanitizers.txt) · [Verifier](v15/verify.hpp) · [LLVM backend](v15/llvm.hpp)
 
 ## What changed
 

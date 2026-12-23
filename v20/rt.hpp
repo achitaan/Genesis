@@ -127,6 +127,7 @@ inline Str mkstr(const std::string &s) { return mkstr(s.data(), s.size()); }
 
 // ---------- errors ----------
 struct PyErr { int kind; Str msg; int line; };
+struct Cls { Str name; bool operator==(const Cls &o) const { return name.n == o.name.n && !memcmp(name.p, o.name.p, name.n); } };  // a class used as a value
 enum { E_Base, E_Exception, E_Arith, E_ZeroDiv, E_Lookup, E_Key, E_Index, E_Value, E_Type, E_Attr, E_Runtime,
        E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_Json, E_User };
 extern const int err_parent[];
@@ -262,10 +263,14 @@ inline std::pair<int64_t, int64_t> tkey(const Date &x) { return {x.d, 0}; } inli
 template <class T> void put_time(std::string &o, const T &x, char sep); template <class T> void repr_time(std::string &o, const T &x);
 inline double hash_arg(const mpq_class &q) { return q.get_d(); }
 
+HOT Int num(const Un<Bool, Int> &a) { return std::visit([](auto &&x) { return num(x); }, a.v); }
+
 // Convert a value to its storage type. Every conversion here is one inference has allowed.
 template <class To, class From> HOT decltype(auto) co(From &&x) {
   using F = D<From>;
   if constexpr (std::is_same_v<To, F>) return To(std::forward<From>(x));
+  else if constexpr ((std::is_same_v<To, Bool> || std::is_same_v<To, bool>) && is_un<F>::value) {
+    return std::visit([](auto &&y) -> To { if constexpr (std::is_same_v<D<decltype(y)>, Bool> || std::is_same_v<D<decltype(y)>, bool>) return To((bool)y); else fail(E_Type, "unexpected type", 0); }, x.v); }
   else if constexpr (std::is_same_v<To, Bool> || (std::is_same_v<To, bool> && std::is_same_v<F, Bool>)) return To((bool)x);
   else if constexpr (is_un<F>::value) {
     if constexpr (is_un<To>::value) return std::visit([](auto &&y) -> To {
@@ -346,6 +351,7 @@ template <class A, class B> HOT bool eq(const A &a, const B &b) {
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return eq(x, b); }, a.v);
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return eq(a, x); }, b.v);
   else if constexpr (is_ex<A> || is_ex<B>) { if constexpr ((is_ex<A> || is_num<A>) && (is_ex<B> || is_num<B>)) return cmpx(a, b) == 0; else return false; }
+  else if constexpr (std::is_same_v<A, Cls> && std::is_same_v<B, Cls>) return a == b;
   else if constexpr (is_time<A> && std::is_same_v<A, B>) return tkey(a) == tkey(b);
   else if constexpr (is_num<A> && is_num<B>) {
     if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) == dbl(b);
@@ -398,7 +404,10 @@ template <class A, class B> HOT bool lt(const A &a, const B &b, int L) {
   else fail(E_Type, "'<' not supported between these types", L);
 }
 template <class A, class B> HOT bool le(const A &a, const B &b, int L) {
-  if constexpr (is_num<A> && is_num<B>) {
+  if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return le(x, b, L); }, a.v);
+  else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return le(a, x, L); }, b.v);
+  else if constexpr (std::is_same_v<A, None> || std::is_same_v<B, None> || std::is_same_v<A, Cls>) fail(E_Type, "'<=' not supported between these types", L);
+  else if constexpr (is_num<A> && is_num<B>) {
     if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) <= dbl(b); else return cmp(num(a), num(b)) <= 0;
   } else if constexpr (is_table<A>::value && std::is_same_v<A, B>) return a->subset(*b);
   else return eq(a, b) || lt(a, b, L);
@@ -418,7 +427,9 @@ HOT uint64_t hash_(const Str &s) {
   w = 0; for (size_t k = 0; i < s.n; ++i, k += 8) w |= (uint64_t)(unsigned char)s.p[i] << k;
   return mix(h ^ w);
 }
+inline uint64_t hash_(const Cls &c) { return hash_(c.name); }
 template <class... T> uint64_t hash_(const std::tuple<T...> &t);
+template <class S> uint64_t hash_(const std::function<S> &) { fail(E_Type, "hashing a function is not supported", 0); }
 template <class T> uint64_t hash_(const Vt<T> &t);
 template <class... T> uint64_t hash_(const Un<T...> &u) { return std::visit([](auto &&x) { return hash_(x); }, u.v); }
 template <class T> uint64_t hash_(const Ref<T> &r) { if constexpr (requires { r->m_hash(); }) return r->m_hash(); else return mix((uint64_t)r.p); }
@@ -1162,9 +1173,16 @@ DYN(dyn_mul, else if constexpr (std::is_same_v<A, Str> && is_num<B>) return co<R
 inline double neg(double a) { return -a; } inline double abs_(double a) { return std::fabs(a); }
 inline Dec neg(const Dec &a) { return d_neg(a, 0); } inline Dec abs_(const Dec &a) { return d_abs(a, 0); } inline Frac neg(const Frac &a) { return f_neg(a); } inline Frac abs_(const Frac &a) { return {abs_(a.n), a.d}; }
 inline Dec num(const Dec &a) { return a; } inline Frac num(const Frac &a) { return a; }
-template <class T> HOT bool same_obj(const T &a, const T &b) { if constexpr (is_ref<T>::value) return a.p == b.p; else return eq(a, b); }
+template <class T, class U> HOT bool same_obj(const T &a, const U &b) {
+  if constexpr (is_un<T>::value) return std::visit([&](auto &&x) { return same_obj(x, b); }, a.v);
+  else if constexpr (is_un<U>::value) return std::visit([&](auto &&y) { return same_obj(a, y); }, b.v);
+  else if constexpr (std::is_same_v<T, U>) {
+    // Whether equal text is the same object is up to the implementation; here it is when the characters are shared.
+    if constexpr (is_ref<T>::value) return a.p == b.p; else if constexpr (std::is_same_v<T, Str>) return a.p == b.p && a.n == b.n; else return eq(a, b);
+  } else return false; }
 template <class T> HOT bool is_none(const T &x) { if constexpr (std::is_same_v<T, None>) return true; else if constexpr (is_un<T>::value) return std::holds_alternative<None>(x.v); else return false; }
 template <class T> Str tyname_(const T &x) {
+  if constexpr (std::is_same_v<T, Cls>) return S_("type"); else
   if constexpr (wrapped<T>) return tyname_(plain(x)); else
   if constexpr (is_un<T>::value) return std::visit([](auto &&y) { return tyname_(y); }, x.v);
   else {

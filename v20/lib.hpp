@@ -407,3 +407,9 @@ inline Str exc_arg(const PyErr &e, int L) {
   const Str &m = e.msg; if (m.n >= 2 && (m.p[0] == '\'' || m.p[0] == '"') && !memchr(m.p, '\\', m.n)) return m.sub(1, m.n - 2);
   fail(E_Runtime, "args of this KeyError is not supported by the experiment", L);
 }
+[[noreturn]] COLD void arity_fail(const char *name, std::initializer_list<const char *> params, size_t given, int L) {
+  size_t n = params.size(); std::string o = std::string(name) + "() ";
+  if (given > n) o += "takes " + std::to_string(n) + " positional argument" + (n == 1 ? "" : "s") + " but " + std::to_string(given) + (given == 1 ? " was given" : " were given");
+  else { size_t miss = n - given; o += "missing " + std::to_string(miss) + " required positional argument" + (miss == 1 ? "" : "s") + ": "; size_t i = 0; for (auto p : params) { if (i >= given) { size_t k = i - given; if (k) o += miss == 2 ? " and " : k + 1 == miss ? ", and " : ", "; o += std::string("'") + p + "'"; } ++i; } }
+  fail(E_Type, mkstr(o), L);
+}

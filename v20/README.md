@@ -24,10 +24,22 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 |---|---:|---:|---:|---:|
 | [First group](../study20/fresh/tasks.txt), compiler 65635ea | 12 of 32 | 32 | 1,540 | 0 |
 | [Second group](../study20/round2/tasks.txt), compiler c4e6eca | 16 of 32 | 32 | 1,608 | 0 |
-| [Third group](../study20/round3/tasks.txt), compiler d7cfe01 | 29 of 32 | 32 | 1,592 | 4 |
+| [Third group](../study20/round3/tasks.txt), compiler d7cfe01 | 29 of 32 | 32 | 1,592 | 0 to 4 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 2 |
 
+| [Longer programs](../study20/longer/tasks.txt), compiler 1066fc6 | 0 of 16 | 16 | 1,332 | 0 |
+
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
+
+The longer programs are the first test beyond small tools: a scripting language, a version control system, a harbor simulation and a typesetter, 334 to 915 lines each and 7,833 in all. None built at the first attempt. The features that small tools use were not the ones that structured programs use. These rely on dispatch by class or by method name, tables of functions that take different arguments, one attribute on several classes, exception classes that share code, `match` over a syntax tree, and classes passed as arguments. Each program needed several of these, so counting only the first refusal understates the gap. All 16 build now, but they were used to develop these features, so only new longer programs can show how much of the gap is closed.
+
+They also exposed three bugs that gave wrong output without an error, all in the versions before this one:
+
+- Assigning to an item of a dictionary returned by a call, as in `scope.find(name)[name] = value`, changed a copy when finding the item could fail.
+- `type(x)` in a static method was taken for the type of the class, as if `x` were `self`.
+- A module constant used as a field default could be read as zero when the object was made inside a function.
+
+The earlier comparisons had not hit them. [item_of_call.py](programs/item_of_call.py) and [defaults.py](programs/defaults.py) now guard them. The four sessions' programs give identical output on all 165 inputs in [inputs.py](../study20/longer/inputs.py), so the inputs also check the programs against each other.
 
 "Build now" is after adding what each group needed, so it is not evidence about new programs. Every refusal in the three groups was a missing feature, counting only the first one in each program:
 
@@ -35,9 +47,11 @@ A separate session invented the third set of tasks from a short brief that named
 - Second group: `OrderedDict`, `datetime`, `csv` and `os.path.commonprefix` (4 each).
 - Third group: `divmod` of fractions (2) and the `utf-8-sig` encoding (1).
 
-Runs use the trial inputs and randomly damaged copies, and compare output, exit code and error text. In the first two groups, the programs that built at the first attempt also matched CPython on every run. In the third, 12 of 1,441 runs of those 29 programs differed, all on damaged input that makes both versions stop with the same type of error. In 10 the wording differed, which is fixed. In 2, and in the 4 that remain, the program loops over a set and meets a different missing key first. The two differences in the 112 programs are the wording of one `TypeError`. In the 112 programs 2,048 steps were proved, 1,134 are checked at run time and 47 loops are not proved to end. None of the 112 would build with `--strict`.
+Runs use the trial inputs and randomly damaged copies, and compare output, exit code and error text. In the first two groups, the programs that built at the first attempt also matched CPython on every run. In the third, 12 of 1,441 runs of those 29 programs differed, all on damaged input that makes both versions stop with the same type of error. In 10 the wording differed, which is fixed. In 2, and in the few that remain, the program loops over a set and meets a different missing key first. The two differences in the 112 programs are the wording of one `TypeError`. In the 112 programs 2,048 steps were proved, 1,134 are checked at run time and 47 loops are not proved to end. None of the 112 would build with `--strict`.
 
 The second group exposed a serious bug. When the compiler looked at one operation twice, as in `units[region][row["product"]] += n`, it could prove the second look from the success of the first and drop the check, and a missing key then read invalid memory. All proofs now have to hold on every look, and operands are evaluated in Python's order whenever one may fail. Four of the 2,052 proofs counted earlier for the 112 programs relied on this and are run-time checks again. No earlier comparison run had hit the bug.
+
+The longer programs run 1.6 to 7.5 times as fast as CPython. Median over the four programs for each task, from [bench.py](../study20/longer/bench.py): harbor 5.2x, vault 3.0x, wick 2.0x, folio 1.7x. The scripting language gains little because its values can be of any type, so most steps still test the type at run time.
 
 Mean time per task over the four earlier programs for it, with 200,000 input lines and process startup included:
 
@@ -64,6 +78,9 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 - Printing a `defaultdict` stops the program with an error.
 - Sets keep insertion order, so a program that prints an unsorted set can differ from CPython.
 - Objects in reference cycles and integers beyond 63 bits are not freed before exit.
+- `getattr` needs a constant name or a name that can be matched to the methods of one class.
+- Fields must be set at the top level of `__init__`. Threads only work when they are started and joined to run one function.
+- `is` between two equal strings can answer differently from CPython, which does not specify it.
 - `int()` has no 4,300-digit limit.
 - The compiler is written in Python and uses GCC, not the LLVM backend of 1.6.
 
@@ -87,9 +104,9 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 Run `python3 v20/test.py` for the tests, and `python3 v20/fuzz/fuzz.py SEED` to compare the library functions with CPython on random inputs. To repeat the comparisons:
 
 ```sh
-python3 study20/corpus.py OUT study20/{fresh,round2,round3}/programs/*/*.py
+python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer}/programs/*/*.py
 python3 study20/compare.py OUT
 python3 study20/bench.py OUT SUBMISSIONS    # needs the earlier trial submissions built into OUT
 ```
 
-Set `GENESIS_CXXFLAGS="-DPARANOID -fsanitize=address,undefined"` to keep every check and abort if a proved one fails. 32 programs from the first two groups passed this way with no differences before this round, and all 32 of the third group pass now, apart from the set order described above.
+Set `GENESIS_CXXFLAGS="-DPARANOID -fsanitize=address,undefined"` to keep every check and abort if a proved one fails. 32 programs from the first two groups passed this way with no differences before this round, and all 32 of the third group and the 16 longer programs pass now, apart from the set order described above.

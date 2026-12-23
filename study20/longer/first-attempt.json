@@ -1,0 +1,114 @@
+[
+ {
+  "program": "longer_opus1_folio",
+  "built": false,
+  "seconds": 0.25,
+  "proof": [],
+  "message": "longer_opus1_folio.py:285: this statement can never succeed with the types found here\n"
+ },
+ {
+  "program": "longer_opus1_harbor",
+  "built": false,
+  "seconds": 0.13,
+  "proof": [],
+  "message": "longer_opus1_harbor.py:16: these dataclass options are not supported yet\n"
+ },
+ {
+  "program": "longer_opus1_vault",
+  "built": false,
+  "seconds": 0.15,
+  "proof": [],
+  "message": "longer_opus1_vault.py:0: functions with different parameter counts share a variable\n"
+ },
+ {
+  "program": "longer_opus1_wick",
+  "built": false,
+  "seconds": 0.13,
+  "proof": [],
+  "message": "longer_opus1_wick.py:20: this exception class is not supported yet\n"
+ },
+ {
+  "program": "longer_opus2_folio",
+  "built": false,
+  "seconds": 0.11,
+  "proof": [],
+  "message": "longer_opus2_folio.py:42: assigning to a class attribute through an object is not supported yet\n"
+ },
+ {
+  "program": "longer_opus2_harbor",
+  "built": false,
+  "seconds": 0.13,
+  "proof": [],
+  "message": "longer_opus2_harbor.py:0: functions with different parameter counts share a variable\n"
+ },
+ {
+  "program": "longer_opus2_vault",
+  "built": false,
+  "seconds": 0.13,
+  "proof": [],
+  "message": "longer_opus2_vault.py:76: these dataclass options are not supported yet\n"
+ },
+ {
+  "program": "longer_opus2_wick",
+  "built": false,
+  "seconds": 0.29,
+  "proof": [],
+  "message": "longer_opus2_wick.py:443: these dataclass options are not supported yet\n"
+ },
+ {
+  "program": "longer_sonnet1_folio",
+  "built": false,
+  "seconds": 0.11,
+  "proof": [],
+  "message": "longer_sonnet1_folio.py:374: this input encoding is not supported yet\n"
+ },
+ {
+  "program": "longer_sonnet1_harbor",
+  "built": false,
+  "seconds": 0.1,
+  "proof": [],
+  "message": "longer_sonnet1_harbor.py:345: this input encoding is not supported yet\n"
+ },
+ {
+  "program": "longer_sonnet1_vault",
+  "built": false,
+  "seconds": 0.1,
+  "proof": [],
+  "message": "longer_sonnet1_vault.py:325: this input encoding is not supported yet\n"
+ },
+ {
+  "program": "longer_sonnet1_wick",
+  "built": false,
+  "seconds": 0.1,
+  "proof": [],
+  "message": "longer_sonnet1_wick.py:36: this exception message is not supported yet\n"
+ },
+ {
+  "program": "longer_sonnet2_folio",
+  "built": false,
+  "seconds": 0.16,
+  "proof": [],
+  "message": "longer_sonnet2_folio.py:175: rows is not assigned at the top level of Note.__init__\n"
+ },
+ {
+  "program": "longer_sonnet2_harbor",
+  "built": false,
+  "seconds": 0.13,
+  "proof": [],
+  "message": "longer_sonnet2_harbor.py:86: a regular expression must be constant text\n"
+ },
+ {
+  "program": "longer_sonnet2_vault",
+  "built": false,
+  "seconds": 0.13,
+  "proof": [],
+  "message": "longer_sonnet2_vault.py:319: getattr() is not supported yet\n"
+ },
+ {
+  "program": "longer_sonnet2_wick",
+  "built": false,
+  "seconds": 0.26,
+  "proof": [],
+  "message": "longer_sonnet2_wick.py:381: these dataclass options are not supported yet\n"
+ }
+]

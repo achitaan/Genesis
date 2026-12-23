@@ -40,8 +40,9 @@ def is_super(n):
 
 
 def me(f):
+    """The name of self in a method; a static method has none."""
     a = f.args.posonlyargs + f.args.args
-    return a[0].arg if a else None
+    return a[0].arg if a and not any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in f.decorator_list) else None
 
 
 class Classes:
@@ -51,6 +52,7 @@ class Classes:
         Rewrites(d).run()
         self.order = [s for s in self.module.body if isinstance(s, ast.ClassDef)]
         self.by, self.subs, self.kinds, self.errors = {}, {}, set(), {}
+        self.last = {}  # exception with fields -> the class whose variable keeps the newest one
 
     def run(self):
         generic = set()
@@ -148,6 +150,8 @@ class Classes:
                     continue
                 fields += stmts(f"{n} = {b.name}.{n}", s)
         c.bases = []
+        if not c.decorator_list and "__init__" not in own and not any(isinstance(s, ast.AnnAssign) for s in c.body):
+            c.decorator_list = [copy.deepcopy(x) for x in b.decorator_list if "dataclass" in ast.unparse(x)]
         c.body = fields + c.body + rest
 
     def finish(self, c):
@@ -197,13 +201,32 @@ class Classes:
     def error(self, c, base):
         up = self.errors.get(base)
         plain = all(isinstance(s, ast.Pass) for s in c.body)
+        # Class attributes are constants that the messages use.
+        shared = {s.targets[0].id: s.value for s in c.body if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Constant)}
+        c.body = [s for s in c.body if not (isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and s.targets[0].id in shared)] or [at(ast.Pass(), c)]
         if not up and plain:
             return
-        if up and not plain:
-            raise Refused(c.lineno, "extending an exception that has fields is not supported yet")
-        self.errors[c.name] = up or c.name
-        if up:
+        if up and plain:
+            self.errors[c.name] = up
             return
+        if up:
+            own = {s.name for s in c.body if isinstance(s, ast.FunctionDef)}
+            if any(isinstance(n, ast.Call) and is_super(n) for s in c.body for n in ast.walk(s)):
+                raise Refused(c.lineno, "extending an exception that has fields is not supported yet")
+            src = self.sources[up]
+            shared = {**src[1], **shared}
+            c.body = [s for s in c.body if not isinstance(s, ast.Pass)] + [copy.deepcopy(s) for s in src[0] if s.name not in own]
+        self.sources = getattr(self, "sources", {})
+        self.sources[c.name] = [copy.deepcopy(s) for s in c.body if isinstance(s, ast.FunctionDef)], shared
+        self.errors[c.name] = c.name
+        self.last[c.name] = self.last.get(up, up) if up else c.name
+
+        class Const(ast.NodeTransformer):
+            def visit_Attribute(self, n):
+                self.generic_visit(n)
+                return at(copy.deepcopy(shared[n.attr]), n) if isinstance(n.value, ast.Name) and n.value.id == "self" and n.attr in shared and isinstance(n.ctx, ast.Load) else n
+        for s in c.body:
+            Const().visit(s)
         init = next((s for s in c.body if isinstance(s, ast.FunctionDef) and s.name == "__init__"), None)
         text = next((s for s in c.body if isinstance(s, ast.FunctionDef) and s.name == "__str__"), None)
         if any(not (isinstance(s, ast.Pass) or isinstance(s, ast.FunctionDef)) for s in c.body) or init is None or init.args.vararg:
@@ -214,7 +237,10 @@ class Classes:
             def visit_Expr(self, n):
                 v = n.value
                 if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and v.func.attr == "__init__" and is_super(v.func.value):
-                    if len(v.args) > 1 or v.keywords or v.args and isinstance(v.args[0], ast.Starred):
+                    if len(v.args) > 1 and not v.keywords and not any(isinstance(x, ast.Starred) for x in v.args):
+                        found.append(n)
+                        return stmts(f"{me(init)}.message_ = repr(m)", n, m=at(ast.Tuple(v.args, ast.Load()), n))[0]
+                    if v.keywords or v.args and isinstance(v.args[0], ast.Starred):
                         raise Refused(n.lineno, "this exception message is not supported yet")
                     found.append(n)
                     return stmts(f"{me(init)}.message_ = str(m)", n, m=v.args[0] if v.args else at(ast.Constant(""), n))[0]
@@ -233,10 +259,7 @@ class Classes:
         c.body = [at(ast.Pass(), c)]
         self.finish(data)
         i = self.module.body.index(c)
-        self.module.body[i] = [c, data, *stmts(f"{c.name}$last = None".replace("$", "__D__"), c)]
-        for x in ast.walk(self.module.body[i][2]):
-            if isinstance(x, ast.Name):
-                x.id = x.id.replace("__D__", "$")
+        self.module.body[i] = [c, data, *(stmts(f"{c.name}$last = None", c) if self.last[c.name] == c.name else [])]
         data.has_text = text is not None
         self.order.append(data)
         self.by[c.name].data = data
@@ -261,7 +284,7 @@ class Classes:
                 if not isinstance(x, ast.Name) or x.id not in outer.errors:
                     return r
                 root = outer.errors[x.id]
-                last = root + "$last"
+                last = outer.last[root] + "$last"
                 call = r.exc if isinstance(r.exc, ast.Call) else at(ast.Call(x, [], []), r)
                 make = at(ast.Call(at(ast.Name(root + "$data", ast.Load()), r), call.args, call.keywords), r)
                 n_[0] += 1
@@ -276,9 +299,10 @@ class Classes:
             def visit_ExceptHandler(self, h):
                 self.generic_visit(h)
                 ts = h.type.elts if isinstance(h.type, ast.Tuple) else [h.type]
-                if not (len(ts) == 1 and isinstance(ts[0], ast.Name) and ts[0].id in outer.errors):
+                roots = {outer.last[outer.errors[t.id]] if isinstance(t, ast.Name) and t.id in outer.errors else None for t in ts}
+                if len(roots) != 1 or None in roots:
                     return h
-                last = outer.errors[ts[0].id] + "$last"
+                last = roots.pop() + "$last"
                 n_[0] += 1
                 d = f"caught${n_[0]}"
 

@@ -257,11 +257,16 @@ class Desugar(ast.NodeTransformer):
         self.n = 0
         self.tree = Classes(self)
         self.tree.run()
+        module.subs = self.tree.subs
         self.classes = {c.name: c for c in module.body if isinstance(c, ast.ClassDef)}
         self.functions = {f.name for f in ast.walk(module) if isinstance(f, ast.FunctionDef)}
         self.bound = self.functions | {n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(module) if isinstance(n, ast.arg)}
         self.shared, self.static, self.cls = {}, {}, None
         self.enums = {}
+        # Whether type(x) is compared with classes held in variables. Then int in a table or argument means the class.
+        kind = lambda x: isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "type"
+        fixed = lambda x: kind(x) or isinstance(x, ast.Name) and (x.id in self.classes or x.id in dir(__import__("builtins"))) or isinstance(x, (ast.Tuple, ast.List, ast.Set)) and all(fixed(y) for y in x.elts)
+        self.class_values = any(isinstance(n, ast.Compare) and any(kind(x) for x in [n.left, *n.comparators]) and not all(fixed(x) for x in [n.left, *n.comparators]) for n in ast.walk(module))
         self.caught = {h.name for h in ast.walk(module) if isinstance(h, ast.ExceptHandler) and h.name}
         self.find_writers()
 
@@ -341,8 +346,16 @@ class Desugar(ast.NodeTransformer):
             target = s.targets[0] if isinstance(s, ast.Assign) and len(s.targets) == 1 else s.target if isinstance(s, ast.AnnAssign) and s.value is not None else None
             constant = isinstance(target, ast.Name) and target.id != "__slots__" and (not data or isinstance(s, ast.Assign) or "ClassVar" in ast.unparse(s.annotation))
             if constant:
-                if target.id in written:
+                if target.id in written and self.assigns(c, target.id):
                     raise Refused(s.lineno, "assigning to a class attribute through an object is not supported yet")
+                if any(isinstance(n, ast.Attribute) and n.attr == target.id and isinstance(n.ctx, ast.Load) and not (isinstance(n.value, ast.Name) and n.value.id in ("self", "cls", *self.classes)) for n in ast.walk(self.module)):
+                    # Read through an object whose class is not known here.
+                    get = ast.parse(f"@property\ndef {target.id}(self): return C").body[0]
+                    get.body[0].value = name(f"{c.name}${target.id}", s)
+                    for x in ast.walk(get):
+                        if "lineno" in x._attributes:
+                            x.lineno, x.col_offset = s.lineno, 0
+                    body.append(get)
                 g = f"{c.name}${target.id}"
                 self.shared[c.name, target.id] = g
                 self.cls, self.selfname = c, None
@@ -363,6 +376,16 @@ class Desugar(ast.NodeTransformer):
                 continue
             body.append(s)
         c.body = body or [ast.copy_location(ast.Pass(), c)]
+
+    def assigns(self, c, attr):
+        """Whether attr may be assigned on an object of class c."""
+        for k in self.classes.values():
+            for n in ast.walk(k):
+                if isinstance(n, ast.Attribute) and n.attr == attr and not isinstance(n.ctx, ast.Load):
+                    if not (isinstance(n.value, ast.Name) and n.value.id == "self") or k is c:
+                        return True
+        inside = {id(n) for k in self.classes.values() for n in ast.walk(k)}
+        return any(isinstance(n, ast.Attribute) and n.attr == attr and not isinstance(n.ctx, ast.Load) and id(n) not in inside for n in ast.walk(self.module))
 
     def enum(self, c, base):
         names, count, c.after, methods = [], 0, [], []
@@ -431,6 +454,8 @@ class Desugar(ast.NodeTransformer):
     # ----- names and calls -----
     def value(self, x):
         """A builtin stored or passed as a value becomes a lambda."""
+        if isinstance(x, ast.Name) and x.id in ("int", "str", "float", "bool", "list", "tuple", "dict", "set") and x.id not in self.bound and self.class_values:
+            return ast.copy_location(ast.Call(name("native_cls", x), [ast.copy_location(ast.Constant(x.id), x)], []), x)
         if isinstance(x, ast.Name) and x.id in BUILTINS and x.id not in self.bound:
             return self.lam(BUILTINS[x.id].format(x.id), x)
         return x
@@ -549,7 +574,11 @@ class Desugar(ast.NodeTransformer):
                 return self.stdin(e, "$reconfigure", opts) if ".stdin." in ast.unparse(e.func) else ast.copy_location(ast.Constant(None), e)
         if m == "typing.cast" and len(e.args) == 2:
             return self.visit(e.args[1])
+        fixed = m == "isinstance" and len(e.args) == 2 and isinstance(e.args[1], ast.Tuple) and list(e.args[1].elts)
         self.generic_visit(e)
+        if fixed:
+            # Here the names of builtin types are types, not functions.
+            e.args[1].elts = [x if isinstance(x, ast.Name) else y for x, y in zip(fixed, e.args[1].elts)]
         if isinstance(e.func, ast.Name) and e.func.id in self.functions:
             e.args = [self.value(x) for x in e.args]
             for k in e.keywords:
@@ -569,7 +598,7 @@ class Desugar(ast.NodeTransformer):
             return lam
         if m == "isinstance" and len(a) == 2 and m not in self.bound:
             ks = a[1].elts if isinstance(a[1], ast.Tuple) else [a[1]]
-            names = [n for k in ks for n in (self.tree.subs.get(k.id, [k.id]) if isinstance(k, ast.Name) else [None])]
+            names = [None] if getattr(e, "exact", False) else [n for k in ks for n in (self.tree.subs.get(k.id, [k.id]) if isinstance(k, ast.Name) else [None])]
             if None not in names and len(names) > len(ks):
                 a[1] = ast.copy_location(ast.Tuple([name(n, e) for n in dict.fromkeys(names)], ast.Load()), e)
             return e
@@ -802,6 +831,8 @@ class Desugar(ast.NodeTransformer):
 
     def stdin(self, e, f, opts):
         enc, bad = (opts[k].value if k in opts else None for k in ("encoding", "errors"))
+        if bad == "surrogateescape":
+            bad = None  # input that is not UTF-8 stops the program
         if (enc or "utf-8").lower().replace("_", "-") not in ("utf-8", "utf8") or bad not in (None, "strict", "replace", "ignore"):
             raise Refused(e.lineno, "this input encoding is not supported yet")
         return ast.copy_location(ast.Call(
@@ -848,10 +879,25 @@ class Desugar(ast.NodeTransformer):
         xs = [n.left, *n.comparators]
         if len(xs) == 2 and any(kind(x) for x in xs) and isinstance(n.ops[0], (ast.Is, ast.IsNot, ast.Eq, ast.NotEq, ast.In, ast.NotIn)):
             known = {"int", "str", "float", "bool", "list", "dict", "set", "tuple", "frozenset"} - self.bound | set(self.classes)
+            t, k, op = n.left, n.comparators[0], type(n.ops[0])
+            ks = k.elts if isinstance(k, (ast.Tuple, ast.Set, ast.List)) and op in (ast.In, ast.NotIn) else [k] if op not in (ast.In, ast.NotIn) else []
+            if kind(t) and ks and all(isinstance(x, ast.Name) and x.id in known - {"frozenset"} for x in ks):
+                # Exactly these classes, which also says what the value is afterwards.
+                self.generic_visit(t)
+                test = ast.copy_location(ast.Call(name("isinstance", n), [t.args[0], ast.copy_location(ast.Tuple(ks, ast.Load()), n)], []), n)
+                test.exact = True
+                return ast.copy_location(ast.UnaryOp(ast.Not(), test), n) if op in (ast.IsNot, ast.NotEq, ast.NotIn) else test
+            if len([x for x in xs if kind(x)]) == 1 and not any(isinstance(x, ast.Tuple) and all(isinstance(y, ast.Name) and y.id in known for y in x.elts) for x in xs):
+                # A class held in a variable.
+                self.generic_visit(n)
+                n.ops = [{ast.Is: ast.Eq, ast.IsNot: ast.NotEq}.get(op, op)()]
+                return n
             text = lambda x: ast.copy_location(ast.Constant(x.id), x) if isinstance(x, ast.Name) and x.id in known else ast.copy_location(ast.Attribute(x, "__name__", ast.Load()), x) if kind(x) else ast.copy_location(ast.Tuple([text(y) for y in x.elts], ast.Load()), x) if isinstance(x, ast.Tuple) else x
             n.left, n.comparators = text(n.left), [text(n.comparators[0])]
             n.ops = [{ast.Is: ast.Eq, ast.IsNot: ast.NotEq}.get(type(n.ops[0]), type(n.ops[0]))()]
         self.generic_visit(n)
+        if self.class_values:
+            n.left, n.comparators = self.value(n.left), [self.value(x) for x in n.comparators]
         return n
 
     def visit_Expr(self, s):
@@ -919,7 +965,14 @@ class Desugar(ast.NodeTransformer):
             out.append(ast.copy_location(ast.Assign([name(t, m, ast.Store())], subject), m))
             subject = name(t, m)
         first = last = None
+        cases = []
         for c in m.cases:
+            if isinstance(c.pattern, ast.MatchOr) and any(isinstance(n, (ast.MatchAs, ast.MatchStar)) and n.name for n in ast.walk(c.pattern)):
+                cases += [ast.match_case(p, copy.deepcopy(c.guard), copy.deepcopy(c.body)) for p in c.pattern.patterns]
+            else:
+                cases.append(c)
+        m.cases = cases
+        for c in cases:
             tests, binds = [], []
             self.pattern(c.pattern, subject, tests, binds)
             at = c.pattern

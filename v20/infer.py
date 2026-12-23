@@ -8,7 +8,7 @@ import ast
 import types_ as ty
 from facts import INF, State, Terms, const_int, join
 from scope import Fun, Resolver, Var
-from types_ import EXACT, NUM, P, TIMES, Refused, T, align, collapse, ctype, flow, merge, of, resized, unify
+from types_ import EXACT, NUM, P, TIMES, Refused, T, align, collapse, ctype, flow, loose, merge, of, resized, unify
 
 EXC = {"BaseException": "E_Base", "Exception": "E_Exception", "ArithmeticError": "E_Arith", "ZeroDivisionError": "E_ZeroDiv",
        "LookupError": "E_Lookup", "KeyError": "E_Key", "IndexError": "E_Index", "ValueError": "E_Value", "TypeError": "E_Type",
@@ -96,11 +96,12 @@ class Infer:
         if deco and deco[0].split("(")[0] not in ("dataclass", "dataclasses.dataclass"):
             raise Refused(s.lineno, "this class decorator is not supported yet")
         opts = {k.arg: getattr(k.value, "value", None) for k in s.decorator_list[0].keywords} if deco and isinstance(s.decorator_list[0], ast.Call) else {}
-        if len(deco) > 1 or set(opts) - {"frozen", "slots", "order"}:
+        if len(deco) > 1 or set(opts) - {"frozen", "slots", "order", "eq"}:
             raise Refused(s.lineno, "these dataclass options are not supported yet")
         p = P("obj")
         c = p.cls = type("Class", (), {})()
         c.name, c.node, c.p, c.fields, c.methods, c.data, c.order = s.name, s, p, {}, {}, bool(deco) or named, []
+        c.byid = opts.get("eq") is False
         c.hide = {"repr": set(), "compare": set(), "init": set()}
         c.named, c.frozen, c.cmp, c.props = named, bool(opts.get("frozen")), bool(opts.get("order")), set()
         for b in s.body:
@@ -535,6 +536,14 @@ class Infer:
             self.setitem(t, src)
         elif isinstance(t, ast.Attribute):
             b = self.ev(t.value)
+            if len(b.kinds - {"none"}) > 1 and all(k.startswith("obj:") for k in b.kinds - {"none"}):
+                # One of several classes, each with its own field.
+                b = self.only(t.value, b, b.kinds - {"none"}, f".{t.attr}", "AttributeError")
+                t.several = [(b.view({k}), self.field(t, b.view({k}), True)) for k in sorted(b.kinds)]
+                for one, f in t.several:
+                    flow(src, f)
+                    self.mutate(one.p(next(iter(one.kinds))), "set")
+                return
             f = self.field(t, b)
             flow(src, f)
             self.mutate(self.only(t.value, b, {"obj"}, "attribute access").p(next(iter(t.value.ty.kinds & {k for k in t.value.ty.kinds if k.startswith("obj:")}))), "set")
@@ -605,6 +614,11 @@ class Infer:
             return f"{v.c} = co<{ctype(v.t)}>({code});{f}"
         if isinstance(t, ast.Subscript):
             return self.putitem(t, src, code)
+        if isinstance(t, ast.Attribute) and getattr(t, "several", None):
+            self.n += 1
+            q = f"o{self.n}"
+            parts = " else ".join(f"if constexpr (std::is_same_v<D<decltype({q})>, {ctype(one)}>) {q}->m_{t.attr} = co<{ctype(f)}>(v{q});" for one, f in t.several)
+            return f"{{ auto v{q} = {code}; std::visit([&](auto&& {q}) {{ {parts} }}, ({self.g(t.value)}).v); }}"
         if isinstance(t, ast.Attribute):
             return f"{self.g(t.value)}->m_{t.attr} = co<{ctype(t.fld)}>({code});"
         self.n += 1
@@ -709,7 +723,12 @@ class Infer:
         b = self.g(t.value)
         bt = t.value.nar if getattr(t.value, "nar", None) is not None else t.value.ty
         if t.k == "dict":
-            return self.seq([t.value, t.slice], [b, self.gs(t.slice, bt.p("dict").k)], lambda a, k: f"slot({a}, {k})") if not self.impure(t.slice) else f"({{ auto a = {b}; auto k = {self.gs(t.slice, bt.p('dict').k)}; &slot(a, k); }})[0]"
+            # Held in variables: a block in parentheses would give a copy of the item, not the item.
+            key, q = self.gs(t.slice, bt.p("dict").k), self.n
+            direct = self.seq([t.value, t.slice], [b, key], lambda a, k: f"slot({a}, {k})")
+            if not direct.startswith("({") and not self.impure(t.slice):
+                return direct
+            return f"auto a{q} = {b}; auto k{q} = {key}; slot(a{q}, k{q})"
         if t.at is not None:
             return f"at<{t.at}>({b})"
         return f"idx<{self.ok(t, 'index')}>({b}, num({self.g(t.slice)}), {t.lineno})"
@@ -806,6 +825,11 @@ class Infer:
         f = getattr(v, "fun", None)
         if f:
             return self.fun_value(e, f)
+        if getattr(v, "cls", None):
+            if v.cls not in self.classes or self.classes[v.cls].named:
+                raise Refused(e.lineno, f"the class {v.cls} is not supported as a value yet")
+            e.cg = lambda: f"Cls{{S_({cstr(v.cls)})}}"
+            return self.class_value(e, [v.cls])
         if v.owner is not self.f:
             self.f.uses.add(v)
             for lam in self.lamstack():
@@ -828,6 +852,13 @@ class Infer:
         e.cg = cg
         return t
 
+    def class_value(self, e, names):
+        t, p = self.fresh(e, "cls")
+        if not p.fs >= set(names):
+            p.fs |= set(names)
+            ty.bump()
+        return t
+
     def lamstack(self):
         return getattr(self, "lams", [])
 
@@ -835,16 +866,46 @@ class Infer:
         """A named function used as a value."""
         f.live = True
         t, p = self.fresh(e, "func")
-        if not p.params:
-            p.params = [v.t for v in f.params]
-        for a, v in zip(p.params, f.params):
-            merge(a, v.t)
-        merge(p.ret, f.ret) if p.ret else setattr(p, "ret", f.ret)
-        p.fs.add(f)
+        self.join_function(p, f, f.ret)
         self.uses_of(f, True)
         self.closures.append((e, f, self.f))
-        e.cg = lambda: f"{self.boxed(e, f)[0]}({', '.join(f'{ctype(v.t)} a{i}' for i, v in enumerate(f.params))}) -> {ctype(f.ret)} {{ {self.boxed(e, f)[1]}return {f.c}({', '.join(self.caps(f) + [f'a{i}' for i in range(len(f.params))])}); }}"
+
+        def cg():
+            box, get = self.boxed(e, f)
+            if p.find().any:
+                return self.loose_code(e, f, box, get, f"{f.c}({', '.join(self.caps(f) + [f'a{i}' for i in range(len(f.params))])})", p.find())
+            return f"{box}({', '.join(f'{ctype(v.t)} a{i}' for i, v in enumerate(f.params))}) -> {ctype(f.ret)} {{ {get}return {f.c}({', '.join(self.caps(f) + [f'a{i}' for i in range(len(f.params))])}); }}"
+        e.cg = cg
         return t
+
+    def join_function(self, p, f, ret):
+        """The function type p may hold f."""
+        if p.ret is None:
+            p.ret = T()
+        if not p.any and not p.params and not p.fs:
+            p.params = [v.t for v in f.params]
+        if not p.any and len(p.params) != len(f.params):
+            loose(p)
+        for a, v in zip(p.params, f.params):
+            merge(a, v.t)
+        if p.any:
+            flow(ret, p.ret)
+        elif ret is not None:
+            merge(p.ret, ret)
+        if f not in p.fs:
+            p.fs.add(f)
+            ty.bump()
+
+    def loose_code(self, e, f, box, get, call, p):
+        """A function that takes its arguments as a list."""
+        n = len(f.params)
+        names = [v.name for v in f.params]
+        args = " ".join(f"{ctype(v.t)} a{i} = co<{ctype(v.t)}>(args[{i}]);" for i, v in enumerate(f.params))
+        low = n - len(f.node.args.defaults)
+        if low != n:
+            raise Refused(e.lineno, "a function with default values can't share a table with functions that take other arguments yet")
+        missing = "std::initializer_list<const char*>{" + ", ".join(cstr(x) for x in names) + "}"
+        return f"{box}(const Vec<{ctype(p.e)}>& args, int L) -> {ctype(p.ret)} {{ {get}if (args.size() != {n}) arity_fail({cstr('<lambda>' if isinstance(f.node, ast.Lambda) else f.name)}, {missing}, args.size(), L); {args} return co<{ctype(p.ret)}>({call}); }}"
 
     def uses_of(self, g, value=False):
         """Calling g from here reads and writes the outer names that g uses. A function value holds its own locals."""
@@ -1440,7 +1501,7 @@ class Infer:
                 return lambda p, q: f"({neg}is_none({p}))"
             if isinstance(y, ast.Constant) and isinstance(y.value, bool):
                 return lambda p, q: f"({neg}(isk<D<decltype({p})>, bool, Bool>({p}) && eq({p}, {q})))"
-            if not (a.kinds | b.kinds) <= {"list", "dict", "set", "deque", "none"} | {k for k in a.kinds if k.startswith("obj")}:
+            if (a.kinds | b.kinds) & {"func", "iter", "pat", "match"}:
                 raise Refused(L, "'is' is only supported with None, booleans and containers")
             align(a, b)
             return lambda p, q: f"({neg}same_obj({p}, {q}))"
@@ -1470,7 +1531,7 @@ class Infer:
                     raise Refused(L, "a chained comparison of objects is not supported yet")
                 node = getattr(e, key)
                 return lambda p, q: f"({'!' if n == 'NotIn' else ''}truth({self.g(node)}))"
-            if m in ("__le__", "__ge__"):
+            if m in ("__le__", "__ge__") and all(k.startswith("obj:") for k in a.kinds):
                 raise Dead(f"{ast.unparse(e)} compares objects without {m}")
         if n in ("In", "NotIn"):
             b = self.only(y, self.no_empty(y, b), {"list", "dict", "set", "deque", "tuple", "str", "iter", "range"}, "'in'") if not getattr(y, "as_set", False) else b
@@ -1591,6 +1652,8 @@ class Infer:
             return yes, no
         if isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id == "isinstance" and e.func.d is None:
             x, k = e.args[0], e.isin
+            if getattr(e, "by_value", False):
+                return self.narrow(yes, x, x.ty.kinds & k), no
             return self.narrow(yes, x, x.ty.kinds & k), self.narrow(no, x, x.ty.kinds - k)
         if isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) and e.func.attr in ("isdigit", "isdecimal", "isascii") and not e.args:
             s = self.term(e.func.value)
@@ -1986,6 +2049,9 @@ class Infer:
             e.cg = lambda: f"tyname_({self.g(x)})"
             return T("str")
         b = self.ev(e.value)
+        if b.kinds == {"cls"} and e.attr == "__name__":
+            e.cg = lambda: f"({self.g(e.value)}).name"
+            return T("str")
         if e.attr in ("numerator", "denominator") and b.kinds & {"frac", "int"}:
             self.only(e.value, b, {"frac", "int"}, f".{e.attr}", "AttributeError")
             e.cg = lambda: f"una<Int>({self.g(e.value)}, [](auto x) {{ return frac_(x).{e.attr[0]}; }})"
@@ -2024,11 +2090,15 @@ class Infer:
         e.cg = lambda: f"{self.g(e.value)}->m_{e.attr}"
         return f
 
-    def field(self, e, b):
-        b = self.only(e.value, b, {"obj"}, f".{e.attr}", "AttributeError")
+    def field(self, e, b, known=False):
+        if not known:
+            b = self.only(e.value, b, {"obj"}, f".{e.attr}", "AttributeError")
         if len(b.kinds) != 1:
             raise Refused(e.lineno, "attributes on several classes are not supported yet")
         c = b.p(next(iter(b.kinds))).cls
+        # Assigning a field that __init__ does not set is refused below, so a read of one can only fail.
+        if e.attr not in c.sure and e.attr not in c.fields and isinstance(e.ctx, ast.Load) or e.attr not in c.sure and e.attr not in c.fields and not any(isinstance(n, ast.Attribute) and n.attr == e.attr and not isinstance(n.ctx, ast.Load) for n in ast.walk(self.module)):
+            raise Dead(f"'{c.name}' object has no attribute '{e.attr}'")
         if e.attr not in c.sure:
             raise Refused(e.lineno, f"{e.attr} is not assigned at the top level of {c.name}.__init__")
         e.fld = c.fields.setdefault(e.attr, T())
@@ -2276,11 +2346,7 @@ class Infer:
         """A lambda kept as a value. Its body must hold for any later call."""
         f = self.r.funs[e]
         t, p = self.fresh(e, "func")
-        if p.ret is None:
-            p.params, p.ret = [v.t for v in f.params], T()
-        for a, v in zip(p.params, f.params):
-            merge(a, v.t)
-        p.fs.add(f)
+        self.join_function(p, f, None if not p.any else T())
         if e.args.defaults:
             raise Refused(e.lineno, "lambda defaults are not supported yet")
         old = self.st
@@ -2295,6 +2361,9 @@ class Infer:
 
         def cg():
             box, get = self.boxed(e, f)
+            if p.find().any:
+                own = "".join(self.decl(v, f"a{i}") for i, v in enumerate(f.params))
+                return self.loose_code(e, f, box, get, f"({{ {own}{self.gs(e.body, p.ret)}; }})", p.find())
             ps = [f"{ctype(v.t)} {v.c}{'_p' if v.boxed else ''}" for v in f.params]
             return f"{box}({', '.join(ps)}) -> {ctype(p.ret)} {{ {get}{''.join(self.decl(v, f'std::move({v.c}_p)') for v in f.params if v.boxed)}return {self.gs(e.body, p.ret)}; }}"
         e.cg = cg
@@ -2404,12 +2473,13 @@ class Infer:
         if out is None:
             raise Dead
         st.become(out)
+        self.ob(e, "arm", not any(node.dead for _, node in (e.arm[k] for k in b.kinds)), "AttributeError", f"every class of {ast.unparse(x)} supports {ast.unparse(e)}")
 
         def cg():
             r = ctype(res)
             o = next(iter(e.arm.values()))[0].id
             parts = [f"if constexpr (std::is_same_v<D<decltype({o})>, {ctype(slot.fixed)}>) return {self.gs(node, res)};" for slot, node in (e.arm[k] for k in sorted(b.kinds)) if not node.dead]
-            return f"std::visit([&](auto&& {o}) -> {r} {{ {' else '.join(parts)} else fail(E_Type, \"this class does not support the operation\", {e.lineno}); }}, ({self.g(x)}).v)"
+            return f"std::visit([&](auto&& {o}) -> {r} {{ {' else '.join(parts)} else fail(E_Attr, \"this class does not support the operation\", {e.lineno}); }}, ({self.g(x)}).v)"
         e.cg = cg
         return res
 
@@ -2578,7 +2648,7 @@ class Infer:
         val = self.ev(s.value)
         k = cur.kinds
         s.how = "op"
-        if op == "Add" and "list" in k and not k & NUM and not isinstance(t, ast.Attribute):
+        if op == "Add" and "list" in k and not k & NUM and not (isinstance(t, ast.Attribute) and k != {"list"}):
             b = self.only(src, cur, {"list"}, "+=")
             p = resized(b.p("list"))
             el = self.elem(s.value, val)

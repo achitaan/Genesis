@@ -1,7 +1,7 @@
 """Types for the Genesis 2 experiment: sets of possible kinds plus shared container payloads."""
 import itertools
 
-ORDER = ["none", "bool", "int", "float", "str", "list", "tuple", "dict", "set", "deque", "iter", "range", "func", "exc", "dec", "frac", "pat", "match", "date", "dtm", "delta"]
+ORDER = ["none", "bool", "int", "float", "str", "list", "tuple", "dict", "set", "deque", "iter", "range", "func", "exc", "dec", "frac", "pat", "match", "date", "dtm", "delta", "cls"]
 TIMES = {"date", "dtm", "delta"}
 EXACT = {"dec", "frac"}
 NUM = {"bool", "int", "float"} | EXACT
@@ -47,13 +47,14 @@ class P:
 
     def __init__(self, kind):
         self.kind, self.up, self.id = kind, None, next(P.ids)
-        self.e = T() if kind in ("list", "set", "deque", "iter", "tuple") else None
+        self.e = T() if kind in ("list", "set", "deque", "iter", "tuple", "func") else None
         self.k, self.vals = (T(), T()) if kind == "dict" else (None, None)
         self.keys, self.open = {}, False  # kinds stored under each constant key, unless other code may store there
         self.shape = None      # list literal with one type per position
         self.items = None      # fixed-length tuple
         self.n = None          # known length, while nothing resizes the list
         self.params, self.ret, self.fs = [], None, set()
+        self.any = False       # function: may take different numbers of arguments; e is the type of any argument
         self.modes = set()     # dict: "default", "counter"
         self.cls = None
         self.names = None      # field names of a named tuple
@@ -177,11 +178,25 @@ def unify(p, q):
             q.keys[key] = q.keys.get(key, frozenset()) | ks
         merge(p.vals, q.vals)
     if p.ret:
-        if len(p.params) != len(q.params):
-            raise Refused(0, "functions with different parameter counts share a variable")
+        if p.any or q.any or len(p.params) != len(q.params):
+            loose(q)
+            for a in p.params:
+                flow(a, q.e)
         for a, b in zip(p.params, q.params):
             merge(a, b)
         merge(p.ret, q.ret)
+
+
+def loose(p):
+    """Let a function type hold functions with different parameters. A call then passes a list of arguments."""
+    p = p.find()
+    if not p.any:
+        p.any = True
+        for a in p.params:
+            flow(a, p.e)
+        p.params = []
+        bump()
+    return p
 
 
 def merge(a, b):
@@ -227,7 +242,16 @@ def flow(src, dst):
 def flow_(src, dst):
     for k, p in list(src.ks.items()):
         dst = dst.find()
-        if k == "tuple":
+        if k == "cls" and k in dst.ks:
+            q = dst.ks[k].find()
+            if not p.find().fs <= q.fs:
+                q.fs |= p.find().fs
+                bump()
+        elif k == "cls":
+            q = dst.ks[k] = P("cls")
+            q.fs |= p.find().fs
+            bump()
+        elif k == "tuple":
             p = p.find()
             if k not in dst.ks:
                 chain = tuple_parent(dst)
@@ -353,7 +377,7 @@ def structures():
 
 
 def ckind(k, p, busy=()):
-    simple = {"none": "None", "bool": "Bool", "int": "Int", "float": "double", "str": "Str", "range": "RangeCur", "exc": "PyErr", "dec": "Dec", "frac": "Frac", "pat": "RxP", "match": "Ref<Mo>", "date": "Date", "dtm": "Dtm", "delta": "Delta"}
+    simple = {"none": "None", "bool": "Bool", "int": "Int", "float": "double", "str": "Str", "range": "RangeCur", "exc": "PyErr", "dec": "Dec", "frac": "Frac", "pat": "RxP", "match": "Ref<Mo>", "date": "Date", "dtm": "Dtm", "delta": "Delta", "cls": "Cls"}
     if k in simple:
         return simple[k]
     c = lambda t: ctype(t, busy)
@@ -363,6 +387,8 @@ def ckind(k, p, busy=()):
         return f"Tup<{', '.join(map(c, p.items))}>" if p.items is not None else f"Vt<{c(p.e)}>"
     if k == "dict":
         return f"Ref<Dict<{c(p.k)}, {c(p.vals)}>>"
+    if k == "func" and p.any:
+        return f"Fn<{c(p.ret)}(const Vec<{c(p.e)}>&, int)>"
     if k == "func":
         return f"Fn<{c(p.ret)}({', '.join(map(c, p.params))})>"
     if k.startswith("obj:"):

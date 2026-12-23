@@ -5,7 +5,7 @@ import re
 import types_ as ty
 from facts import INF, const_int, join
 from regex import Regex
-from types_ import EXACT, NUM, P, TIMES, Refused, T, align, collapse, ctype, flow, merge, of, resized, unify
+from types_ import EXACT, NUM, P, TIMES, Refused, T, align, collapse, ctype, flow, loose, merge, of, resized, unify
 
 PURE = {"len", "int", "str", "float", "bool", "abs", "ord", "chr", "repr", "isinstance", "min", "max", "sum", "any", "all", "sorted", "range",
         "enumerate", "zip", "reversed", "list", "tuple", "set", "frozenset", "dict", "round", "divmod", "bin", "hex", "map", "format"}
@@ -59,13 +59,24 @@ def call_(s, e):
             return t
         return method(s, e)
     # A function stored in a variable, parameter or table.
-    t = s.ev(fn)
+    return held_call(s, e, s.ev(fn))
+
+
+def held_call(s, e, t):
+    fn = e.func
     r = s.dunder(e, fn, t, "__call__", e.args)
     if r:
         return r
+    if t.kinds == {"cls"}:
+        return class_call(s, e, t)
     t = s.only(fn, t, {"func"}, "this call", "TypeError")
     p = t.p("func")
-    args = [s.ev(a) for a in e.args]
+    star = any(isinstance(a, ast.Starred) for a in e.args)
+    args = [s.elem(a.value, s.ev(a.value)) if isinstance(a, ast.Starred) else s.ev(a) for a in e.args]
+    if star:
+        p = loose(p)
+    if p.any:
+        return loose_call(s, e, p, args, star)
     if len(args) != len(p.params) or e.keywords:
         raise Refused(e.lineno, "wrong number of arguments for this function value")
     for a, q in zip(args, p.params):
@@ -76,6 +87,34 @@ def call_(s, e):
         if not isinstance(f.node, ast.Lambda):
             s.sites.append((s.f, f, [c for cs in s.cover for c in cs]))
     e.cg = lambda: s.seq([fn, *e.args], [s.g(fn), *(s.gs(a, q) for a, q in zip(e.args, p.params))], lambda f, *q: f"{f}({', '.join(q)})")
+    return p.ret
+
+
+def loose_call(s, e, p, args, star):
+    """Call one of several functions that may take different numbers of arguments."""
+    if e.keywords:
+        raise Refused(e.lineno, "keyword arguments for this function value are not supported yet")
+    for a in args:
+        flow(a, p.e)
+    fit = [f for f in p.fs if star or len(f.params) == len(args)]
+    for f in fit:
+        for i, v in enumerate(f.params):
+            for a in args if star else args[i:i + 1]:
+                flow(a, v.t)
+    for f in p.fs:
+        s.uses_of(f, True)
+        s.effects(f)
+        if not isinstance(f.node, ast.Lambda):
+            s.sites.append((s.f, f, [c for cs in s.cover for c in cs]))
+    s.ob(e, "arity", not star and len(fit) == len(p.fs), "TypeError", f"{ast.unparse(e.func)} takes these arguments")
+    el = lambda: ctype(p.e)
+
+    def cg():
+        s.n += 1
+        v = f"v{s.n}"
+        put = " ".join(f"each({s.itcode(a.value)}, {e.lineno}, [&](auto&& x) {{ {v}.push_back(co<{el()}>(x)); return true; }});" if isinstance(a, ast.Starred) else f"{v}.push_back({s.gs(a, p.e)});" for a in e.args)
+        return f"({{ auto f{v} = {s.g(e.func)}; Vec<{el()}> {v}; {put} f{v}({v}, {e.lineno}); }})"
+    e.cg = cg
     return p.ret
 
 
@@ -124,6 +163,9 @@ def native(s, e, n):
         t = s.ev(e.alias)
         e.cg = lambda: s.g(e.alias)
         return t
+    if n == "cls":
+        e.cg = lambda: f"Cls{{S_({cstr_(a[0].value)})}}"
+        return s.class_value(e, [a[0].value])
     if n in ("now", "clock"):
         e.cg = lambda: f"{n}_()"
         return T("float")
@@ -827,17 +869,70 @@ def b_next(s, e):
     return res
 
 
+BUILTIN_KINDS = {"Decimal": {"dec"}, "Fraction": {"frac"}, "int": {"int", "bool"}, "str": {"str"}, "bool": {"bool"}, "float": {"float"}, "list": {"list"}, "tuple": {"tuple"}, "dict": {"dict"}, "set": {"set"}}
+
+
+def b_type(s, e):
+    t, = plain(s, e, 1)
+    if t.kinds & {"iter", "func", "pat", "match", "range", "cls"} or "tuple" in t.kinds and t.p("tuple").names:
+        raise Refused(e.lineno, "the type of this value is not supported yet")
+    e.cg = lambda: f"Cls{{tyname_({s.g(e.args[0])})}}"
+    return s.class_value(e, [k[4:] if k.startswith("obj:") else {"none": "NoneType", "dec": "Decimal", "frac": "Fraction"}.get(k, k) for k in t.kinds])
+
+
+def class_call(s, e, t):
+    """Call a class that is only known when the program runs."""
+    names = sorted(n for n in t.p("cls").fs)
+    if any(isinstance(a, ast.Starred) for a in e.args):
+        raise Refused(e.lineno, "* arguments for a class held in a variable are not supported yet")
+    e.made = getattr(e, "made", {})
+    res = s.result(e)
+    for a in [*e.args, *(k.value for k in e.keywords)]:
+        s.ev(a)
+    for n in names:
+        if n not in s.classes:
+            raise Refused(e.lineno, f"calling the class {n} through a variable is not supported yet")
+        if n not in e.made:
+            e.made[n] = ast.copy_location(ast.Call(e.func, e.args, e.keywords), e)
+        flow(construct(s, e.made[n], s.classes[n]), res)
+
+    def cg():
+        out = f"dead<{ctype(res)}>({e.lineno})"
+        for n in reversed(names):
+            out = f"(eq(c.name, S_({cstr_(n)})) ? co<{ctype(res)}>({e.made[n].cg()}) : {out})"
+        return f"({{ Cls c = {s.g(e.func)}; {out}; }})"
+    e.cg = cg
+    return res
+
+
 def b_isinstance(s, e):
     x = e.args[0]
     t = s.ev(x)
     k = e.args[1]
     names = [n.id for n in (k.elts if isinstance(k, ast.Tuple) else [k]) if isinstance(n, ast.Name)]
+    known = BUILTIN_KINDS
+    if len(names) == 1 and names[0] not in known and names[0] not in s.classes and k.d is not None:
+        # The class is only known when the program runs.
+        u = s.only(k, s.ev(k), {"cls"}, "isinstance")
+        subs = lambda: {c: {"obj:" + n for n in s.module.subs.get(c, [c])} if c in s.classes else known.get(c, {"?"}) for c in sorted(u.p("cls").fs)}
+        e.isin, e.by_value = set().union(*subs().values()), True
+
+        def cg():
+            parts = []
+            for c, ks in subs().items():
+                cs = [ctype(x.ty.view({q})) for q in sorted(x.ty.kinds & ks)] + (["bool"] if "bool" in x.ty.kinds & ks else [])
+                if cs:
+                    parts.append(f"(eq(c.name, S_({cstr_(c)})) && isk<D<decltype(x)>, {', '.join(cs)}>(x))")
+            return f"([&](const auto& x, const Cls& c) -> bool {{ return {' || '.join(parts) or 'false'}; }})({s.g(x)}, {s.g(k)})"
+        e.cg = cg
+        return T("bool")
     if any(s.classes[n].named for n in names if n in s.classes):
         raise Refused(e.lineno, "isinstance with a NamedTuple is not supported yet")
-    known = {"Decimal": {"dec"}, "Fraction": {"frac"}, "int": {"int", "bool"}, "str": {"str"}, "bool": {"bool"}, "float": {"float"}, "list": {"list"}, "tuple": {"tuple"}, "dict": {"dict"}, "set": {"set"}}
     if not names or any(n not in known and n not in s.classes for n in names):
         raise Refused(e.lineno, "this isinstance check is not supported yet")
     e.isin = set().union(*(known.get(n) or {"obj:" + n} for n in names))
+    if getattr(e, "exact", False) and "bool" not in names:
+        e.isin -= {"bool"}
 
     def cg():
         cs = [ctype(x.ty.view({q})) for q in x.ty.kinds & e.isin]
@@ -1746,11 +1841,17 @@ def method(s, e):
             t = construct(s, e.alias, c) if m == "_replace" else s.ev(e.alias)
             e.cg = lambda: (e.alias.cg() if m == "_replace" else s.g(e.alias))
             return t
+    for k in b.kinds if len(b.kinds - {"none"}) == 1 else ():
+        if k.startswith("obj:") and m not in b.p(k).cls.methods and m in b.p(k).cls.sure:
+            # A function stored in a field.
+            return held_call(s, e, s.ev(fn))
     good = {k for k in b.kinds if m in own.get(k, ()) or k.startswith("obj:") and m in b.p(k).cls.methods}
     if not good:
+        from infer import Dead
         if not b.kinds - {"none"}:
-            from infer import Dead
             raise Dead(f"{ast.unparse(fn.value)} is always None here")
+        if all(k.startswith("obj:") and m not in b.p(k).cls.sure and m not in b.p(k).cls.fields for k in b.kinds - {"none"}):
+            raise Dead(f"{ast.unparse(fn.value)} has no method {m}")
         raise Refused(L, f"{'/'.join(sorted(b.kinds))} has no supported method {m}")
     if s.lazy(fn.value):
         raise Refused(L, "methods on iterators are not supported")

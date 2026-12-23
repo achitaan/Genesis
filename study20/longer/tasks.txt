@@ -1,0 +1,278 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+wick:
+Implement a small scripting language. The first input line is the mode, "run" or "format" (otherwise print only "bad mode"). The rest is source; its line numbers count the mode line as 1.
+
+Tokens (longest match): integers (digits); strings in double quotes, without escapes or newlines; names (ASCII letters, digits, _, not starting with a digit); symbols + - * / % == != < <= > >= = ( ) { } [ ] , ; . Whitespace separates; # starts a comment to end of line. Reserved: let set fn if else while return print true false nil and or not.
+
+Statements:
+let NAME = E;
+set NAME = E;
+print E, E...;
+return; or return E;
+if E BLOCK, optionally else BLOCK or else followed by another if
+while E BLOCK
+fn NAME(PARAMS) BLOCK
+E;
+BLOCK is { statements }. "fn" followed by "(" starts an expression.
+
+Expressions, loosest first: or; and; not (prefix); one comparison (no chaining); + -; * / %; unary -; postfix call f(a, b) and index a[i]; literals, names, (E), lists [a, b], fn(PARAMS) BLOCK. Binary operators associate left. No trailing commas.
+
+Syntax errors print one line and run nothing: "syntax error at line L: " plus "bad character C", "unterminated string" (line of its opening quote), "unexpected TOKEN" (source text of the first token that cannot continue the program), or "unexpected end of input" (line of the last token). All tokens are checked before any grammar. A return outside a function and a repeated parameter name are unexpected tokens.
+
+Meaning: integers are unbounded. / rounds down; % takes the divisor's sign. + joins two integers, strings or lists; other arithmetic needs integers. < <= > >= need two integers or two strings (code point order). == and != accept anything: different kinds are unequal, lists compare by element, functions equal only themselves. and/or short-circuit; every operand evaluated must be boolean, as must the operand of not and all conditions. Indexing works on lists and strings, from 0; negatives are out of range. Lists never change. Evaluation is left to right, operands before checks.
+
+Each block execution makes a new scope; parameters and function body share one scope, inside the scope where the function was created. let evaluates, then binds in the current scope. fn NAME binds likewise. set changes the nearest binding. Falling off a function's end gives nil. Builtins, in a scope outside the global one: len(list or string), str(value), push(list, value) returning a new list.
+
+print writes values separated by single spaces, after evaluating all. Strings are raw, but quoted inside lists: [1, "a"]. Others: true, false, nil, <fn NAME>, <fn> for anonymous, <builtin len>. str returns the same text.
+
+Runtime errors stop the program after earlier output: "error at line L: " plus "unknown name X", "duplicate name X" (already in the same scope), "type error", "division by zero", "index out of range", "wrong argument count", or "call depth exceeded" (a call when 100 non-builtin calls are active). L is the line of the name, operator, "(" of the call, "[" of the index, or if/while keyword. Calls check callable (type error), count, then depth or builtin argument types.
+
+format prints the program without comments: one statement per line, four spaces per block level, "{" ending its line, "}" on its own line except "} else {" and "} else if E {". A function expression's body is indented one level from its statement's line. Every binary or prefix operation is parenthesised: (a + b), (-a), (not a). Source parentheses vanish. Commas are followed by one space; integers lose leading zeros. Headers look like fn f(a, b) { and fn(a) {.
+
+Example:
+run
+fn make(n) {
+    return fn(x) { set n = n + x; return n; };
+}
+let add = make(10);
+print add(5), [add(1), "a"], -7 / 2;
+print add;
+print 1 + true;
+
+Output:
+15 [16, "a"] -4
+<fn>
+error at line 8: type error
+
+Example:
+format
+if a<1{print -a*2;}else{}
+
+Output:
+if (a < 1) {
+    print ((-a) * 2);
+} else {
+}
+
+vault:
+Write a miniature version control system driven by commands, one per line. Lines are trimmed and blank lines skipped. Arguments are separated by one or more spaces; TEXT and MESSAGE are the rest of the line, never empty, inner spaces kept.
+
+There is a workspace mapping paths to one-line texts, initially empty. A commit is a snapshot of the workspace with a message and parents; commits are numbered c1, c2, ... across all branches. A branch points at a commit. Branch "main" exists at the start, without commits, and is current. "Changes" are differences between the workspace and the current branch's commit (empty if none). All sorting is by code point.
+
+Failures print "error: " plus a message, change nothing, and processing continues. Check in this order: "unknown command X"; "bad arguments" (wrong number); "merge in progress" (write, remove, branch, switch or merge during a merge); then the command's own errors in the order given.
+
+write PATH TEXT: create or replace a file. Error "bad name PATH" unless PATH uses only a-z, 0-9 and . / _ - . Prints "ok".
+remove PATH: error "no such file PATH". Prints "ok".
+show PATH: prints the workspace text; same error.
+commit MESSAGE: errors "unresolved conflicts" and, outside a merge, "nothing to commit". Prints "[c3 main] MESSAGE". During a merge the commit has two parents, current commit first, and ends the merge, even without changes.
+branch NAME: create a branch at the current commit without switching. Errors "bad name NAME" (same characters as paths; "c" followed only by digits is also bad), "branch exists NAME", "no commits". Prints "branch NAME at c3".
+switch NAME: errors "no such branch NAME", "already on NAME", "uncommitted changes". The workspace becomes that branch's snapshot. Prints "on NAME".
+merge NAME: errors "no such branch NAME", "cannot merge into itself", "uncommitted changes". A commit is its own ancestor. If the other commit is an ancestor of the current one, print "up to date". If the current one is an ancestor of the other, move the current branch and workspace there and print "fast-forward to c5". Otherwise the base is the highest-numbered common ancestor. For every path compare base, ours (current) and theirs, where absence counts as a value: if ours equals theirs, or theirs equals base, use ours; if ours equals base, use theirs; otherwise it conflicts. Without conflicts, commit at once with message "merge NAME" and both parents, printing the usual commit line. With conflicts, put the results in the workspace, conflicting paths keeping ours, print "conflict PATH" for each, sorted, and begin a merge.
+take PATH SIDE: SIDE is ours or theirs. Errors "no merge in progress", "bad side SIDE", "not in conflict PATH" (also when already resolved). Uses that side, possibly removing the file, and resolves the conflict. Prints "ok".
+abort: error "no merge in progress". Restores the current commit's snapshot, ends the merge, prints "aborted".
+status: prints "on NAME"; during a merge "merging NAME" and sorted "unresolved PATH" lines; then changes sorted by path: "+ PATH" added, "- PATH" removed, "~ PATH" altered. Without merge or changes, the second line is "clean".
+log: every ancestor of the current commit, highest number first: "c4 MESSAGE", with " (merge c3 c2)" appended for two parents. Prints "no commits" if none.
+history PATH: the same commits and order, but only those where PATH differs from the first parent (or from empty for c1): "c4 + TEXT", "c4 ~ TEXT" or "c4 -". Prints "no history" if none.
+diff X Y: each a branch or commit id; error "no such revision X" for the first bad one, including main without commits. Sorted by path, going from X to Y: "+ PATH: TEXT", "- PATH: TEXT", "~ PATH: OLD -> NEW"; or "no differences".
+
+Example:
+write a.txt one
+commit first
+branch dev
+write a.txt two
+commit main edit
+switch dev
+write a.txt three
+commit dev edit
+merge main
+take a.txt theirs
+status
+commit joined
+log
+history a.txt
+
+Output:
+ok
+[c1 main] first
+branch dev at c1
+ok
+[c2 main] main edit
+on dev
+ok
+[c3 dev] dev edit
+conflict a.txt
+ok
+on dev
+merging main
+~ a.txt
+[c4 dev] joined
+c4 joined (merge c3 c2)
+c3 dev edit
+c2 main edit
+c1 first
+c4 ~ two
+c3 ~ three
+c2 ~ two
+c1 + one
+
+harbor:
+Simulate a tidal harbor hour by hour and print reports. Each input line is a directive with fields separated by spaces, in any order. Blank lines and lines whose first character after spaces is # are ignored.
+
+limit HOURS
+cranes COUNT RATE MAX
+tide HOUR LEVEL
+berth NAME LENGTH DEPTH
+ship NAME LENGTH DRAFT CARGO ARRIVE PRIORITY
+report KIND
+
+Numbers are plain digits; only LEVEL may have a leading minus. HOURS, COUNT, RATE, MAX, LENGTH and CARGO must be above zero. KIND is log, ships, berths or summary. Names are any words; ships and berths are named separately.
+
+The water level is 0 until the first tide line's HOUR, then that line's LEVEL until the next tide line's HOUR. A ship has enough water at a berth when DEPTH plus level is at least DRAFT.
+
+Simulate hours 0, 1, 2 and so on. Each hour has these steps:
+1. Departures: in berth declaration order, each docked ship with no cargo left departs if it has enough water.
+2. Arrivals: ships with ARRIVE equal to this hour start waiting, in declaration order.
+3. Docking: consider waiting ships by higher PRIORITY, then earlier ARRIVE, then declaration order. Each takes a free berth that is at least as long as the ship and has enough water: the shortest such berth, ties by declaration. A ship without one keeps waiting and does not block later ships.
+4. Aground: every docked ship without enough water is aground this hour.
+5. Cranes: docked ships that have cargo and are not aground are ordered as in step 3. Hand out cranes one per ship in rounds until none are left or each ship has MAX, regardless of how much cargo remains.
+6. Unloading: each crane removes RATE cargo, not going below zero.
+The simulation ends after the hour in which the last ship departs, or after HOURS hours.
+
+Errors: if there are any, print only these, one per line, in line order. Each line reports only its first problem, as "line L: MESSAGE", checked in this order:
+unknown directive X
+expected N fields (N excludes the directive word)
+bad number X (first malformed number field)
+must be positive X (first zero field that must not be)
+unknown report X
+repeated limit, or repeated cranes
+duplicate name X
+tide hours must increase
+The last three compare only with earlier valid lines; tide hours must be strictly greater than the previous valid one. X is the text as written. After these, for each directive that never appears on any line, print, in this order: "missing limit", "missing cranes", "missing berth", "missing ship", "missing report".
+
+Reports appear in the order requested, repeats included, each beginning with "== KIND ==".
+
+log: events in the order they happen: "H NAME arrives", "H NAME docks BERTH", "H NAME unloaded" (cargo reached zero; in crane order), "H NAME departs".
+ships: in declaration order: "NAME arrive A dock D depart P wait W cranes C aground G". W is D minus A, C the total cranes received over all hours, G the hours aground. D, P and W are "-" if they never happened.
+berths: in declaration order: "NAME ships S occupied O of T (P%)". S counts dockings, T is the number of hours simulated, O the hours at whose end the berth held a ship.
+summary: four lines: "hours T"; "served X of Y" (departed, all ships); "average wait W" over ships that docked, one decimal, or "-" if none did; "crane use P%", total cranes handed out over COUNT times T.
+Percentages are whole numbers. All rounding is to nearest, halves up, computed exactly.
+
+Example:
+limit 20
+cranes 2 10 2
+tide 3 2
+berth north 100 8
+ship ada 80 8 30 0 1
+ship bob 90 9 10 1 5
+report log
+report ships
+report berths
+report summary
+
+Output:
+== log ==
+0 ada arrives
+0 ada docks north
+1 bob arrives
+1 ada unloaded
+2 ada departs
+3 bob docks north
+3 bob unloaded
+4 bob departs
+== ships ==
+ada arrive 0 dock 0 depart 2 wait 0 cranes 4 aground 0
+bob arrive 1 dock 3 depart 4 wait 2 cranes 2 aground 0
+== berths ==
+north ships 2 occupied 3 of 5 (60%)
+== summary ==
+hours 5
+served 2 of 2
+average wait 1.0
+crane use 60%
+
+folio:
+Typeset a marked-up document as plain text. The first input line is "render" or "audit" (otherwise print only "bad mode"). Everything after it is the document. Line numbers count the mode line as 1.
+
+Trim every line. Blank lines separate blocks. If a block's first line starts with "@", its first word is a directive:
+@width N: line width, a whole number from 30 to 100; default 60. Allowed only as the first block.
+@contents: a contents list; anything after it on the line is ignored.
+@section LABEL TITLE
+@table LABEL CAPTION: the following lines are rows, with cells split at "|" and trimmed. The first row is the header.
+@note LABEL TEXT: a footnote; text may continue on following lines.
+If the first line starts with "* ", the block is a list: each line starting with "* " begins an item, and other lines continue the current item. Any other block is a paragraph.
+
+Labels use only a-z, 0-9 and "-", and share one namespace. Sections and tables are numbered separately from 1 in document order. In paragraphs and items only, {LABEL} is a reference; braces around anything that is not a well-formed label are ordinary text. A reference becomes "section 2", "table 1", or for a note "[1]". Notes are numbered by first reference in document order. References may come before definitions.
+
+Everywhere, runs of whitespace become one space. Wrapping happens after references are replaced: put as many words on each line as fit the width including any indent; a word too long for a line stands alone and overflows. Titles, captions, contents and tables never wrap.
+
+render prints blocks in order, separated by one blank line; @width and @note print nothing in place.
+Section: "2. TITLE", then a line of "-" of equal length.
+List: items start with "- ", continuation lines with two spaces; no blank lines between items.
+Table: "Table 1: CAPTION", header, a line of "-" filling each column's width, then the rows. Columns are as wide as their longest cell and joined by two spaces. A column is right-aligned, header included, if there is at least one body row and all its body cells are numbers (optional minus, digits, optionally a point and digits); otherwise left-aligned. Trailing spaces are removed.
+Contents: "Contents", then every section as "1. TITLE", then every table as "Table 1: CAPTION".
+If there are notes, a final block follows: ten "-", then each note in number order, starting "[1] " with continuation lines indented by the marker's length including its space.
+
+audit prints "paragraphs A, items B, sections C, tables D, notes E", then for every label, in code point order, "LABEL KIND NUMBER uses U", where KIND is section, table or note and U counts references.
+
+Errors: in either mode, if there are any, print only these, as "line L: MESSAGE", in line order. A directive line reports only the first that applies of:
+unknown directive X (the rest of the block is ignored)
+misplaced width
+bad width
+bad label X (malformed; X is empty, leaving "bad label", if missing)
+duplicate label X (the earlier definition stands)
+missing text (no title or caption, or a note with no text on any line)
+empty table (no rows)
+Other errors:
+extra lines (at the second line of a @width, @contents or @section block)
+row has A cells, expected B (each row differing from the header)
+unknown label X (each reference, left to right)
+unused note X (at its @note line, after any other error there)
+A well-formed, new label counts as defined even if its block has other errors.
+
+Example:
+render
+@width 30
+
+@section intro Getting Started
+
+Plain text is durable.{why} The
+numbers are in {sizes}.
+
+* short item
+* a longer item that will need to wrap
+
+@table sizes Disk Sizes
+Name | MB
+core | 12
+docs | 7.5
+
+@note why It has outlived most formats
+so far.
+
+Output:
+1. Getting Started
+------------------
+
+Plain text is durable.[1] The
+numbers are in table 1.
+
+- short item
+- a longer item that will need
+  to wrap
+
+Table 1: Disk Sizes
+Name   MB
+----  ---
+core   12
+docs  7.5
+
+----------
+[1] It has outlived most
+    formats so far.
+
+With "audit" as the first line instead:
+paragraphs 1, items 2, sections 1, tables 1, notes 1
+intro section 1 uses 0
+sizes table 1 uses 1
+why note 1 uses 1

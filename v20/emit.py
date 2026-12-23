@@ -13,9 +13,10 @@ class Emit:
     def program(self):
         s = self.s
         funs = [f for f in s.r.funs.values() if f.live and not isinstance(f.node, ast.Lambda)]
-        bodies = [self.function(f) for f in funs]
         # Module variables used by functions are globals; the rest live in main.
         shared = {v for f in funs for v in f.uses if v.owner is s.main} | {v for v in s.main.vars if v.captured}
+        self.shared = shared
+        bodies = [self.function(f) for f in funs]
         head = ['#include "rt.hpp"', "std::string out_buf; In stdin_;"]
         names = list(s.excs)
         users = [n for n in names if s.excs[n].startswith("X_")]
@@ -98,9 +99,9 @@ int main(int argc, char **argv) {
                 use(m, "bool m_truth()", lambda f, how=how: "return " + how.format(f"{f}({me}(this))") + ";")
                 break
         eq = use("__eq__", f"bool m_eq(const {me}& o)", two)
-        if not eq and c.data:
+        if not eq and c.data and not c.byid:
             out.append((f"bool m_eq(const {me}& o)", f"return eq({self.tie(fields)}, {self.tie(fields, 'o->')});"))
-        if not use("__hash__", "uint64_t m_hash()", lambda f: f"return hash_({f}({me}(this)));") and (eq or c.data):
+        if not use("__hash__", "uint64_t m_hash()", lambda f: f"return hash_({f}({me}(this)));") and (eq or c.data and not c.byid):
             out.append(("uint64_t m_hash()", f"return hash_({self.tie(fields)});" if c.frozen and not eq else f"fail(E_Type, \"unhashable type: '{c.name}'\", 0);"))
         return out
 
@@ -123,7 +124,7 @@ int main(int argc, char **argv) {
                 decl.append(self.s.decl(v, f"std::move({v.c}_p)"))
             if v in f.params or v.local or hasattr(v, "fun") or getattr(v, "module", None) or getattr(v, "cls", None) or not v.t.kinds:
                 continue
-            if f is self.s.main and v.captured:
+            if f is self.s.main and v in self.shared:
                 continue
             decl.append(self.s.decl(v) + (f" bool {v.c}_set = false;" if v.flag else ""))
         if f.recursive and not f.gen:
@@ -146,6 +147,8 @@ int main(int argc, char **argv) {
         """A statement that never completes, such as sys.exit()."""
         if isinstance(s, ast.Expr) and hasattr(s.value, "cg"):
             return self.s.g(s.value) + ";"
+        if isinstance(s, (ast.Return, ast.Assign)) and isinstance(s.value, ast.Call) and hasattr(s.value, "cg"):
+            return self.s.g(s.value) + "; __builtin_unreachable();"
         raise Refused(s.lineno, s.why or "this statement can never succeed with the types found here")
 
     def s_Expr(self, s):

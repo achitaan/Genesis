@@ -539,6 +539,9 @@ class Desugar(ast.NodeTransformer):
         if isinstance(e.func, ast.Attribute) and e.func.attr == "decode" and isinstance(e.func.value, ast.Call) and ast.unparse(e.func.value.func) == "sys.stdin.buffer.read" and not e.func.value.args:
             opts = dict(zip(["encoding", "errors"], e.args)) | {k.arg: k.value for k in e.keywords}
             if all(isinstance(v, ast.Constant) for v in opts.values()) and set(opts) <= {"encoding", "errors"}:
+                if "encoding" in opts and str(opts["encoding"].value).lower() == "utf-8-sig":
+                    opts["encoding"] = ast.copy_location(ast.Constant("utf-8"), e)
+                    return expr("x.removeprefix('\ufeff')", e, x=self.stdin(e, "$read", opts))
                 return self.stdin(e, "$read", opts)
         if ast.unparse(e.func) in ("sys.stdin.reconfigure", "sys.stdout.reconfigure") and not e.args and all(isinstance(k.value, ast.Constant) for k in e.keywords):
             opts = {k.arg: k.value for k in e.keywords}

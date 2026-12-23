@@ -30,7 +30,8 @@ STR_STR = {"swapcase", "casefold", "expandtabs", "strip", "lstrip", "rstrip", "u
 STR_INT = {"find", "rfind", "index", "rindex", "count"}
 DUNDER = {f"__{n}__" for n in ("init lt gt le ge str repr eq hash post_init add sub mul truediv floordiv mod pow matmul and or xor lshift rshift radd rsub rmul rtruediv rfloordiv rmod rpow rand ror rxor "
                                "iadd isub imul neg pos invert abs len bool contains getitem setitem call iter next enter exit").split()}
-NONE_ERRORS = {"int": "int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
+NONE_ERRORS = {"iteration": "'NoneType' object is not iterable", "indexing": "'NoneType' object is not subscriptable",
+               "int": "int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
                "float": "float() argument must be a string or a real number, not 'NoneType'",
                "decimal.Decimal": "conversion from NoneType to Decimal is not supported"}
 MODULES = {"json", "textwrap", "shlex", "calendar", "copy", "time", "contextlib", "abc", "sys", "heapq", "math", "bisect", "collections", "functools", "itertools", "dataclasses", "typing", "__future__",
@@ -240,7 +241,8 @@ class Infer:
             if not good:
                 raise Dead(f"{ast.unparse(e)} is always {bad} here, so {what} fails")
             e.nar, e.empty_ok, e.nar_exc = t.view(good), False, self.excs[exc]
-            e.nar_msg = NONE_ERRORS.get(what)
+            name = what[1:].removesuffix("()")
+            e.nar_msg = f"'NoneType' object has no attribute '{name}'" if exc == "AttributeError" and what[0] == "." and name.isidentifier() else NONE_ERRORS.get(what)
             self.ob(e, "type", False, exc, f"{ast.unparse(e)} may be {bad}")
             v = self.var_of(e)
             if v:
@@ -1985,7 +1987,7 @@ class Infer:
             return T("str")
         b = self.ev(e.value)
         if e.attr in ("numerator", "denominator") and b.kinds & {"frac", "int"}:
-            self.only(e.value, b, {"frac", "int"}, "attribute access", "AttributeError")
+            self.only(e.value, b, {"frac", "int"}, f".{e.attr}", "AttributeError")
             e.cg = lambda: f"una<Int>({self.g(e.value)}, [](auto x) {{ return frac_(x).{e.attr[0]}; }})"
             return T("int")
         if b.kinds & TIMES:
@@ -1995,7 +1997,7 @@ class Infer:
             import calls
             return calls.rx_attr(self, e, b)
         if b.kinds and b.kinds <= {"tuple", "none"} and "tuple" in b.kinds:
-            b = self.only(e.value, b, {"tuple"}, "attribute access", "AttributeError")
+            b = self.only(e.value, b, {"tuple"}, f".{e.attr}", "AttributeError")
             p = b.p("tuple")
             if p.names and p.names.owner is not None and e.attr in p.names.owner.props:
                 if not hasattr(e, "alias"):
@@ -2016,14 +2018,14 @@ class Infer:
                 e.cg = lambda: self.g(e.alias)
                 return t
         if len(b.kinds - {"none"}) > 1 and all(k.startswith("obj:") for k in b.kinds - {"none"}):
-            b = self.only(e.value, b, b.kinds - {"none"}, "attribute access", "AttributeError")
+            b = self.only(e.value, b, b.kinds - {"none"}, f".{e.attr}", "AttributeError")
             return self.arms(e, e.value, b, lambda x: ast.Attribute(x, e.attr, ast.Load()))
         f = self.field(e, b)
         e.cg = lambda: f"{self.g(e.value)}->m_{e.attr}"
         return f
 
     def field(self, e, b):
-        b = self.only(e.value, b, {"obj"}, "attribute access", "AttributeError")
+        b = self.only(e.value, b, {"obj"}, f".{e.attr}", "AttributeError")
         if len(b.kinds) != 1:
             raise Refused(e.lineno, "attributes on several classes are not supported yet")
         c = b.p(next(iter(b.kinds))).cls

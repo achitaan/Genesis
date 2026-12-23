@@ -732,7 +732,7 @@ template <class T, class U> None m_remove(const Ref<List<T>> &x, const U &y, int
 template <class T, class U> None m_remove(const Ref<Deque<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) { x->v.erase(x->v.begin() + i); return {}; } fail(E_Value, "deque.remove(x): x not in deque", L); }
 template <bool P = false, class T> None del_(const Ref<List<T>> &x, Int i, int L) { x->v.erase(x->v.begin() + norm_idx<P>(i, x->v.size(), L, "list assignment index out of range")); return {}; }
 template <bool P = false, class K, class V> None del_(const Ref<Dict<K, V>> &x, const K &k, int L) { if (!x->erase(k)) key_fail(k, L); return {}; }
-template <class T, class U> Int m_index(const Ref<List<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) return Int(i); fail(E_Value, "value is not in list", L); }
+template <class T, class U> Int m_index(const Ref<List<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) return Int(i); fail(E_Value, cat(repr_(y), mkstr(" is not in list", 15)), L); }
 template <class T, class U> Int m_count(const Ref<List<T>> &x, const U &y, int) { int64_t n = 0; for (auto &z : x->v) n += eq(z, y); return Int(n); }
 template <class T> None m_reverse(const Ref<List<T>> &x, int) { std::reverse(x->v.begin(), x->v.end()); return {}; }
 template <class T> None m_clear(const Ref<T> &x, int) { if constexpr (requires { x->live; }) x->clear(); else x->v.clear(); return {}; }

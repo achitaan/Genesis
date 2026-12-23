@@ -413,7 +413,16 @@ def b_divmod(s, e):
         e.cg = lambda: f"({{ Delta a = {s.g(e.args[0])}, b = {s.g(e.args[1])}; Tup<Int, Delta>(t_fdiv(a, b, {e.lineno}), t_mod(a, b, {e.lineno})); }})"
         return tup(s, e, [T("int"), T("delta")])
     if (a.kinds | b.kinds) - {"int", "bool"}:
-        raise Refused(e.lineno, "divmod() is only supported on integers")
+        x, y = e.args
+        if s.impure(x) or s.impure(y):
+            raise Refused(e.lineno, "divmod() of calls is only supported on integers")
+        if not hasattr(e, "alias"):
+            e.alias = ast.Tuple([ast.BinOp(x, op, y) for op in (ast.FloorDiv(), ast.Mod())], ast.Load())
+            for n in (e.alias, *e.alias.elts):
+                ast.copy_location(n, e)
+        t = s.ev(e.alias)
+        e.cg = lambda: s.g(e.alias)
+        return t
     lo, hi = s.rng(e.args[1])
     t = s.term(e.args[1])
     s.ob(e, "zero", lo > 0 or hi < 0 or (t and ("ne0", t) in s.st.f), "ZeroDivisionError", f"{ast.unparse(e.args[1])} is not zero")
@@ -1549,7 +1558,7 @@ def m_match(s, e, b, m, L):
 
 
 def rx_attr(s, e, b):
-    b = s.only(e.value, b, {"match", "pat"}, "attribute access", "AttributeError")
+    b = s.only(e.value, b, {"match", "pat"}, f".{e.attr}", "AttributeError")
     if b.kinds == {"match"}:
         r, _, _, always = rx_info(b.p("match"), e.lineno)
         if e.attr == "lastgroup":
@@ -1636,7 +1645,7 @@ def time_attr(s, e, b):
     good = b.kinds & k
     if len(good) != 1:
         raise Refused(e.lineno, f"{e.attr} is not supported on this value yet")
-    s.only(e.value, b, good, "attribute access", "AttributeError")
+    s.only(e.value, b, good, f".{e.attr}", "AttributeError")
     code = {"days": "x.d", "seconds": "x.us / 1000000", "microseconds": "x.us % 1000000", "year": "ymd(x.d).y", "month": "ymd(x.d).m", "day": "ymd(x.d).d",
             "hour": "x.us / 3600000000L", "minute": "x.us / 60000000 % 60", "second": "x.us / 1000000 % 60", "microsecond": "x.us % 1000000"}[e.attr]
     e.cg = lambda: f"({{ auto x = {s.g(e.value)}; Int({code}); }})"

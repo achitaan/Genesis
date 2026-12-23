@@ -738,6 +738,51 @@ with tempfile.TemporaryDirectory() as dir:
         # Splitting text after the skipped lines yields no row when none remain.
         assert got[:-2]==want and got[-2]==("" if size==0 else text), (size, got[-3:], text)
 
+    # Capped products match exact arithmetic and a table may share a name
+    # with a field, a loop variable or a local.
+    source.write_text(r'''@{
+      total=0
+      for i,[kind,a,b,d] in rows(s) {
+        x=nat(a) y=nat(b) z=nat(d)
+        emit(mul(x,y),mul(0-x,y),mulDiv(x,y,z),mulDivUp(x,y,z),mulDiv(x,y,7)+mulDivUp(x,y,7)-mul(x,y))
+        ?i[kind]+=1
+        $kind[kind]=a
+        ?total["n"]+=1
+        total=i
+      }
+      for k in sortedKeys(i) {emit(k,?i[k],$kind[k],flag(k in kind))}
+      emit(total,?total["n"],mulDiv(5,5,0),mulDiv(0-1,5,1))
+    }''')
+    invoke("build",source,"-o","products")
+    cap=10**15
+    clip=lambda v:max(-cap,min(cap,v))
+    data=[(rng.choice("pq"),*(rng.choice((0,1,7,999,10**9,10**15,rng.randrange(10**rng.randrange(1,16)))) for _ in range(3))) for _ in range(400)]
+    want,seen=[],{}
+    for k,x,y,z in data:
+        down=lambda d:clip(x*y//d) if d else -1
+        up=lambda d:clip(-(-x*y//d)) if d else -1
+        want.append(f"{clip(x*y)} {clip(-x*y)} {down(z)} {up(z)} {down(7)+up(7)-clip(x*y)}")
+        seen[k]=(seen.get(k,(0,))[0]+1,x)
+    want+=[f"{k} {n} {x} 1" for k,(n,x) in sorted(seen.items())]+[f"399 400 -1 -1"]
+    got=sp.check_output([tmp/"products"],input="\n".join(" ".join(map(str,r)) for r in data).encode()).decode()
+    assert got=="\n".join(want)+"\n"
+    source.write_text(r'''@down(a:I,b:I)I requires 0<=a<=9999 and 0<=b<=9999
+      ensures result*7<=a*b and result*7>a*b-7 {mulDiv(a,b,7)}
+    @times(a:I,b:I)I requires 0<=a<=9999 and 0<=b<=9999 ensures result==a*b {mul(a,b)}
+    test "exact" {assertEq(down(3,5),2) assertEq(times(3,5),15)}''')
+    assert invoke("test",source)=="1 passed\n"
+    for bad in (
+        "@f(a:I,b:I)I requires 0<=a<=9999 and 0<=b<=9999 ensures result*7>=a*b {mulDiv(a,b,7)}",
+        "@f(a:I,b:I)I ensures result==0-1 or result>0 {mulDiv(a,b,7)}",
+        "@f(a:I,b:I)I requires a>=0 and b>=0 ensures result==a*b {mul(a,b)}",
+        "@{?n[s]+=1 emit(5/?n[s])}",
+        "@{x=1 $x[s]=s emit(sortedKeys(x)+1)}",
+    ):
+        source.write_text(bad)
+        invoke("build",source,"-o","artifact",ok=False)
+        assert not (tmp/"artifact").exists(), bad
+    print("capped products, separate table names and 5 rejections passed")
+
     # Every path through continue matches the same program in Python.
     source.write_text(r'''@{
       for i,[a,b:0..9] in rows(s) {
@@ -858,7 +903,6 @@ with tempfile.TemporaryDirectory() as dir:
         "@{if 1<nat(s)<3 {emit(1)} emit(2)}",                  # repeated call
         "@{if s in words(s) {emit(1)} emit(2)}",
         "@{x=1 if s in x {emit(1)} emit(2)}",
-        "@{x=1 ?x[s]+=1 emit(x)}",
         "@{emit(min(1))}",
         "@f(c:I,t:I)I requires 0<=c and 0<=t {ceilMulDiv(c,t,2)+1}",
         "@f(a:I,b:I)I requires 0<=a<=99 and 0<=b<=99 ensures result*7>a*b {ceilMulDiv(a,b,7)}",
@@ -870,4 +914,4 @@ with tempfile.TemporaryDirectory() as dir:
         source.write_text(bad)
         invoke("build",source,"-o","artifact",ok=False)
         assert not (tmp/"artifact").exists(), bad
-    print("named fields, word operators, chained comparisons, implicit tables and 21 rejections passed")
+    print("named fields, word operators, chained comparisons, implicit tables and 20 rejections passed")

@@ -69,8 +69,20 @@ struct Verify {
         solver.add(definition);
       r = solver.check();
     }
-    if (r == z3::sat)
-      fail("E_UNPROVED " + why + " " + solver.get_model().to_string());
+    if (r == z3::sat) {
+      string hint;
+      if (why == "integer range")
+        hint = "\n  This sum or product may pass 9007199254740991. Give its inputs "
+               "smaller ranges, use mul(a,b) or mulDiv(a,b,d) for products, or "
+               "satAdd for sums.";
+      if (why == "zero divisor")
+        hint = "\n  The divisor may be zero here. Test it first or divide by "
+               "max(1,n).";
+      if (why == "index bounds")
+        hint = "\n  Compare the index with len(...) first.";
+      fail("E_UNPROVED " + why + hint + "\n  Counterexample: " +
+           regex_replace(solver.get_model().to_string(), regex("\\s+"), " "));
+    }
     need(r == z3::unsat,
          "E_UNPROVED inconclusive " + why + " " + goal.to_string());
   }
@@ -346,18 +358,21 @@ struct Verify {
         auto z = k == "satAdd" ? vs[0].z + vs[1].z : vs[0].z * vs[1].z;
         return {"I", z3::ite(z > limit, limit, z3::ite(z < -limit, -limit, z))};
       }
-      if (k == "ceilMulDiv" && ts == "III") {
+      if ((k == "ceilMulDiv" || k == "mulDiv" || k == "mulDivUp") && ts == "III") {
         auto a = vs[0].z, b = vs[1].z, d = vs[2].z;
-        auto q = (a * b + d - 1) / d;
+        auto most = k == "ceilMulDiv" ? limit : counter;
+        // Rounding down adds nothing. Rounding up adds d-1 first.
+        auto extra = k == "mulDiv" ? zero : d - 1;
+        auto q = (a * b + extra) / d;
         auto exact = z3::ite(a < 0 || b < 0 || d <= 0, ctx.int_val(-1),
-                             z3::ite(q > limit, limit, q)).simplify();
+                             z3::ite(q > most, most, q)).simplify();
         if (spec || exact.is_numeral())
           return {"I", exact};
         // Name the result. Its bounds go into the path and its definition
         // goes to one side, so sums of several results stay linear.
         auto name = fresh(ctx.int_sort());
         definitions.push_back(name == exact);
-        s.path = s.path && name >= -1 && name <= limit &&
+        s.path = s.path && name >= -1 && name <= most &&
                  (a < 0 || b < 0 || d <= 0 || name >= 0);
         if (auto range = corners(s, a.simplify(), b.simplify())) {
           // With d>=1 the rounded quotient never exceeds the product.
@@ -367,6 +382,20 @@ struct Verify {
             top = (top + unit - 1) / unit;
           s.path = s.path && name <= top.simplify();
         }
+        return {"I", name};
+      }
+      if (k == "mul" && ts == "II") {
+        auto exact = vs[0].z * vs[1].z;
+        auto capped = z3::ite(exact > counter, counter,
+                              z3::ite(exact < -counter, -counter, exact)).simplify();
+        if (spec || capped.is_numeral())
+          return {"I", capped};
+        auto name = fresh(ctx.int_sort());
+        definitions.push_back(name == capped);
+        s.path = s.path && name >= -counter && name <= counter;
+        if (auto range = corners(s, vs[0].z.simplify(), vs[1].z.simplify()))
+          s.path = s.path && name >= z3::min(range->first, counter).simplify() &&
+                   name <= z3::max(range->second, -counter).simplify();
         return {"I", name};
       }
       if (k == "nat" && (ts == "SI" || ts == "S")) {

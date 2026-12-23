@@ -55,7 +55,8 @@ inline string typeOf(const Node &n, const Types &names, const map<string,Fn> &fn
       {"tallies","S"}, {"item","S"}, {"pack","S"},
       {"nat","I"}, {"len","I"}, {"min","I"}, {"max","I"}, {"abs","I"},
       {"tally","I"}, {"flag","I"}, {"ceilMulDiv","I"}, {"satAdd","I"},
-      {"satMul","I"}, {"repeatAt","I"}, {"missingAt","I"}, {"sum","I"},
+      {"satMul","I"}, {"mul","I"}, {"mulDiv","I"}, {"mulDivUp","I"},
+      {"repeatAt","I"}, {"missingAt","I"}, {"sum","I"},
       {"columnSize","I"}, {"columnSum","I"}, {"columnMax","I"}, {"columnRank","I"},
       {"has","B"}, {"oneOf","B"}, {"edge","B"}, {"advance","B"},
       {"contains","B"}, {"startsWith","B"}, {"digits","B"},
@@ -210,6 +211,8 @@ inline Magnitude magnitude(const Node &n, Magnitude input,
   if (n.op=="@max" || n.op=="@min") return max(x[0],x[1]);
   if (n.op=="@ceilMulDiv" || n.op=="@satMul" || n.op=="@satAdd")
     return ceilingI;
+  if (n.op=="@mul" || n.op=="@mulDiv" || n.op=="@mulDivUp")
+    return 1000000000000000ULL;
   return ceilingI+1;
 }
 // min, max and satAdd accept more than two arguments unless overloaded.
@@ -224,10 +227,55 @@ inline void foldCalls(Node &n, const map<string,Fn> &fns) {
     n=move(all);
   }
 }
+// $kind[x] and ?kind[x] always mean a table. When the same function also has
+// an ordinary variable called kind, give the table its own hidden name.
+inline void separateTables(Fn &f, const map<string,Fn> &fns) {
+  set<string> plain, tables, logs;
+  for (auto &[p,t] : f.params) if (t!="D") plain.insert(p);
+  function<void(const Node &)> scan=[&](const Node &n) {
+    if ((n.op==":=" || n.op=="=") && n.a[0].op.starts_with("$")) {
+      auto &rhs=n.a[1].op;
+      bool other=rhs.starts_with("$") ? plain.contains(rhs.substr(1))
+          : rhs.starts_with("@") ? rhs!="@table" && rhs!="@indexRows" &&
+              !(fns.count(rhs.substr(1)) && fns.at(rhs.substr(1)).ret=="D")
+          : !rhs.starts_with("~");
+      if (other) plain.insert(n.a[0].op.substr(1));
+    }
+    if (n.op=="for" || n.op=="each") plain.insert(n.a[0].op);
+    if (n.op=="each") plain.insert(n.a[1].op);
+    static const set<string> marks={"@bump","@put","@setCount","@append",
+                                    "@tally","@lookup"};
+    if (marks.contains(n.op) && !fns.count(n.op.substr(1)) && !n.a.empty() &&
+        n.a[0].op.starts_with("$")) {
+      tables.insert(n.a[0].op.substr(1));
+      if (n.op=="@append") logs.insert(n.a[0].op.substr(1));
+    }
+    for (auto &child : n.a) scan(child);
+  };
+  scan(f.body);
+  erase_if(tables,[&](auto &key) { return !plain.contains(key); });
+  if (tables.empty()) return;
+  function<void(Node &)> rename=[&](Node &n) {
+    static const set<string> takes={"@bump","@put","@setCount","@append",
+        "@tally","@lookup","@advance","@collect","@has","@keys","@sortedKeys",
+        "@built","@tallies","@column","@sortedColumn","@columnSize",
+        "@columnSum","@columnMax","@columnRank"};
+    if (n.op.starts_with("@") && !fns.count(n.op.substr(1)) && !n.a.empty() &&
+        n.a[0].op.starts_with("$")) {
+      auto key=n.a[0].op.substr(1);
+      if (tables.contains(key) &&
+          (takes.contains(n.op) || (n.op=="@text" && logs.contains(key))))
+        n.a[0].op="$:table_"+key;
+    }
+    for (auto &child : n.a) rename(child);
+  };
+  rename(f.body);
+}
 // A table written through $, ? or << needs no declaration. It lives for the
 // whole function. A name that is only read is still rejected as unknown.
 inline void declareTables(Fn &f, const map<string,Fn> &fns) {
   if (fns.count("table")) return;
+  separateTables(f,fns);
   set<string> bound, written;
   vector<string> order;
   for (auto &[p,t] : f.params) bound.insert(p);

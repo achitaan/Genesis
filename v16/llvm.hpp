@@ -471,7 +471,7 @@ struct IR {
             "@lines",      "@len",        "@abs",      "@min",    "@max",
             "@trim",       "@startsWith", "@contains", "@satAdd", "@satMul",
             "@split",      "@item",       "@nat",      "@digits", "@bounded",
-            "@ceilMulDiv", "@pack",       "@words"};
+            "@ceilMulDiv", "@pack",       "@words", "@mul", "@mulDiv", "@mulDivUp"};
         auto fn = v.fns.find(n.op.substr(1));
         if (fn == v.fns.end() ? !allowed.count(n.op) : !isolated(fn->second))
           return false;
@@ -500,7 +500,7 @@ struct IR {
           "@digits",   "@str",     "@bump",  "@tally", "@ceilMulDiv",
           "@collect",  "@append",  "@has",   "@slice", "@startsWith",
           "@text", "@setCount", "@advance", "@flag", "@edge", "@oneOf", "@contains", "@bounded", "@words", "@pack",  "@lookup",
-          "@put", "@order_key", "@order_item"};
+          "@put", "@mul", "@mulDiv", "@mulDivUp", "@order_key", "@order_item"};
       auto fn = v.fns.find(op.substr(1));
       if (fn == v.fns.end() ? !safe.count(op) : !isolated(fn->second))
         return false;

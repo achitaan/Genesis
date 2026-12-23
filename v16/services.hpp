@@ -656,6 +656,13 @@ I rt_order_by(I seq, I p) {
   orders.pop_back();
   return keep(move(result));
 }
+I rt_mul(I a, I b) { return counted(__int128(a) * b); }
+I rt_mulDiv(I a, I b, I d) {
+  return a < 0 || b < 0 || d <= 0 ? -1 : counted(__int128(a) * b / d);
+}
+I rt_mulDivUp(I a, I b, I d) {
+  return a < 0 || b < 0 || d <= 0 ? -1 : counted((__int128(a) * b + d - 1) / d);
+}
 I rt_ceilMulDiv(I a, I b, I d) {
   if (a < 0 || b < 0 || d <= 0)
     return -1;

@@ -1,6 +1,6 @@
 # Genesis 1.6 Opus and Sonnet trials
 
-Python was faster and at least as accurate for both models. On the original tasks, release 1.6 narrowed the gap for Opus and did not help Sonnet. Three rounds on [unseen tasks](#unseen-tasks) followed, each with a changed compiler. Genesis took 2.6 to 3.5 times as long as Python in all of them. Sonnet had programs rejected in the first two rounds and none in the last, where all 16 Genesis programs passed.
+Python was faster and at least as accurate for both models. On the original tasks, release 1.6 narrowed the gap for Opus and did not help Sonnet. Three rounds on [unseen tasks](#unseen-tasks) followed, each with a changed compiler. Genesis took 2.6 to 3.5 times as long as Python in all of them. Sonnet had programs rejected in the first two rounds and none in the last, where all 16 Genesis programs passed. On harder tasks where sessions could [compile and fix](#compile-and-fix) their code, both languages passed everything and Genesis took about three to four times as long.
 
 ## Original tasks
 
@@ -61,6 +61,23 @@ Each round used four new tasks, 40 checks and new sessions. The compiler, guide,
 With the round 3 compiler, all submissions from the original and first unseen rounds pass. In round 2, four Sonnet programs are still rejected for the division and `satMul` cases.
 
 Correctness improved but relative time did not. The ratio to Python in the three unseen rounds was 3.5, 2.9 and 3.1 for Opus and 2.8, 2.6 and 3.1 for Sonnet. Genesis source was 28 to 42% shorter in rounds 2 and 3, so typing does not explain the difference. Time spent reasoning about an unfamiliar language and its proof rules is the likely cause. The trials did not measure it directly.
+
+## Compile and fix
+
+Four [harder tasks](loop/briefs/tasks.txt) cover order matching, a small spreadsheet, seat holds with a waiting list and job scheduling. Sessions saw one sample per task and could build, run and revise as often as they liked. They stopped the clock themselves. Forty hidden checks were scored afterward. The tasks, checks, guide and compiler were committed at 689a694 before any session, and a separate Genesis solution passed every check.
+
+| Model | Language | Seconds to finish | Mean s | Mean s until all samples passed | Programs | Checks | Mean source bytes |
+|---|---|---|---:|---:|---:|---:|---:|
+| Opus | genesis | 153.38, 84.52 | 118.95 | 76.4 | 8/8 | 80/80 | 6286 |
+| Opus | python | 31.12, 30.90 | 31.01 | 29.3 | 8/8 | 80/80 | 6144 |
+| Sonnet | genesis | 86.42, 68.18 | 77.30 | 60.5 | 8/8 | 80/80 | 6828 |
+| Sonnet | python | 25.95, 27.32 | 26.64 | 22.6 | 8/8 | 80/80 | 7665 |
+
+Genesis showed no advantage. The proofs did not catch a bug in any submitted program. The one rejection was a small syntax probe by a Sonnet session, and that session's other failed attempt was a wrong sample answer. Python had no failed attempt at all, so these tasks could not show whether proofs prevent errors.
+
+Finishing time includes testing that each session chose to do. The slowest Opus session spent half its time comparing its programs with its own Python versions, so the time until all samples passed is the fairer measure of writing speed. Source size was close to Python's here, unlike the earlier rounds.
+
+[setup.py](loop/setup.py) creates an isolated workspace with a copy of the compiler. [score.py](loop/score.py) checks its `work` folder.
 
 ## Limits
 

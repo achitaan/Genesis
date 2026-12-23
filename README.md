@@ -13,7 +13,7 @@ Genesis is a programming language for coding agents. The compiler checks arithme
 - **Provable counters.** Table counters and one-argument `nat` stop at 10^15, so adding and subtracting a few of them is always proved. `mul`, `mulDiv` and `mulDivUp` multiply and scale them with capped results.
 - **Ordered loops.** `for id in sortedKeys(t) by -?t[id],id` sorts by integers or text. `continue` skips an iteration and `rows(s,1)` skips a header line.
 - **Fewer name clashes.** A table can share its name with a variable, and `+=` appends to text locals and `$t[key]`.
-- **Agent trials.** [Results](study16/README.md) cover Opus and Sonnet. Python remained faster for both, by about three times on unseen tasks. In the latest round all 16 Genesis programs passed.
+- **Agent trials.** [Results](study16/README.md) cover Opus and Sonnet. Python remained faster for both, by about three times on unseen tasks. In the last two rounds all 32 Genesis programs passed, as did Python's. Proofs have not yet shown an advantage in these trials.
 
 Programs accepted by 1.5 keep their meaning with two exceptions. The new words can no longer be used as names, and counters and one-argument `nat` now stop at 10^15 instead of 9007199254740991. Genesis compiles directly to native x86-64 through LLVM. It uses its own proof rules and Z3. The compiler and native executables require neither JavaScript nor Lean. The Linux kit is a preview for local development.
 

@@ -26,6 +26,7 @@ indexed rows, selection, state transitions and rank snapshots passed
 branch results, early exits and 6 scope rejections passed
 capped products, separate table names and 5 rejections passed
 text appends and 4 rejections passed
+bounds beside nonlinear facts passed
 counter limits, ordered loops, skipped rows and 11 rejections passed
 named fields, word operators, chained comparisons, implicit tables and 20 rejections passed
 1 passed

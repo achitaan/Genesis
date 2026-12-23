@@ -86,35 +86,147 @@ struct Verify {
     need(r == z3::unsat,
          "E_UNPROVED inconclusive " + why + " " + goal.to_string());
   }
+  // The facts on this path that share names with x, directly or through other
+  // facts. Leaving facts out only weakens the hypotheses. The linear form also
+  // leaves out products and quotients of two unknowns, which are slow to use.
+  Z relevant(Z path, Z x, bool linear) {
+    auto names = [&](Z root) {
+      set<unsigned> seen, out;
+      vector<Z> stack{root};
+      while (!stack.empty()) {
+        auto n = stack.back();
+        stack.pop_back();
+        if (!seen.insert(n.id()).second)
+          continue;
+        if (n.is_quantifier())
+          stack.push_back(n.body());
+        if (!n.is_app())
+          continue;
+        if (n.is_const() && n.decl().decl_kind() == Z3_OP_UNINTERPRETED)
+          out.insert(n.id());
+        for (unsigned k = 0; k < n.num_args(); ++k)
+          stack.push_back(n.arg(k));
+      }
+      return out;
+    };
+    auto curved = [&](Z root) {
+      set<unsigned> seen;
+      vector<Z> stack{root};
+      while (!stack.empty()) {
+        auto n = stack.back();
+        stack.pop_back();
+        if (!seen.insert(n.id()).second)
+          continue;
+        if (n.is_quantifier())
+          return true;
+        if (!n.is_app())
+          continue;
+        auto kind = n.decl().decl_kind();
+        unsigned unknown = 0;
+        for (unsigned k = 0; k < n.num_args(); ++k) {
+          unknown += !n.arg(k).is_numeral();
+          stack.push_back(n.arg(k));
+        }
+        if (kind == Z3_OP_MUL && unknown > 1)
+          return true;
+        if ((kind == Z3_OP_IDIV || kind == Z3_OP_MOD) && !n.arg(1).is_numeral())
+          return true;
+      }
+      return false;
+    };
+    vector<pair<Z, set<unsigned>>> facts;
+    set<unsigned> seen;
+    vector<Z> stack{path};
+    while (!stack.empty()) {
+      auto n = stack.back();
+      stack.pop_back();
+      if (!seen.insert(n.id()).second)
+        continue;
+      if (n.is_app() && n.is_and())
+        for (unsigned k = 0; k < n.num_args(); ++k)
+          stack.push_back(n.arg(k));
+      else if (!linear || !curved(n))
+        facts.push_back({n, names(n)});
+    }
+    auto reached = names(x);
+    vector<bool> used(facts.size());
+    Z out = ctx.bool_val(true);
+    for (bool grew = true; grew;) {
+      grew = false;
+      for (size_t k = 0; k < facts.size(); ++k) {
+        auto &[fact, own] = facts[k];
+        if (used[k] || none_of(own.begin(), own.end(), [&](unsigned v) {
+              return reached.count(v); }))
+          continue;
+        used[k] = grew = true;
+        reached.insert(own.begin(), own.end());
+        out = out && fact;
+      }
+    }
+    return out;
+  }
+  // The proved largest value of v on this path, if every query is answered in
+  // time. This searches with plain solver queries because the Z3 4.8 optimizer
+  // can crash when its timeout fires.
+  optional<Z> largest(Z path, Z v, unsigned milliseconds) {
+    z3::solver solver(ctx);
+    solver.set("timeout", milliseconds);
+    solver.add(path);
+    if (solver.check() != z3::sat)
+      return {};
+    auto low = solver.get_model().eval(v, true).simplify();
+    // Is there a value of at least this size? If so, low moves to it.
+    auto reach = [&](Z least) {
+      solver.push();
+      solver.add(v >= least);
+      auto r = solver.check();
+      if (r == z3::sat)
+        low = solver.get_model().eval(v, true).simplify();
+      solver.pop();
+      return r;
+    };
+    auto step = ctx.int_val(1);
+    auto high = low;
+    for (int round = 0;; ++round) {
+      if (round == 128 || !low.is_numeral())
+        return {};
+      auto next = (low + step).simplify();
+      auto r = reach(next);
+      if (r == z3::unknown)
+        return {};
+      if (r == z3::unsat) {
+        high = (next - 1).simplify();
+        break;
+      }
+      step = (step * 4).simplify();
+    }
+    // Every value on the path is at most high, and low is attained.
+    while ((low < high).simplify().is_true()) {
+      auto middle = ((low + high + 1) / 2).simplify();
+      auto r = reach(middle);
+      if (r == z3::unknown || !low.is_numeral())
+        return {};
+      if (r == z3::unsat)
+        high = (middle - 1).simplify();
+    }
+    return high;
+  }
   // Proved numeric bounds of one integer term on this path, if any.
   optional<pair<Z, Z>> interval(State &s, Z x) {
     if (x.is_numeral())
       return pair<Z, Z>{x, x};
-    z3::optimize opt(ctx);
-    z3::params params(ctx);
-    params.set("timeout", 3000u);
-    opt.set(params);
-    opt.add(s.path);
-    auto maxOf = [&](Z v) -> optional<Z> {
-      opt.push();
-      auto h = opt.maximize(v);
-      if (opt.check() != z3::sat) {
-        opt.pop();
-        return {};
-      }
-      auto m = opt.upper(h);
-      opt.pop();
-      if (!m.is_numeral())
-        return {};
-      z3::solver test(ctx);
-      test.set("timeout", 3000u);
-      test.add(s.path && v > m);
-      if (test.check() != z3::unsat)
-        return {};
-      return m;
+    // The linear facts nearly always suffice. The solver can run far past its
+    // timeout on products, so those facts are only a fallback.
+    auto all = relevant(s.path, x, false), linear = relevant(s.path, x, true);
+    auto maxOf = [&](Z v) {
+      auto m = largest(linear, v, 3000u);
+      return m ? m : largest(all, v, 3000u);
     };
-    auto lo = maxOf(-x), hi = maxOf(x);
-    if (!lo || !hi)
+    auto hi = maxOf(x);
+    if (!hi)
+      return {};
+    auto lo = maxOf(-x);
+    if (!lo)
       return {};
     return pair<Z, Z>{-(*lo), *hi};
   }

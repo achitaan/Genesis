@@ -1,6 +1,6 @@
 # Genesis 1.6 Opus and Sonnet trials
 
-Python was faster and at least as accurate for both models. On the original tasks, release 1.6 narrowed the gap for Opus and did not help Sonnet. Three rounds on [unseen tasks](#unseen-tasks) followed, each with a changed compiler. Genesis took 2.6 to 3.5 times as long as Python in all of them. Sonnet had programs rejected in the first two rounds and none in the last, where all 16 Genesis programs passed. On harder tasks where sessions could [compile and fix](#compile-and-fix) their code, both languages passed everything and Genesis took about three to four times as long.
+Python was faster and at least as accurate for both models. On the original tasks, release 1.6 narrowed the gap for Opus and did not help Sonnet. Three rounds on [unseen tasks](#unseen-tasks) followed, each with a changed compiler. Genesis took 2.6 to 3.5 times as long as Python in all of them. Sonnet had programs rejected in the first two rounds and none in the last, where all 16 Genesis programs passed. On harder tasks where sessions could [compile and fix](#compile-and-fix) their code, both languages passed everything and Genesis took about three to four times as long. When sessions [changed existing programs](#change-requests), Genesis took about twice as long to reach a first run. No round has shown a correctness advantage for either language beyond the rejections above.
 
 ## Original tasks
 
@@ -78,6 +78,24 @@ Genesis showed no advantage. The proofs did not catch a bug in any submitted pro
 Finishing time includes testing that each session chose to do. The slowest Opus session spent half its time comparing its programs with its own Python versions, so the time until all samples passed is the fairer measure of writing speed. Source size was close to Python's here, unlike the earlier rounds.
 
 [setup.py](loop/setup.py) creates an isolated workspace with a copy of the compiler. [score.py](loop/score.py) checks its `work` folder.
+
+## Change requests
+
+Sessions received working versions of the four compile-and-fix programs, the original specification and a [list of changes](edit/briefs/changes.txt) that touch input, state and arithmetic in each one. They could build and run with their own inputs, but had no sample output for the new behavior. Forty hidden checks were scored afterward. Everything was committed at b93d5d5 before any session, and a separate Genesis solution passed every check.
+
+| Model | Language | Seconds to finish | Mean s | Mean s until first run | Programs | Checks | Mean source bytes |
+|---|---|---|---:|---:|---:|---:|---:|
+| Opus | genesis | 130.97, 153.03 | 142.00 | 61.5 | 7/8 | 70/80 | 7130 |
+| Opus | python | 34.62, 33.27 | 33.95 | 30.1 | 8/8 | 80/80 | 8714 |
+| Sonnet | genesis | 110.00, 165.44 | 137.72 | 58.2 | 8/8 | 80/80 | 7386 |
+| Sonnet | python | 29.07, 43.85 | 36.46 | 27.7 | 8/8 | 80/80 | 8568 |
+
+The missing Opus program is correct. The compiler crashed while building it for scoring, and it passed on a later run. The round exposed two compiler faults and no mistakes in the submitted programs:
+
+- **Slow proofs.** Checking one changed program took 27 to 49 seconds, and every session waited for it at least once. That waiting is a large part of the finishing times, so the time until the first run is the fairer comparison.
+- **A rare crash.** Z3's optimizer could crash when its time limit expired. It happened about once in 80 checks of these programs under load.
+
+The verifier now finds bounds with ordinary solver queries over the relevant linear facts. The same four programs check in under a second and 240 repeated checks under load finished without a crash. Every submission accepted before is still accepted, and the same four from round 2 are still rejected. These sessions were not repeated with the faster compiler.
 
 ## Limits
 

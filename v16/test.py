@@ -814,6 +814,52 @@ with tempfile.TemporaryDirectory() as dir:
         invoke("build",source,"-o","artifact",ok=False)
         assert not (tmp/"artifact").exists(), bad
     print("text appends and 4 rejections passed")
+    # Bounds next to an unrelated nonlinear fact once took the verifier close to
+    # a minute and could crash the solver when its timeout fired.
+    source.write_text(r'''@{
+      l=split(s,"\n")
+      rate=nat(trim(l[0]),20000)
+      for [side,id,p:1..1000000,q:1..10000,kind] in rows(s,1) {
+        if min(p,q)<1 {emit("bad",id) continue}
+        if side=="buy" {sign=1 other="sell"} else {sign=0-1 other="buy"}
+        ?left[id]=q
+        ?price[id]=p
+        if kind=="all" {
+          ?z["can"]=0
+          for o in words($book[other]) {if ?left[o]>0 and ?key[o]<=sign*p {?z["can"]+=?left[o]}}
+          if ?z["can"]<q {emit("killed",id) continue}
+        }
+        for o in words($book[other]) by ?key[o] {
+          if ?left[o]>0 and ?left[id]>0 and ?key[o]<=sign*p {
+            k=min(?left[o],?left[id])
+            value=mul(k,?price[o])
+            fee=min(value,mulDivUp(value,max(0,rate),10000))
+            ?left[o]-=k
+            ?left[id]-=k
+            ?z["fees"]+=fee
+            ?z["sum"]+=value
+            emit(id,o,k,fee)
+          }
+        }
+        if ?left[id]>0 {$book[side]+=" "+id ?key[id]=0-sign*p}
+      }
+      emit(?z["fees"],?z["sum"]/max(1,?z["fees"]))
+    }''')
+    sp.run([root/"genesis","build",source,"-o",tmp/"nonlinear"],check=True,capture_output=True,timeout=30)
+    got=sp.check_output([tmp/"nonlinear"],input=b"25\nsell a 100 5\nsell b 99 2\nbuy c 100 9 all\nbuy d 100 4 all\nbuy e x 1\n").decode()
+    assert got=="killed c\nd b 2 1\nd a 2 1\nbad e\n2 199\n"
+    source.write_text(r'''@{
+      for [id,q:1..1000,c:0..1000000] in rows(s) {
+        u=max(0,min(q,?sold[id]))
+        ?sold[id]+=1-u
+        ?val[id]+=0-u*c
+        ?prof[id]+=0-u*c
+      }
+      for id in sortedKeys(sold) {emit(id,?sold[id],?val[id],?prof[id])}
+    }''')
+    sp.run([root/"genesis","build",source,"-o",tmp/"twice"],check=True,capture_output=True,timeout=30)
+    assert sp.check_output([tmp/"twice"],input=b"a 5 10\na 5 10\na 1 7\n").decode()=="a 1 -17 -17\n"
+    print("bounds beside nonlinear facts passed")
 
     # Every path through continue matches the same program in Python.
     source.write_text(r'''@{

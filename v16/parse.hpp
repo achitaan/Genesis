@@ -443,10 +443,13 @@ struct Parser {
         if (eat("<<")) {
           n = {"expr", {Node("@append", {x, Node("#\"\""), expr()}, l)}, l};
         } else if ((first == "?" && x.op == "@tally" && (t == "+=" || t == "-=" || t == "=")) ||
-            (first == "$" && x.op == "@lookup" && t == "=")) {
+            (first == "$" && x.op == "@lookup" && (t == "=" || t == "+="))) {
           auto update = take();
+          auto current = x;
           x.op = first == "?" ? (update=="=" ? "@setCount" : "@bump") : "@put";
           x.a.push_back(expr());
+          if (first == "$" && update == "+=")
+            x.a.back() = Node("+", {current, x.a.back()}, l);
           if (update == "-=") x.a.back() = Node("u-", {x.a.back()}, l);
           n = {"expr", {x}, l};
         } else if (t == ":=" || t == "=" || t == "+=" || t == "-=") {

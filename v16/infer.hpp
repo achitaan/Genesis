@@ -88,6 +88,10 @@ inline Scope resolveLocals(Node &block, Types names, const map<string,Fn> &funct
     after.insert(after.begin(),{&block,at+1});
     auto &st=block.a[at];
     auto &a = st.a;
+    if (st.op == "+=" && typeOf(a[0],names,functions)=="S") {
+      st.op = "=";
+      a[1] = Node("+",{a[0],a[1]},st.line);
+    }
     if (st.op == "=" && a[0].op.starts_with("$") &&
         !names.contains(a[0].op.substr(1))) {
       if (a[1].op=="list" && a[1].a.empty() && !functions.count("words") &&

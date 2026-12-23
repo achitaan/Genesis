@@ -4,6 +4,8 @@ Genesis is a programming language for coding agents. The compiler checks arithme
 
 [Agent guide](Agent.md) · [Applications](applications/README.md) · [Opus and Sonnet trials](study16/README.md) · [Native benchmarks](study15/README.md) · [Validation log](v16/validation.txt) · [Sanitizer log](v16/sanitizers.txt) · [Verifier](v16/verify.hpp) · [LLVM backend](v16/llvm.hpp)
 
+An [experimental compiler for ordinary Python](v20/README.md) is developed separately and does not affect 1.6.
+
 ## What changed
 
 - **Named fields.** `for [id,kg:1..500] in rows(s)` skips blank rows and binds fields. A ranged field is an integer, or -1 when missing, malformed or out of range.

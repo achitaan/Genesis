@@ -1,0 +1,1346 @@
+[
+ {
+  "program": "trials-claude-1.5_a-python_cost",
+  "built": true,
+  "seconds": 1.3,
+  "proof": [
+   9,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_a-python_history",
+  "built": true,
+  "seconds": 1.99,
+  "proof": [
+   12,
+   0,
+   1,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_a-python_paired",
+  "built": true,
+  "seconds": 1.87,
+  "proof": [
+   12,
+   0,
+   10,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_a-python_plan",
+  "built": true,
+  "seconds": 1.83,
+  "proof": [
+   13,
+   0,
+   10,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_b-python_cost",
+  "built": true,
+  "seconds": 1.35,
+  "proof": [
+   9,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_b-python_history",
+  "built": true,
+  "seconds": 2.42,
+  "proof": [
+   12,
+   0,
+   1,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_b-python_paired",
+  "built": true,
+  "seconds": 1.85,
+  "proof": [
+   6,
+   0,
+   11,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_b-python_plan",
+  "built": true,
+  "seconds": 1.52,
+  "proof": [
+   10,
+   0,
+   11,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_c-python_cost",
+  "built": true,
+  "seconds": 1.4,
+  "proof": [
+   9,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_c-python_history",
+  "built": true,
+  "seconds": 2.49,
+  "proof": [
+   10,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_c-python_paired",
+  "built": true,
+  "seconds": 1.95,
+  "proof": [
+   4,
+   0,
+   11,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_c-python_plan",
+  "built": true,
+  "seconds": 1.68,
+  "proof": [
+   11,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_d-python_cost",
+  "built": true,
+  "seconds": 1.25,
+  "proof": [
+   10,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_d-python_history",
+  "built": true,
+  "seconds": 2.1,
+  "proof": [
+   11,
+   0,
+   1,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_d-python_paired",
+  "built": true,
+  "seconds": 2.23,
+  "proof": [
+   7,
+   0,
+   14,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.5_d-python_plan",
+  "built": true,
+  "seconds": 1.53,
+  "proof": [
+   12,
+   0,
+   13,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_a-python_book",
+  "built": true,
+  "seconds": 3.23,
+  "proof": [
+   47,
+   0,
+   13,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_a-python_plan",
+  "built": true,
+  "seconds": 5.47,
+  "proof": [
+   36,
+   0,
+   17,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_a-python_seats",
+  "built": true,
+  "seconds": 3.2,
+  "proof": [
+   16,
+   0,
+   26,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_a-python_sheet",
+  "built": true,
+  "seconds": 4.41,
+  "proof": [
+   13,
+   0,
+   22,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_b-python_book",
+  "built": true,
+  "seconds": 3.04,
+  "proof": [
+   47,
+   0,
+   13,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_b-python_plan",
+  "built": true,
+  "seconds": 5.35,
+  "proof": [
+   39,
+   0,
+   19,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_b-python_seats",
+  "built": true,
+  "seconds": 3.42,
+  "proof": [
+   16,
+   0,
+   26,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_b-python_sheet",
+  "built": true,
+  "seconds": 4.47,
+  "proof": [
+   16,
+   0,
+   22,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_c-python_book",
+  "built": true,
+  "seconds": 3.18,
+  "proof": [
+   47,
+   0,
+   14,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_c-python_plan",
+  "built": true,
+  "seconds": 5.78,
+  "proof": [
+   30,
+   0,
+   17,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_c-python_seats",
+  "built": true,
+  "seconds": 2.89,
+  "proof": [
+   16,
+   0,
+   26,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_c-python_sheet",
+  "built": true,
+  "seconds": 4.82,
+  "proof": [
+   14,
+   0,
+   23,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_d-python_book",
+  "built": true,
+  "seconds": 3.06,
+  "proof": [
+   47,
+   0,
+   13,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_d-python_plan",
+  "built": true,
+  "seconds": 5.21,
+  "proof": [
+   34,
+   0,
+   16,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_d-python_seats",
+  "built": true,
+  "seconds": 3.23,
+  "proof": [
+   16,
+   0,
+   26,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-edit_d-python_sheet",
+  "built": true,
+  "seconds": 4.39,
+  "proof": [
+   16,
+   0,
+   22,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_a-python_book",
+  "built": true,
+  "seconds": 3.45,
+  "proof": [
+   36,
+   0,
+   7,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_a-python_plan",
+  "built": true,
+  "seconds": 5.17,
+  "proof": [
+   23,
+   0,
+   19,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_a-python_seats",
+  "built": true,
+  "seconds": 2.61,
+  "proof": [
+   21,
+   0,
+   12,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_a-python_sheet",
+  "built": true,
+  "seconds": 3.06,
+  "proof": [
+   16,
+   0,
+   6,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_b-python_book",
+  "built": true,
+  "seconds": 3.21,
+  "proof": [
+   40,
+   0,
+   4,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_b-python_plan",
+  "built": true,
+  "seconds": 4.99,
+  "proof": [
+   30,
+   0,
+   18,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_b-python_seats",
+  "built": true,
+  "seconds": 2.36,
+  "proof": [
+   25,
+   0,
+   12,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_b-python_sheet",
+  "built": true,
+  "seconds": 2.78,
+  "proof": [
+   14,
+   0,
+   7,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_c-python_book",
+  "built": true,
+  "seconds": 3.22,
+  "proof": [
+   44,
+   0,
+   7,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_c-python_plan",
+  "built": true,
+  "seconds": 4.63,
+  "proof": [
+   34,
+   0,
+   18,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_c-python_seats",
+  "built": true,
+  "seconds": 2.59,
+  "proof": [
+   25,
+   0,
+   13,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_c-python_sheet",
+  "built": true,
+  "seconds": 3.37,
+  "proof": [
+   20,
+   0,
+   8,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_d-python_book",
+  "built": true,
+  "seconds": 3.6,
+  "proof": [
+   34,
+   0,
+   22,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_d-python_plan",
+  "built": true,
+  "seconds": 4.15,
+  "proof": [
+   20,
+   0,
+   16,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_d-python_seats",
+  "built": true,
+  "seconds": 2.55,
+  "proof": [
+   26,
+   0,
+   13,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-loop_d-python_sheet",
+  "built": true,
+  "seconds": 3.23,
+  "proof": [
+   18,
+   0,
+   17,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_a-python_dispatch",
+  "built": true,
+  "seconds": 1.68,
+  "proof": [
+   4,
+   0,
+   12,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_a-python_invoice",
+  "built": true,
+  "seconds": 2.6,
+  "proof": [
+   19,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_a-python_latency",
+  "built": true,
+  "seconds": 2.72,
+  "proof": [
+   19,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_a-python_sessions",
+  "built": true,
+  "seconds": 2.47,
+  "proof": [
+   21,
+   0,
+   6,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_b-python_dispatch",
+  "built": true,
+  "seconds": 1.72,
+  "proof": [
+   9,
+   0,
+   13,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_b-python_invoice",
+  "built": true,
+  "seconds": 2.83,
+  "proof": [
+   18,
+   0,
+   12,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_b-python_latency",
+  "built": true,
+  "seconds": 2.72,
+  "proof": [
+   18,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_b-python_sessions",
+  "built": true,
+  "seconds": 3.12,
+  "proof": [
+   22,
+   0,
+   6,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_c-python_dispatch",
+  "built": true,
+  "seconds": 1.97,
+  "proof": [
+   7,
+   0,
+   10,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_c-python_invoice",
+  "built": true,
+  "seconds": 3.43,
+  "proof": [
+   19,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_c-python_latency",
+  "built": true,
+  "seconds": 2.96,
+  "proof": [
+   18,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_c-python_sessions",
+  "built": true,
+  "seconds": 3.23,
+  "proof": [
+   21,
+   0,
+   6,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_d-python_dispatch",
+  "built": true,
+  "seconds": 1.74,
+  "proof": [
+   9,
+   0,
+   13,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_d-python_invoice",
+  "built": true,
+  "seconds": 2.99,
+  "proof": [
+   19,
+   0,
+   8,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_d-python_latency",
+  "built": true,
+  "seconds": 2.79,
+  "proof": [
+   17,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round2_d-python_sessions",
+  "built": true,
+  "seconds": 2.6,
+  "proof": [
+   22,
+   0,
+   6,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_a-python_access",
+  "built": true,
+  "seconds": 1.81,
+  "proof": [
+   4,
+   0,
+   9,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_a-python_limiter",
+  "built": true,
+  "seconds": 2.29,
+  "proof": [
+   23,
+   0,
+   8,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_a-python_standings",
+  "built": true,
+  "seconds": 2.49,
+  "proof": [
+   24,
+   0,
+   8,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_a-python_stock",
+  "built": true,
+  "seconds": 2.67,
+  "proof": [
+   29,
+   0,
+   17,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_b-python_access",
+  "built": true,
+  "seconds": 1.97,
+  "proof": [
+   2,
+   0,
+   10,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_b-python_limiter",
+  "built": true,
+  "seconds": 2.43,
+  "proof": [
+   23,
+   0,
+   8,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_b-python_standings",
+  "built": true,
+  "seconds": 2.55,
+  "proof": [
+   27,
+   0,
+   8,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_b-python_stock",
+  "built": true,
+  "seconds": 2.81,
+  "proof": [
+   28,
+   0,
+   17,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_c-python_access",
+  "built": true,
+  "seconds": 2.06,
+  "proof": [
+   5,
+   0,
+   9,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_c-python_limiter",
+  "built": true,
+  "seconds": 2.67,
+  "proof": [
+   23,
+   0,
+   8,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_c-python_standings",
+  "built": true,
+  "seconds": 3.3,
+  "proof": [
+   45,
+   0,
+   10,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_c-python_stock",
+  "built": true,
+  "seconds": 2.77,
+  "proof": [
+   27,
+   0,
+   6,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_d-python_access",
+  "built": true,
+  "seconds": 1.9,
+  "proof": [
+   7,
+   0,
+   5,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_d-python_limiter",
+  "built": true,
+  "seconds": 2.47,
+  "proof": [
+   24,
+   0,
+   8,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_d-python_standings",
+  "built": true,
+  "seconds": 3.15,
+  "proof": [
+   33,
+   0,
+   12,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-round3_d-python_stock",
+  "built": true,
+  "seconds": 2.23,
+  "proof": [
+   28,
+   0,
+   6,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_a-python_config",
+  "built": true,
+  "seconds": 2.09,
+  "proof": [
+   13,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_a-python_ledger",
+  "built": true,
+  "seconds": 2.17,
+  "proof": [
+   16,
+   0,
+   16,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_a-python_rank",
+  "built": true,
+  "seconds": 2.19,
+  "proof": [
+   10,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_a-python_rooms",
+  "built": true,
+  "seconds": 2.56,
+  "proof": [
+   18,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_b-python_config",
+  "built": true,
+  "seconds": 2.07,
+  "proof": [
+   12,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_b-python_ledger",
+  "built": true,
+  "seconds": 2.27,
+  "proof": [
+   30,
+   0,
+   10,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_b-python_rank",
+  "built": true,
+  "seconds": 2.31,
+  "proof": [
+   14,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_b-python_rooms",
+  "built": true,
+  "seconds": 2.54,
+  "proof": [
+   17,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_c-python_config",
+  "built": true,
+  "seconds": 1.98,
+  "proof": [
+   14,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_c-python_ledger",
+  "built": true,
+  "seconds": 2.21,
+  "proof": [
+   17,
+   0,
+   14,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_c-python_rank",
+  "built": true,
+  "seconds": 2.39,
+  "proof": [
+   9,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_c-python_rooms",
+  "built": true,
+  "seconds": 2.8,
+  "proof": [
+   11,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_d-python_config",
+  "built": true,
+  "seconds": 2.15,
+  "proof": [
+   13,
+   0,
+   3,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_d-python_ledger",
+  "built": true,
+  "seconds": 2.45,
+  "proof": [
+   18,
+   0,
+   20,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_d-python_rank",
+  "built": true,
+  "seconds": 2.32,
+  "proof": [
+   10,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6-unseen_d-python_rooms",
+  "built": true,
+  "seconds": 2.78,
+  "proof": [
+   17,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_a-python_cost",
+  "built": true,
+  "seconds": 2.26,
+  "proof": [
+   9,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_a-python_history",
+  "built": true,
+  "seconds": 2.14,
+  "proof": [
+   12,
+   0,
+   1,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_a-python_paired",
+  "built": true,
+  "seconds": 1.79,
+  "proof": [
+   7,
+   0,
+   14,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_a-python_plan",
+  "built": true,
+  "seconds": 1.55,
+  "proof": [
+   10,
+   0,
+   10,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_b-python_cost",
+  "built": true,
+  "seconds": 1.4,
+  "proof": [
+   9,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_b-python_history",
+  "built": true,
+  "seconds": 2.02,
+  "proof": [
+   12,
+   0,
+   1,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_b-python_paired",
+  "built": true,
+  "seconds": 1.79,
+  "proof": [
+   9,
+   0,
+   14,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_b-python_plan",
+  "built": true,
+  "seconds": 1.58,
+  "proof": [
+   14,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_c-python_cost",
+  "built": true,
+  "seconds": 1.34,
+  "proof": [
+   10,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_c-python_history",
+  "built": true,
+  "seconds": 2.26,
+  "proof": [
+   11,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_c-python_paired",
+  "built": true,
+  "seconds": 1.6,
+  "proof": [
+   13,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_c-python_plan",
+  "built": true,
+  "seconds": 1.44,
+  "proof": [
+   12,
+   0,
+   10,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_d-python_cost",
+  "built": true,
+  "seconds": 1.14,
+  "proof": [
+   9,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_d-python_history",
+  "built": true,
+  "seconds": 2.43,
+  "proof": [
+   10,
+   0,
+   1,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_d-python_paired",
+  "built": true,
+  "seconds": 2.07,
+  "proof": [
+   6,
+   0,
+   11,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "trials-claude-1.6_d-python_plan",
+  "built": true,
+  "seconds": 1.38,
+  "proof": [
+   13,
+   0,
+   10,
+   0
+  ],
+  "message": ""
+ }
+]

@@ -31,6 +31,8 @@ The Linux host was shared. Timing jobs used CPUs 3 and 4, with other validation 
 
 ## Reproduce
 
+Run the [original generation trials](trials/README.md) with the public briefs and all 43 checks. No Evals site checkout is required.
+
 Use Linux x86-64, Python 3.12, Rust 1.88, GCC 14, LLVM 19, Z3 and SQLite. The report reads archived results. The suite writes two new passes and requires loopback sockets. The separate private kit includes Evals adapters, briefs, frozen submissions and the initial compiler binary.
 
 ```sh

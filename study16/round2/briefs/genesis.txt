@@ -1,0 +1,28 @@
+Genesis 1.6. A filter is one block @{ ... }: stdin is the string s, emit(a,b,...) prints values space-separated plus newline. Statements end at newline or ;. Blocks need braces. Otherwise write it like Python: x=1, x+=1, if/elif/else, and/or/not, 0<=a<b<=n, + joins strings, s1==s2, continue. No break, ternary, imports, comprehensions or floats.
+
+@fee(kg,rate)=ceilMulDiv(kg,rate*3,100)
+@{
+ l=split(s,"\n")
+ cap=nat(trim(l[0]))
+ if not 1<=cap<=50 {return "bad_cap"}
+ for [op,id,kg:1..500,zone:0..9] in rows(s,1) {
+  if op=="drop" {$gone[id]="yes" continue}
+  if min(kg,zone)<0 or id in gone {?n["bad"]+=1 continue}
+  ?sum[id]+=fee(kg,zone+2)
+  ?best[id]=max(?best[id],kg)
+  $last[id]=str(zone)
+ }
+ emit("bad",?n["bad"])
+ for i,id in sortedKeys(sum) by -?sum[id],?best[id] {
+  if i<cap {emit(i+1,id,?sum[id]-?best[id],flag($last[id] in "7 8 9"))}
+ }
+}
+Rows: rows(s,k) skips the first k lines. [a,b] names whitespace fields and skips blank lines. A field is text ("" if missing), or name:lo..hi for an integer that is -1 if missing or out of range. "for f in rows(s)" gives each line, blank ones too, as tokens f[0], f[1].
+Order: any loop over tokens or rows takes "by key,key": integers or text ascending, -int descending, ties keep their order.
+Tables need no declaration. ?t[k] is an integer (default 0), $t[k] is text (default ""), one table can hold both. "k in t" tests a key, "x in "a b"" tests words. Keys are never removed, so mark deleted keys yourself. Join key parts with a space: k=a+" "+b, then words(k)[0].
+Integers: every sum must provably stay below 9*10^15. Counters, nat(x) and ranged fields are capped at 10^15, so adding and subtracting a few of them just works. For products use ranged fields, or satMul(a,b). Keep running totals in counters, not locals.
+nat(x) parses or gives -1. str, min, max, abs, + - * / %, ceilMulDiv(a,b,d)=ceil(a*b/d). flag(bool) is 1 or 0.
+Text and tokens: words(s), split(s,sep), trim, len(t), t[i] ("" if missing), window(t,a,b) slice of tokens, slice(x,a,b) substring, startsWith(x,p), contains(x,p), numbered(t,w) lines of w tokens each after a zero-based line number, repeatAt(t) first repeated index, missingAt(t,allowed) first index not allowed (both len(t) if none).
+A name first assigned in a branch or loop stays local, unless every branch that continues assigns it with the same type. return "text" ends the filter early, only outside loops.
+advance(state,key,"start",next,"start a b\na c") moves $state[key] if the edge exists and returns whether it did. Unseen keys begin at "start" and are always stored.
+tallies(n,"x y") joins counters in that order. sortedKeys(t) is sorted. A text log: log<<"x", then text(log).

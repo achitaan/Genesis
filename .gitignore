@@ -37,3 +37,6 @@ out/
 
 /v15/genesis
 /v15/runtime.o
+
+/v16/genesis
+/v16/runtime.o

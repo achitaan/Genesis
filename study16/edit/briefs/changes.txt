@@ -1,0 +1,24 @@
+CHANGE REQUESTS. Four working programs are in the work folder. Their original specification is above. Change each one as described below, keeping all other behavior the same. The old samples only show the old behavior, and new output differs from it where the change says so. Hidden checks cover the changed programs, including edge cases.
+
+book:
+1. There is now a header. Line 1 is "FEE", an integer 0..20000. Order and cancel lines start on line 2, and LINE in "bad LINE" still counts physical lines from the top of the input, including the header.
+2. A buy or sell line may have the extra word fok after QTY. Such an order trades only if resting orders at acceptable prices can fill all of its QTY at once. Otherwise it prints: killed ID, makes no trade and never rests. Its ID still counts as used. The bad and duplicate rules come first. Any other or missing extra word means an ordinary order.
+3. Every trade is charged a fee of PRICE*QTY*FEE/10000 rounded up, but never more than PRICE*QTY. Trade lines get the fee at the end: trade BUYID SELLID PRICE QTY FEE.
+4. The last line becomes: volume Q notional N fees F average A, where F is the sum of fees and A is N/Q rounded down, or 0 when nothing traded.
+
+sheet:
+1. New operator %, the remainder of truncating division, so -7 % 2 is -1 and 7 % -2 is 1. A zero right side gives #DIV.
+2. New operators min and max, written like the others: a min 5. They give the smaller or larger of the running value and the operand.
+3. A line "NAME = " followed by no expression deletes any earlier definition of NAME. A later line may define it again. A deleted cell is not printed, and references to it are undefined names.
+4. Each printed cell line gets a count at the end: NAME VALUE USES, where USES is the number of distinct other cells whose current expression mentions NAME. A cell's mention of itself does not count.
+5. The last line becomes: ok N errors M share P, where P is 100*N/(N+M) rounded down, or 0 when there are no cells.
+
+seats:
+1. New line "TIME extend USER". A holding user's hold is replaced by one granted now, so it expires at TIME+HOLD and is ordered among expiries as if granted at this moment: TIME USER extended. Anyone else: TIME USER denied.
+2. New line "TIME release USER K", K 1..2000. A holding or paid user with more than K seats gives K back and keeps the rest with the same state and expiry: TIME USER released K. The waiting list is then served as after a cancel. Anyone else, or K not less than their seats: TIME USER denied.
+3. The last line gets the average use: free F held H paid P waiting W use U. Seat-time is the sum over time, from 0 to the TIME of the last line, of the number of seats held or paid. U is 100*seat-time/(CAP*TIME of the last line) rounded down, or 0 when that divisor is 0 or there are no lines after line 1. Seats freed by an expiry count until the expiry time.
+
+plan:
+1. Line 1 becomes "WORKERS REST", REST 0..1000. After finishing a job at time T a worker rests and is free again at T+REST. The job itself still counts as finished at T, so other free workers can start jobs that depend on it at T. If no worker is free then, ready jobs wait until one is.
+2. A job line may include dependencies written as ID+LAG, LAG 0..1000, such as a+5. The job can start only when at least LAG has passed since that dependency finished. A plain ID has LAG 0. A job lists each dependency once. LAG does not affect weights.
+3. A job is ready from the latest finish of its dependencies including their LAG, or from time 0 without dependencies. The last line becomes: makespan M idle I wait A, where A is the average over runnable jobs of start minus ready time, rounded down, or 0 when nothing ran. M is still the last END, and I is still workers*M minus the total DUR.

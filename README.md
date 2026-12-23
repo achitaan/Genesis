@@ -10,9 +10,12 @@ Genesis is a programming language for coding agents. The compiler checks arithme
 - **Familiar spellings.** `and`, `or`, `not`, `elif`, `x in "a b"`, `key in table` and `0<=a<b<=n` work alongside the existing operators. `min`, `max` and `satAdd` accept more than two arguments.
 - **Fewer declarations.** Tables written through `$`, `?` or `<<` need no declaration. A name assigned with one type in every branch that continues stays visible afterward.
 - **Ordinary sums.** Bounds on `ceilMulDiv` results now reach the verifier, so sums of charges are proved without `satAdd`. Inferred helpers can call each other. One charging example went from about 20 seconds of proof time to under one.
-- **Agent trials.** [Results](study16/README.md) cover Opus and Sonnet. Python remained faster for both. On four unseen tasks Genesis took about three times as long, and three of eight Sonnet programs failed the integer range proof.
+- **Provable counters.** Table counters and one-argument `nat` stop at 10^15, so adding and subtracting a few of them is always proved. `mul`, `mulDiv` and `mulDivUp` multiply and scale them with capped results.
+- **Ordered loops.** `for id in sortedKeys(t) by -?t[id],id` sorts by integers or text. `continue` skips an iteration and `rows(s,1)` skips a header line.
+- **Fewer name clashes.** A table can share its name with a variable, and `+=` appends to text locals and `$t[key]`.
+- **Agent trials.** [Results](study16/README.md) cover Opus and Sonnet. Python remained faster for both, by about three times on unseen tasks. In the latest round all 16 Genesis programs passed.
 
-Programs accepted by 1.5 keep their meaning unless they use the new words as names. Genesis compiles directly to native x86-64 through LLVM. It uses its own proof rules and Z3. The compiler and native executables require neither JavaScript nor Lean. The Linux kit is a preview for local development.
+Programs accepted by 1.5 keep their meaning with two exceptions. The new words can no longer be used as names, and counters and one-argument `nat` now stop at 10^15 instead of 9007199254740991. Genesis compiles directly to native x86-64 through LLVM. It uses its own proof rules and Z3. The compiler and native executables require neither JavaScript nor Lean. The Linux kit is a preview for local development.
 
 ## Quick start
 
@@ -126,7 +129,12 @@ Run `printf 'draft review\nlive draft\n' | ./genesis run study15/rules.gen`. The
 |---|---|
 | `for i,f in rows(s)` | Split on LF and bind each line as whitespace tokens. Blank lines still count. The index is optional. This loop form reserves the name rows. |
 | `f[i]` | Missing text fields yield empty text. Integer lists still require a bounds proof. |
-| `nat(s)` | Parse nonnegative digits up to the maximum integer, returning −1 on failure. An optional second argument sets a lower cap. |
+| `nat(s)` | Parse nonnegative digits up to 10^15, returning −1 on failure or a larger value. An optional second argument sets a different cap, up to 9007199254740991. |
+| `for x in xs by a,-b` | Visit tokens or rows ordered by integer or text keys. A minus sign sorts integers descending. Ties keep their order. |
+| `continue` | Skip to the next iteration. |
+| `rows(s,k)` | Skip the first k lines. |
+| `mul(a,b)` | Multiply, clamping the result to ±10^15. |
+| `mulDiv(a,b,d)`, `mulDivUp(a,b,d)` | Compute a*b/d rounded down or up with a wide intermediate, clamped to 10^15. Return −1 for a negative factor or a nonpositive divisor. |
 | `oneOf(x,list)` | Match a complete whitespace-separated token. |
 | `edge(graph,x,y)` | Each line lists a source and its allowed targets. Repeated sources contribute additional edges. |
 | `flag(b)` | Map true to 1 and false to 0. The verifier models this exactly. |
@@ -204,7 +212,7 @@ test "fractional unit" {assertEq(fee(1),1)}
 
 `ceilMulDiv(a,b,d)` rounds the product divided by the divisor up once, using a wide intermediate. It returns −1 for a negative factor or a nonpositive divisor, and clamps oversized answers to 9007199254740991.
 
-Each table key can hold a counter, a text value, a buffer and a numeric column independently. `bump(d,key,delta)` adds with saturation and `tally(d,key)` reads the count, initially zero. `columnSize` and `columnSum` return zero for absent keys. Sums saturate at each step. `columnRank(d,key,i,fallback)` selects a zero-based rank on a copy, preserving insertion order. Invalid ranks and empty `columnMax(d,key,fallback)` queries return the supplied fallback.
+Each table key can hold a counter, a text value, a buffer and a numeric column independently. `bump(d,key,delta)` adds with saturation at ±10^15 and `tally(d,key)` reads the count, initially zero. `columnSize` and `columnSum` return zero for absent keys. Sums saturate at each step. `columnRank(d,key,i,fallback)` selects a zero-based rank on a copy, preserving insertion order. Invalid ranks and empty `columnMax(d,key,fallback)` queries return the supplied fallback.
 
 ## Prove a result for every element
 

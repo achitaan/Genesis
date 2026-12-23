@@ -1,6 +1,6 @@
 # Genesis 1.6 Opus and Sonnet trials
 
-Python was faster and at least as accurate for both models. On the original tasks, release 1.6 narrowed the gap for Opus and did not help Sonnet. On [unseen tasks](#unseen-tasks) Genesis took about three times as long as Python, and three of Sonnet's eight programs were rejected.
+Python was faster and at least as accurate for both models. On the original tasks, release 1.6 narrowed the gap for Opus and did not help Sonnet. Three rounds on [unseen tasks](#unseen-tasks) followed, each with a changed compiler. Genesis took 2.6 to 3.5 times as long as Python in all of them. Sonnet had programs rejected in the first two rounds and none in the last, where all 16 Genesis programs passed.
 
 ## Original tasks
 
@@ -40,9 +40,31 @@ The three rejected programs share one cause. Each did ordinary arithmetic on a t
 
 Run a round with [start.py](unseen/start.py), [freeze.py](unseen/freeze.py) and [score.py](unseen/score.py) in the same way as the original kit. [oracle.py](unseen/oracle.py) holds the reference answers and must stay out of participants' reach.
 
+## Rounds 2 and 3
+
+Each round used four new tasks, 40 checks and new sessions. The compiler, guide, tasks and checks were committed first, at 13365a6 and 303609f, and a separate Genesis solution passed every check.
+
+| Round | Model | Language | Seconds per batch | Mean s | Programs | Checks | Mean source bytes |
+|---|---|---|---|---:|---:|---:|---:|
+| Round 2 | Opus | genesis | 31.80, 31.92 | 31.86 | 8/8 | 80/80 | 2036 |
+| Round 2 | Opus | python | 11.05, 11.05 | 11.05 | 8/8 | 80/80 | 3530 |
+| Round 2 | Sonnet | genesis | 22.74, 28.73 | 25.73 | 3/8 | 30/80 | 2043 |
+| Round 2 | Sonnet | python | 9.86, 10.00 | 9.93 | 8/8 | 80/80 | 3370 |
+| Round 3 | Opus | genesis | 43.00, 40.01 | 41.50 | 8/8 | 80/80 | 2875 |
+| Round 3 | Opus | python | 13.06, 13.65 | 13.36 | 8/8 | 80/80 | 3995 |
+| Round 3 | Sonnet | genesis | 36.49, 39.06 | 37.78 | 8/8 | 80/80 | 3290 |
+| Round 3 | Sonnet | python | 12.45, 11.77 | 12.11 | 8/8 | 80/80 | 4573 |
+
+- **[Round 2](round2/briefs/tasks.txt)** covers visit sessions, latency percentiles, job dispatch and invoices. Before it, counters and `nat` gained a provable cap of 10^15, loops gained `by` ordering and `continue`. Of Sonnet's five rejections, two divided by a counter not proved nonzero, two summed `satMul` results past the integer range and one used a table with the same name as a field.
+- **[Round 3](round3/briefs/tasks.txt)** covers inventory lots, a league table, path permissions and a rate limiter. Before it, `mul`, `mulDiv` and `mulDivUp` were added with capped results, tables could share a name with a variable and `+=` appended to text. The last was added while solving the round 3 tasks, before they were frozen, so the tasks influenced it.
+
+With the round 3 compiler, all submissions from the original and first unseen rounds pass. In round 2, four Sonnet programs are still rejected for the division and `satMul` cases.
+
+Correctness improved but relative time did not. The ratio to Python in the three unseen rounds was 3.5, 2.9 and 3.1 for Opus and 2.8, 2.6 and 3.1 for Sonnet. Genesis source was 28 to 42% shorter in rounds 2 and 3, so typing does not explain the difference. Time spent reasoning about an unfamiliar language and its proof rules is the likely cause. The trials did not measure it directly.
+
 ## Limits
 
-Models were requested by family name at medium effort. Session logs were unavailable, so the exact model versions were not confirmed. Sessions were subagents run four at a time on a shared four-core container, so seconds are not comparable with the GPT trials in [study15](../study15/README.md). Two sessions per cell is too few to separate small differences from noise. The tasks are public and unchanged, and the syntax was designed after reading the 1.5 submissions, so they say little about other work.
+Models were requested by family name at medium effort. Session logs were unavailable, so the exact model versions were not confirmed. Sessions were subagents run four at a time on a shared four-core container, so seconds are not comparable with the GPT trials in [study15](../study15/README.md). Two sessions per cell is too few to separate small differences from noise, and each unseen round has different tasks, so changes between rounds may reflect the tasks. The original tasks are public and unchanged, and the syntax was designed after reading the 1.5 submissions, so they say little about other work.
 
 [generation.json](generation.json) holds individual outcomes. To run a round, follow the [trial instructions](../study15/trials/README.md) with study16 paths. The `fresh` option selects the reference used in the initial round.
 

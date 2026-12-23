@@ -24,7 +24,10 @@ inferred helper domains, adaptive loop bounds, scopes and emit checks passed
 vector decimal parsing, malformed tokens and rollback passed
 indexed rows, selection, state transitions and rank snapshots passed
 branch results, early exits and 6 scope rejections passed
-named fields, word operators, chained comparisons, implicit tables and 21 rejections passed
+capped products, separate table names and 5 rejections passed
+text appends and 4 rejections passed
+counter limits, ordered loops, skipped rows and 11 rejections passed
+named fields, word operators, chained comparisons, implicit tables and 20 rejections passed
 1 passed
 api PROVED 3 declarations, 36 obligations
 1 passed
@@ -66,4 +69,8 @@ verified PROVED 5 declarations, 74 obligations
 8 previous examples passed
 8 native port CLI oracles passed
 fragmented HTTP and committed WAL recovery passed
+pulse 1350 passed
+pulse 390 passed
+press 1350 passed
+press 390 passed
 3 local HTTP applications passed

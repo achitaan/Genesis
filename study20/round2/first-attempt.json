@@ -1,0 +1,306 @@
+[
+ {
+  "program": "round2_opus1_cache",
+  "built": false,
+  "seconds": 0.07,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_opus1_cache.py:8: collections.OrderedDict is not supported yet\n"
+ },
+ {
+  "program": "round2_opus1_complete",
+  "built": false,
+  "seconds": 0.07,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_opus1_complete.py:1: module os is not supported yet\n"
+ },
+ {
+  "program": "round2_opus1_dates",
+  "built": false,
+  "seconds": 0.07,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_opus1_dates.py:2: module datetime is not supported yet\n"
+ },
+ {
+  "program": "round2_opus1_poker",
+  "built": true,
+  "seconds": 3.46,
+  "proof": [
+   10,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_opus1_route",
+  "built": true,
+  "seconds": 2.63,
+  "proof": [
+   10,
+   0,
+   6,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_opus1_sales",
+  "built": false,
+  "seconds": 0.06,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_opus1_sales.py:1: module csv is not supported yet\n"
+ },
+ {
+  "program": "round2_opus1_shifts",
+  "built": true,
+  "seconds": 3.21,
+  "proof": [
+   16,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_opus1_wrap",
+  "built": true,
+  "seconds": 2.42,
+  "proof": [
+   9,
+   0,
+   6,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_opus2_cache",
+  "built": false,
+  "seconds": 0.06,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_opus2_cache.py:7: collections.OrderedDict is not supported yet\n"
+ },
+ {
+  "program": "round2_opus2_complete",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_opus2_complete.py:3: module os.path is not supported yet\n"
+ },
+ {
+  "program": "round2_opus2_dates",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_opus2_dates.py:2: module datetime is not supported yet\n"
+ },
+ {
+  "program": "round2_opus2_poker",
+  "built": true,
+  "seconds": 2.78,
+  "proof": [
+   10,
+   0,
+   6,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_opus2_route",
+  "built": true,
+  "seconds": 2.65,
+  "proof": [
+   11,
+   0,
+   6,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_opus2_sales",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_opus2_sales.py:1: module csv is not supported yet\n"
+ },
+ {
+  "program": "round2_opus2_shifts",
+  "built": true,
+  "seconds": 3.15,
+  "proof": [
+   16,
+   0,
+   9,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_opus2_wrap",
+  "built": true,
+  "seconds": 2.42,
+  "proof": [
+   10,
+   0,
+   5,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_sonnet1_cache",
+  "built": false,
+  "seconds": 0.06,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_sonnet1_cache.py:10: collections.OrderedDict is not supported yet\n"
+ },
+ {
+  "program": "round2_sonnet1_complete",
+  "built": false,
+  "seconds": 0.06,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_sonnet1_complete.py:1: module os is not supported yet\n"
+ },
+ {
+  "program": "round2_sonnet1_dates",
+  "built": false,
+  "seconds": 0.08,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_sonnet1_dates.py:2: module datetime is not supported yet\n"
+ },
+ {
+  "program": "round2_sonnet1_poker",
+  "built": true,
+  "seconds": 3.13,
+  "proof": [
+   11,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_sonnet1_route",
+  "built": true,
+  "seconds": 3.18,
+  "proof": [
+   8,
+   0,
+   7,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_sonnet1_sales",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_sonnet1_sales.py:1: module csv is not supported yet\n"
+ },
+ {
+  "program": "round2_sonnet1_shifts",
+  "built": true,
+  "seconds": 2.7,
+  "proof": [
+   11,
+   0,
+   10,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_sonnet1_wrap",
+  "built": true,
+  "seconds": 2.45,
+  "proof": [
+   11,
+   0,
+   3,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_sonnet2_cache",
+  "built": false,
+  "seconds": 0.07,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_sonnet2_cache.py:8: collections.OrderedDict is not supported yet\n"
+ },
+ {
+  "program": "round2_sonnet2_complete",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_sonnet2_complete.py:2: module os is not supported yet\n"
+ },
+ {
+  "program": "round2_sonnet2_dates",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_sonnet2_dates.py:2: module datetime is not supported yet\n"
+ },
+ {
+  "program": "round2_sonnet2_poker",
+  "built": true,
+  "seconds": 3.18,
+  "proof": [
+   11,
+   0,
+   7,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_sonnet2_route",
+  "built": true,
+  "seconds": 3.19,
+  "proof": [
+   11,
+   0,
+   6,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_sonnet2_sales",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/r2a/round2_sonnet2_sales.py:1: module csv is not supported yet\n"
+ },
+ {
+  "program": "round2_sonnet2_shifts",
+  "built": true,
+  "seconds": 4.02,
+  "proof": [
+   25,
+   0,
+   8,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round2_sonnet2_wrap",
+  "built": true,
+  "seconds": 2.35,
+  "proof": [
+   13,
+   0,
+   3,
+   0
+  ],
+  "message": ""
+ }
+]

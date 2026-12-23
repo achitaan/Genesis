@@ -12,18 +12,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 KITS = {"1.5": "study15/trials", "1.6": "study15/trials", "1.6-unseen": "study16/unseen", "1.6-round2": "study16/round2",
-        "1.6-round3": "study16/round3", "1.6-loop": "study16/loop", "1.6-edit": "study16/edit"}
+        "1.6-round3": "study16/round3", "1.6-loop": "study16/loop", "1.6-edit": "study16/edit",
+        "fresh": "study20/fresh", "round2": "study20/round2"}
 ENV = {**os.environ, "PYTHONHASHSEED": "0"}
 
 
 def cases(kit):
-    if kit == "fresh":
-        sys.path.insert(0, str(ROOT / "study20/fresh"))
-        import inputs
-        return inputs.cases()
     folder = ROOT / KITS[kit]
     sys.path.insert(0, str(folder))
-    spec = importlib.util.spec_from_file_location("cases_" + kit, folder / "cases.py")
+    spec = importlib.util.spec_from_file_location("cases_" + kit, folder / ("inputs.py" if "study20" in KITS[kit] else "cases.py"))
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     sys.path.pop(0)

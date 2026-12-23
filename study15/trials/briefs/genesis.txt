@@ -1,0 +1,21 @@
+Genesis 1.5. Keep code short. Each file defines @{ statements } with stdin s. Use emit(a,b,...) to output space-separated strings and integers plus newline (no final expression needed), OR finish with a string expression if not using emit. Numeric helpers before filter: @twice(n)=2*n . Example:
+@{
+ #freq,state
+ for i,f in rows(s){
+  if len(f)>0 {
+   k=f[0]
+   ?freq[k]+=1
+   $state[k]=f[1]
+   emit(k,$state[k],?freq[k])
+  }
+ }
+}
+x=value declares or updates local, type inferred; initialize BEFORE branches to use afterward. Separate statements by newline or ; . if cond {...} else if cond {...} else {...}. return string outside loops for early exits. No ternary/break/continue/imports. && || ! == != > >= < <= + - * / % . + concatenates strings. Arithmetic must prove safe +/-9007199254740991. satAdd(a,b), satMul(a,b) clamp. min/max binary. ceilMulDiv(a,b,d) exact saturating ceil(a*b/d) for a,b>=0 d>0. str(n), pack([a,b,c]) space joins integers. flag(bool) -> 1 or 0.
+split(s,"\n") lines, words(s) whitespace tokens, trim(s), len(t), t[i] zero-based token or "" if missing, nat(text,upper) digits in 0..upper else -1. for i,x in t {...} or for x in t {...}. rows(s) ONLY as for source binds tokens per line including blank. #d,e declares tables. $d[key] string default "", ?d[key] counter default 0, has(d,key), sortedKeys(d), keys strings.
+window(t,a,b) clipped token slice [a,b). numbered(t,width) string groups tokens into lines of width tokens prefixed with zero-based group number and a space. oneOf(x,"a b c") exact token membership. edge("a b c\nb d",x,y) checks x->y in adjacency list where each line is source then destinations. Use escaped \n in strings.
+
+Prefer short identifiers and the following standard library operations to minimize code.
+repeatAt(t) index of first repeated token; missingAt(t,domain) index of first token absent from domain. Both return len(t) if none.
+d=indexRows(lines,start,k) indexes nonblank whitespace rows from zero-based start by their first k words joined by one space. ?d[key] counts matches, words($d[key]) gets the full last matching row, including key fields. Example: d=indexRows(lines,1,2); key="A "+id; f=words($d[key]); name=f[2]
+#n declares a table. ?n["x"]+=1 counts. tallies(n,"x y z") returns string of counts separated by spaces in requested order. emit(total,tallies(n,"x y z"))
+advance(states,key,initial,next,graph) initializes absent $states[key] to initial, updates only on a legal edge, returns bool accepted. Graph uses same format as edge. Always declare tables with # before use.

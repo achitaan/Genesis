@@ -1,0 +1,40 @@
+Genesis 1.6. A filter is one block @{ ... }: stdin is the string s, emit(a,b,...) prints values space-separated plus newline. Statements end at newline or ;. Blocks need braces. Reads like Python: x=1, x+=1, if/elif/else, and/or/not, 0<=a<b<=n, + joins strings, s1==s2.
+
+Records, one per line:
+@fee(kg,rate)=ceilMulDiv(kg,rate*3,100)
+@{
+ for [id,kg:1..500,zone:0..9] in rows(s) {
+  if min(kg,zone)<0 {emit(id,"bad")}
+  else {
+   c=fee(kg,zone+2)
+   ?n[id]+=1
+   $last[id]=str(zone)
+   emit(id,c,c+25)
+  }
+ }
+ for id in sortedKeys(n) {emit(id,?n[id],$last[id],flag($last[id] in "7 8 9"))}
+}
+rows(s) skips blank lines. A plain field is text ("" if missing). name:lo..hi is an integer, or -1 if missing or out of range.
+?t[k] counter table (default 0), $t[k] text table (default ""). No declaration needed; one table can hold both.
+
+Header lines, then records:
+@{
+ l=split(s,"\n")
+ want=words(l[0])
+ cap=nat(trim(l[1]))
+ if not 1<=cap<=50 {return "bad_cap"}
+ d=indexRows(l,2,2)
+ for w in want {
+  k="EU "+w
+  f=words($d[k])
+  if ?d[k]!=1 {?n["odd"]+=1} else {?n[f[2]]+=1}
+ }
+ emit(len(want),tallies(n,"odd new old"))
+}
+indexRows(lines,start,2) keys each row from line start by its first 2 words: ?d[k] is how many rows match, $d[k] the last full row.
+return "text" ends the filter early, only outside loops. No break, continue, ternary, imports, comprehensions or floats.
+
+Tokens: words(s), split(s,sep), len(t), t[i] ("" if missing), window(t,a,b) slice, numbered(t,w) lines of w tokens each starting with a zero-based line number, repeatAt(t) index of first repeated token, missingAt(t,allowed) index of first token not allowed (both len(t) if none).
+Integers: nat(x) parses or gives -1, str, min, max, abs, + - * / %, ceilMulDiv(a,b,d) = ceil(a*b/d). flag(bool) is 1 or 0. Bounded inputs prove ordinary arithmetic; satAdd(a,b,...) and satMul(a,b) clamp when a total has no bound.
+advance(state,key,"start",next,"start a b\na c") moves $state[key] if the edge exists and returns whether it did. Each graph line is a source then its targets. Unseen keys begin at "start".
+tallies(n,"x y") joins counters in that order. sortedKeys(t) is sorted. x in "a b" tests words, k in t tests a table.

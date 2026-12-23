@@ -5,7 +5,7 @@ import re
 import types_ as ty
 from facts import INF, const_int, join
 from regex import Regex
-from types_ import EXACT, NUM, P, Refused, T, align, collapse, ctype, flow, merge, of, resized, unify
+from types_ import EXACT, NUM, P, TIMES, Refused, T, align, collapse, ctype, flow, merge, of, resized, unify
 
 PURE = {"len", "int", "str", "float", "bool", "abs", "ord", "chr", "repr", "isinstance", "min", "max", "sum", "any", "all", "sorted", "range",
         "enumerate", "zip", "reversed", "list", "tuple", "set", "frozenset", "dict", "round", "divmod", "bin", "hex", "map", "format"}
@@ -43,6 +43,8 @@ def call_(s, e):
     if isinstance(fn, ast.Attribute):
         if isinstance(fn.value, ast.Name) and s.is_module(fn.value):
             return library(s, e, f"{s.modname(fn.value)}.{fn.attr}")
+        if isinstance(fn.value, ast.Attribute) and isinstance(fn.value.value, ast.Name) and s.modname(fn.value.value) == "datetime":
+            return library(s, e, f"datetime.{fn.value.attr}.{fn.attr}")
         if isinstance(fn.value, ast.Attribute) and ast.unparse(fn.value) in ("sys.stdin", "sys.stdout", "sys.stderr"):
             return stream(s, e, ast.unparse(fn.value), fn.attr)
         if isinstance(fn.value, ast.Name) and fn.value.d is None and fn.value.id in ("dict", "str"):
@@ -203,7 +205,7 @@ def b_int(s, e):
     if base is not None:
         s.ev(base)
         s.ob(e, "int", False, "ValueError", f"{ast.unparse(a)} is a number")
-        e.cg = lambda: f"int_slow({s.g(a)}, {s.g(base)}, {e.lineno})"
+        e.cg = lambda: s.seq([a, base], [s.g(a), s.g(base)], lambda x, y: f"int_slow({x}, {y}, {e.lineno})")
         return T("int")
     if "str" in t.kinds:
         s.ob(e, "int", s.decimal(a) or (isinstance(a, ast.BoolOp) and all(s.decimal(x) or const_int(x) is not None for x in a.values)), "ValueError", f"{ast.unparse(a)} is a whole number")
@@ -250,7 +252,11 @@ def b_bool(s, e):
 
 
 def b_abs(s, e):
-    t = s.only(e.args[0], plain(s, e, 1)[0], NUM, "abs")
+    t = plain(s, e, 1)[0]
+    if t.kinds == {"delta"}:
+        e.cg = lambda: f"abs_({s.g(e.args[0])})"
+        return t
+    t = s.only(e.args[0], t, NUM, "abs")
     r = T(*((EXACT | {"float"}) & t.kinds), *({"int"} if t.kinds & {"int", "bool"} else ()))
     e.cg = lambda: f"abs_(num({s.g(e.args[0])}))" if len(t.kinds) == 1 else f"una<{ctype(r)}>({s.g(e.args[0])}, [](auto x) {{ return abs_(num(x)); }})"
     return r
@@ -305,12 +311,16 @@ def b_pow(s, e):
     if any(t.kinds - {"int", "bool"} for t in ts):
         raise Refused(e.lineno, "pow() is only supported on integers")
     s.ob(e, "pow", s.rng(e.args[1])[0] >= 0 and (len(ts) < 3 or s.rng(e.args[2])[0] > 0), "ValueError", "pow() arguments are in range")
-    e.cg = lambda: f"ipow{'3' if len(ts) > 2 else ''}({', '.join('num(' + s.g(a) + ')' for a in e.args)}, {e.lineno})"
+    e.cg = lambda: s.seq(e.args, [f"num({s.g(a)})" for a in e.args], lambda *q: f"ipow{'3' if len(ts) > 2 else ''}({', '.join(q)}, {e.lineno})")
     return T("int")
 
 
 def b_divmod(s, e):
     a, b = plain(s, e, 2)
+    if a.kinds == b.kinds == {"delta"}:
+        s.ob(e, "zero", False, "ZeroDivisionError", f"{ast.unparse(e.args[1])} is not zero")
+        e.cg = lambda: f"({{ Delta a = {s.g(e.args[0])}, b = {s.g(e.args[1])}; Tup<Int, Delta>(t_fdiv(a, b, {e.lineno}), t_mod(a, b, {e.lineno})); }})"
+        return tup(s, e, [T("int"), T("delta")])
     if (a.kinds | b.kinds) - {"int", "bool"}:
         raise Refused(e.lineno, "divmod() is only supported on integers")
     lo, hi = s.rng(e.args[1])
@@ -416,6 +426,10 @@ def b_sum(s, e):
             merge(p.e, q.e)
         e.cg = lambda: f"sum_<{ctype(init.ty)}>({s.itcode(a)}, {s.g(init)}, {e.lineno})"
         return init.ty
+    if init is not None and init.ty.kinds == {"delta"} and el.kinds == {"delta"}:
+        s.ob(e, "range", False, "OverflowError", "the total time is in range")
+        e.cg = lambda: f"sum_delta({s.itcode(a)}, {s.g(init)}, {e.lineno})"
+        return T("delta")
     if not el.kinds:
         e.cg = lambda: "Int(0)"
         return T("int")
@@ -538,7 +552,7 @@ def b_zip(s, e):
         return lazy(e, s, e.out if el.kinds else T())
     els = [s.elem(a, s.ev(a)) for a in e.args]
     pair = tup(s, e, els)
-    e.cg = lambda: f"zip_({', '.join(f'cur({s.itcode(a)}, {e.lineno})' for a in e.args)})"
+    e.cg = lambda: s.seq(e.args, [f"cur({s.itcode(a)}, {e.lineno})" for a in e.args], lambda *q: f"zip_({', '.join(q)})")
     return lazy(e, s, pair)
 
 
@@ -619,7 +633,13 @@ def make(kind, cfn):
 
 
 b_list, b_tuple, b_set = make("list", "list_"), make("tuple", "tuple_"), make("set", "set_")
-b_frozenset = b_set
+
+
+def b_frozenset(s, e):
+    t = b_set(s, e)
+    inner = e.cg
+    e.cg = lambda: f"({{ auto f = {inner()}; f->mode = 4; f; }})"
+    return t
 
 
 def pairs(s, e, a, k, v):
@@ -831,6 +851,43 @@ def library(s, e, m):
                 make_ = lambda: s.gs(e.seed, p.v)
         e.cg = lambda: f"({{ auto r = mk<{ctype(t)[4:-1]}>(); r->mode = 1; r->make = [=]() -> {ctype(p.v)} {{ return {make_()}; }}; r; }})"
         return t
+    if m == "collections.OrderedDict":
+        t = b_dict(s, e)
+        p = t.p("dict")
+        if "ordered" not in p.modes:
+            p.modes.add("ordered")
+            ty.bump()
+        inner = e.cg
+        e.cg = lambda: f"({{ auto o = {inner()}; o->mode = 3; o; }})"
+        return t
+    if m.startswith("datetime."):
+        return time_call(s, e, m[9:])
+    if m == "io.StringIO":
+        kw = kwargs(e)
+        s.only(e.args[0], plain(s, e, 1, 1, ("newline",))[0], {"str"}, m)
+        nl = kw["newline"].value if isinstance(kw.get("newline"), ast.Constant) else "\n" if "newline" not in kw else 0
+        if nl not in ("", "\n"):
+            raise Refused(L, "this newline option is not supported yet")
+        e.cg = lambda: f"LinesCur{{{s.g(e.args[0])}, {'true' if nl == '' else 'false'}}}"
+        return lazy(e, s, T("str"))
+    if m in ("csv.reader", "csv.DictReader"):
+        kw = kwargs(e)
+        el = s.elem(e.args[0], plain(s, e, 1, 1, ("delimiter",))[0])
+        d = kw.get("delimiter", ast.Constant(","))
+        if el.kinds != {"str"} or not isinstance(d, ast.Constant) or len(d.value) != 1 or not d.value.isascii():
+            raise Refused(L, f"this use of {m} is not supported yet")
+        src = lambda: f"cur({s.itcode(e.args[0])}, {L}), {ord(d.value)}, {L}"
+        if m == "csv.reader":
+            if not hasattr(e, "row"):
+                e.row = of("list", P("list"))
+            flow(T("str"), e.row.p("list").e)
+            e.cg = lambda: f"csv_({src()})"
+        else:
+            if not hasattr(e, "row"):
+                e.row = of("dict", P("dict"))
+            flow(T("str"), e.row.p("dict").k), flow(T("str", "none"), e.row.p("dict").v)
+            e.cg = lambda: f"csv_dict<{ctype(e.row.p('dict').v)}>({src()}, {'true' if getattr(e, 'fixed', False) else 'false'})"
+        return lazy(e, s, e.row)
     if m == "collections.Counter":
         t, p = s.fresh(e, "dict")
         if "counter" not in p.modes:
@@ -1373,6 +1430,91 @@ def m_dec(s, e, b, m, L):
     return T("dec")
 
 
+def time_call(s, e, n):
+    L, kw = e.lineno, kwargs(e)
+    fields = {"date": ["year", "month", "day"], "datetime": ["year", "month", "day", "hour", "minute", "second", "microsecond"],
+              "timedelta": ["days", "seconds", "microseconds", "milliseconds", "minutes", "hours", "weeks"]}
+    if n in fields:
+        ts = plain(s, e, 0 if n == "timedelta" else min(3, len(e.args)), len(fields[n]), fields[n])
+        given = dict(zip(fields[n], e.args)) | kw
+        if n != "timedelta" and not {"year", "month", "day"} <= set(given):
+            raise Refused(L, f"{n} needs a year, month and day")
+        for x in given.values():
+            t = s.ev(x)
+            if t.kinds & {"float"}:
+                raise Refused(L, "fractions in a timedelta are not supported yet")
+            s.only(x, t, {"int", "bool"}, n)
+        s.ob(e, "date", False, "OverflowError" if n == "timedelta" else "ValueError", f"{ast.unparse(e)[:60]} is a valid {n}")
+        names = [f for f in given]
+        fn = {"date": "date_", "datetime": "dtm_", "timedelta": "delta_"}[n]
+
+        def out(*q):
+            q = dict(zip(names, q))
+            return f"{fn}({', '.join(q.get(f, 'Int(0)') for f in fields[n])}, {L})"
+        e.cg = lambda: s.seq(list(given.values()), [f"num({s.g(x)})" for x in given.values()], out)
+        return T({"date": "date", "datetime": "dtm", "timedelta": "delta"}[n])
+    if n == "date.fromisoformat":
+        s.only(e.args[0], plain(s, e, 1)[0], {"str"}, n)
+        s.ob(e, "date", False, "ValueError", f"{ast.unparse(e.args[0])} is a date")
+        e.cg = lambda: f"date_iso({s.g(e.args[0])}, {L})"
+        return T("date")
+    if n == "date.fromordinal":
+        s.only(e.args[0], plain(s, e, 1)[0], {"int"}, n)
+        s.ob(e, "date", False, "ValueError", f"{ast.unparse(e.args[0])} is in the calendar")
+        e.cg = lambda: f"from_ordinal({s.g(e.args[0])}, {L})"
+        return T("date")
+    if n == "datetime.strptime":
+        s.only(e.args[0], plain(s, e, 2)[0], {"str"}, n)
+        f = constant(s, e.args[1])
+        if not isinstance(f, str) or set(re.findall("%(.?)", f)) - set("YmdyHMSfbB%"):
+            raise Refused(L, "this date format is not supported yet")
+        s.ob(e, "date", False, "ValueError", f"{ast.unparse(e.args[0])} matches {f!r}")
+        e.cg = lambda: f"strptime_({s.g(e.args[0])}, S_({cstr_(f)}), {L})"
+        return T("dtm")
+    raise Refused(L, f"datetime.{n} is not supported yet")
+
+
+def time_attr(s, e, b):
+    k = {"days": {"delta"}, "seconds": {"delta"}, "microseconds": {"delta"}, "year": {"date", "dtm"}, "month": {"date", "dtm"}, "day": {"date", "dtm"}}.get(e.attr, {"dtm"} if e.attr in ("hour", "minute", "second", "microsecond") else set())
+    good = b.kinds & k
+    if len(good) != 1:
+        raise Refused(e.lineno, f"{e.attr} is not supported on this value yet")
+    s.only(e.value, b, good, "attribute access", "AttributeError")
+    code = {"days": "x.d", "seconds": "x.us / 1000000", "microseconds": "x.us % 1000000", "year": "ymd(x.d).y", "month": "ymd(x.d).m", "day": "ymd(x.d).d",
+            "hour": "x.us / 3600000000L", "minute": "x.us / 60000000 % 60", "second": "x.us / 1000000 % 60", "microsecond": "x.us % 1000000"}[e.attr]
+    e.cg = lambda: f"({{ auto x = {s.g(e.value)}; Int({code}); }})"
+    return T("int")
+
+
+def m_date(s, e, b, m, L):
+    x = e.func.value
+    ts = plain(s, e, 1 if m == "strftime" else 0)
+    e.pure = True
+    if m == "strftime":
+        s.only(e.args[0], ts[0], {"str"}, m)
+        s.ob(e, "format", isinstance(e.args[0], ast.Constant) and not set(re.findall("%(.?)", e.args[0].value)) - set("YmdyHIMSfpAaBbjFT%"), "ValueError", "the format is supported")
+        e.cg = lambda: s.seq([x, e.args[0]], [s.g(x), s.g(e.args[0])], lambda p, q: f"strftime_({p}, {q}, {L})")
+        return T("str")
+    if m == "isoformat":
+        e.cg = lambda: f"isoformat_({s.g(x)})"
+        return T("str")
+    if m == "date":
+        e.cg = lambda: f"Date{{({s.g(x)}).d}}"
+        return T("date")
+    e.cg = lambda: {"weekday": f"weekday_(({s.g(x)}).d)", "isoweekday": f"add(weekday_(({s.g(x)}).d), Int(1))", "toordinal": f"Int(({s.g(x)}).d)"}[m]
+    return T("int")
+
+
+m_dtm = m_date
+
+
+def m_delta(s, e, b, m, L):
+    plain(s, e, 0)
+    e.pure = True
+    e.cg = lambda: f"total_seconds({s.g(e.func.value)})"
+    return T("float")
+
+
 def m_int(s, e, b, m, L):
     plain(s, e, 0)
     e.pure = True
@@ -1400,7 +1542,7 @@ def method(s, e):
         t = s.ev(e.alias)
         e.cg = lambda: s.g(e.alias)
         return t
-    own = {"str": STR, "list": LIST, "deque": DEQUE, "dict": DICT, "set": SET, "pat": PAT, "match": MATCH, "dec": DEC, "int": {"bit_length", "bit_count"}, "float": {"is_integer"}}
+    own = {"str": STR, "list": LIST, "deque": DEQUE, "dict": DICT, "set": SET, "pat": PAT, "match": MATCH, "dec": DEC, "date": DATE, "dtm": DATE | {"date"}, "delta": {"total_seconds"}, "int": {"bit_length", "bit_count"}, "float": {"is_integer"}}
     good = {k for k in b.kinds if m in own.get(k, ()) or k.startswith("obj:") and m in b.p(k).cls.methods}
     if not good:
         if not b.kinds - {"none"}:
@@ -1421,13 +1563,14 @@ def method(s, e):
 
 PAT = {"match", "fullmatch", "search", "findall", "finditer", "sub", "split"}
 MATCH = {"group", "groups", "start", "end", "span", "groupdict"}
+DATE = {"isoformat", "weekday", "isoweekday", "toordinal", "strftime"}
 DEC = {"quantize", "to_integral_value", "normalize", "copy_abs", "is_zero"}
 STR = {"split", "rsplit", "join", "splitlines", "partition", "rpartition", "format", "isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii",
        "isupper", "islower", "startswith", "endswith", "strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix",
        "removesuffix", "ljust", "rjust", "center", "zfill", "find", "rfind", "index", "rindex", "count"}
 LIST = {"append", "extend", "insert", "pop", "remove", "index", "count", "reverse", "sort", "clear", "copy"}
 DEQUE = {"append", "appendleft", "extend", "pop", "popleft", "remove", "clear", "copy"}
-DICT = {"get", "setdefault", "pop", "popitem", "keys", "values", "items", "update", "clear", "copy", "most_common"}
+DICT = {"get", "setdefault", "pop", "popitem", "keys", "values", "items", "update", "clear", "copy", "most_common", "move_to_end"}
 SET = {"add", "discard", "remove", "pop", "update", "clear", "copy", "union", "intersection", "difference", "symmetric_difference", "issubset", "issuperset", "isdisjoint", "difference_update"}
 
 
@@ -1458,11 +1601,11 @@ def m_str(s, e, b, m, L):
         if none:
             if m == "rsplit" and lim is not None:
                 raise Refused(L, "rsplit on whitespace with a limit is not supported yet")
-            e.cg = lambda: f"m_split({s.g(fn.value)}, {L})" if lim is None else f"m_split({s.g(fn.value)}, None(), {s.g(lim)}, {L})"
+            e.cg = lambda: f"m_split({s.g(fn.value)}, {L})" if lim is None else s.seq([fn.value, lim], [s.g(fn.value), s.g(lim)], lambda x, y: f"m_split({x}, None(), {y}, {L})")
         else:
             s.only(sep, sep.ty, {"str"}, ".split()")
             s.ob(e, "sep", isinstance(sep, ast.Constant) and bool(sep.value), "ValueError", f"{ast.unparse(sep)} is not empty")
-            e.cg = lambda: s.seq([fn.value, sep], [s.g(fn.value), s.g(sep)], lambda x, y: f"m_{m}({x}, {y}, {s.g(lim) if lim is not None else 'Int(-1)'}, {L})")
+            e.cg = lambda: s.seq([fn.value, sep] + [lim] * (lim is not None), [s.g(q) for q in (fn.value, sep, lim) if q is not None], lambda x, y, z="Int(-1)": f"m_{m}({x}, {y}, {z}, {L})")
             if s.final:
                 s.after = None
         return t
@@ -1492,7 +1635,7 @@ def m_str(s, e, b, m, L):
     from infer import STR_BOOL, STR_INT, STR_STR
     if m in STR_BOOL:
         if m in ("startswith", "endswith") and args[0].ty.kinds == {"tuple"}:
-            e.cg = lambda: f"m_{m}({s.g(fn.value)}, {s.g(args[0])}, {L})"
+            e.cg = lambda: s.seq([fn.value, args[0]], [s.g(fn.value), s.g(args[0])], lambda x, y: f"m_{m}({x}, {y}, {L})")
         else:
             simple("m_" + m)
         return T("bool")
@@ -1697,7 +1840,9 @@ def m_dict(s, e, b, m, L):
         s.mutate(p, "grow")
         e.cg = lambda: s.seq([x, a], [s.g(x), s.itcode(a)], lambda q, r: f"d_update({q}, {r}, {L})")
         return T("none")
-    ts = plain(s, e, 0, 2)
+    ts = plain(s, e, 0, 2, ("last",) if m in ("popitem", "move_to_end") else ())
+    if m == "move_to_end" and e.keywords:
+        raise Refused(L, "move_to_end(last=...) is not supported yet")
     two = lambda f, *cs: s.seq([x, *e.args], [s.g(x), *cs], lambda *q: f"{f}({', '.join(q)}, {L})")
     if m in ("keys", "values", "items"):
         e.pure = True
@@ -1731,6 +1876,25 @@ def m_dict(s, e, b, m, L):
         s.mutate(p, "any")
         e.cg = lambda: two("m_pop", s.gs(e.args[0], p.k))
         return p.v
+    if m == "move_to_end":
+        if "ordered" not in p.modes:
+            raise Refused(L, "move_to_end needs an OrderedDict")
+        flow(ts[0], p.k)
+        k, c = s.term(e.args[0]), s.cont(x)
+        s.ob(e, "key", k and c and ("in", k, c) in s.st.f, "KeyError", f"{ast.unparse(e.args[0])} is a key of {ast.unparse(x)}")
+        if len(ts) > 1:
+            raise Refused(L, "move_to_end(last=False) is not supported yet")
+        s.mutate(p, "set")
+        e.cg = lambda: s.seq([x, e.args[0]], [s.g(x), s.gs(e.args[0], p.k)], lambda q, r: f"move_to_end({q}, {r}, {L})")
+        return T("none")
+    if m == "popitem" and (e.args or e.keywords):
+        last = e.args[0] if e.args else e.keywords[0].value
+        if not isinstance(last, ast.Constant) or "ordered" not in p.modes:
+            raise Refused(L, "these popitem arguments are not supported yet")
+        s.ob(e, "key", nonempty(s, x), "KeyError", f"{ast.unparse(x)} is not empty")
+        s.mutate(p, "any")
+        e.cg = lambda: f"{'m_popitem' if last.value else 'pop_first'}({s.g(x)}, {L})"
+        return tup(s, e, [p.k, p.v])
     if m == "popitem":
         s.ob(e, "key", nonempty(s, x), "KeyError", f"{ast.unparse(x)} is not empty")
         s.mutate(p, "any")

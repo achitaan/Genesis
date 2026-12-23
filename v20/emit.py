@@ -22,7 +22,7 @@ class Emit:
         from infer import EXC
         order = ["E_Base", "E_Exception", "E_Arith", "E_ZeroDiv", "E_Lookup", "E_Key", "E_Index", "E_Value", "E_Type", "E_Attr", "E_Runtime",
                  "E_Recursion", "E_StopIter", "E_Name", "E_Unbound", "E_Overflow", "E_Unicode", "E_Assert", "E_OS", "E_EOF", "E_Exit",
-                 "E_Syntax", "E_NotImpl", "E_InvalidOp", "E_DivZero", "E_DecimalEx", "E_Stats", "E_NoFile", "E_Interrupt"]
+                 "E_Syntax", "E_NotImpl", "E_InvalidOp", "E_DivZero", "E_DecimalEx", "E_Stats", "E_NoFile", "E_Interrupt", "E_Csv"]
         back = {v: k for k, v in EXC.items()}
         known = [back[o] for o in order]
         table = known + users
@@ -173,13 +173,13 @@ int main(int argc, char **argv) {
         S, t, L = self.s, s.target, s.lineno
         read = s.read if isinstance(t, ast.Name) else s.load
         if s.how == "extend":
-            return f"m_extend({S.g(read)}, {S.itcode(s.value)}, {L});"
+            return S.seq([read, s.value], [S.g(read), S.itcode(s.value)], lambda a, b: f"m_extend({a}, {b}, {L})") + ";"
         if s.how != "op":
             a, b = S.g(read), S.setcode(s.value)
             if s.how == "BitOr":
-                return f"{'s_update' if 'set' in read.ty.kinds else 'd_update'}({a}, {b}, {L});"
+                return S.seq([read, s.value], [a, b], lambda a, b: f"{'s_update' if 'set' in read.ty.kinds else 'd_update'}({a}, {b}, {L})") + ";"
             f = {"BitAnd": "s_and", "Sub": "s_sub", "BitXor": "s_xor"}[s.how]
-            return f"{{ auto z = {a}; s_assign(z, {f}(z, {b})); }}"
+            return f"{{ auto z{self.n} = {a}; s_assign(z{self.n}, {f}(z{self.n}, {b})); }}"
         if isinstance(t, ast.Name):
             if s.fast and t.d.find().var.t.kinds == {"str"} and getattr(s.value, "nar", None) is None and not S.impure(s.value):
                 return f"append_str({t.d.find().var.c}, {S.g(s.value)});"

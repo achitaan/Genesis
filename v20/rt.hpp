@@ -86,6 +86,7 @@ template <class T> struct Ref {
 };
 template <class T, class... A> Ref<T> mk(A &&...a) { return Ref<T>(new T(std::forward<A>(a)...)); }
 struct None {};
+struct Unit {};  // the value of a set's entries, so that a dict of Nones stays a dict
 
 // ---------- strings: views into shared buffers ----------
 struct Buf { int64_t rc; size_t cap; bool ascii; char d[]; };
@@ -127,7 +128,7 @@ inline Str mkstr(const std::string &s) { return mkstr(s.data(), s.size()); }
 // ---------- errors ----------
 struct PyErr { int kind; Str msg; int line; };
 enum { E_Base, E_Exception, E_Arith, E_ZeroDiv, E_Lookup, E_Key, E_Index, E_Value, E_Type, E_Attr, E_Runtime,
-       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_User };
+       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_User };
 extern const int err_parent[];
 extern const char *const err_name[];
 inline bool err_is(int k, int want) { while (k != want) { if (k == E_Base) return false; k = err_parent[k]; } return true; }
@@ -247,6 +248,12 @@ template <class T> constexpr bool is_ex = std::is_same_v<T, Dec> || std::is_same
 template <class A, class B> int cmpx(const A &a, const B &b);
 inline mpq_class toq(const Dec &x); inline mpq_class toq(const Frac &x); inline Frac fromq(const mpq_class &q);
 inline void put_dec(std::string &o, const Dec &x); inline void put_frac(std::string &o, const Frac &x);
+struct Date { int64_t d = 1; };               // days, 0001-01-01 is 1
+struct Dtm { int64_t d = 1, us = 0; };        // and microseconds of the day
+struct Delta { int64_t d = 0, us = 0; };
+template <class T> constexpr bool is_time = std::is_same_v<T, Date> || std::is_same_v<T, Dtm> || std::is_same_v<T, Delta>;
+inline std::pair<int64_t, int64_t> tkey(const Date &x) { return {x.d, 0}; } inline std::pair<int64_t, int64_t> tkey(const Dtm &x) { return {x.d, x.us}; } inline std::pair<int64_t, int64_t> tkey(const Delta &x) { return {x.d, x.us}; }
+template <class T> void put_time(std::string &o, const T &x, char sep); template <class T> void repr_time(std::string &o, const T &x);
 inline double hash_arg(const mpq_class &q) { return q.get_d(); }
 
 // Convert a value to its storage type. Every conversion here is one inference has allowed.
@@ -274,12 +281,12 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
   } else return To(std::forward<From>(x));
 }
 // Narrow to a subset of the possible types, or raise TypeError.
-template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type) {
+template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type, const char *none = "unsupported operation on None") {
   if constexpr (std::is_same_v<To, F>) return x;
   else return std::visit([&](auto &&y) -> To {
     using Y = D<decltype(y)>;
     if constexpr (std::is_same_v<Y, To> || in_un<Y, To>::value) return co<To>(y);
-    else fail(kind, std::is_same_v<Y, None> ? "unsupported operation on None" : "unsupported operand type", L);
+    else fail(kind, std::is_same_v<Y, None> ? none : "unsupported operand type", L);
   }, x.v);
 }
 
@@ -303,6 +310,7 @@ template <class T> HOT bool truth(const T &x) {
   else if constexpr (std::is_same_v<T, Int>) return x.v != 0;
   else if constexpr (std::is_same_v<T, double>) return x != 0;
   else if constexpr (is_ex<T>) return cmpx(x, Int(0)) != 0;
+  else if constexpr (std::is_same_v<T, Delta>) return x.d || x.us;
   else if constexpr (std::is_same_v<T, Str>) return x.n != 0;
   else if constexpr (std::is_same_v<T, None>) return false;
   else if constexpr (is_un<T>::value) return std::visit([](auto &&y) { return truth(y); }, x.v);
@@ -328,11 +336,12 @@ template <class A, class B> HOT bool eq(const A &a, const B &b) {
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return eq(x, b); }, a.v);
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return eq(a, x); }, b.v);
   else if constexpr (is_ex<A> || is_ex<B>) { if constexpr ((is_ex<A> || is_num<A>) && (is_ex<B> || is_num<B>)) return cmpx(a, b) == 0; else return false; }
+  else if constexpr (is_time<A> && std::is_same_v<A, B>) return tkey(a) == tkey(b);
   else if constexpr (is_num<A> && is_num<B>) {
     if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) == dbl(b);
     else { Int x = num(a), y = num(b); return x.v == y.v || (UNLIKELY(x.v & y.v & 1) && cmp(x, y) == 0); }
   } else if constexpr (std::is_same_v<A, Str> && std::is_same_v<B, Str>) return a.n == b.n && (a.p == b.p || memcmp(a.p, b.p, a.n) == 0);
-  else if constexpr (std::is_same_v<A, None> && std::is_same_v<B, None>) return true;
+  else if constexpr ((std::is_same_v<A, None> && std::is_same_v<B, None>) || (std::is_same_v<A, Unit> && std::is_same_v<B, Unit>)) return true;
   else if constexpr (tup_of<A>::ok && tup_of<B>::ok && is_tup<A>::value == is_tup<B>::value) {
     if constexpr (tup_of<A>::n != tup_of<B>::n) return false; else return tup_eq<0>(tup_of<A>::get(a), tup_of<B>::get(b));
   } else if constexpr (seq_of<A>::ok && seq_of<B>::ok && std::is_same_v<A, B>) {
@@ -361,6 +370,7 @@ template <size_t I, class A, class B> HOT bool tup_lt(const A &a, const B &b, in
 template <class A, class B> HOT bool lt(const A &a, const B &b, int L) {
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return lt(x, b, L); }, a.v);
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return lt(a, x, L); }, b.v);
+  else if constexpr (is_time<A> && std::is_same_v<A, B>) return tkey(a) < tkey(b);
   else if constexpr (is_ex<A> || is_ex<B>) { if constexpr ((is_ex<A> || is_num<A>) && (is_ex<B> || is_num<B>)) return cmpx(a, b) == -1; else fail(E_Type, "'<' not supported between these types", L); }
   else if constexpr (is_num<A> && is_num<B>) {
     if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) < dbl(b);
@@ -389,6 +399,7 @@ HOT uint64_t hash_(Bool a) { return hash_(num(a)); }
 inline uint64_t hash_(double a) { if (a == std::floor(a) && std::fabs(a) < 1e18) return hash_(Int((int64_t)a)); uint64_t w; memcpy(&w, &a, 8); return mix(w); }
 HOT uint64_t hash_(None) { return 12345; }
 inline uint64_t hash_(const Frac &a) { return cmp(a.d, Int(1)) == 0 ? hash_(a.n) : hash_(hash_arg(toq(a))); }
+template <class T> requires(is_time<T>) uint64_t hash_(const T &a) { return mix(tkey(a).first * 0x9e3779b97f4a7c15ull ^ tkey(a).second); }
 inline uint64_t hash_(const Dec &a) { return hash_(fromq(toq(a))); }
 HOT uint64_t hash_(const Str &s) {
   uint64_t h = s.n * 0x9e3779b97f4a7c15ull; size_t i = 0; uint64_t w;
@@ -405,14 +416,14 @@ template <class... T> HOT uint64_t hash_(const std::tuple<T...> &t) {
 }
 template <class T> uint64_t hash_(const Vt<T> &t) { uint64_t h = 7; for (auto &a : t.r->v) h = h * 0x9e3779b97f4a7c15ull + hash_(a); return mix(h); }
 
-// ---------- insertion-ordered hash table; a set is Dict<T, None> ----------
+// ---------- insertion-ordered hash table; a set is Dict<T, Unit> ----------
 template <class K, class V> struct Dict : Pooled {
   struct Ent { uint64_t h; K k; [[no_unique_address]] V v; bool on; };
   int64_t rc = 0;
   Vec<Ent> e;
   Vec<int32_t> tab;
   size_t live = 0, first = 0, used = 0;  // used: slots taken, including deleted ones
-  int mode = 0;  // 1: defaultdict, 2: Counter
+  int mode = 0;  // 1: defaultdict, 2: Counter, 3: OrderedDict, 4: frozenset
   std::function<V()> make;
   int64_t find(const K &k, uint64_t h) const {
     if (tab.empty()) return -1;
@@ -460,7 +471,7 @@ template <class K, class V> struct Dict : Pooled {
   }
   template <class A, class B> bool same(const Dict<A, B> &) const { return false; }
 };
-template <class T> using Set = Dict<T, None>;
+template <class T> using Set = Dict<T, Unit>;
 
 // ---------- UTF-8 ----------
 inline size_t u8len(unsigned char c) { return c < 0x80 ? 1 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4; }
@@ -612,7 +623,7 @@ template <class X, class F> HOT void each(X &&x, int L, F &&f) {
 template <class T, class X> Ref<List<T>> list_(X &&x, int L) { auto r = mk<List<T>>(); if constexpr (std::is_same_v<D<X>, Ref<List<T>>>) r->v = x->v; else each(x, L, [&](auto &&y) { r->v.push_back(co<T>(y)); return true; }); return r; }
 template <class T, class X> Vt<T> tuple_(X &&x, int L) { return Vt<T>{list_<T>(x, L)}; }
 template <class T, class X> RevCur<T> rev_(X &&x, int L) { auto l = list_<T>(x, L); size_t n = l->v.size(); return {std::move(l->v), n}; }
-template <class T, class X> Ref<Set<T>> set_(X &&x, int L) { auto r = mk<Set<T>>(); each(x, L, [&](auto &&y) { r->set(co<T>(y), None()); return true; }); return r; }
+template <class T, class X> Ref<Set<T>> set_(X &&x, int L) { auto r = mk<Set<T>>(); each(x, L, [&](auto &&y) { r->set(co<T>(y), Unit()); return true; }); return r; }
 template <class T, class X> Ref<Deque<T>> deque_(X &&x, OI cap, int L) { auto r = mk<Deque<T>>(); r->cap = cap; each(x, L, [&](auto &&y) { r->v.push_back(co<T>(y)); if (cap && (int64_t)r->v.size() > cap->i()) r->v.pop_front(); return true; }); return r; }
 template <class T, class C> Ref<Iter<T>> iter_(C c, int L) {
   auto r = mk<Iter<T>>(); auto s = std::make_shared<D<decltype(cur(std::move(c), L))>>(cur(std::move(c), L));
@@ -715,22 +726,23 @@ template <class K, class V> TabCur<K, V, 1> m_values(const Ref<Dict<K, V>> &x, i
 template <class K, class V> TabCur<K, V, 2> m_items(const Ref<Dict<K, V>> &x, int L) { return {x, L}; }
 template <class R, class K, class V, class Q> HOT R m_get(const Ref<Dict<K, V>> &x, const K &k, const Q &d, int) { int64_t i = x->find(k); if (i >= 0) return co<R>(x->e[i].v); return co<R>(d); }
 template <class K, class V, class Q> V m_setdefault(const Ref<Dict<K, V>> &x, const K &k, const Q &d, int) { uint64_t h = hash_(k); int64_t i = x->find(k, h); if (i >= 0) return x->e[i].v; return x->insert(k, h, co<V>(d)); }
-template <bool P = false, class K, class V> V m_pop(const Ref<Dict<K, V>> &x, const K &k, int L) requires(!std::is_same_v<V, None>) { int64_t i = x->find(k); if (i < 0) key_fail(k, L); V r = std::move(x->e[i].v); x->drop(i); return r; }
+template <bool P = false, class K, class V> V m_pop(const Ref<Dict<K, V>> &x, const K &k, int L) requires(!std::is_same_v<V, Unit>) { int64_t i = x->find(k); if (i < 0) key_fail(k, L); V r = std::move(x->e[i].v); x->drop(i); return r; }
 template <class R, class K, class V, class Q> R m_popd(const Ref<Dict<K, V>> &x, const K &k, const Q &d, int) { int64_t i = x->find(k); if (i < 0) return co<R>(d); R r = co<R>(x->e[i].v); x->drop(i); return r; }
 template <class K, class V> std::tuple<K, V> m_popitem(const Ref<Dict<K, V>> &x, int L) { if (!x->live) fail(E_Key, "'popitem(): dictionary is empty'", L); size_t i = x->e.size() - 1; while (!x->e[i].on) --i; std::tuple<K, V> r(x->e[i].k, x->e[i].v); x->drop(i); return r; }
 template <class T> T m_spop(const Ref<Set<T>> &x, int L) { if (!x->live) fail(E_Key, "'pop from an empty set'", L); T r = x->e[x->first].k; x->drop(x->first); return r; }
-template <class T, class U> HOT None m_add(const Ref<Set<T>> &x, const U &y, int) { x->set(co<T>(y), None()); return {}; }
+template <class T> void thaw(const Ref<Set<T>> &x, int L) { if (x->mode == 4) fail(E_Runtime, "changing a frozenset in place is not supported by the experiment", L); }
+template <class T, class U> HOT None m_add(const Ref<Set<T>> &x, const U &y, int) { x->set(co<T>(y), Unit()); return {}; }
 template <class T, class U> None m_discard(const Ref<Set<T>> &x, const U &y, int) { x->erase(co<T>(y)); return {}; }
 template <class T> None m_remove(const Ref<Set<T>> &x, const T &y, int L) { if (!x->erase(y)) key_fail(y, L); return {}; }
-template <class T, class X> None s_update(const Ref<Set<T>> &x, X &&y, int L) { if constexpr (std::is_same_v<D<X>, Ref<Set<T>>>) { if (x.p == y.p) return {}; } each(y, L, [&](auto &&z) { x->set(co<T>(z), None()); return true; }); return {}; }
+template <class T, class X> None s_update(const Ref<Set<T>> &x, X &&y, int L) { thaw(x, L); if constexpr (std::is_same_v<D<X>, Ref<Set<T>>>) { if (x.p == y.p) return {}; } each(y, L, [&](auto &&z) { x->set(co<T>(z), Unit()); return true; }); return {}; }
 template <class K, class V, class X> None d_update(const Ref<Dict<K, V>> &d, X &&x, int L) {
   if constexpr (is_table<D<X>>::value) { if ((void *)d.p != (void *)x.p) for (auto &e : x->e) if (e.on) d->set(co<K>(e.k), co<V>(e.v)); } else update_pairs(d, x, L); return {}; }
-template <class T> Ref<Set<T>> s_or(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = m_copy(a, 0); s_update(r, b, 0); return r; }
-template <class T> Ref<Set<T>> s_and(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = mk<Set<T>>(); for (auto &e : a->e) if (e.on && b->find(e.k, e.h) >= 0) r->insert(e.k, e.h, None()); return r; }
-template <class T> Ref<Set<T>> s_sub(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = mk<Set<T>>(); for (auto &e : a->e) if (e.on && b->find(e.k, e.h) < 0) r->insert(e.k, e.h, None()); return r; }
-template <class T> Ref<Set<T>> s_xor(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = s_sub(a, b); s_update(r, s_sub(b, a), 0); return r; }
+template <class T> Ref<Set<T>> s_or(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = m_copy(a, 0); r->mode = 0; s_update(r, b, 0); r->mode = a->mode; return r; }
+template <class T> Ref<Set<T>> s_and(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = mk<Set<T>>(); r->mode = a->mode; for (auto &e : a->e) if (e.on && b->find(e.k, e.h) >= 0) r->insert(e.k, e.h, Unit()); return r; }
+template <class T> Ref<Set<T>> s_sub(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = mk<Set<T>>(); r->mode = a->mode; for (auto &e : a->e) if (e.on && b->find(e.k, e.h) < 0) r->insert(e.k, e.h, Unit()); return r; }
+template <class T> Ref<Set<T>> s_xor(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { auto r = s_sub(a, b); r->mode = 0; s_update(r, s_sub(b, a), 0); r->mode = a->mode; return r; }
 template <class T> bool s_disj(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { for (auto &e : a->e) if (e.on && b->find(e.k, e.h) >= 0) return false; return true; }
-template <class T> None s_assign(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { a->e = b->e; a->tab = b->tab; a->live = b->live; a->first = b->first; a->used = b->used; return {}; }
+template <class T> None s_assign(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { thaw(a, 0); a->e = b->e; a->tab = b->tab; a->live = b->live; a->first = b->first; a->used = b->used; return {}; }
 template <class T> Ref<List<T>> cat(const Ref<List<T>> &a, const Ref<List<T>> &b) { auto r = mk<List<T>>(); r->v.reserve(a->v.size() + b->v.size()); r->v = a->v; r->v.insert(r->v.end(), b->v.begin(), b->v.end()); return r; }
 template <class T> Vt<T> cat(const Vt<T> &a, const Vt<T> &b) { return Vt<T>{cat(a.r, b.r)}; }
 template <class T> Ref<List<T>> rep(const Ref<List<T>> &a, Int n, int L) { auto r = mk<List<T>>(); if (!n.small()) fail(E_Overflow, "repeat count too large", L); int64_t k = n.i(); if (k > 0) { r->v.reserve(a->v.size() * k); while (k-- > 0) r->v.insert(r->v.end(), a->v.begin(), a->v.end()); } return r; }
@@ -775,6 +787,7 @@ template <class T> void put_repr(std::string &o, const T &x);
 template <class T> HOT void put(std::string &o, const T &x) {
   if constexpr (std::is_same_v<T, Str>) o.append(x.p, x.n);
   else if constexpr (std::is_same_v<T, Int>) put_int(o, x);
+  else if constexpr (is_time<T>) put_time(o, x, ' ');
   else if constexpr (std::is_same_v<T, Dec>) put_dec(o, x);
   else if constexpr (std::is_same_v<T, Frac>) put_frac(o, x);
   else if constexpr (std::is_same_v<T, PyErr>) o.append(x.msg.p, x.msg.n);
@@ -784,12 +797,12 @@ template <class T> HOT void put(std::string &o, const T &x) {
 }
 template <class C> void put_seq(std::string &o, const C &c, char a, char b) { o += a; bool f = true; for (auto &x : c) { if (!f) o += ", "; f = false; put_repr(o, x); } o += b; }
 template <class K, class V> void put_tab(std::string &o, const Ref<Dict<K, V>> &d) {
-  if constexpr (std::is_same_v<V, None>) { if (!d->live) { o += "set()"; return; } }
-  if (d->mode == 2) o += d->live ? "Counter(" : "Counter("; if (d->mode == 1) fail(E_Type, "printing a defaultdict is not supported", 0);
+  if constexpr (std::is_same_v<V, Unit>) { if (d->mode == 4) o += "frozenset("; if (!d->live) { o += d->mode == 4 ? ")" : "set()"; return; } }
+  if (d->mode == 2) o += "Counter("; if (d->mode == 3) o += "OrderedDict("; if (d->mode == 3 && !d->live) { o += ')'; return; } if (d->mode == 1) fail(E_Type, "printing a defaultdict is not supported", 0);
   o += '{'; bool f = true; Vec<const typename Dict<K, V>::Ent *> es; for (auto &e : d->e) if (e.on) es.push_back(&e);
   if constexpr (std::is_same_v<V, Int>) if (d->mode == 2) std::stable_sort(es.begin(), es.end(), [](auto *a, auto *b) { return cmp(a->v, b->v) > 0; });
-  for (auto *p : es) { auto &e = *p; if (!f) o += ", "; f = false; put_repr(o, e.k); if constexpr (!std::is_same_v<V, None>) { o += ": "; put_repr(o, e.v); } }
-  o += '}'; if (d->mode == 2) o += ')';
+  for (auto *p : es) { auto &e = *p; if (!f) o += ", "; f = false; put_repr(o, e.k); if constexpr (!std::is_same_v<V, Unit>) { o += ": "; put_repr(o, e.v); } }
+  o += '}'; if (d->mode >= 2) o += ')';
 }
 template <class T> void put_repr(std::string &o, const T &x) {
   if constexpr (std::is_same_v<T, Str>) put_quoted(o, x);
@@ -797,6 +810,7 @@ template <class T> void put_repr(std::string &o, const T &x) {
   else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) o += (bool)x ? "True" : "False";
   else if constexpr (std::is_same_v<T, None>) o += "None";
   else if constexpr (std::is_same_v<T, double>) o += fstr(x);
+  else if constexpr (is_time<T>) repr_time(o, x);
   else if constexpr (std::is_same_v<T, Dec>) { o += "Decimal('"; put_dec(o, x); o += "')"; }
   else if constexpr (std::is_same_v<T, Frac>) { o += "Fraction("; put_int(o, x.n); o += ", "; put_int(o, x.d); o += ')'; }
   else if constexpr (is_un<T>::value) std::visit([&](auto &&y) { put_repr(o, y); }, x.v);
@@ -848,6 +862,7 @@ template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
   if constexpr (is_un<T>::value) return std::visit([&](auto &&y) { return fmt_(y, spec, L); }, x0.v);
   else {
     if (!spec.n) { Fv r; put(r.s, x0); return r; }
+    if constexpr (std::is_same_v<T, Date> || std::is_same_v<T, Dtm>) return Fv{strftime_(x0, spec, L).s()};
     std::string sp0 = spec.s(), fill = " "; size_t i = 0; char al = 0, sign = '-', ty = 0, grp = 0; bool alt = false; long w = 0, pr = -1;
     auto isal = [](char c) { return c == '<' || c == '>' || c == '^' || c == '='; };
     size_t f = sp0.empty() ? 0 : u8len(sp0[0]);
@@ -1126,6 +1141,7 @@ inline Dec num(const Dec &a) { return a; } inline Frac num(const Frac &a) { retu
 template <class T> HOT bool same_obj(const T &a, const T &b) { if constexpr (is_ref<T>::value) return a.p == b.p; else return eq(a, b); }
 template <class T> HOT bool is_none(const T &x) { if constexpr (std::is_same_v<T, None>) return true; else if constexpr (is_un<T>::value) return std::holds_alternative<None>(x.v); else return false; }
 #include "rx.hpp"
+#include "lib.hpp"
 
 // Run f on a large stack, so that sys.setrecursionlimit works. Pages are only used once touched.
 inline void on_big_stack(void (*f)()) {

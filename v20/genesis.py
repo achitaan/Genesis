@@ -73,7 +73,7 @@ def compile_(s, out, extra=()):
     pch.mkdir(exist_ok=True)
     tag = "".join(c if c.isalnum() else "_" for c in "".join(extra))
     gch = pch / f"rt{tag}" / "rt.hpp.gch"
-    if not gch.exists() or gch.stat().st_mtime < max((HERE / f).stat().st_mtime for f in ("rt.hpp", "exact.hpp", "rx.hpp", "unicode.inc")):
+    if not gch.exists() or gch.stat().st_mtime < max((HERE / f).stat().st_mtime for f in ("rt.hpp", "exact.hpp", "rx.hpp", "lib.hpp", "unicode.inc")):
         gch.parent.mkdir(exist_ok=True)
         tmp = gch.with_suffix(f".{os.getpid()}")
         subprocess.run([CXX, *FLAGS, *extra, "-x", "c++-header", HERE / "rt.hpp", "-o", tmp], check=True)

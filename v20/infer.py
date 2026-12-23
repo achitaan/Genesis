@@ -8,7 +8,7 @@ import ast
 import types_ as ty
 from facts import INF, State, Terms, const_int, join
 from scope import Fun, Resolver, Var
-from types_ import EXACT, NUM, P, Refused, T, align, collapse, ctype, flow, merge, of, resized, unify
+from types_ import EXACT, NUM, P, TIMES, Refused, T, align, collapse, ctype, flow, merge, of, resized, unify
 
 EXC = {"BaseException": "E_Base", "Exception": "E_Exception", "ArithmeticError": "E_Arith", "ZeroDivisionError": "E_ZeroDiv",
        "LookupError": "E_Lookup", "KeyError": "E_Key", "IndexError": "E_Index", "ValueError": "E_Value", "TypeError": "E_Type",
@@ -16,20 +16,23 @@ EXC = {"BaseException": "E_Base", "Exception": "E_Exception", "ArithmeticError":
        "NameError": "E_Name", "UnboundLocalError": "E_Unbound", "OverflowError": "E_Overflow", "UnicodeDecodeError": "E_Unicode",
        "AssertionError": "E_Assert", "OSError": "E_OS", "EOFError": "E_EOF", "SystemExit": "E_Exit",
        "SyntaxError": "E_Syntax", "NotImplementedError": "E_NotImpl", "InvalidOperation": "E_InvalidOp", "DivisionByZero": "E_DivZero",
-       "DecimalException": "E_DecimalEx", "StatisticsError": "E_Stats", "FileNotFoundError": "E_NoFile", "KeyboardInterrupt": "E_Interrupt"}
+       "DecimalException": "E_DecimalEx", "StatisticsError": "E_Stats", "FileNotFoundError": "E_NoFile", "KeyboardInterrupt": "E_Interrupt", "_csv.Error": "E_Csv"}
 PARENT = {"Exception": "BaseException", "ArithmeticError": "Exception", "ZeroDivisionError": "ArithmeticError", "LookupError": "Exception",
           "KeyError": "LookupError", "IndexError": "LookupError", "ValueError": "Exception", "TypeError": "Exception", "AttributeError": "Exception",
           "RuntimeError": "Exception", "RecursionError": "RuntimeError", "StopIteration": "Exception", "NameError": "Exception",
           "UnboundLocalError": "NameError", "OverflowError": "ArithmeticError", "UnicodeDecodeError": "ValueError", "AssertionError": "Exception",
           "OSError": "Exception", "EOFError": "Exception", "SystemExit": "BaseException", "SyntaxError": "Exception", "NotImplementedError": "RuntimeError",
           "DecimalException": "ArithmeticError", "InvalidOperation": "DecimalException", "DivisionByZero": "ZeroDivisionError", "StatisticsError": "ValueError",
-          "FileNotFoundError": "OSError", "KeyboardInterrupt": "BaseException"}
+          "FileNotFoundError": "OSError", "KeyboardInterrupt": "BaseException", "_csv.Error": "Exception"}
 SEQ = {"list", "deque"}
 STR_BOOL = {"isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii", "isupper", "islower", "startswith", "endswith"}
 STR_STR = {"strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix", "removesuffix", "ljust", "rjust", "center", "zfill"}
 STR_INT = {"find", "rfind", "index", "rindex", "count"}
+NONE_ERRORS = {"int": "int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
+               "float": "float() argument must be a string or a real number, not 'NoneType'",
+               "decimal.Decimal": "conversion from NoneType to Decimal is not supported"}
 MODULES = {"sys", "heapq", "math", "bisect", "collections", "functools", "itertools", "dataclasses", "typing", "__future__",
-           "re", "decimal", "fractions", "statistics", "operator", "string", "enum"}
+           "re", "decimal", "fractions", "statistics", "operator", "string", "enum", "datetime", "csv", "io", "os", "os.path"}
 
 
 QUALIFIED = {"InvalidOperation": "decimal.InvalidOperation", "DivisionByZero": "decimal.DivisionByZero", "StatisticsError": "statistics.StatisticsError"}
@@ -54,6 +57,7 @@ class Infer:
         self.parent = dict(PARENT)
         self.obs, self.sites, self.loops_open = {}, [], {}
         self.final = False
+        self.known = {}
         for s in ast.walk(module):
             if isinstance(s, ast.ClassDef):
                 self.declare(s)
@@ -187,6 +191,9 @@ class Infer:
     def ob(self, node, kind, ok, exc, text):
         """Record that this operation cannot raise exc, or that we could not show it."""
         node.ok = getattr(node, "ok", None) or {}
+        # An operation can be walked more than once. A later walk may know facts that hold only because
+        # the operation succeeded, so every walk has to prove it.
+        ok = ok and (not self.final or self.obs.get((node, kind), (True,))[0])
         node.ok[kind] = bool(ok)
         cover = any(self.is_exc(exc, c) for cs in self.cover for c in cs)
         self.obs[node, kind] = (bool(ok), exc, text, getattr(node, "lineno", 0), cover, self.f)
@@ -206,6 +213,7 @@ class Infer:
             if not good:
                 raise Dead(f"{ast.unparse(e)} is always {bad} here, so {what} fails")
             e.nar, e.empty_ok, e.nar_exc = t.view(good), False, self.excs[exc]
+            e.nar_msg = NONE_ERRORS.get(what)
             self.ob(e, "type", False, exc, f"{ast.unparse(e)} may be {bad}")
             v = self.var_of(e)
             if v:
@@ -240,7 +248,7 @@ class Infer:
         if getattr(e, "nar", None) is not None:
             if getattr(e, "empty_ok", False):
                 return f"or_empty<{ctype(e.nar)}>({c})"
-            return f"want<{ctype(e.nar)}>({c}, {e.lineno}, {getattr(e, 'nar_exc', 'E_Type')})"
+            return f"want<{ctype(e.nar)}>({c}, {e.lineno}, {getattr(e, 'nar_exc', 'E_Type')}{f', "{e.nar_msg}"' if getattr(e, 'nar_msg', None) else ''})"
         return c
 
     def lazy(self, e):
@@ -269,11 +277,17 @@ class Infer:
     def fails(self, e):
         return any(getattr(n, "nar", None) is not None or not all((getattr(n, "ok", None) or {}).values()) for n in ast.walk(e))
 
+    def settled_name(self, e):
+        v = self.var_of(e) if isinstance(e, ast.Name) else None
+        return v is not None and e.ty.kinds == v.t.kinds
+
     def seq(self, es, cs, fmt):
         """Python evaluates operands left to right; C++ does not promise that."""
         live = [i for i, e in enumerate(es) if not isinstance(e, (ast.Constant, ast.Lambda))]
-        # When two operands can fail, the order also decides which error is raised.
-        if len(live) < 2 or not (any(self.impure(es[i]) for i in live) or sum(self.fails(es[i]) for i in live) > 1):
+        # When an operand can fail, later ones may only be valid because it did not, and the order decides
+        # which error is raised. A variable of a settled type is valid either way.
+        risky = [i for i in live if self.fails(es[i])]
+        if len(live) < 2 or not (any(self.impure(es[i]) for i in live) or risky and any(i > risky[0] and (i in risky or not self.settled_name(es[i])) for i in live)):
             return fmt(*cs)
         self.n += 1
         names, out = [], []
@@ -679,9 +693,12 @@ class Infer:
         if st is not None:
             old, self.st = self.st, st
             try:
-                return self.ev(e)
+                return self.given({id(e): 0}, lambda: self.ev(e))
             finally:
                 self.st = old
+        known = self.known.get(id(e), 0)
+        if known:
+            return known
         m = getattr(self, "e_" + type(e).__name__, None)
         if m is None:
             raise Refused(e.lineno, f"{type(e).__name__} expressions are not supported yet")
@@ -692,6 +709,8 @@ class Infer:
             raise Dead
         if getattr(e, "never", False):
             raise Dead
+        if known is None:
+            self.known[id(e)] = t
         return t
 
     def fresh(self, e, kind):
@@ -913,7 +932,11 @@ class Infer:
                 self.st.become(s)
             e.cg = lambda: f"(!{self.truth(e.operand)})"
             return T("bool")
-        t = self.only(e.operand, self.ev(e.operand), NUM, "arithmetic")
+        t = self.ev(e.operand)
+        if t.kinds == {"delta"} and isinstance(e.op, ast.USub):
+            e.cg = lambda: f"neg({self.g(e.operand)})"
+            return T("delta")
+        t = self.only(e.operand, t, NUM, "arithmetic")
         c = const_int(e)
         if c is not None:
             e.cg = lambda: f"Int({c}L)" if abs(c) < 1 << 62 else f"neg({self.g(e.operand)})"
@@ -958,6 +981,8 @@ class Infer:
             return T("int")
         if op == "Mult" and ("list" in a.kinds or "str" in a.kinds or "list" in b.kinds or "str" in b.kinds or "tuple" in a.kinds | b.kinds):
             return self.repeat(e, a, b)
+        if (a.kinds | b.kinds) & TIMES:
+            return self.time_op(e, op, a, b)
         cats = {"Add": "add", "Sub": "sub", "BitAnd": "bit", "BitOr": "bit", "BitXor": "bit"}.get(op, "num")
         a, b = self.asset(e.left, a), self.asset(e.right, b)
         both = [c for c in self.CATS[cats] if a.kinds & c and b.kinds & c]
@@ -1024,6 +1049,24 @@ class Infer:
         unify(a.p("dict"), b.p("dict"))
         e.cg = lambda: two(lambda x, y: f"({{ auto r = m_copy({x}, 0); d_update(r, {y}, {L}); r; }})")
         return a
+
+    def time_op(self, e, op, a, b):
+        a, b = self.only(e.left, a, TIMES | {"int"}, "this operation"), self.only(e.right, b, TIMES | {"int"}, "this operation")
+        if len(a.kinds) > 1 or len(b.kinds) > 1:
+            raise Refused(e.lineno, "this mix of times is not supported yet")
+        (x,), (y,) = a.kinds, b.kinds
+        d = "delta"
+        r = {"Add": {(d, d): d, ("date", d): "date", ("dtm", d): "dtm", (d, "date"): "date", (d, "dtm"): "dtm"}, "Sub": {(d, d): d, ("date", d): "date", ("dtm", d): "dtm", ("date", "date"): d, ("dtm", "dtm"): d},
+             "Mult": {(d, "int"): d, ("int", d): d}, "FloorDiv": {(d, "int"): d, (d, d): "int"}, "Mod": {(d, d): d}, "Div": {(d, "int"): d, (d, d): "float"}}.get(op, {}).get((x, y))
+        if r is None:
+            raise Dead(f"{ast.unparse(e)} mixes {x} and {y}")
+        if op in ("Div", "FloorDiv", "Mod"):
+            self.ob(e, "zero", y == "int" and self.rng(e.right)[0] > 0, "ZeroDivisionError", f"{ast.unparse(e.right)} is not zero")
+        elif (x, y) != ("date", "date") and (x, y) != ("dtm", "dtm"):
+            self.ob(e, "range", False, "OverflowError", f"{ast.unparse(e)} is in the calendar")
+        fn = {"Add": "add", "Sub": "sub", "Mult": "mul", "FloorDiv": "fdiv", "Mod": "mod", "Div": "div"}[op]
+        e.cg = lambda: self.seq([e.left, e.right], [self.g(e.left), self.g(e.right)], lambda p, q: f"t_{fn}({p}, {q}, {e.lineno})")
+        return T(r)
 
     def mixed(self, e, op, a, b):
         """Text or numbers, decided when the program runs."""
@@ -1225,19 +1268,21 @@ class Infer:
     # ----- comparison -----
     def asset(self, e, t):
         """Treat d.keys() as a set in set operations and comparisons."""
-        e.keys = False
+        e.as_set = False
         if self.lazy(e) and getattr(e, "is_keys", False):
             r, p = self.fresh(e, "set")
             merge(p.e, t.p("iter").e)
-            e.keys = True
+            e.as_set = True
             return r
         return t
 
     def setcode(self, e):
-        return f"set_<{ctype(e.ty.p('iter').e)}>({self.g(e)}, {e.lineno})" if getattr(e, "keys", False) else self.g(e)
+        return f"set_<{ctype(e.ty.p('iter').e)}>({self.g(e)}, {e.lineno})" if getattr(e, "as_set", False) else self.g(e)
 
     def orderable(self, a, b):
         x, y = a.kinds, b.kinds
+        if len(x) == 1 and x == y and x <= TIMES:
+            return True
         if x <= NUM and y <= NUM or x == y == {"str"} or x == y == {"set"}:
             return True
         for k in ("tuple", "list"):
@@ -1280,7 +1325,7 @@ class Infer:
                 raise Refused(L, "comparing iterators or functions is not supported")
             return lambda p, q: f"({'!' if n == 'NotEq' else ''}eq({p}, {q}))"
         if n in ("In", "NotIn"):
-            b = self.only(y, self.no_empty(y, b), {"list", "dict", "set", "deque", "tuple", "str", "iter", "range"}, "'in'") if not getattr(y, "keys", False) else b
+            b = self.only(y, self.no_empty(y, b), {"list", "dict", "set", "deque", "tuple", "str", "iter", "range"}, "'in'") if not getattr(y, "as_set", False) else b
             neg = "!" if n == "NotIn" else ""
             if len(b.kinds) != 1:
                 if "str" in b.kinds:
@@ -1552,7 +1597,7 @@ class Infer:
             if isinstance(x, ast.Starred):
                 raise Refused(e.lineno, "* in a set is not supported yet")
             flow(self.ev(x), p.e)
-        e.cg = lambda: f"({{ auto r = mk<{ctype(t)[4:-1]}>(); " + " ".join(f"r->set({self.gs(x, p.e)}, None());" for x in e.elts) + " r; })"
+        e.cg = lambda: f"({{ auto r = mk<{ctype(t)[4:-1]}>(); " + " ".join(f"r->set({self.gs(x, p.e)}, Unit());" for x in e.elts) + " r; })"
         return t
 
     def e_Dict(self, e):
@@ -1607,7 +1652,7 @@ class Infer:
         if t.kinds == {"tuple"} and t.p("tuple").items is not None:
             el = ctype(e.elt)
             if isinstance(e, ast.Tuple) and e.elts:
-                return f"arr<{el}>({', '.join(self.g(x) for x in e.elts)})" if not any(self.impure(x) for x in e.elts) else f"std::apply([](auto... a) {{ return arr<{el}>(a...); }}, {c})"
+                return f"arr<{el}>({', '.join(self.g(x) for x in e.elts)})" if not any(self.impure(x) or self.fails(x) for x in e.elts) else f"std::apply([](auto... a) {{ return arr<{el}>(a...); }}, {c})"
             return f"std::apply([](auto... a) {{ return arr<{el}>(a...); }}, {c})" if t.p("tuple").items else f"mk<List<{el}>>()"
         return c
 
@@ -1743,6 +1788,9 @@ class Infer:
             self.only(e.value, b, {"frac", "int"}, "attribute access", "AttributeError")
             e.cg = lambda: f"una<Int>({self.g(e.value)}, [](auto x) {{ return frac_(x).{e.attr[0]}; }})"
             return T("int")
+        if b.kinds & TIMES:
+            import calls
+            return calls.time_attr(self, e, b)
         if "match" in b.kinds or "pat" in b.kinds:
             import calls
             return calls.rx_attr(self, e, b)
@@ -1951,7 +1999,7 @@ class Infer:
     def e_SetComp(self, e):
         t, p = self.fresh(e, "set")
         self.clauses(e, lambda: flow(self.item(e.elt), p.e))
-        e.cg = lambda: f"mk<{ctype(t)[4:-1]}>()" if e.dead else f"({{ auto r{id(e) % 99991} = mk<{ctype(t)[4:-1]}>(); " + self.loops_code(e, f"r{id(e) % 99991}->set({self.gs(e.elt, p.e)}, None());") + f" r{id(e) % 99991}; }})"
+        e.cg = lambda: f"mk<{ctype(t)[4:-1]}>()" if e.dead else f"({{ auto r{id(e) % 99991} = mk<{ctype(t)[4:-1]}>(); " + self.loops_code(e, f"r{id(e) % 99991}->set({self.gs(e.elt, p.e)}, Unit());") + f" r{id(e) % 99991}; }})"
         return t
 
     def e_DictComp(self, e):
@@ -2078,7 +2126,9 @@ class Infer:
     def e_Call(self, e):
         import calls
         e.lazy = e.never = False
-        return calls.call(self, e)
+        # Library rules may ask for an argument's type more than once, but it is computed once.
+        once = [*e.args, *(k.value for k in e.keywords), *([e.func.value] if isinstance(e.func, ast.Attribute) else [])]
+        return self.given({id(x): None for x in once if not isinstance(x, (ast.Lambda, ast.Starred))}, lambda: calls.call(self, e))
 
     def call_fun(self, e, f, given, kws, self_arg=None):
         """Direct call of a user function. given: list of (expr, type)."""
@@ -2262,22 +2312,23 @@ class Infer:
         if isinstance(t, ast.Name):
             self.set_var(t.d.find().var, r, s.bin)
         else:
-            self.assign(t, r)
+            # The parts of the target were already checked by the load, and are computed once. Checking
+            # them again would prove them with facts that hold only because the load succeeded.
+            self.given({id(x): x.ty for x in ast.iter_child_nodes(t) if isinstance(x, ast.expr)}, lambda: self.assign(t, r))
         return self.st
+
+    def given(self, types, f):
+        """Run f while some expressions are computed once: their type is known, or is kept from the first walk (None)."""
+        old, self.known = self.known, {**self.known, **types}
+        try:
+            return f()
+        finally:
+            self.known = old
 
     def ev_bin(self, s, src, cur, val):
         """Type s.bin using operand types that were already computed."""
-        keep = self.ev
-        types = {id(src): cur, id(s.value): val}
-
-        def ev(e, st=None):
-            return types[id(e)] if id(e) in types else keep(e, st)
-        self.ev = ev
-        try:
-            s.bin.nar = None
-            return self.e_BinOp(s.bin)
-        finally:
-            del self.ev
+        s.bin.nar = None
+        return self.given({id(src): cur, id(s.value): val}, lambda: self.e_BinOp(s.bin))
 
     def same_or_flow(self, a, b, e):
         flow(a, b)

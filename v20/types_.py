@@ -1,7 +1,8 @@
 """Types for the Genesis 2 experiment: sets of possible kinds plus shared container payloads."""
 import itertools
 
-ORDER = ["none", "bool", "int", "float", "str", "list", "tuple", "dict", "set", "deque", "iter", "range", "func", "exc", "dec", "frac", "pat", "match"]
+ORDER = ["none", "bool", "int", "float", "str", "list", "tuple", "dict", "set", "deque", "iter", "range", "func", "exc", "dec", "frac", "pat", "match", "date", "dtm", "delta"]
+TIMES = {"date", "dtm", "delta"}
 EXACT = {"dec", "frac"}
 NUM = {"bool", "int", "float"} | EXACT
 changes = 0
@@ -215,7 +216,7 @@ def ctype(t, busy=()):
 
 
 def ckind(k, p, busy=()):
-    simple = {"none": "None", "bool": "Bool", "int": "Int", "float": "double", "str": "Str", "range": "RangeCur", "exc": "PyErr", "dec": "Dec", "frac": "Frac", "pat": "RxP", "match": "Ref<Mo>"}
+    simple = {"none": "None", "bool": "Bool", "int": "Int", "float": "double", "str": "Str", "range": "RangeCur", "exc": "PyErr", "dec": "Dec", "frac": "Frac", "pat": "RxP", "match": "Ref<Mo>", "date": "Date", "dtm": "Dtm", "delta": "Delta"}
     if k in simple:
         return simple[k]
     c = lambda t: ctype(t, busy)

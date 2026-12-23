@@ -178,6 +178,15 @@ def permutations(xs):
         else:
             return
 
+def commonprefix(xs):
+    if not xs:
+        return ''
+    low, high = min(xs), max(xs)
+    for i, c in enumerate(low):
+        if c != high[i]:
+            return low[:i]
+    return low
+
 def reduce(f, xs):
     first = True
     for x in xs:
@@ -232,7 +241,8 @@ class Desugar(ast.NodeTransformer):
         for s in ast.walk(module):
             if isinstance(s, ast.Import):
                 for a in s.names:
-                    self.mods[a.asname or a.name] = a.name
+                    name = a.name if a.asname else a.name.split(".")[0]
+                    self.mods[a.asname or name] = name
             elif isinstance(s, ast.ImportFrom):
                 for a in s.names:
                     self.froms[a.asname or a.name] = f"{s.module}.{a.name}"
@@ -280,7 +290,25 @@ class Desugar(ast.NodeTransformer):
             return self.froms.get(n.id)
         if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in self.mods:
             return f"{self.mods[n.value.id]}.{n.attr}"
+        if isinstance(n, ast.Attribute):
+            m = self.full(n.value)
+            return m and f"{m}.{n.attr}"
         return None
+
+    def only_fields(self, reader):
+        """Do all uses of this DictReader's rows just read named fields? Then extra fields in a row can't be seen."""
+        up = {id(c): n for n in ast.walk(self.module) for c in ast.iter_child_nodes(n)}
+        uses = lambda name: [n for n in ast.walk(self.module) if isinstance(n, ast.Name) and n.id == name]
+        sources, p = [reader], up.get(id(reader))
+        if isinstance(p, ast.Assign) and len(p.targets) == 1 and isinstance(p.targets[0], ast.Name):
+            sources = [n for n in uses(p.targets[0].id) if n is not p.targets[0]]
+        rows = set()
+        for x in sources:
+            p = up.get(id(x))
+            if not isinstance(p, (ast.For, ast.comprehension)) or p.iter is not x or not isinstance(p.target, ast.Name):
+                return False
+            rows.add(p.target.id)
+        return all(isinstance(n.ctx, ast.Store) or isinstance(p := up[id(n)], ast.Subscript) and p.value is n and isinstance(p.slice, ast.Constant) and isinstance(p.slice.value, str) for r in rows for n in uses(r))
 
     # ----- classes -----
     def members(self, c):
@@ -476,12 +504,19 @@ class Desugar(ast.NodeTransformer):
             lam = expr("lambda x: 0", e)
             lam.body = get[0] if len(get) == 1 else ast.copy_location(ast.Tuple(get, ast.Load()), e)
             return lam
+        if m == "csv.DictReader":
+            e.fixed = self.only_fields(e)
+            return e
+        if m == "os.path.commonprefix":
+            return self.template("commonprefix", e, a)
         if m == "functools.reduce" and not kw:
             return self.template("reduce" if len(a) == 2 else "reduce_3", e, a)
         if not m.startswith("itertools."):
             return e
+        if m == "itertools.chain.from_iterable":
+            return self.template("from_iterable", e, a)
         f = m.split(".")[1]
-        if f == "chain" and m != "itertools.chain.from_iterable":
+        if f == "chain":
             if any(isinstance(x, ast.Starred) for x in a):
                 if len(a) == 1:
                     return self.template("from_iterable", e, [a[0].value])

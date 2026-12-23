@@ -240,6 +240,8 @@ template <class T> struct is_tup : std::false_type {};
 template <class... T> struct is_tup<std::tuple<T...>> : std::true_type {};
 template <class T> struct is_ref : std::false_type {};
 template <class T> struct is_ref<Ref<T>> : std::true_type {};
+template <class T> struct is_list : std::false_type {};
+template <class T> struct is_list<Ref<List<T>>> : std::true_type {};
 template <class T> struct is_vt : std::false_type {};
 template <class T> struct is_vt<Vt<T>> : std::true_type {};
 template <class T, class U> struct in_un : std::false_type {};
@@ -351,7 +353,7 @@ template <class A, class B> HOT bool eq(const A &a, const B &b) {
   else if constexpr ((std::is_same_v<A, None> && std::is_same_v<B, None>) || (std::is_same_v<A, Unit> && std::is_same_v<B, Unit>)) return true;
   else if constexpr (tup_of<A>::ok && tup_of<B>::ok && is_tup<A>::value == is_tup<B>::value) {
     if constexpr (tup_of<A>::n != tup_of<B>::n) return false; else return tup_eq<0>(tup_of<A>::get(a), tup_of<B>::get(b));
-  } else if constexpr (seq_of<A>::ok && seq_of<B>::ok && std::is_same_v<A, B>) {
+  } else if constexpr (seq_of<A>::ok && seq_of<B>::ok && (std::is_same_v<A, B> || (is_vt<A>::value && is_vt<B>::value) || (is_list<A>::value && is_list<B>::value))) {
     auto &x = seq_of<A>::get(a); auto &y = seq_of<B>::get(b);
     if (x.size() != y.size()) return false;
     for (size_t i = 0; i < x.size(); ++i) if (!eq(x[i], y[i])) return false;

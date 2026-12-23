@@ -49,6 +49,10 @@ def cstr(s):
     return '"' + "".join(chr(c) if 32 <= c < 127 and c not in b'"\\?' else f"\\{c:03o}" for c in b) + '"'
 
 
+def text_const(e):
+    return e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None
+
+
 class Infer:
     def __init__(self, module, name):
         self.module, self.file = module, name
@@ -650,7 +654,9 @@ class Infer:
             return
         i = self.ev(t.slice)
         if k == "dict":
-            flow(i, p.k), flow(src, p.v)
+            flow(i, p.k)
+            key = text_const(t.slice)
+            p.store(key, src) if key is not None else flow(src, p.v)
             self.mutate(p, "grow")
             c, kt = self.cont(t.value), self.term(t.slice)
             if c and kt:
@@ -683,7 +689,7 @@ class Infer:
     def item_type(self, t):
         b = t.value.nar if getattr(t.value, "nar", None) is not None else t.value.ty
         p = b.p(t.k)
-        return p.v if t.k == "dict" else p.shape[t.at] if t.k == "list" and t.at is not None else p.e
+        return p.vals if t.k == "dict" else p.shape[t.at] if t.k == "list" and t.at is not None else p.e
 
     def lval(self, t):
         """C++ reference to an existing or new item."""
@@ -1273,7 +1279,7 @@ class Infer:
                 p = p.find()
                 if p.names:
                     raise Refused(line, "printing a NamedTuple is not supported yet")
-                for x in [p.e, p.k, p.v, *(p.items or ()), *(p.shape or ())]:
+                for x in [p.e, p.k, p.vals, *(p.items or ()), *(p.shape or ())]:
                     if x is not None:
                         self.printable(x, line, busy + (t,))
 
@@ -1659,7 +1665,9 @@ class Infer:
                 d = self.only(v, self.ev(v), {"dict"}, "** in a dict")
                 flow(d.p("dict").k, p.k), flow(d.p("dict").v, p.v)
             else:
-                flow(self.ev(k), p.k), flow(self.ev(v), p.v)
+                flow(self.ev(k), p.k)
+                key = text_const(k)
+                p.store(key, self.ev(v)) if key is not None else flow(self.ev(v), p.v)
 
         def cg():
             if not e.keys:
@@ -1669,7 +1677,7 @@ class Infer:
                 if k is None:
                     out += f"d_update(r, {self.g(v)}, {e.lineno}); "
                 else:
-                    out += f"{{ auto k = {self.gs(k, p.k)}; r->set(k, {self.gs(v, p.v)}); }} "
+                    out += f"{{ auto k = {self.gs(k, p.k)}; r->set(k, {self.gs(v, p.vals)}); }} "
             return out + "r; })"
         e.cg = cg
         return t
@@ -1809,8 +1817,14 @@ class Infer:
                 if c and kt:
                     self.st.f.add(("in", kt, c))
             proved = lambda: "true" if self.ok(e, "key") == "true" and not p.find().modes else "false"
-            e.cg = lambda: self.seq([e.value, e.slice], [self.g(e.value), self.gs(e.slice, p.k)], lambda x, y: f"idx<{proved()}>({x}, {y}, {L})")
-            return p.v
+            key = text_const(e.slice)
+            r = p.load(key) if key is not None else p.vals
+
+            def cg():
+                code = self.seq([e.value, e.slice], [self.g(e.value), self.gs(e.slice, p.k)], lambda x, y: f"idx<{proved()}>({x}, {y}, {L})")
+                return code if ctype(r) == ctype(p.vals) else f"co<{ctype(r)}>({code})"
+            e.cg = cg
+            return r
         self.only(e.slice, i, {"int", "bool"}, "indexing")
         c = const_int(e.slice)
         items = p and (p.items if k == "tuple" else p.shape if k == "list" else None)

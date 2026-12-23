@@ -32,7 +32,8 @@ class P:
     def __init__(self, kind):
         self.kind, self.up, self.id = kind, None, next(P.ids)
         self.e = T() if kind in ("list", "set", "deque", "iter", "tuple") else None
-        self.k, self.v = (T(), T()) if kind == "dict" else (None, None)
+        self.k, self.vals = (T(), T()) if kind == "dict" else (None, None)
+        self.keys, self.open = {}, False  # kinds stored under each constant key, unless other code may store there
         self.shape = None      # list literal with one type per position
         self.items = None      # fixed-length tuple
         self.n = None          # known length, while nothing resizes the list
@@ -46,6 +47,27 @@ class P:
         while p.up:
             p = p.up
         return p
+
+    @property
+    def v(self):
+        """The value type of a dict, for code that may store anything of that type."""
+        if not self.open and self.vals is not None:
+            self.open = True
+            bump()
+        return self.vals
+
+    def store(self, key, t):
+        """Record that a value of type t is stored under a constant key."""
+        flow(t, self.vals)
+        if not self.keys.get(key, frozenset()) >= t.kinds:
+            self.keys[key] = self.keys.get(key, frozenset()) | t.kinds
+            bump()
+
+    def load(self, key):
+        p = self.find()
+        if p.open or key not in p.keys or p.modes or p.keys[key] >= p.vals.kinds:
+            return p.vals
+        return p.vals.view(p.keys[key])
 
 
 class T:
@@ -133,7 +155,11 @@ def unify(p, q):
         merge(p.e, q.e)
     if p.k:
         merge(p.k, q.k)
-        merge(p.v, q.v)
+        if p.open and not q.open:
+            q.open = True
+        for key, ks in p.keys.items():
+            q.keys[key] = q.keys.get(key, frozenset()) | ks
+        merge(p.vals, q.vals)
     if p.ret:
         if len(p.params) != len(q.params):
             raise Refused(0, "functions with different parameter counts share a variable")
@@ -261,7 +287,7 @@ named = {}  # types that contain themselves, and the C++ structures that stand f
 
 def inner(p):
     p = p.find()
-    return [t.find() for t in ([p.e] if p.e is not None else []) + [x for x in (p.k, p.v, p.ret) if x is not None] + (p.items or []) + (p.shape or []) + p.params]
+    return [t.find() for t in ([p.e] if p.e is not None else []) + [x for x in (p.k, p.vals, p.ret) if x is not None] + (p.items or []) + (p.shape or []) + p.params]
 
 
 def loops(t):
@@ -320,7 +346,7 @@ def ckind(k, p, busy=()):
     if k == "tuple":
         return f"Tup<{', '.join(map(c, p.items))}>" if p.items is not None else f"Vt<{c(p.e)}>"
     if k == "dict":
-        return f"Ref<Dict<{c(p.k)}, {c(p.v)}>>"
+        return f"Ref<Dict<{c(p.k)}, {c(p.vals)}>>"
     if k == "func":
         return f"Fn<{c(p.ret)}({', '.join(map(c, p.params))})>"
     if k.startswith("obj:"):

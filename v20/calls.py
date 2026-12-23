@@ -1864,13 +1864,14 @@ def m_dict(s, e, b, m, L):
         e.pure = True
         e.is_view, e.is_keys = True, m == "keys"
         e.cg = lambda: f"m_{m}({s.g(x)}, {L})"
-        el = p.k if m == "keys" else p.v if m == "values" else tup(s, e, [p.k, p.v])
+        el = p.k if m == "keys" else p.vals if m == "values" else tup(s, e, [p.k, p.vals])
         return lazy(e, s, el)
     if m == "get":
         e.pure = True
         flow(ts[0], p.k)
         res = s.result(e)
-        flow(p.v, res)
+        key = e.args[0].value if isinstance(e.args[0], ast.Constant) and isinstance(e.args[0].value, str) else None
+        flow(p.load(key) if key is not None else p.vals, res)
         flow(ts[1] if len(ts) > 1 else T("none"), res)
         e.cg = lambda: two(f"m_get<{ctype(res)}>", s.gs(e.args[0], p.k), *([s.gs(e.args[1], res)] if len(ts) > 1 else [])) if len(ts) > 1 else s.seq([x, e.args[0]], [s.g(x), s.gs(e.args[0], p.k)], lambda q, r: f"m_get<{ctype(res)}>({q}, {r}, None(), {L})")
         return res

@@ -32,9 +32,10 @@ Header lines, then records:
  emit(len(want),tallies(n,"odd new old"))
 }
 indexRows(lines,start,2) keys each row from line start by its first 2 words: ?d[k] is how many rows match, $d[k] the last full row.
+A name first assigned in a branch or loop stays local, unless every branch that continues assigns it with the same type.
 return "text" ends the filter early, only outside loops. No break, continue, ternary, imports, comprehensions or floats.
 
 Tokens: words(s), split(s,sep), len(t), t[i] ("" if missing), window(t,a,b) slice, numbered(t,w) lines of w tokens each starting with a zero-based line number, repeatAt(t) index of first repeated token, missingAt(t,allowed) index of first token not allowed (both len(t) if none).
 Integers: nat(x) parses or gives -1, str, min, max, abs, + - * / %, ceilMulDiv(a,b,d) = ceil(a*b/d). flag(bool) is 1 or 0. Bounded inputs prove ordinary arithmetic; satAdd(a,b,...) and satMul(a,b) clamp when a total has no bound.
-advance(state,key,"start",next,"start a b\na c") moves $state[key] if the edge exists and returns whether it did. Each graph line is a source then its targets. Unseen keys begin at "start".
+advance(state,key,"start",next,"start a b\na c") moves $state[key] if the edge exists and returns whether it did. Each graph line is a source then its targets. Unseen keys begin at "start" and are stored even if the move fails, so sortedKeys(state) lists every key.
 tallies(n,"x y") joins counters in that order. sortedKeys(t) is sorted. x in "a b" tests words, k in t tests a table.

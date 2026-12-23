@@ -650,6 +650,48 @@ with tempfile.TemporaryDirectory() as dir:
             f"{sorted(xs)[234]} {min(xs)} {xs[0]}\n".encode())
     print("indexed rows, selection, state transitions and rank snapshots passed")
 
+    # A name set on every continuing path stays visible after the branch.
+    source.write_text(r'''@pick(x:I)I requires 0<=x<=9 ensures 1<=result<=10 {
+      if x==0 {n=10} elif x==1 {if x>5 {n=1} else {n=2}} else {n=x}
+      n
+    }
+    @{
+      f=words(s)
+      m=f[0]
+      if m=="all" {t=f z=true}
+      elif m=="none" {return "none"}
+      elif m=="first" {
+        k=nat(f[1])
+        if not 0<=k<=len(f) {return "range"}
+        t=window(f,0,k)
+        z=false
+      } else {return "bad"}
+      for x in t {
+        if len(x)>3 {c="long" w=1} else {c="short" w=2}
+        ?n[c]+=w
+      }
+      emit(len(t),flag(z),tallies(n,"long short"),pick(1))
+    }''')
+    invoke("build",source,"-o","paths")
+    for data,want in ((b"all abcd",b"2 1 1 2 2\n"),(b"first 2 abcd",b"2 0 1 2 2\n"),
+                      (b"none",b"none"),(b"first x",b"range"),(b"",b"bad")):
+        assert sp.check_output([tmp/"paths"],input=data)==want
+    for bad in (
+        '@{if s=="a" {n=1} emit(n)}',
+        '@{if s=="a" {n=1} elif s=="b" {n=2} emit(n)}',
+        '@{if s=="a" {n=1} else {n="x"} emit(n)}',
+        '@{if s=="a" {n=1} else {let n=2} emit(n)}',
+        '@{if s=="a" {for x in words(s) {n=1}} else {n=2} emit(n)}',
+        '@f(x:I)I ensures result>0 {if x>0 {n=x} else {n=0} n}',
+    ):
+        source.write_text(bad)
+        invoke("build",source,"-o","artifact",ok=False)
+        assert not (tmp/"artifact").exists(), bad
+    source.write_text('@{if s=="a" {n=1 emit(n)} else {n=2 emit(n)} n="later" emit(n)}')
+    invoke("build",source,"-o","sibling")
+    assert sp.check_output([tmp/"sibling"],input=b"a")==b"1\nlater\n"
+    print("branch results, early exits and 6 scope rejections passed")
+
     # Genesis 1.6 surface forms expand to the ordinary checked language.
     source.write_text(r'''@cost(a,b)=ceilMulDiv(a,b*3,100)
     @{

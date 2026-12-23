@@ -1,0 +1,7 @@
+@{
+  for [id,kg:1..500] in rows(s) {
+    if kg<0 {emit(id,"bad")}
+    else {?total[id]+=kg emit(id,kg*3+25)}
+  }
+  for id in sortedKeys(total) {emit(id,?total[id])}
+}

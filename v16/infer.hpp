@@ -20,8 +20,70 @@ inline bool expectsTokens(const Node &scope, const string &name,
   }
   return false;
 }
-inline void resolveLocals(Node &block, set<string> names, const map<string,Fn> &functions) {
-  for (auto &st : block.a) {
+// Best-effort type of an expression, used only to pick a placeholder. An
+// empty answer leaves the name local to its branch. The checker still types
+// every assignment.
+using Types = map<string,string>;
+inline string typeOf(const Node &n, const Types &names, const map<string,Fn> &fns) {
+  auto &op=n.op;
+  if (op.starts_with("#")) return op.size()>1 && op[1]=='"' ? "S" : "I";
+  if (op=="$true" || op=="$false") return "B";
+  if (op.starts_with("$")) {
+    auto it=names.find(op.substr(1));
+    return it==names.end() ? "" : it->second;
+  }
+  if (op=="list") return n.a.empty() ? "" : "L";
+  if (op=="u-") return "I";
+  static const set<string> logic={"u!","&&","||","==","!=","<",">","<=",">="};
+  if (logic.contains(op)) return "B";
+  if (op=="-" || op=="*" || op=="/" || op=="%") return "I";
+  if (op=="+") return typeOf(n.a[0],names,fns);
+  if (op=="index") {
+    auto t=typeOf(n.a[0],names,fns);
+    return t=="T" ? "S" : t=="L" ? "I" : "";
+  }
+  if (!op.starts_with("@")) return "";
+  auto name=op.substr(1);
+  if (fns.count(name)) return fns.at(name).ret;
+  static const map<string,string> calls = {
+      {"words","T"}, {"split","T"}, {"window","T"}, {"keys","T"},
+      {"sortedKeys","T"}, {"lines","T"}, {"lex","T"},
+      {"trim","S"}, {"str","S"}, {"slice","S"}, {"upper","S"}, {"replace","S"},
+      {"lookup","S"}, {"text","S"}, {"built","S"}, {"numbered","S"},
+      {"tallies","S"}, {"item","S"}, {"pack","S"},
+      {"nat","I"}, {"len","I"}, {"min","I"}, {"max","I"}, {"abs","I"},
+      {"tally","I"}, {"flag","I"}, {"ceilMulDiv","I"}, {"satAdd","I"},
+      {"satMul","I"}, {"repeatAt","I"}, {"missingAt","I"}, {"sum","I"},
+      {"columnSize","I"}, {"columnSum","I"}, {"columnMax","I"}, {"columnRank","I"},
+      {"has","B"}, {"oneOf","B"}, {"edge","B"}, {"advance","B"},
+      {"contains","B"}, {"startsWith","B"}, {"digits","B"},
+      {"numbers","L"}, {"column","L"}, {"sortedColumn","L"}};
+  return calls.count(name) ? calls.at(name) : "";
+}
+inline bool mentions(const Node &n, const string &op) {
+  return n.op==op || any_of(n.a.begin(),n.a.end(),
+                            [&](auto &x) { return mentions(x,op); });
+}
+// Code that runs after the current block, innermost first.
+using Later = vector<pair<const Node *,size_t>>;
+inline bool readLater(const Later &later, const string &op) {
+  for (auto &[scope,start] : later)
+    for (size_t i=start; i<scope->a.size(); ++i) {
+      auto &st=scope->a[i];
+      if ((st.op=="=" || st.op==":=") && st.a[0].op==op)
+        return mentions(st.a[1],op);
+      if (mentions(st,op)) return true;
+    }
+  return false;
+}
+struct Scope { Types declared; bool ends=false; };
+inline Scope resolveLocals(Node &block, Types names, const map<string,Fn> &functions,
+                           Later later={}) {
+  Scope out;
+  for (size_t at=0; at<block.a.size(); ++at) {
+    auto after=later;
+    after.insert(after.begin(),{&block,at+1});
+    auto &st=block.a[at];
     auto &a = st.a;
     if (st.op == "=" && a[0].op.starts_with("$") &&
         !names.contains(a[0].op.substr(1))) {
@@ -29,22 +91,52 @@ inline void resolveLocals(Node &block, set<string> names, const map<string,Fn> &
           expectsTokens(block,a[0].op,functions))
         a[1]=Node("@words",{Node("#\"\"")},st.line);
       st.op = ":=";
+      out.declared[a[0].op.substr(1)]=typeOf(a[1],names,functions);
     }
-    if (st.op == ":=") names.insert(a[0].op.substr(1));
+    if (st.op == ":=")
+      names[a[0].op.substr(1)]=a.size()>2 && !a[2].op.empty()
+          ? a[2].op : typeOf(a[1],names,functions);
+    if (st.op=="return") out.ends=true;
     if (st.op == "if") {
-      resolveLocals(a[1], names,functions);
-      resolveLocals(a[2], names,functions);
+      auto yes=resolveLocals(a[1], names,functions,after);
+      auto no=resolveLocals(a[2], names,functions,after);
+      out.ends=yes.ends && no.ends;
+      if (out.ends) continue;
+      // A name assigned on every path that continues belongs to this block.
+      // Its placeholder is overwritten before any use.
+      vector<Node> code;
+      for (auto &[key,type] : (yes.ends ? no : yes).declared) {
+        if (!yes.ends && !no.ends &&
+            (!no.declared.count(key) || no.declared.at(key)!=type)) continue;
+        static const map<string,Node> empty = {
+            {"I",Node("#0")}, {"S",Node("#\"\"")}, {"B",Node("$false")},
+            {"L",Node("list")}, {"T",Node("@words",{Node("#\"\"")})}};
+        auto op="$"+key;
+        if (!empty.count(type) || (type=="T" && functions.count("words")) ||
+            !readLater(after,op)) continue;
+        for (auto side : {1,2})
+          if (!(side==1 ? yes : no).ends)
+            for (auto &x : a[side].a)
+              if (x.op==":=" && x.a[0].op==op) x.op="=";
+        code.push_back(Node(":=",{Node(op),empty.at(type)},st.line));
+        names[key]=out.declared[key]=type;
+      }
+      // This invalidates st and a.
+      block.a.insert(block.a.begin()+at,code.begin(),code.end());
+      at+=code.size();
     } else if (st.op == "each") {
       auto local = names;
-      local.insert(a[0].op);
-      local.insert(a[1].op);
+      auto seq=typeOf(a[2],names,functions);
+      local[a[0].op]="I";
+      local[a[1].op]=seq=="T" ? "S" : seq=="L" ? "I" : "";
       resolveLocals(a[4], local,functions);
     } else if (st.op == "while" || st.op == "for") {
       auto local = names;
-      if (st.op == "for") local.insert(a[0].op);
+      if (st.op == "for") local[a[0].op]="I";
       resolveLocals(a[3], local,functions);
     }
   }
+  return out;
 }
 
 // emit is syntactic sugar for a private append-only output table. Its
@@ -166,8 +258,8 @@ inline void prepareFunctions(map<string,Fn> &fns, vector<string> &notes) {
     for (auto &x : f.pre) foldCalls(x,fns);
     for (auto &x : f.post) foldCalls(x,fns);
     declareTables(f,fns);
-    set<string> names;
-    for (auto &[p,t] : f.params) names.insert(p);
+    Types names;
+    for (auto &[p,t] : f.params) names[p]=t;
     if (name=="solve" && !fns.count("emit") && expandLines(f.body)) {
       for (auto helper : {"table","append","text","built"})
         need(!fns.count(helper), "emit conflicts with overload " + string(helper));

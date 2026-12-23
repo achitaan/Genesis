@@ -14,7 +14,7 @@ class DB:
     get_a = property(lambda self: self.data.get("a"))
 @contextmanager
 def section(name, out):
-    out.append(f"<{name}>"); 
+    out.append(f"<{name}>");
     try: yield out
     finally: out.append(f"</{name}>")
 db = DB()

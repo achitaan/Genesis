@@ -13,7 +13,10 @@ sys.path.insert(0, str(HERE))
 
 from desugar import Desugar  # noqa: E402
 from emit import Emit  # noqa: E402
+import fast  # noqa: E402, F401
+import types_  # noqa: E402
 from infer import Infer  # noqa: E402
+from library import Library  # noqa: E402
 from types_ import Again, Refused  # noqa: E402
 
 CXX = os.environ.get("GENESIS_CXX", "g++-14")
@@ -29,27 +32,36 @@ def analyse(path):
     src = Path(path).read_text()
     sys.setrecursionlimit(20000)
     first = None
+    # Small functions that are used with several types get a copy for each call, if the program needs that.
     # Named tuples are values unless the program needs their class at run time; then they become objects.
-    for objects in (False, True) if "amedtuple" in src or "amedTuple" in src else (False,):
+    # Types that keep growing are folded into one type that contains itself, if the program needs that.
+    named = (False, True) if "amedtuple" in src or "amedTuple" in src else (False,)
+    ways = [(o, g, False) for g in (False, True) for o in named] + [(o, False, True) for o in named]
+    endless, hints = False, set()
+    for objects, generic, types_.folding in ways:
+        if types_.folding and not endless:
+            break
         try:
-            hints = set()
             while True:
                 tree = ast.parse(src, str(path))
                 tree.tuple_objects, tree.hints = objects, hints
+                Library(tree, generic).run()
                 s = Infer(Desugar(tree).run(), Path(path).name)
                 try:
                     s.run()
                     break
                 except Again as e:
-                    if e.hint in hints:
+                    new = getattr(e, "hints", {e.hint}) - hints
+                    if not new:
                         raise
-                    hints.add(e.hint)
+                    hints |= new
             s.code = Emit(s).program()
             return s
         except Refused as e:
             if os.environ.get("GENESIS_DEBUG"):
-                print(f"objects={objects}: {e.line}: {e.msg}", file=sys.stderr)
+                print(f"objects={objects} generic={generic} folding={types_.folding}: {e.line}: {e.msg}", file=sys.stderr)
             first = first or e
+            endless |= "did not settle" in e.msg
     raise first
 
 

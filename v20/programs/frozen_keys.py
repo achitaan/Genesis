@@ -1,5 +1,5 @@
 c = {}
-a = frozenset({1, 2, 3}); b = frozenset({3, 2, 1}); 
+a = frozenset({1, 2, 3}); b = frozenset({3, 2, 1});
 s = set(); s.add(9); s.add(1); s.discard(9); s.add(3); s.add(2)
 for k in (a, b, frozenset(s)): c[(k, "x")] = 1
 print(len(c), (a, "x") == (b, "x"), len({a, b, frozenset(s)}))

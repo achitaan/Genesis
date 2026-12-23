@@ -451,6 +451,11 @@ class Rewrites:
                 known = [c for c in this.classes if len(made) == 1 and isinstance(made[0], ast.Call) and isinstance(made[0].func, ast.Name) and made[0].func.id == c.name]
                 fields = {s.target.id for c in known for s in c.body if isinstance(s, ast.AnnAssign)} or every
                 names = sorted({c.value for c in ast.walk(self.f or this.module) if isinstance(c, ast.Constant) and isinstance(c.value, str) and c.value in fields})
+                before = []
+                if isinstance(key, ast.IfExp) and isinstance(key.body, ast.Constant) and isinstance(key.orelse, ast.Constant):
+                    names = sorted({key.body.value, key.orelse.value})
+                    k = this.d.fresh("name")
+                    before, key = [at(ast.Assign([ast.Name(k, ast.Store())], key), s)], at(ast.Name(k, ast.Load()), s)
                 if not names or not isinstance(key, ast.Name):
                     raise Refused(s.lineno, "setattr with this name is not supported yet")
                 v = this.d.fresh("value")
@@ -459,7 +464,7 @@ class Rewrites:
                     test = stmts(f"if K == {a!r}: X.{a} = {v}\nelse: pass", s, K=key, X=x)[0]
                     test.orelse = out
                     out = [test]
-                return [at(ast.Assign([ast.Name(v, ast.Store())], value), s), *out]
+                return [*before, at(ast.Assign([ast.Name(v, ast.Store())], value), s), *out]
         Do().visit(self.module)
 
     def either_iterator(self):
@@ -908,11 +913,6 @@ class Rewrites:
                     return stmts("lambda text_: sys.stdout.write(text_)", n)[0].value
                 return n
 
-            def visit_Name(self, n):
-                if n.id == "print" and id(n) not in skip and "print" not in bound:
-                    return stmts("lambda text_: print(text_)", n)[0].value
-                return n
-
             def visit_Call(self, n):
                 self.generic_visit(n)
                 if isinstance(n.func, ast.Name) and n.func.id == "object" and not n.args and not n.keywords:
@@ -965,6 +965,11 @@ class Rewrites:
                 if not (isinstance(n.value, ast.Name) and (n.value.id, n.attr) in ms and isinstance(n.ctx, ast.Load)):
                     return n
                 a = ms[n.value.id, n.attr].args
+                if (a.vararg or a.defaults and id(n) not in called) and not a.kwarg:
+                    ps = [f"{x.arg}_" for x in a.args] + ([f"{a.vararg.arg}_"] if a.vararg else [])
+                    f = known(stmts(f"lambda {', '.join(ps)}: {ps[0]}.{n.attr}({', '.join(ps[1:-1] + ['*' + ps[-1]] if a.vararg else ps[1:])})", n)[0].value, n)
+                    f.optional, f.rest = [copy.deepcopy(d) for d in a.defaults], bool(a.vararg)
+                    return f
                 ps = [f"{x.arg}_" for x in a.args[:len(a.args) - len(a.defaults)]]
                 return known(stmts(f"lambda {', '.join(ps)}: {ps[0]}.{n.attr}({', '.join(ps[1:])})", n)[0].value, n)
         Do().visit(self.module)
@@ -989,7 +994,7 @@ class Rewrites:
                 ps = ps[1:]
             uses = [n for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and n.attr == name or isinstance(n, ast.Name) and n.id == name]
             calls = [n for n in ast.walk(self.module) if isinstance(n, ast.Call) and any(n.func is u for u in uses)]
-            if len(calls) < 2 or len(calls) != len(uses) or any(isinstance(a, ast.Starred) for n in calls for a in n.args) or any(c is n for c in calls for n in ast.walk(f)):
+            if not calls or len(calls) != len(uses) or any(isinstance(a, ast.Starred) for n in calls for a in n.args) or any(c is n for c in calls for n in ast.walk(f)):
                 continue
             stored = {n.id for n in ast.walk(f) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)}
             by_class, changed = [], []
@@ -1003,7 +1008,7 @@ class Rewrites:
                         changed.append(i)
                 elif all(isinstance(n.args[i], ast.Attribute) for n in calls) and len({n.args[i].attr for n in calls}) > 1 and any(isinstance(n, (ast.For, ast.comprehension)) and isinstance(n.iter, ast.Name) and n.iter.id == p for n in ast.walk(f)):
                     changed.append(i)
-            if not by_class and sum(isinstance(n, ast.stmt) for n in ast.walk(f)) > 25:
+            if not by_class and (len(calls) < 2 or sum(isinstance(n, ast.stmt) for n in ast.walk(f)) > 25):
                 continue
             key = lambda n: tuple(ast.unparse(n.args[i]) for i in by_class + changed)
             keys = list(dict.fromkeys(key(n) for n in calls))

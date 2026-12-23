@@ -73,6 +73,7 @@ class Infer:
         self.obs, self.sites, self.loops_open = {}, [], {}
         self.final = False
         self.known, self.closures = {}, []
+        self.refused, self.again = None, []
         for s in ast.walk(module):
             if isinstance(s, ast.ClassDef):
                 self.declare(s)
@@ -162,13 +163,25 @@ class Infer:
 
     # ----- driver -----
     def run(self):
-        for _ in range(60):
-            before = ty.changes
+        why, times = None, 0
+        for n in range(60):
+            before, self.refused = ty.changes, None
             self.walk_all()
+            if self.again:
+                self.again[0].hints = {d.hint for d in self.again}
+                raise self.again[0]
+            what = self.refused and (self.refused.line, self.refused.msg)
+            why, times = what, times + 1 if what and what == why else 0
+            if times > 9:
+                raise self.refused
+            if ty.folding and n >= 12:
+                ty.fold([v.t for f in self.r.funs.values() for v in f.vars] + [t for c in self.classes.values() for t in c.fields.values()])
             if ty.changes == before:
+                if self.refused:
+                    raise self.refused
                 break
         else:
-            raise Refused(0, "type inference did not settle")
+            raise self.refused or Refused(0, "type inference did not settle")
         for f in self.r.funs.values():
             f.calls.clear()
             f.direct.clear()
@@ -177,6 +190,7 @@ class Infer:
         for _ in range(8):
             before = [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()] + [len(self.vol), len(self.volv)]
             self.obs, self.sites, self.loops_open, self.closures = {}, [], {}, []
+            ty.named.clear()  # an earlier walk may have named a type that has grown since
             self.walk_all()
             if before == [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()] + [len(self.vol), len(self.volv)] and _:
                 break
@@ -245,6 +259,8 @@ class Infer:
         e.nar = None
         if good != t.kinds:
             bad = ", ".join(sorted(t.kinds - good))
+            if "dict" in allowed:
+                self.stored(e, t)
             need = NEEDS.get(what.split("(")[0], ())
             mine = [k for k in sorted(t.kinds - good) if k.startswith("obj:") and any(m in t.p(k).cls.methods for m in need)]
             if mine and what == "iteration":
@@ -264,6 +280,13 @@ class Infer:
         if not good:
             raise Dead
         return t
+
+    def stored(self, e, t):
+        """An object of a class based on dict, used as a dictionary: use the one inside."""
+        k = next(iter(t.kinds), "")
+        data = getattr(t.p(k).cls.node, "storage", None) if len(t.kinds) == 1 and k.startswith("obj:") else None
+        if data:
+            raise Again(e, f"storage:{data}")
 
     def no_empty(self, e, t, indexing=False):
         """() is often a default for a missing list; treat it as an empty one."""
@@ -655,27 +678,36 @@ class Infer:
         n = len(t.elts)
         if star and isinstance(getattr(self, "unpacking", None), ast.expr):
             raise Again(self.unpacking, "unpacking an object")
-        if star or any(k in ("str", "range", "iter") for k in good) and any(isinstance(x, ast.Starred) for x in t.elts):
-            raise Refused(t.lineno, "unpacking a value of several types is not supported yet")
         t.how, t.pre = "any", None
         if not hasattr(t, "mix"):
             t.mix = [T() for _ in t.elts]
+        t.first = star[0] if star else None
+        into = list(t.mix)
+        if star:
+            rest = t.mix[star[0]].find()
+            if "list" not in rest.ks:
+                rest.ks["list"] = P("list")
+            into[star[0]] = rest.p("list").e
         for k in sorted(good):
             p = src.p(k) if k not in ("str", "range") else None
             items = p and (p.items if k == "tuple" else p.shape if k == "list" else None)
             if items is not None:
-                if len(items) == n:
+                if star and len(items) >= n - 1:
+                    s, after = star[0], n - 1 - star[0]
+                    for i, a in enumerate(items):
+                        flow(a, into[i if i < s else i - len(items) + n if i >= len(items) - after else s])
+                elif len(items) == n and not star:
                     for a, b in zip(items, t.mix):
                         flow(a, b)
                 continue
             el = T("str") if k == "str" else T("int") if k == "range" else p.k if k == "dict" else collapse(p).e
-            for b in t.mix:
+            for b in into:
                 flow(el, b)
-        self.ob(t, "unpack", False, "ValueError", f"unpacking needs exactly {n} values")
+        self.ob(t, "unpack", False, "ValueError", f"unpacking needs {'at least' if star else 'exactly'} {n - len(star)} values")
         if good != src.kinds:
             self.ob(t, "type", False, "TypeError", f"the value unpacked here may be {', '.join(sorted(src.kinds - good))}")
         for x, m in zip(t.elts, t.mix):
-            self.assign(x, m)
+            self.assign(x.value if isinstance(x, ast.Starred) else x, m)
 
     def put(self, t, src, code):
         """C++ statements that store code, a value of type src, into target t."""
@@ -704,7 +736,7 @@ class Infer:
             items = src.p(k).items if k == "tuple" else src.p(k).shape
             return f"{{ auto {q} = {code}; " + " ".join(self.put(x, items[i], f"at<{i}>({q})") for i, x in enumerate(t.elts)) + " }"
         if t.how == "any":
-            return f"{{ auto {q} = unpack_any<std::tuple<{', '.join(map(ctype, t.mix))}>>({code}, {t.lineno}); " + " ".join(self.put(x, m, f"at<{i}>({q})") for i, (x, m) in enumerate(zip(t.elts, t.mix))) + " }"
+            return f"{{ auto {q} = {'unpack_any' if t.first is None else 'unpack_rest'}<std::tuple<{', '.join(map(ctype, t.mix))}>{'' if t.first is None else f', {t.first}'}>({code}, {t.lineno}); " + " ".join(self.put(x.value if isinstance(x, ast.Starred) else x, m, f"at<{i}>({q})") for i, (x, m) in enumerate(zip(t.elts, t.mix))) + " }"
         el = ctype(t.el)
         if t.how == "pack":
             return f"{{ auto {q} = unpack<{len(t.elts)}, {self.ok(t, 'unpack')}, {el}>({code}, {t.lineno}); " + " ".join(self.put(x, t.el, f"{q}.a[{i}]") for i, x in enumerate(t.elts)) + " }"
@@ -1205,6 +1237,8 @@ class Infer:
         r = self.dunder(e, e.operand, t, {"USub": "__neg__", "UAdd": "__pos__", "Invert": "__invert__"}[type(e.op).__name__], [])
         if isinstance(e.op, ast.UAdd) and t.kinds == {"dict"}:
             raise Again(e, "the positive counts")
+        if isinstance(e.op, ast.USub) and t.kinds == {"dict"} and "counter" in t.p("dict").modes:
+            raise Again(e, "the negative counts")
         if r is not None:
             return r
         t = self.only(e.operand, t, NUM, "arithmetic")
@@ -1224,8 +1258,6 @@ class Infer:
     def e_Yield(self, e):
         if not getattr(e, "stmt", False):
             raise Refused(e.lineno, "using the value of yield is not supported yet")
-        if getattr(self, "handling", 0):
-            raise Refused(e.lineno, "yield inside except is not supported yet")
         p = self.f.ret.p("iter")
         t = self.ev(e.value) if e.value is not None else T("none")
         if e.value is not None and self.lazy(e.value) or "iter" in t.kinds:
@@ -2209,10 +2241,10 @@ class Infer:
             e.cg = code
             if k == "str":
                 return T("str")
+            if k == "tuple" and p.items is not None and any(x is not None and const_int(x) is None for x in (e.slice.lower, e.slice.upper, e.slice.step)):
+                p = collapse(p)
             if k == "tuple" and p.items is not None:
                 lo, hi, st = (x and const_int(x) for x in (e.slice.lower, e.slice.upper, e.slice.step))
-                if any(x is not None and const_int(x) is None for x in (e.slice.lower, e.slice.upper, e.slice.step)):
-                    raise Refused(L, "slicing this tuple needs constant bounds")
                 idx = range(len(p.items))[slice(lo, hi, st)]
                 t, r = self.fresh(e, "tuple")
                 if r.items is None:
@@ -2672,7 +2704,8 @@ class Infer:
 
         def code():
             box, get = self.boxed(e, f)
-            body = lambda: self.dead_code(e.body, ctype(p.ret)) if e.stuck else self.gs(e.body, p.ret)
+            made = "".join(self.decl(v) for v in {x.target.d.find().var: 0 for x in ast.walk(e.body) if isinstance(x, ast.NamedExpr)} if v in f.vars and v not in f.params)
+            body = lambda: self.dead_code(e.body, ctype(p.ret)) if e.stuck else f"({{ {made}{self.gs(e.body, p.ret)}; }})" if made else self.gs(e.body, p.ret)
             if p.find().any:
                 own = "".join(self.decl(v, f"a{i}") for i, v in enumerate(f.params))
                 return self.loose_code(e, f, box, get, f"({{ {own}{body()}; }})", p.find())
@@ -2931,11 +2964,23 @@ class Infer:
             s.live = True
             s.cut = False
             self.st = st
+            keep = self.quiet, getattr(self, "handling", 0), self.cover, list(self.cover), self.brk, len(self.brk), self.f
             try:
                 st = self.stmt(s)
             except Dead as d:
                 s.cut, s.why = True, str(d)
                 st = None
+            except Refused as d:
+                if self.final:
+                    raise
+                if isinstance(d, Again):
+                    # Go on, to find what else must be written in another way, and then start again.
+                    self.again.append(d)
+                else:
+                    # Perhaps the types are only not known yet: go on, and come back in the next walk.
+                    self.refused = self.refused or d
+                self.quiet, self.handling, self.cover, self.cover[:], self.brk, n, self.f = keep
+                del self.brk[n:]
         self.st = st
         return st
 

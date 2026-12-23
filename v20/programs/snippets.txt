@@ -1,0 +1,354 @@
+### library_sources_1
+from graphlib import CycleError, TopologicalSorter
+g = {"d": {"b"}, "b": ("a", "c"), "c": ["a"], "e": []}
+print(list(TopologicalSorter(g).static_order()))
+ts = TopologicalSorter(); ts.add("x", "y", "z"); ts.add("y", "z"); ts.prepare()
+while ts.is_active():
+    r = ts.get_ready(); print(r); ts.done(*r)
+try: list(TopologicalSorter({"a": ["b"], "b": ["c"], "c": ["a"]}).static_order())
+except CycleError as e: print("cycle", e.args[1])
+try: TopologicalSorter({"a": ["a"]}).prepare()
+except ValueError as e: print("again")
+
+### library_sources_2
+import graphlib
+def order(g):
+    try: return [*graphlib.TopologicalSorter(g).static_order()]
+    except graphlib.CycleError: return None
+print(order({1: [2, 3], 3: [2]}), order({1: [2], 2: [1]}))
+
+### library_sources_3
+from fractions import Fraction
+class Stock(dict):
+    """Moles."""
+    def amount(self, s): return self.get(s, Fraction(0))
+    def change(self, s, d):
+        t = self.amount(s) + d
+        if t: self[s] = t
+        else: self.pop(s, None)
+s = Stock(); s.change("a", Fraction(1, 2)); s.change("b", Fraction(2)); s.change("b", Fraction(-2)); print(s, len(s), "a" in s, [k for k in s], list(s.items()), bool(s))
+t = Stock(s); t.change("q", Fraction(1)); print(sorted(t), t == s, s == {"a": Fraction(1, 2)}, isinstance(t, dict), sum(t.values()))
+
+### library_sources_4
+class D(dict):
+    def __init__(self, base):
+        super().__init__()
+        self.base = base
+    def __missing__(self, k): return self.base * k
+    def __setitem__(self, k, v):
+        print("set", k); super().__setitem__(k, v)
+d = D(3); d[4] = 5; print(d[4], d[7], len(d)); d.update({9: 1}); print(d.get(9), d.get(10, "no"))
+class S(list):
+    def push(self, x): self.append(x); return self
+    def peek(self): return self[-1]
+s = S().push(1).push(2); print(s, s.peek(), len(s), s[0], sum(s), [x + 1 for x in s], s.pop(), s)
+
+### library_sources_5
+from collections import ChainMap
+import queue
+from types import SimpleNamespace
+base = {"a": 1, "b": 2}; c = ChainMap({"b": 3}, base); print(c["a"], c["b"], len(c), "z" in c, c.get("z", 0), sorted(c), dict(c.items()))
+c["n"] = 9; k = c.new_child({"a": 0}); print(k["a"], k["n"], base, c.maps[0])
+q = queue.PriorityQueue()
+for x in [5, 1, 3]: q.put((x, str(x)))
+while not q.empty(): print(q.get())
+f = queue.Queue(); f.put("a"); f.put("b"); print(f.get(), f.qsize())
+n = SimpleNamespace(x=1, y="b"); n.x += 1; print(n, n.x, n == SimpleNamespace(x=2, y="b"))
+
+### library_sources_6
+class E(Exception): pass
+class F(Exception):
+    """x"""
+def f(k):
+    if k == 0: raise E("a", 3)
+    if k == 1: raise ValueError("b", 2.5)
+    raise F("one")
+for k in range(3):
+    try: f(k)
+    except E as e: print("E", e)
+    except (ValueError, F) as e: print("V", e)
+
+### library_sources_7
+class Reg(dict):
+    def names(self): return sorted(self.keys())
+    def total(self): return sum(v for _, v in self.items())
+r = Reg()
+r["b"] = 2; r["a"] = 5; r["c"] = 1
+print(r.names(), r.total(), list(r.values()), len(r.items()), max(r, key=lambda k: r[k]), r.pop("b"), r.pop("zz", 7), "b" in r, r)
+for k, v in sorted(r.items()): print(k, v)
+del r["a"]; print({**r}, dict(r), r.copy(), list(r))
+r.setdefault("l", 4); r.clear(); print(r, not r)
+
+### function_values_1
+def agg(kind):
+    combine = sum if kind == "sum" else max
+    def go(xs):
+        ys = [x for x in xs if x is not None]
+        return combine(ys) if ys else None
+    return go
+print(agg("sum")([1, None, 3]), agg("max")([1, None, 3]), agg("max")([None]))
+
+### function_values_2
+def ag(k):
+    if k == "count": return "int", len
+    combine = {"sum": sum, "max": max}[k]
+    def go(rows): return combine([r[0] for r in rows])
+    return "x", go
+for k in ("count", "sum", "max"):
+    t, f = ag(k); print(t, f([(1,), (4,), (2,)]))
+
+### function_values_3
+TYPES = {"int": int, "text": str}
+class C:
+    def __init__(self, n, t): self.n, self.t = n, t
+for v, c in zip([1, "a", None, "q"], [C("a", "int"), C("b", "text"), C("c", "int"), C("d", "int")]):
+    want = int if c.t == "int" else str
+    print(v is None or isinstance(v, want), v is None or isinstance(v, TYPES[c.t]))
+
+### function_values_4
+f = len
+g = str.upper
+conv = int if f("ab") == 2 else float
+print(f([1, 2]), g("ab"), conv("12") + 1, (min if f("") else max)(3, 4))
+
+### function_values_5
+Row = tuple
+def show(r: Row): return isinstance(r, Row), Row([1, 2])
+print(show((1, 2)))
+
+### function_values_6
+class Reg(dict): pass
+r = Reg(); r["b"] = 2; r["a"] = 5
+print(len(r.items()))
+
+### function_values_7
+class Reg(dict): pass
+r = Reg(); r["b"] = 2; r["a"] = 5
+print(max(r, key=lambda k: r[k]))
+
+### function_values_8
+class Reg(dict): pass
+r = Reg(); r["b"] = 2; r["a"] = 5
+print({**r}, dict(r), r.copy(), list(r), not r)
+
+### function_values_9
+class P:
+    def __init__(self, xs): self.xs, self.i = xs, 0
+    def take(self): self.i += 1; return self.xs[self.i - 1]
+    def number(self): return int(self.take())
+    def pair(self): return (self.take(), self.number())
+    def many(self, n, item): return [item() for _ in range(n)]
+    def wrapped(self, item):
+        self.take()
+        return self.many(self.number(), item)
+p = P("( 2 a 1 b 2 ( 3 4 5 6 ( 1 x".split())
+a = p.wrapped(p.pair); b = p.wrapped(p.number); c = p.wrapped(lambda: p.take())
+print(a, sum(b), [y + 1 for _, y in a], "-".join(c))
+
+### function_values_10
+def cut(cells, i): return cells[:i] + cells[i + 1:]
+def build(cols, rows, i):
+    def put(cells, x): return cells[:i] + (x,) + cells[i + 1:]
+    return put(cols, ("new", True)), [put(r, len(r)) for r in rows]
+print(cut([("a", True), ("b", False)], 0)[0][1], cut((1, 2, 5), 1)[1], cut("abc", 1).upper())
+c, r = build((("a", True), ("b", False)), [(1, 2), ("x", 4)], 1)
+print(c, r, [n for n, _ in c])
+f = lambda row: None if (v := row[0]) is None else -v
+print(f((3,)), f((None,)))
+
+### function_values_11
+def f(k):
+    if k == 0: return ("a", 1, "x")
+    if k == 1: return ("b", [1, 2], None, True)
+    if k == 2: return ["c", "d"]
+    if k == 3: return "xyz"
+    return ("only",)
+for k in range(4):
+    a, *b, c = f(k)
+    print(a, b, c)
+for h, *t in [f(i) for i in range(5)]:
+    print(h, len(t), t)
+try:
+    a, *b, c = f(4)
+except ValueError as e:
+    print(e)
+
+### function_values_12
+class Store:
+    def __init__(self): self.rows = []
+def skip(function):
+    def aggregate(values):
+        present = [v for v in values if v is not None]
+        return function(present) if present else None
+    return aggregate
+def pick(f, a, b): return f(a, b)
+AGG = {"sum": skip(sum), "max": skip(max)}
+def one(store, a): return a, lambda r: r + [a]
+def two(store, a, b): return a, lambda r: r + [a, b]
+PLAN = {"one": one, "two": two}
+class R:
+    def go(self, stages):
+        out = []
+        for kind, *arguments in stages:
+            s, step = PLAN[kind](self, *arguments)
+            out = step(out)
+        return out
+print(AGG["sum"]([1, None, 4]), AGG["max"]([3, None, 9, 2]), AGG["max"]([None]), pick(max, 3, 4), pick(min, 3, 4))
+print(R().go([("one", 3), ("two", "x", 5)]))
+
+### counter_arithmetic_1
+from collections import Counter
+from fractions import Fraction
+c = Counter({"a": Fraction(1, 2)}); c["b"] += Fraction(1, 3); c["z"] += 1
+print(c["a"], c["b"], c["q"], c["z"], sum(c.values()), c.most_common(2), c)
+stock = {"x": Fraction(3, 2), "y": Fraction(2)}
+s = Counter(stock); s["x"] -= Fraction(3, 2); s["w"] += Fraction(5, 7)
+print(s, min(s["y"], Fraction(1)), {k: v for k, v in s.items() if v}, "x" in s, len(s))
+
+### counter_arithmetic_2
+from collections import Counter
+a = Counter({"H": 2}); a.update({"O": 1, "H": 3}); a.update(Counter("HHN")); print(a)
+a.subtract({"H": 1, "C": 4}); print(a, a.total(), sorted(a.elements()))
+a.subtract("NN"); print(a, a["C"])
+for k in a: a[k] *= 2
+print(dict(a), Counter(a) == a, a - Counter("NNN"), a | Counter("Q"), a & Counter("HO"), -a)
+b = Counter(); b.update(a); b["H"] -= 1; print(b, a)
+
+### counter_arithmetic_3
+from collections import Counter
+c = Counter({"a": 0.5}); c["b"] += 1.25; c["a"] += 1; print(c, c.total(), c.most_common(1))
+d = Counter(x=3, y=1); print(d)
+
+### yield_in_handler
+class E1(Exception):
+    def __init__(self, m, k): super().__init__(m); self.k = k
+def f(x):
+    if x == 1: raise E1("one", 7)
+    if x == 2: raise ValueError("two")
+    if x == 3: raise KeyError("k")
+    return [x, x + 1]
+def run(xs):
+    for x in xs:
+        try:
+            yield from f(x)
+        except E1 as e:
+            yield f"E1 {e} {e.k}"
+            yield "again"
+        except ValueError as e:
+            try:
+                yield f"V {e}"
+                raise
+            except ValueError as g:
+                yield f"re {g}"
+                if x == 2: continue
+        else:
+            yield "fine"
+        yield "end"
+for l in run([0, 1, 2, 5]): print(l)
+try:
+    for l in run([4, 3, 1]): print(l)
+except KeyError as e: print("key", e)
+def nest(n):
+    try:
+        yield 1 // n
+    except ZeroDivisionError:
+        yield "zero"
+        for i in range(3):
+            if i == 1: break
+            yield i
+        return
+    yield "ok"
+print(list(nest(0)), list(nest(1)))
+
+### tables_of_functions_1
+class B:
+    def __init__(self): self.n = {}
+    def group(self, name, *members):
+        self.n[name] = [m.upper() for m in members]
+    def show(self): print(self.n)
+    def one(self, a): print(a)
+    def opt(self, a, b="z", *c): print(a, b, c)
+T = {"group": (len, B.group), "show": (len, B.show), "one": (len, B.one), "opt": (len, B.opt)}
+b = B()
+for line in ["group a b c", "group z", "one 4", "opt 1", "opt 1 2", "opt 1 2 3 4", "show"]:
+    w = line.split()
+    T[w[0]][1](b, *w[1:])
+
+### tables_of_functions_2
+class P:
+    def go(self, *w): return len(w)
+def run(p, kind, values, names):
+    combine = {"sum": sum, "max": max, "min": min}[kind]
+    p.go(*names)
+    return combine(values) if values else None
+print(run(P(), "max", ["a", "c", "b"], [1]) if True else 0)
+print(run(P(), "max", ["", "q"], [1, 2]), run(P(), "min", ["z", "q"], []))
+
+### tables_of_functions_3
+OPS = {"max": max, "min": min}
+def f(k, xs): return OPS[k](*xs)
+print(f("max", [3, 5, 4]), f("min", [[4, 2, 9]]), f("max", [1, 2]))
+
+### tables_of_functions_4
+log = print
+log("a", 1, "b")
+log()
+def each(f, xs):
+    for x in xs: f(x, len(x))
+each(print, ["ab", "c"])
+OUT = {"p": print}
+OUT["p"]("x", 2)
+OUT["p"]("x")
+
+### tables_of_functions_5
+OPS = {"max": max, "sum": lambda *a: sum(a)}
+print(OPS["max"](1, 2, 3), OPS["sum"](1, 2, 3))
+pick = min
+print(pick(4, 2), pick([4, 3]))
+
+### builtins_as_values_1
+log = print
+log("a", 1, "b")
+
+### builtins_as_values_2
+log = print
+log()
+log("a", 2)
+
+### builtins_as_values_3
+def each(f, xs):
+    for x in xs: f(x, len(x))
+each(print, ["ab", "c"])
+
+### builtins_as_values_4
+print(sum([x for x in "" if x]))
+try: print(sum(["a"]))
+except TypeError as e: print(e)
+
+### builtins_as_values_5
+class A:
+    def __init__(self, out=print, pick=max):
+        self.out, self.pick = out, pick
+    def go(self, f, x): return f(x)
+    def say(self, *xs): self.out(self.pick(1, 2), *xs)
+a = A()
+a.say(3, "b")
+A(print, min).say()
+print(a.go(max, [1, 4]), a.go(len, "abc"), a.go(str, 5))
+
+### builtins_as_values_6
+class Log:
+    def __init__(self, sink): self.sink = sink
+    def put(self, x): self.sink(x)
+Log(print).put("hi")
+list(map(print, [1, 2]))
+[f("z") for f in [print, len]]
+
+### late_types
+from collections import deque
+def pick(c, a, b):
+    return a if c else b
+def early(x):
+    return pick(True, [x], [[x]])
+print(sum([1, 2]), early(3), [i for i in pick(True, [[1], 2], 3)])
+print(pick(True, [deque([3])], [deque([2])]), [len(q) for q in pick(False, [deque([3])], [deque([2])])])

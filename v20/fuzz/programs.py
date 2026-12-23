@@ -110,8 +110,10 @@ class Coin:
 Pair = namedtuple("Pair", "left right")
 YES = len("a") == 1
 NO = not YES
+'''
 
-
+# Each test gets its own copy of these, so that the types of one test do not reach another.
+HELPERS = '''
 def pick(c, a, b):
     return a if c else b
 
@@ -149,6 +151,32 @@ def ints(x):
 def strs(x):
     print("strs", x)
     return x
+
+
+class Desk_K:
+    """Methods with optional and starred parameters, for tables of functions."""
+
+    def __init__(self):
+        self.log = []
+
+    def put(self, k, *xs):
+        self.log.append((k, len(xs)))
+        return k
+
+    def take(self, k, n=2):
+        self.log.append((k, n))
+        return k
+
+    def all(self, *xs):
+        return len(xs)
+
+
+def held_K(f, *xs):
+    return f(*xs)
+
+
+def folded_K(f, xs):
+    return f(xs)
 '''
 
 # Types are strings, or tuples such as ("list", T), ("tuple", T, U), ("dict", K, V), ("or", T, U).
@@ -411,7 +439,7 @@ class Test:
 
     def stmt(self):
         r = self.r
-        k = r.randrange(24)
+        k = r.randrange(26)
         e = self.e
         if k < 6 or not self.vars:
             return self.let()
@@ -477,6 +505,8 @@ class Test:
             self.put(f"v{self.n} = {f}({self.e(t, 1)})")
             self.vars.append((f"v{self.n}", u))
             del p
+        elif k == 24:
+            self.table()
         else:
             self.put(self.show(v, t))
 
@@ -511,6 +541,45 @@ class Test:
             text = f"{v} = {e(t)}" if v[0] == "v" else self.show(v, t)
         self.put(text)
 
+    def table(self):
+        """Functions kept in a table or passed along, called with lists of arguments, and tuples of several shapes."""
+        r, e = self.r, self.e
+        self.n += 1
+        h, t = f"h{self.n}", r.choice(["int", "int", "str"])
+        k = r.randrange(5)
+        if k == 0:
+            # Called with one collection or with several values.
+            fs = r.sample(["max", "min", "sorted", "len", "list", "lambda *a: len(a)", "lambda a: a[-1]"], 3)
+            one = [f for f in fs if f != "lambda *a: len(a)"]
+            self.put(f"{h} = {{{', '.join(f'{i}: {f}' for i, f in enumerate(fs))}}}")
+            for f in one[:2]:
+                self.put(f"print({h}[{fs.index(f)}]([{e(t, 2)}, {e(t, 2)}, {e(t, 2)}]))")
+            for f in fs:
+                if f in ("max", "min", "lambda *a: len(a)"):
+                    self.put(f"print({h}[{fs.index(f)}](" + r.choice([f"*[{e(t, 2)}, {e(t, 2)}, {e(t, 2)}]", f"{e(t, 2)}, {e(t, 2)}"]) + "))")
+        elif k == 1:
+            self.put(f"{h} = Desk_K()")
+            names = r.sample(["put", "take", "all"], 2)
+            self.put(f"g{h} = {{{', '.join(f'{n!r}: (len, Desk_K.{n})' for n in names)}}}")
+            for n in names * 2:
+                args = [e(t, 2) for _ in range(r.randrange(1, 3))] + [e("int", 2)] * (n != "take") * r.randrange(3)
+                self.put(f"print(g{h}[{n!r}][1]({h}, " + r.choice([", ".join(args), f"*[{', '.join(args)}]"]) + "))")
+            self.put(f"print({h}.log)")
+        elif k == 2:
+            shapes = [f"({', '.join(e(r.choice(['int', 'str', t]), 2) for _ in range(r.randrange(2, 5)))})" for _ in range(3)]
+            target = r.choice(["a{0}, *b{0}", "*b{0}, a{0}", "a{0}, *b{0}, c{0}"]).format(h)
+            self.put(f"for {target} in [{', '.join(shapes)}]:")
+            self.put(f"    print(a{h}, b{h}, len(b{h}))")
+        elif k == 3:
+            f = r.choice(["max", "min", "print"])
+            self.put(f"print(held_K({f}, {e(t, 2)}, {e(t, 2)}))")
+            if f != "print":
+                self.put(f"print(folded_K({f}, [{e(t, 2)}, {e(t, 2)}]))")
+        else:
+            f = r.choice(["max", "min"])
+            self.put(f"{h} = {f} if {self.cond(1)} else {r.choice(['max', 'min', 'sum' if t == 'int' else 'len'])}")
+            self.put(f"print({h}([{e(t, 2)}, {e(t, 2)}]))")
+
     def show(self, v, t):
         return f"print(\"{v}\", {f'sorted({v}, key=repr)' if t[0] == 'set' else v})"
 
@@ -519,7 +588,12 @@ class Test:
             self.stmt()
         for v, t in self.vars:
             self.put(self.show(v, t))
-        return f"def t{k}():\n" + "\n".join(self.lines) + "\n"
+        text = f"def t{k}():\n" + "\n".join(self.lines) + "\n"
+        parts = {re.match(r"(?:#.*\n)*(?:def|class) (\w+?)(?:_K)?[(:]", p)[1]: p for p in re.split(r"\n\n\n", HELPERS.strip("\n"))}
+        used = [n for n in parts if re.search(rf"\b{n}(_K)?\b(?=[(.])", text)]
+        for n in used:
+            text = re.sub(rf"\b{n}(_K)?\b(?=[(.])", f"{n}_{k}", text)
+        return "\n\n\n".join([re.sub(rf"\b{n}(_K)?\b(?=[(:])", f"{n}_{k}", parts[n]) for n in used] + [text])
 
 
 CALL = '''
@@ -620,6 +694,7 @@ def main():
     with ProcessPoolExecutor(4) as ex:
         for seed, n, d, why, notes in ex.map(one, range(first * 1000, first * 1000 + count)):
             ran, dropped = ran + n, dropped + d
+            print(f"seed {seed}: {n} tests", file=sys.stderr, flush=True)
             refused += why
             for kind, text, test in notes:
                 kinds[kind] += 1

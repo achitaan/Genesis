@@ -74,6 +74,8 @@ REFUSED = {
 }
 
 SAME |= {p.stem: p.read_text() for p in sorted((HERE / "programs").glob("*.py"))}
+# Smaller ones share a file: "### name", then the program.
+SAME |= {p.split("\n", 1)[0]: p.split("\n", 1)[1] for p in ("\n" + (HERE / "programs/snippets.txt").read_text()).split("\n### ")[1:]}
 
 
 def run(cmd):

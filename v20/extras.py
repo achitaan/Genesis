@@ -317,9 +317,13 @@ class Extras:
                 self.generic_visit(n)
                 if isinstance(n.op, ast.UAdd) and ("the positive counts", *place(n)) in hints:
                     return this.call("def positive(c):\n out = Counter({k: c[k] for k in c if c[k] > 0})\n return out", n, [n.operand])
+                if isinstance(n.op, ast.USub) and ("the negative counts", *place(n)) in hints:
+                    return this.call("def negative(c):\n out = Counter({k: -c[k] for k in c if c[k] < 0})\n return out", n, [n.operand])
                 return n
 
             def visit_Call(self, n):
+                if this.d.full(n.func) == "collections.Counter" and n.keywords and not n.args and all(k.arg for k in n.keywords):
+                    n.args, n.keywords = [this.at(ast.Dict([this.at(ast.Constant(k.arg), n) for k in n.keywords], [k.value for k in n.keywords]), n)], []
                 if isinstance(n.func, ast.Name) and n.func.id in ("list", "sorted", "set", "tuple", "sum", "any", "all", "min", "max", "dict", "frozenset", "enumerate") or isinstance(n.func, ast.Attribute) and n.func.attr in ("extend", "join", "update", "union", "fromkeys"):
                     for x in n.args[:1]:
                         # Everything is read at once here, so a list does as well as an iterator.

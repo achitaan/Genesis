@@ -578,11 +578,13 @@ template <bool P = false> inline Str idx(const Str &x, Int i, int L) {
 }
 template <class T> Str repr_(const T &x);
 template <class T> [[noreturn]] COLD void key_fail(const T &k, int L) { fail(E_Key, repr_(k), L); }
+// What a Counter holds for a missing key.
+template <class V> V zero_() { if constexpr (std::is_constructible_v<V, Int>) return V(Int(0)); else return V(); }
 template <bool P = false, class K, class V> HOT V &idx(const Ref<Dict<K, V>> &x, const K &k, int L) {
   uint64_t h = hash_(k); int64_t i = x->find(k, h);
   if (CHECK(P, UNLIKELY(i < 0))) {
     if (x->mode == 1) return x->insert(k, h, x->make());
-    if (x->mode == 2) { static V zero; zero = V(); return zero; }
+    if (x->mode == 2) { static V zero; zero = zero_<V>(); return zero; }
     key_fail(k, L);
   }
   return x->e[i].v;
@@ -835,10 +837,19 @@ template <class T> Ref<List<T>> cat(const Ref<List<T>> &a, const Ref<List<T>> &b
 template <class T> Vt<T> cat(const Vt<T> &a, const Vt<T> &b) { return Vt<T>{cat(a.r, b.r)}; }
 template <class T> Ref<List<T>> rep(const Ref<List<T>> &a, Int n, int L) { auto r = mk<List<T>>(); if (!n.small()) fail(E_Overflow, "repeat count too large", L); int64_t k = n.i(); if (k > 0) { r->v.reserve(a->v.size() * k); while (k-- > 0) r->v.insert(r->v.end(), a->v.begin(), a->v.end()); } return r; }
 inline Str rep(const Str &a, Int n, int L) { std::string o; if (!n.small()) fail(E_Overflow, "repeat count too large", L); for (int64_t k = n.i(); k > 0; --k) o.append(a.p, a.n); return mkstr(o); }
-template <class T, class X> Ref<Dict<T, Int>> counter_(X &&x, int L) { auto d = mk<Dict<T, Int>>(); d->mode = 2; each(x, L, [&](auto &&y) { Int &r = slot(d, co<T>(y)); r = add(r, Int(1)); return true; }); return d; }
-template <class T, class X> None c_update(const Ref<Dict<T, Int>> &d, X &&x, int L) { each(x, L, [&](auto &&y) { Int &r = slot(d, co<T>(y)); r = add(r, Int(1)); return true; }); return {}; }
-template <class T> Ref<List<std::tuple<T, Int>>> m_most_common(const Ref<Dict<T, Int>> &d, OI n, int L) {
-  auto r = list_<std::tuple<T, Int>>(m_items(d, L), L); sort_vec(r->v, [](auto &x) { return std::get<1>(x); }, true, L);
+// The counts of a Counter are integers unless the program puts other numbers in.
+template <class K, class V> HOT V &cslot(const Ref<Dict<K, V>> &x, const K &k) { uint64_t h = hash_(k); int64_t i = x->find(k, h); return i < 0 ? x->insert(k, h, zero_<V>()) : x->e[i].v; }
+template <class R, class A, class B> R c_add(const A &a, const B &b);
+template <class R, class A, class B> R c_sub(const A &a, const B &b);
+template <class T, class V = Int, class X> Ref<Dict<T, V>> counter_(X &&x, int L) { auto d = mk<Dict<T, V>>(); d->mode = 2; each(x, L, [&](auto &&y) { V &r = cslot(d, co<T>(y)); r = c_add<V>(r, Int(1)); return true; }); return d; }
+template <int SIGN = 1, class T, class V, class X> None c_update(const Ref<Dict<T, V>> &d, X &&x, int L) {
+  if constexpr (requires { x->live; x->e[0].v; } && !requires { requires std::is_same_v<D<decltype(x->e[0].v)>, Unit>; }) {
+    bool first = !d->live && SIGN > 0; auto from = x->e;
+    for (auto &e : from) if (e.on) { V &r = cslot(d, co<T>(e.k)); r = first ? co<V>(e.v) : SIGN > 0 ? c_add<V>(e.v, r) : c_sub<V>(r, e.v); }
+  } else each(x, L, [&](auto &&y) { V &r = cslot(d, co<T>(y)); r = SIGN > 0 ? c_add<V>(r, Int(1)) : c_sub<V>(r, Int(1)); return true; });
+  return {}; }
+template <class T, class V> Ref<List<std::tuple<T, V>>> m_most_common(const Ref<Dict<T, V>> &d, OI n, int L) {
+  auto r = list_<std::tuple<T, V>>(m_items(d, L), L); sort_vec(r->v, [](auto &x) { return std::get<1>(x); }, true, L);
   if (n && n->i() < (int64_t)r->v.size()) r->v.erase(r->v.begin() + std::max<int64_t>(0, n->i()), r->v.end()); return r; }
 // heapq keeps CPython's sift order, so heap[i] agrees at every position.
 template <class T> void sift_down(Vec<T> &h, size_t s, size_t pos, int L) { T x = std::move(h[pos]); while (pos > s) { size_t p = (pos - 1) >> 1; if (lt(x, h[p], L)) { h[pos] = std::move(h[p]); pos = p; } else break; } h[pos] = std::move(x); }
@@ -889,7 +900,7 @@ template <class K, class V> void put_tab(std::string &o, const Ref<Dict<K, V>> &
   if constexpr (std::is_same_v<V, Unit>) { if (d->mode == 4) o += "frozenset("; if (!d->live) { o += d->mode == 4 ? ")" : "set()"; return; } }
   if (d->mode == 2) o += "Counter("; if (d->mode == 3) o += "OrderedDict("; if (d->mode == 3 && !d->live) { o += ')'; return; } if (d->mode == 1) fail(E_Type, "printing a defaultdict is not supported", 0);
   o += '{'; bool f = true; Vec<const typename Dict<K, V>::Ent *> es; for (auto &e : d->e) if (e.on) es.push_back(&e);
-  if constexpr (std::is_same_v<V, Int>) if (d->mode == 2) std::stable_sort(es.begin(), es.end(), [](auto *a, auto *b) { return cmp(a->v, b->v) > 0; });
+  if constexpr (!std::is_same_v<V, Unit> && std::is_constructible_v<V, Int>) if (d->mode == 2) std::stable_sort(es.begin(), es.end(), [](auto *a, auto *b) { return lt(b->v, a->v, 0); });
   for (auto *p : es) { auto &e = *p; if (!f) o += ", "; f = false; put_repr(o, e.k); if constexpr (!std::is_same_v<V, Unit>) { o += ": "; put_repr(o, e.v); } }
   o += '}'; if (d->mode >= 2) o += ')';
 }
@@ -1228,6 +1239,8 @@ NUMOP(o_fdiv, x_fdiv, floordiv<>(x, y, L), ffloor(p, q, L)) NUMOP(o_mod, x_mod, 
 template <class R, class A, class B, class F> R bin(const A &a, const B &b, F f) {
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return bin<R>(x, b, f); }, a.v); else if constexpr (is_un<B>::value) return std::visit([&](auto &&y) { return bin<R>(a, y, f); }, b.v); else return co<R>(f(a, b)); }
 template <class R, class A, class F> R una(const A &a, F f) { if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return una<R>(x, f); }, a.v); else return co<R>(f(a)); }
+template <class R, class A, class B> R c_add(const A &a, const B &b) { if constexpr (std::is_same_v<A, Int> && std::is_same_v<B, Int>) return co<R>(add(a, b)); else return bin<R>(a, b, [](auto &x, auto &y) { if constexpr (requires { num(x); num(y); }) return o_add(x, y, 0); else { fail(E_Type, "unsupported operand types", 0); return Int(0); } }); }
+template <class R, class A, class B> R c_sub(const A &a, const B &b) { if constexpr (std::is_same_v<A, Int> && std::is_same_v<B, Int>) return co<R>(sub(a, b)); else return bin<R>(a, b, [](auto &x, auto &y) { if constexpr (requires { num(x); num(y); }) return o_sub(x, y, 0); else { fail(E_Type, "unsupported operand types", 0); return Int(0); } }); }
 #define DYN(NAME, STR1, STR2) template <class R, class A, class B> R NAME(const A &a, const B &b, int L) { \
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return NAME<R>(x, b, L); }, a.v); else if constexpr (is_un<B>::value) return std::visit([&](auto &&y) { return NAME<R>(a, y, L); }, b.v); \
   else if constexpr (is_num<A> && is_num<B>) return co<R>(NAME##_n(num(a), num(b))); STR1 STR2 else fail(E_Type, "unsupported operand types", L); }

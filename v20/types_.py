@@ -244,6 +244,7 @@ def tuple_parent(t):
 
 
 DEPTH = 5
+folding = False  # Whether infer.run calls fold, for programs whose types keep growing.
 flowing = set()
 
 
@@ -363,6 +364,36 @@ def loops(t):
                     seen.add(x)
                     todo.append(x)
     return False
+
+
+def fold(roots, deep=4):
+    """Make types finite: where tuples nest more than `deep` levels, one type stands for all the levels."""
+    done = set()
+
+    def visit(t, above):
+        """Whether something was merged; the search then starts again."""
+        t = t.find()
+        if t in done:
+            return False
+        if t in above:
+            return False
+        if "tuple" in t.ks:
+            holders = [x for x in above if "tuple" in x.ks]
+            if len(holders) >= deep:
+                top = holders[0]
+                for x in [*holders[1:], t]:
+                    collapse(top.find().p("tuple")), collapse(x.find().p("tuple"))
+                    merge(x, top)
+                return True
+        for k, p in list(t.ks.items()):
+            if p is not None and not k.startswith("obj:") and any(visit(x, above + [t]) for x in inner(p)):
+                return True
+        done.add(t)
+        return False
+
+    for t in roots:
+        while visit(t, []):
+            done.clear()
 
 
 def ctype(t, busy=()):

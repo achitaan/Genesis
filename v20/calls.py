@@ -145,8 +145,9 @@ def loose_call(s, e, p, args, star):
     fits = lambda low, n, rest, _: low <= len(args) and (rest or len(args) <= n)
     fit = [f for f in p.fs if star or fits(*shape(f))]
     for f in fit:
+        first = next((i for i, a in enumerate(e.args) if isinstance(a, ast.Starred)), len(args))
         for i, v in enumerate(f.params[:shape(f)[1]]):
-            for a in args if star else args[i:i + 1]:
+            for a in args[i:i + 1] if i < first else args[first:]:
                 flow(a, v.t)
     for f in p.fs:
         s.uses_of(f, True)
@@ -438,7 +439,7 @@ def b_len(s, e):
     a = e.args[0]
     if s.lazy(a) and getattr(a, "is_view", None):
         a.nar = None
-        e.cg = lambda: f"Int(len_({s.g(a.func.value)}))"
+        e.cg = lambda: f"Int(len_({s.g(getattr(a, 'alias', a).func.value)}))"
         return T("int")
     r = s.dunder(e, a, t, "__len__", [])
     if r:
@@ -719,10 +720,15 @@ def b_sum(s, e):
         e.cg = lambda: f"({{ only_empty({s.itcode(a)}, {e.lineno}); {s.g(init) if init is not None else 'Int(0)'}; }})"
         return init.ty if init is not None else T("int")
     bad = el.kinds - NUM
-    if any(k.startswith("obj:") for k in el.kinds):
+    if any(k.startswith("obj:") and {"__add__", "__radd__"} & set(el.p(k).cls.methods) for k in el.kinds) or all(k.startswith("obj:") for k in el.kinds):
         # Adding up objects calls their __add__, so the loop is written out.
         raise Again(e, "sum of objects")
     if bad:
+        if not el.kinds & NUM and init is None:
+            # Only an empty collection has a sum.
+            s.ob(e, "type", False, "TypeError", f"{ast.unparse(a)[:60]} is empty")
+            e.cg = lambda: f"no_sum({s.itcode(a)}, {e.lineno})"
+            return T("int")
         if not el.kinds & NUM:
             raise Refused(e.lineno, f"summing {' or '.join(sorted(bad))} values is not supported")
         s.ob(e, "type", False, "TypeError", f"every item of {ast.unparse(a)[:60]} is a number")
@@ -936,7 +942,8 @@ def b_frozenset(s, e):
 
 def pairs(s, e, a, k, v):
     """Flow the pairs of iterable a into key and value types."""
-    el = s.elem(a, s.ev(a))
+    s.stored(a, s.ev(a))
+    el = s.elem(a, a.ty)
     if not el.kinds:
         return
     if len(el.kinds) != 1 or not el.kinds <= {"tuple", "list"}:
@@ -952,6 +959,8 @@ def b_dict(s, e):
     t, p = s.fresh(e, "dict")
     if len(e.args) > 1 or any(k.arg is None for k in e.keywords):
         raise Refused(e.lineno, "these dict arguments are not supported yet")
+    if len(e.args) == 1 and not e.keywords and "dict" in (q := s.ev(e.args[0])).kinds and q.kinds - {"dict", "none"}:
+        return s.whole(e, e.args[0], q, "dict")  # a dictionary, or pairs
     for a in e.args:
         q = s.ev(a)
         if "dict" in q.kinds and q.kinds <= {"dict", "none"}:
@@ -1095,7 +1104,7 @@ def b_isinstance(s, e):
         e.isin, e.by_value = {"exc"}, True
         e.cg = lambda: f"([](const auto& x) {{ return is_exc(x, {{{', '.join(s.excs[n] for n in names)}}}); }})({s.g(x)})"
         return T("bool")
-    if len(names) == 1 and names[0] not in known and names[0] not in s.classes and k.d is not None:
+    if len(names) == 1 and names[0] not in known and names[0] not in s.classes and k.d is not None or isinstance(k, (ast.Subscript, ast.Attribute, ast.Call)):
         # The class is only known when the program runs.
         u = s.only(k, s.ev(k), {"cls"}, "isinstance")
         subs = lambda: {c: {"obj:" + n for n in s.module.subs.get(c, [c])} if c in s.classes else known.get(c, {"?"}) for c in sorted(u.p("cls").fs)}
@@ -1389,13 +1398,12 @@ def library(s, e, m):
         if e.args:
             if e.args[0].ty.kinds == {"dict"}:
                 q = e.args[0].ty.p("dict")
-                if q.vals.kinds - {"int"}:
-                    raise Refused(L, "a Counter with other counts than integers is not supported yet")
+                counts(q, p, L)
                 flow(q.k, p.k)
-                e.cg = lambda: f"counter_from<{ctype(p.k)}>({s.g(e.args[0])}, {L})"
+                e.cg = lambda: f"counter_from<{ctype(p.k)}, {ctype(p.v)}>({s.g(e.args[0])}, {L})"
                 return t
             flow(s.elem(e.args[0], e.args[0].ty), p.k)
-        e.cg = lambda: f"counter_<{ctype(p.k)}>({s.itcode(e.args[0]) if e.args else 'mk<List<' + ctype(p.k) + '>>()'}, {L})"
+        e.cg = lambda: f"counter_<{ctype(p.k)}, {ctype(p.v)}>({s.itcode(e.args[0]) if e.args else 'mk<List<' + ctype(p.k) + '>>()'}, {L})"
         return t
     mod, _, n = m.partition(".")
     if mod == "re":
@@ -1419,7 +1427,7 @@ def library(s, e, m):
         for a, t in zip(e.args, ts):
             s.only(a, t, NUM | {"str"} if len(ts) == 1 else NUM - {"float", "dec"}, m)
             if len(t.kinds) > 1:
-                raise Refused(L, "Fraction() of a value of several types is not supported yet")
+                return s.whole(e, a, t, "Fraction")
         if len(ts) == 2:
             lo, hi = s.rng(e.args[1])
             s.ob(e, "zero", ts[1].kinds == {"int"} and (lo > 0 or hi < 0), "ZeroDivisionError", f"{ast.unparse(e.args[1])} is not zero")
@@ -2119,6 +2127,7 @@ def m_float(s, e, b, m, L):
 
 # ----- methods -----
 real_ = {"int": int, "str": str, "bool": bool, "float": float, "list": list, "dict": dict, "set": set, "tuple": tuple}
+other_ = {"func": lambda: 0, "iter": (x for x in ()), "exc": BaseException(), "match": __import__("re").match("", ""), "pat": __import__("re").compile("")}
 
 
 def method(s, e):
@@ -2130,6 +2139,19 @@ def method(s, e):
         t = s.ev(e.alias)
         e.cg = lambda: s.g(e.alias)
         return t
+    if m in ("keys", "values", "items") and not e.args:
+        # An object of a class based on dict: take the view of the dictionary inside.
+        for k in b.kinds:
+            data = getattr(b.p(k).cls.node, "storage", None) if k.startswith("obj:") else None
+            if data and m not in b.p(k).cls.methods:
+                if b.kinds != {k}:
+                    raise Refused(L, f".{m}() on one of several types is not supported yet")
+                if not hasattr(e, "alias"):
+                    e.alias = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(ast.copy_location(ast.Attribute(fn.value, data, ast.Load()), e), m, ast.Load()), e), [], []), e)
+                t = s.ev(e.alias)
+                e.lazy, e.is_view, e.is_keys = s.lazy(e.alias), getattr(e.alias, "is_view", False), getattr(e.alias, "is_keys", False)
+                e.cg = lambda: s.g(e.alias)
+                return t
     own = {"str": STR, "list": LIST, "deque": DEQUE, "dict": DICT, "set": SET, "pat": PAT, "match": MATCH, "dec": DEC, "date": DATE, "dtm": DATE | {"date"}, "delta": {"total_seconds"}, "int": {"bit_length", "bit_count"}, "float": {"is_integer"}}
     if len(b.kinds - {"none"}) > 1 and all(k.startswith("obj:") for k in b.kinds - {"none"}):
         b = s.only(fn.value, b, b.kinds - {"none"}, f".{m}()", "AttributeError")
@@ -2185,7 +2207,7 @@ def method(s, e):
         raise Refused(L, f"{'/'.join(sorted(b.kinds))} has no supported method {m}")
     if s.lazy(fn.value):
         raise Refused(L, "methods on iterators are not supported")
-    if any(k in real_ and any(m in vars(c) for c in real_[k].__mro__[:-1]) for k in b.kinds - good) or any(k in ("iter", "exc", "func", "cls", "match", "pat") for k in b.kinds - good):
+    if any(k in real_ and any(m in vars(c) for c in real_[k].__mro__[:-1]) for k in b.kinds - good) or any(k == "cls" or k in other_ and hasattr(other_[k], m) for k in b.kinds - good):
         raise Refused(L, f".{m}() on {' or '.join(sorted(b.kinds))} is not supported yet")
     b = s.only(fn.value, b, good, f".{m}()", "AttributeError")
     if len(good) > 1:
@@ -2490,6 +2512,13 @@ def m_deque(s, e, b, m, L):
     return T("none")
 
 
+def counts(q, p, L):
+    """The values of the dictionary q become counts of the Counter p."""
+    if q.vals.kinds - NUM:
+        raise Refused(L, "a Counter whose counts are not numbers is not supported yet")
+    flow(q.vals, p.v)
+
+
 def m_dict(s, e, b, m, L):
     x, p = e.func.value, b.p("dict")
     if m in ("total", "elements", "subtract"):
@@ -2498,8 +2527,17 @@ def m_dict(s, e, b, m, L):
         if m == "total":
             plain(s, e, 0)
             e.cg = lambda: f"c_total({s.g(x)})"
-            return T("int")
-        raise Refused(L, f"Counter.{m} is not supported yet")
+            return p.v
+        if m == "elements":
+            raise Again(e, f"method:Counter.{m}")
+        a, = e.args
+        t = s.ev(a)
+        if t.kinds == {"dict"}:
+            counts(t.p("dict"), p, L)
+        flow(t.p("dict").k if t.kinds == {"dict"} else s.elem(a, t), p.k)
+        s.mutate(p, "grow")
+        e.cg = lambda: s.seq([x, a], [s.g(x), s.g(a) if t.kinds == {"dict"} else s.itcode(a)], lambda q, r: f"c_update<-1>({q}, {r}, {L})")
+        return T("none")
     if m == "update" and e.keywords:
         raise Refused(L, "update(name=...) is not supported yet")
     if m == "update":
@@ -2507,10 +2545,10 @@ def m_dict(s, e, b, m, L):
         t = s.ev(a)
         if "counter" in p.modes:
             if t.kinds == {"dict"}:
-                raise Refused(L, "updating a Counter from a dict is not supported yet")
-            flow(s.elem(a, t), p.k)
+                counts(t.p("dict"), p, L)
+            flow(t.p("dict").k if t.kinds == {"dict"} else s.elem(a, t), p.k)
             s.mutate(p, "grow")
-            e.cg = lambda: s.seq([x, a], [s.g(x), s.itcode(a)], lambda q, r: f"c_update({q}, {r}, {L})")
+            e.cg = lambda: s.seq([x, a], [s.g(x), s.g(a) if t.kinds == {"dict"} else s.itcode(a)], lambda q, r: f"c_update({q}, {r}, {L})")
             return T("none")
         if t.kinds == {"dict"}:
             flow(t.p("dict").k, p.k), flow(t.p("dict").v, p.v)
@@ -2596,7 +2634,7 @@ def m_dict(s, e, b, m, L):
             raise Refused(L, "most_common needs a Counter")
         t, r = s.fresh(e, "list")
         r = resized(r)
-        flow(tup(s, e, [p.k, T("int")]), r.e)
+        flow(tup(s, e, [p.k, p.v]), r.e)
         e.cg = lambda: f"m_most_common({s.g(x)}, {'OI(' + s.g(e.args[0]) + ')' if e.args else 'OI()'}, {L})"
         return t
     s.mutate(p, "any")

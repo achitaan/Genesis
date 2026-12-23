@@ -257,7 +257,7 @@ int main(int argc, char **argv) {
                     slot = f"idx<{'true' if S.ok(read, 'key') == 'true' and not bt.p('dict').modes else 'false'}>(a{n}, k{n}, {L})"
                     counter = "counter" in bt.p("dict").modes
                     if counter:
-                        slot = f"slot(a{n}, k{n})"
+                        slot = f"cslot(a{n}, k{n})"
                 else:
                     slot = f"at<{t.at}>(a{n})" if t.at is not None else f"idx<{S.ok(read, 'index')}>(a{n}, k{n}, {L})"
                 cg, lazy = read.cg, None
@@ -330,7 +330,8 @@ int main(int argc, char **argv) {
 
     def s_Raise(self, s):
         if s.exc_name is None:
-            return "throw;"
+            at = getattr(self, "saved", [None])[-1]
+            return f"throw PyErr(*h{at});" if at else "throw;"
         S = self.s
         if s.exc_name == "?":
             return f"throw PyErr({S.g(s.exc)});"
@@ -345,11 +346,17 @@ int main(int argc, char **argv) {
         n = self.n
         body = self.block(s.body)
         out = f"{{ bool ok{n} = false; try {{\n{body}\nok{n} = true;\n}} catch (PyErr& e{n}) {{\n"
+        # C++ can't suspend a generator inside catch: there the handlers run after it.
+        after = any(isinstance(x, (ast.Yield, ast.YieldFrom)) for h in s.handlers for b in h.body for x in ast.walk(b))
+        self.saved = [*getattr(self, "saved", []), n if after else None]
+        if after:
+            out = f"{{ bool ok{n} = false; std::optional<PyErr> h{n}; try {{\n{body}\nok{n} = true;\n}} catch (PyErr& e) {{ h{n} = e; }}\nif (h{n}) {{ PyErr& e{n} = *h{n};\n"
         for i, h in enumerate(s.handlers):
             test = " || ".join(f"err_is(e{n}.kind, {self.kind(x)})" for x in h.names)
             name = f"{h.var.c} = e{n}; {h.var.c + '_set = true; ' if h.var.flag else ''}" if h.name and getattr(h, "var", None) else ""
             out += f"{'else ' if i else ''}if ({test}) {{ {name}\n{self.block(h.body)}\n}}\n"
-        out += "else throw;\n}\n"
+        self.saved.pop()
+        out += f"else throw PyErr(*h{n});\n}}\n" if after else "else throw;\n}\n"
         if s.orelse:
             out += f"if (ok{n}) {{\n{self.block(s.orelse)}\n}}\n"
         return out + "}"

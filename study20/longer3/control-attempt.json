@@ -1,0 +1,129 @@
+[
+ {
+  "program": "longer3_opus1_dialer",
+  "built": false,
+  "seconds": 0.31,
+  "proof": [],
+  "message": "longer3_opus1_dialer.py:328: this * argument is not supported yet\n"
+ },
+ {
+  "program": "longer3_opus1_gates",
+  "built": false,
+  "seconds": 0.52,
+  "proof": [],
+  "message": "longer3_opus1_gates.py:10: module graphlib is not supported yet\n"
+ },
+ {
+  "program": "longer3_opus1_reagent",
+  "built": false,
+  "seconds": 0.48,
+  "proof": [],
+  "message": "longer3_opus1_reagent.py:145: a Counter with other counts than integers is not supported yet\n"
+ },
+ {
+  "program": "longer3_opus1_siphon",
+  "built": false,
+  "seconds": 0.83,
+  "proof": [],
+  "message": "longer3_opus1_siphon.py:641: yield inside except is not supported yet\n"
+ },
+ {
+  "program": "longer3_opus2_dialer",
+  "built": false,
+  "seconds": 0.36,
+  "proof": [],
+  "message": "longer3_opus2_dialer.py:373: yield inside except is not supported yet\n"
+ },
+ {
+  "program": "longer3_opus2_gates",
+  "built": true,
+  "seconds": 12.36,
+  "proof": [
+   45,
+   0,
+   70,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer3_opus2_reagent",
+  "built": false,
+  "seconds": 0.53,
+  "proof": [],
+  "message": "longer3_opus2_reagent.py:371: yield inside except is not supported yet\n"
+ },
+ {
+  "program": "longer3_opus2_siphon",
+  "built": false,
+  "seconds": 0.79,
+  "proof": [],
+  "message": "longer3_opus2_siphon.py:13: module collections.abc is not supported yet\n"
+ },
+ {
+  "program": "longer3_sonnet1_dialer",
+  "built": true,
+  "seconds": 9.39,
+  "proof": [
+   20,
+   0,
+   37,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer3_sonnet1_gates",
+  "built": false,
+  "seconds": 0.5,
+  "proof": [],
+  "message": "longer3_sonnet1_gates.py:363: * arguments need a tuple of known length\n"
+ },
+ {
+  "program": "longer3_sonnet1_reagent",
+  "built": false,
+  "seconds": 0.3,
+  "proof": [],
+  "message": "longer3_sonnet1_reagent.py:169: class inheritance and local classes are not supported yet\n"
+ },
+ {
+  "program": "longer3_sonnet1_siphon",
+  "built": false,
+  "seconds": 0.58,
+  "proof": [],
+  "message": "longer3_sonnet1_siphon.py:566: unpacking a value of several types is not supported yet\n"
+ },
+ {
+  "program": "longer3_sonnet2_dialer",
+  "built": false,
+  "seconds": 0.45,
+  "proof": [],
+  "message": "longer3_sonnet2_dialer.py:243: setattr with this name is not supported yet\n"
+ },
+ {
+  "program": "longer3_sonnet2_gates",
+  "built": true,
+  "seconds": 11.06,
+  "proof": [
+   45,
+   0,
+   70,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer3_sonnet2_reagent",
+  "built": false,
+  "seconds": 0.35,
+  "proof": [],
+  "message": "longer3_sonnet2_reagent.py:68: updating a Counter from a dict is not supported yet\n"
+ },
+ {
+  "program": "longer3_sonnet2_siphon",
+  "built": false,
+  "seconds": 0.64,
+  "proof": [],
+  "message": "longer3_sonnet2_siphon.py:376: int is not supported as a value yet\n"
+ }
+]

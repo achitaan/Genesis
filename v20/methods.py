@@ -13,6 +13,7 @@ BOUNDS = """
 """
 
 METHODS = {
+    "Counter.elements": "def elements(c):\n    for k, n in c.items():\n        for i in range(n):\n            yield k",
     "str.startswith": "def startswith(s, p, a=None, b=None):" + BOUNDS + "    return a <= b and s[a:b].startswith(p)",
     "str.endswith": "def endswith(s, p, a=None, b=None):" + BOUNDS + "    return a <= b and s[a:b].endswith(p)",
     "str.find": "def find(s, p, a=None, b=None):" + BOUNDS + "    k = s[a:b].find(p) if a <= b else -1\n    return k if k < 0 else k + a",

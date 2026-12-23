@@ -244,15 +244,15 @@ inline Int month_len(Int y, Int m) { int64_t a = y.i(), b = m.i(); static const 
 inline Int month_day(Int y, Int m) { return weekday_(days_from(y.i(), m.i(), 1)); }
 
 // ---------- Counter arithmetic ----------
-template <int OP, class K> Ref<Dict<K, Int>> c_op(const Ref<Dict<K, Int>> &a, const Ref<Dict<K, Int>> &b) {  // 0 +, 1 -, 2 |, 3 &
-  auto r = mk<Dict<K, Int>>(); r->mode = 2; auto keep = [&](auto &e, Int n) { if (cmp(n, Int(0)) > 0) r->insert(e.k, e.h, Int(n)); };
-  for (auto &e : a->e) if (e.on) { int64_t i = b->find(e.k, e.h); Int o = i < 0 ? Int(0) : b->e[i].v; keep(e, OP == 0 ? add(e.v, o) : OP == 1 ? sub(e.v, o) : (cmp(e.v, o) < 0) == (OP == 2) ? o : e.v); }
-  if (OP != 3) for (auto &e : b->e) if (e.on && a->find(e.k, e.h) < 0) keep(e, OP == 1 ? neg(e.v) : e.v);
+template <int OP, class K, class V> Ref<Dict<K, V>> c_op(const Ref<Dict<K, V>> &a, const Ref<Dict<K, V>> &b) {  // 0 +, 1 -, 2 |, 3 &
+  auto r = mk<Dict<K, V>>(); r->mode = 2; auto keep = [&](auto &e, V n) { if (lt(Int(0), n, 0)) r->insert(e.k, e.h, V(n)); };
+  for (auto &e : a->e) if (e.on) { int64_t i = b->find(e.k, e.h); V o = i < 0 ? zero_<V>() : b->e[i].v; keep(e, OP == 0 ? c_add<V>(e.v, o) : OP == 1 ? c_sub<V>(e.v, o) : lt(e.v, o, 0) == (OP == 2) ? o : e.v); }
+  if (OP != 3) for (auto &e : b->e) if (e.on && a->find(e.k, e.h) < 0) keep(e, OP == 1 ? c_sub<V>(Int(0), e.v) : e.v);
   return r;
 }
-template <class K> None c_assign(const Ref<Dict<K, Int>> &a, const Ref<Dict<K, Int>> &b) { a->e = b->e; a->tab = b->tab; a->live = b->live; a->first = b->first; a->used = b->used; return {}; }
-template <class K> Int c_total(const Ref<Dict<K, Int>> &a) { Int r(0); for (auto &e : a->e) if (e.on) r = add(r, e.v); return r; }
-template <class K, class X> Ref<Dict<K, Int>> counter_from(const X &d, int L) { auto r = mk<Dict<K, Int>>(); r->mode = 2; for (auto &e : d->e) if (e.on) r->set(co<K>(e.k), co<Int>(e.v)); return r; }
+template <class K, class V> None c_assign(const Ref<Dict<K, V>> &a, const Ref<Dict<K, V>> &b) { a->e = b->e; a->tab = b->tab; a->live = b->live; a->first = b->first; a->used = b->used; return {}; }
+template <class K, class V> V c_total(const Ref<Dict<K, V>> &a) { V r = zero_<V>(); for (auto &e : a->e) if (e.on) r = c_add<V>(r, e.v); return r; }
+template <class K, class V = Int, class X> Ref<Dict<K, V>> counter_from(const X &d, int L) { auto r = mk<Dict<K, V>>(); r->mode = 2; for (auto &e : d->e) if (e.on) r->set(co<K>(e.k), co<V>(e.v)); return r; }
 
 // ---------- deque ----------
 template <class T> None m_rotate(const Ref<Deque<T>> &x, Int n, int) { int64_t k = x->v.size(); if (k < 2) return {}; int64_t r = mod(n, Int(k), 0).i(); std::rotate(x->v.begin(), x->v.end() - r, x->v.end()); return {}; }
@@ -419,6 +419,11 @@ template <class X> None only_empty(X &&x, int L) {
   else { auto c = cur(x, L); if (c.next()) dead<None>(L); }
   return {};
 }
+// sum() of values that are not numbers.
+template <class X> Int no_sum(X &&x, int L) {
+  auto c = cur(x, L); if (c.next()) fail(E_Type, concat(T_("unsupported operand type(s) for +: 'int' and '"), tyname_(c.get()), T_("'")), L);
+  return Int(0);
+}
 // a, b = x, where x may be one of several collections.
 template <class R, class U> R unpack_any(const U &u, int L) {
   constexpr size_t N = std::tuple_size_v<R>;
@@ -433,6 +438,36 @@ template <class R, class U> R unpack_any(const U &u, int L) {
     if (v.size() != N) unpack_fail(N, v.size(), L);
     return [&]<size_t... I>(std::index_sequence<I...>) { return R(co<std::tuple_element_t<I, R>>(v[I])...); }(std::make_index_sequence<N>());
   } else fail(E_Type, concat(T_("cannot unpack non-iterable "), tyname_(u), T_(" object")), L);
+}
+// The same with a starred name at place S. Place K of the result gets x, or the starred list if K is past the end.
+template <size_t S, size_t K, class R, class X> void rest_at(R &r, const X &x) {
+  if constexpr (K < std::tuple_size_v<R>) std::get<K>(r) = co<std::tuple_element_t<K, R>>(x);
+  else { auto &v = std::get<S>(r)->v; v.push_back(co<D<decltype(v[0])>>(x)); }
+}
+template <size_t S, size_t K, class R, class V> void rest_set(R &r, const V &v) {
+  if constexpr (K != S) std::get<K>(r) = co<std::tuple_element_t<K, R>>(v[K < S ? K : v.size() - std::tuple_size_v<R> + K]);
+}
+template <class R, size_t S, class U> R unpack_rest(const U &u, int L) {
+  constexpr size_t N = std::tuple_size_v<R>, After = N - 1 - S;
+  if constexpr (wrapped<U>) return unpack_rest<R, S>(plain(u), L);
+  else if constexpr (is_un<U>::value) return std::visit([&](auto &&x) -> R { return unpack_rest<R, S>(x, L); }, u.v);
+  else {
+    R r{}; auto &rest = std::get<S>(r); rest = mk<D<decltype(*rest)>>();
+    using E = D<decltype(rest->v[0])>;
+    auto few = [&](size_t n) { fail(E_Value, concat(T_("not enough values to unpack (expected at least "), Int(int64_t(N - 1)), T_(", got "), Int(int64_t(n)), T_(")")), L); };
+    if constexpr (is_tup<U>::value) {
+      constexpr size_t M = std::tuple_size_v<U>;
+      if constexpr (M + 1 < N) few(M);
+      else [&]<size_t... I>(std::index_sequence<I...>) { (rest_at<S, (I >= S && I < M - After) ? N : I < S ? I : I + N - M>(r, std::get<I>(u)), ...); }(std::make_index_sequence<M>());
+    } else if constexpr (requires { cur(u, L); }) {
+      auto c = cur(u, L); std::vector<D<decltype(c.get())>> v;
+      while (c.next()) v.push_back(c.get());
+      if (v.size() + 1 < N) few(v.size());
+      for (size_t i = S; i < v.size() - After; ++i) rest->v.push_back(co<E>(v[i]));
+      [&]<size_t... I>(std::index_sequence<I...>) { (rest_set<S, I>(r, v), ...); }(std::make_index_sequence<N>());
+    } else fail(E_Type, concat(T_("cannot unpack non-iterable "), tyname_(u), T_(" object")), L);
+    return r;
+  }
 }
 template <class A, class B> [[noreturn]] void bad_op(const char *op, const A &a, const B &b, int L) {
   if constexpr (std::is_same_v<A, Str> || is_list<A>::value) if (!strcmp(op, "+")) fail(E_Type, concat(T_("can only concatenate "), tyname_(a), T_(" (not \""), tyname_(b), T_("\") to "), tyname_(a)), L);

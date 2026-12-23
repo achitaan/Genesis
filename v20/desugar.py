@@ -305,9 +305,15 @@ class Desugar(ast.NodeTransformer):
         kind = lambda x: isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "type"
         fixed = lambda x: kind(x) or isinstance(x, ast.Name) and (x.id in self.classes or x.id in dir(__import__("builtins"))) or isinstance(x, (ast.Tuple, ast.List, ast.Set)) and all(fixed(y) for y in x.elts)
         self.class_values = any(isinstance(n, ast.Compare) and any(kind(x) for x in [n.left, *n.comparators]) and not all(fixed(x) for x in [n.left, *n.comparators]) for n in ast.walk(module))
+        self.class_values |= any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "isinstance" and len(n.args) == 2 and isinstance(n.args[1], (ast.Name, ast.Subscript, ast.Attribute, ast.Call)) and not fixed(n.args[1]) for n in ast.walk(module))
+        # How many arguments the functions held in variables, tables and fields are called with.
+        held = lambda f: isinstance(f, ast.Name) and f.id not in self.functions and f.id not in self.classes and f.id not in dir(__import__("builtins")) and f.id not in self.froms or isinstance(f, (ast.Subscript, ast.Call)) or isinstance(f, ast.Attribute) and f.attr not in self.functions
+        calls = lambda name: [n for n in ast.walk(self.within or module) if isinstance(n, ast.Call) and held(n.func) and (name is None or isinstance(n.func, ast.Name) and n.func.id == name or isinstance(n.func, ast.Attribute) and n.func.attr == name)]
+        # A call with *arguments counts as None.
+        self.arities = lambda name: {None if any(isinstance(a, ast.Starred) for a in n.args) else len(n.args) for n in calls(name)}
+        self.target = self.within = None
         self.caught = {h.name for h in ast.walk(module) if isinstance(h, ast.ExceptHandler) and h.name}
         self.all_members = {}
-        self.spreads = any(isinstance(n, ast.Call) and any(isinstance(x, ast.Starred) for x in n.args) and not (isinstance(n.func, ast.Name) and (n.func.id in self.functions or n.func.id in self.classes or n.func.id in ("print", "zip", "max", "min", "map"))) for n in ast.walk(module))
         self.find_writers()
 
     def run(self):
@@ -621,13 +627,21 @@ def __invert__(self):
     # ----- names and calls -----
     def value(self, x, table=False):
         """A builtin stored or passed as a value becomes a lambda."""
-        if table and self.spreads and isinstance(x, ast.Name) and x.id in ("max", "min", "print") and x.id not in self.bound:
-            # It may be called with any number of arguments.
-            out = expr(f"lambda a, b: {x.id}((a, *b))" if x.id != "print" else "lambda b: print(*b)", x)
-            out.rest = True
-            return out
+        if isinstance(x, ast.Name) and x.id in ("max", "min", "print") and x.id not in self.bound:
+            # How many arguments it gets depends on the calls of the variable or table that holds it.
+            counts = self.arities(self.target) or self.arities(None) - {0}
+            few, many = 1 in counts or None in counts, bool(counts - {1, 2} or x.id == "print" and counts - {1} or len(counts) > 1)
+            if many:
+                out = expr("lambda b: print(*b)" if x.id == "print" else f"lambda a, b: {x.id}(a) if not b else {x.id}((a, *b))" if few else f"lambda a, b: {x.id}((a, *b))", x)
+                out.rest = True
+                return self.known(out, x)
+            if few and x.id != "print":
+                return self.known(self.lam(f"{x.id}(a)", x), x)
         if isinstance(x, ast.Name) and x.id in ("int", "str", "float", "bool", "list", "tuple", "dict", "set") and x.id not in self.bound and self.class_values:
             return ast.copy_location(ast.Call(name("native_cls", x), [ast.copy_location(ast.Constant(x.id), x)], []), x)
+        if isinstance(x, ast.IfExp):
+            x.body, x.orelse = self.value(x.body, table), self.value(x.orelse, table)
+            return x
         if isinstance(x, ast.Name) and x.id in BUILTINS and x.id not in self.bound:
             return self.known(self.lam(BUILTINS[x.id].format(x.id), x), x)
         if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id == "str" and "str" not in self.bound and x.attr in ("ljust", "rjust", "center", "split", "startswith", "endswith", "join", "count", "find"):
@@ -731,7 +745,10 @@ def __invert__(self):
         # Annotations are not needed, and may name things this compiler does not know.
         for x in a.posonlyargs + a.args + a.kwonlyargs + [y for y in (a.vararg, a.kwarg) if y]:
             x.annotation = None
-        a.defaults = [self.visit(d) for d in a.defaults]
+        for i, (p, d) in enumerate(zip(a.args[len(a.args) - len(a.defaults):], a.defaults)):
+            self.target = p.arg
+            a.defaults[i] = self.value(self.visit(d))
+        self.target = None
         if self.cls is not None:
             a.defaults = [Local(self, self.cls).visit(d) for d in a.defaults]
         a.kw_defaults = [d and self.visit(d) for d in a.kw_defaults]
@@ -771,6 +788,11 @@ def __invert__(self):
         m = self.full(e.func) or (e.func.id if isinstance(e.func, ast.Name) else "")
         if isinstance(e.func, ast.Name) and e.func.id in self.enums and len(e.args) == 1 and not e.keywords:
             return ast.copy_location(ast.Call(name(f"{e.func.id}$by_value", e), [self.visit(e.args[0])], []), e)
+        if isinstance(e.func, ast.IfExp):
+            # (min if low else max)(x, y)
+            old, self.arities = self.arities, lambda name, k=len(e.args): {k}
+            e.func = self.value(e.func)
+            self.arities = old
         if m != "isinstance":
             e.args = [self.members_of(x) for x in e.args]
         if m in ("sys.set_int_max_str_digits",):
@@ -797,8 +819,15 @@ def __invert__(self):
         if fixed:
             # Here the names of builtin types are types, not functions.
             e.args[1].elts = [x if isinstance(x, ast.Name) else y for x, y in zip(fixed, e.args[1].elts)]
-        if isinstance(e.func, ast.Name) and e.func.id in self.functions:
-            e.args = [self.value(x) for x in e.args]
+        called = e.func.id if isinstance(e.func, ast.Name) else e.func.attr if isinstance(e.func, ast.Attribute) else ""
+        if called in self.functions or isinstance(e.func, ast.Name) and called in self.classes:
+            f = next((f for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef) and f.name == called), None)
+            method = isinstance(e.func, ast.Attribute)
+            for i, x in enumerate(e.args):
+                self.target = f.args.args[i + method].arg if f is not None and i + method < len(f.args.args) else None
+                self.within = f if self.target and any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == self.target for n in ast.walk(f)) else None
+                e.args[i] = self.value(x)
+            self.target = self.within = None
             for k in e.keywords:
                 k.value = self.value(k.value)
         kw = {k.arg: k.value for k in e.keywords}
@@ -1106,9 +1135,35 @@ def __invert__(self):
     def visit_Import(self, s):
         return s
 
+    def visit_Assign(self, s):
+        t = s.targets[0]
+        self.target = t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None
+        self.generic_visit(s)
+        self.target = t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None
+        s.value = self.value(s.value)
+        self.target = None
+        return s
+
+    def visit_ListComp(self, e):
+        self.generic_visit(e)
+        e.elt = self.value(e.elt)
+        return e
+
+    visit_SetComp = visit_ListComp
+
+    def visit_DictComp(self, e):
+        self.generic_visit(e)
+        e.value = self.value(e.value)
+        return e
+
+    def visit_Return(self, s):
+        self.generic_visit(s)
+        s.value = self.value(s.value) if s.value is not None else None
+        return s
+
     def visit_AnnAssign(self, s):
         if s.value is not None:
-            s.value = self.visit(s.value)
+            s.value = self.value(self.visit(s.value))
         s.target = self.visit(s.target)
         return s
 

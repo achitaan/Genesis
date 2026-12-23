@@ -1,0 +1,66 @@
+{
+ "longer4_opus1_heap": {
+  "python": 0.328,
+  "native": 0.1524
+ },
+ "longer4_opus2_heap": {
+  "python": 0.3537,
+  "native": 0.1271
+ },
+ "longer4_sonnet1_heap": {
+  "python": 0.2476,
+  "native": 0.144
+ },
+ "longer4_sonnet2_heap": {
+  "python": 0.2407,
+  "native": 0.1054
+ },
+ "longer4_opus1_kinship": {
+  "python": 0.4846,
+  "native": 0.3755
+ },
+ "longer4_opus2_kinship": {
+  "python": 0.4911,
+  "native": 0.287
+ },
+ "longer4_sonnet1_kinship": {
+  "python": 0.4003,
+  "native": 0.5891
+ },
+ "longer4_sonnet2_kinship": {
+  "python": 0.462,
+  "native": 0.2683
+ },
+ "longer4_opus1_automata": {
+  "python": 0.7223,
+  "native": 0.2335
+ },
+ "longer4_opus2_automata": {
+  "python": 0.868,
+  "native": 0.2531
+ },
+ "longer4_sonnet1_automata": {
+  "python": 0.7013,
+  "native": 0.2375
+ },
+ "longer4_sonnet2_automata": {
+  "python": 0.5985,
+  "native": 0.1966
+ },
+ "longer4_opus1_soundlaw": {
+  "python": 4.2827,
+  "native": 1.4389
+ },
+ "longer4_opus2_soundlaw": {
+  "python": 4.5555,
+  "native": 0.8472
+ },
+ "longer4_sonnet1_soundlaw": {
+  "python": 10.3086,
+  "native": 3.4213
+ },
+ "longer4_sonnet2_soundlaw": {
+  "python": 4.9037,
+  "native": 1.6626
+ }
+}

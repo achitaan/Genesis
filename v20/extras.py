@@ -375,12 +375,15 @@ class Extras:
                         out.left = this.at(ast.Call(ast.Name("float", ast.Load()), [out.left], []), n)
                     return out
                 if ("a template known at run time", *place(n)) in hints and None not in kw:
+                    if any(isinstance(x, ast.Starred) for x in n.args):
+                        args = expr("[(str(i_), str(x_)) for i_, x_ in enumerate(XS)] + KS", n, XS=ast.List(n.args, ast.Load()), KS=ast.List([this.at(ast.Tuple([ast.Constant(k), v], ast.Load()), n) for k, v in kw.items()], ast.Load()))
+                        return this.call(TEMPLATE.strip(), n, [n.func.value, args])
                     args = ast.List([this.at(ast.Tuple([ast.Constant(k), v], ast.Load()), n) for k, v in [*((str(i), x) for i, x in enumerate(n.args)), *kw.items()]], ast.Load())
                     return this.call(TEMPLATE.strip(), n, [n.func.value, args])
                 for h in hints:
-                    if h[1:] == place(n) and h[0].startswith("method:") and isinstance(n.func, ast.Attribute):
+                    if h[1:] == place(n) and h[0].startswith("method:") and isinstance(n.func, ast.Attribute) and not any(x[0] == "a method of several types" and x[1:4] == place(n)[:3] for x in hints):
                         out = this.call(METHODS[h[0][7:]].strip(), n, [n.func.value, *n.args])
-                        out.keywords = n.keywords
+                        out.keywords, out.method_of = n.keywords, h[0][7:].split(".")[0]
                         return out
                 return n
 

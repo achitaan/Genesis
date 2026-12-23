@@ -1276,7 +1276,10 @@ def library(s, e, m):
         x = e.args[0]
         t = s.ev(x)
         objs = {k for k in t.kinds if k.startswith("obj:")}
-        if len(objs) == 1 and objs != t.kinds:
+        if t.kinds and not objs:
+            from infer import Dead
+            raise Dead(f"{m.split('.')[1]}() should be called on dataclass instances")
+        if objs != t.kinds:
             t = s.only(x, t, objs, m, "TypeError")
         if len(objs) > 1 and m.endswith("replace"):
             return s.arms(e, x, t, lambda y: ast.Call(e.func, [y, *e.args[1:]], e.keywords))
@@ -1751,7 +1754,10 @@ SAFE = (ast.Expression, ast.Constant, ast.Name, ast.Load, ast.Store, ast.BinOp, 
 
 def constant(s, x, busy=()):
     """The value of an expression built only from constants, or None."""
-    x = ast.parse(ast.unparse(x), mode="eval")
+    try:
+        x = ast.parse(ast.unparse(x), mode="eval")
+    except SyntaxError:
+        return None  # the compiler's own names
     env, bound = {"__builtins__": {}, "map": map}, {n.id for n in ast.walk(x) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
     alias = [a.asname or a.name for i in s.module.body if isinstance(i, ast.Import) for a in i.names if a.name == "re"]
     for n in ast.walk(x):
@@ -1774,28 +1780,79 @@ def constant(s, x, busy=()):
         return None
 
 
+def spans(s):
+    """Text in the program that may be used as a pattern, apart from what is plain text."""
+    if not hasattr(s, "maybe"):
+        s.maybe, notes = {}, {id(n.value) for n in ast.walk(s.module) if isinstance(n, ast.Expr)}
+        for n in ast.walk(s.module):
+            if not isinstance(n, (ast.Constant, ast.BinOp, ast.JoinedStr, ast.Call)) or id(n) in notes or isinstance(n, ast.Constant) and not isinstance(n.value, str):
+                continue
+            if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Attribute) and n.func.attr in ("join", "escape")):
+                continue
+            text = constant(s, n)
+            if isinstance(text, str) and set(text) & set("\\.^$*+?{}[]|()") and len(text) < 400:
+                s.maybe.setdefault(text, n.lineno)
+    return s.maybe
+
+
 def rx_value(s, e, pat, flags):
-    """A pattern object built from constant text."""
+    """A pattern object built from constant text, or from text that the program picks at run time."""
     if not hasattr(e, "rxp"):
         text = constant(s, pat)
         f = constant(s, flags) if flags is not None else 0
-        if not isinstance(text, str) or f is None:
+        e.picked = None
+        if f is None or not isinstance(text, str) and not isinstance(pat, (ast.Name, ast.Attribute, ast.Subscript)):
             raise Refused(e.lineno, "a regular expression must be constant text")
-        key = text, int(f)
-        if key not in s.rx:
-            s.rx[key] = Regex(text, int(f), e.lineno)
+        if isinstance(text, str):
+            texts = [text]
+        else:
+            # One of the texts in the program, or a text that is only known at run time.
+            texts, e.picked = ["$plain", *spans(s)], {}
         e.rxp = P("pat")
-        e.rxp.fs.add(s.rx[key])
+        for text in texts:
+            key = text, int(f)
+            if key not in s.rx:
+                try:
+                    s.rx[key] = Regex(text if text != "$plain" else "", int(f), e.lineno)
+                except Refused:
+                    if e.picked is None:
+                        raise
+                    continue
+            if e.picked is not None:
+                e.picked[text] = s.rx[key]
+            e.rxp.fs.add(s.rx[key])
+        if e.picked is not None:
+            if f:
+                e.picked.pop("$plain")
         ty.bump()
     return of("pat", e.rxp)
 
 
-def rx_info(p, line):
+def rx_info(p, line, groups=True):
     """What is certain for every pattern that p may be."""
     rs = list(p.find().fs)
-    if len({(r.groups, tuple(sorted(r.names.items()))) for r in rs}) != 1:
+    if groups and len({(r.groups, tuple(sorted(r.names.items()))) for r in rs}) != 1:
         raise Refused(line, "this name can hold regular expressions with different groups, which is not supported yet")
     return rs[0], set.intersection(*(r.sure for r in rs)), set.intersection(*(r.digits for r in rs)), all(r.always_last for r in rs)
+
+
+def rx_pick(s, e, pat):
+    """The compiled form of the text that pat has at run time."""
+    L = e.lineno
+    table = ", ".join(f"{{std::string({cstr_(t)}, {len(t.encode())}), &rx{r.id}}}" for t, r in e.picked.items() if t != "$plain")
+    groups = {r.groups for r in e.picked.values()}
+    return f"({{ static const std::unordered_map<std::string, RxP> known{{{table}}}; rx_pick({s.g(pat)}, known, {'true' if '$plain' in e.picked else 'false'}, {groups.pop() if len(groups) == 1 else -1}, {L}); }})"
+
+
+def compiled(s, e):
+    """re.compile(text, flags)."""
+    t = rx_value(s, e, e.args[0], e.flags)
+    e.own = getattr(e, "own", None) or next(iter(e.rxp.fs))
+    if e.picked is not None:
+        s.only(e.args[0], s.ev(e.args[0]), {"str"}, "a regular expression")
+        s.ob(e, "pattern", False, "RuntimeError", f"{ast.unparse(e.args[0])} is a pattern written in the program")
+    e.cg = lambda: f"RxP(&rx{e.own.id})" if e.picked is None else rx_pick(s, e, e.args[0])
+    return t
 
 
 def rx_call(s, e, n):
@@ -1808,10 +1865,7 @@ def rx_call(s, e, n):
     if not e.args or any(isinstance(a, ast.Starred) for a in e.args):
         raise Refused(e.lineno, "these arguments are not supported yet")
     if n == "compile":
-        t = rx_value(s, e, e.args[0], e.flags)
-        e.own = getattr(e, "own", None) or next(iter(e.rxp.fs))
-        e.cg = lambda: f"RxP(&rx{e.own.id})"
-        return t
+        return compiled(s, e)
     if n in ("match", "search", "fullmatch", "findall", "finditer") and len(e.args) == 3:
         e.flags = e.args.pop()
     if not hasattr(e, "alias"):
@@ -1838,7 +1892,7 @@ def match_type(s, e, p):
 
 def m_pat(s, e, b, m, L):
     x, p = e.func.value, b.p("pat")
-    r, sure, _, _ = rx_info(p, L)
+    r, sure, _, _ = rx_info(p, L, m in ("findall", "split", "sub"))
     names = {"sub": ["repl", "string", "count"], "split": ["string", "maxsplit"]}.get(m, ["string", "pos"])
     args = dict(zip(names, e.args))
     if len(e.args) > len(names) or any(k.arg not in names or k.arg in args for k in e.keywords):
@@ -1901,6 +1955,12 @@ def cstr_(x):
     return cstr(x)
 
 
+def whole_only(e):
+    """m[0], m.group() or m.group(0)."""
+    a = [e.slice] if isinstance(e, ast.Subscript) else e.args
+    return not a or len(a) == 1 and isinstance(a[0], ast.Constant) and a[0].value == 0
+
+
 def group_index(s, r, a, line):
     v = a.value if isinstance(a, ast.Constant) else None
     i = {n: k for k, n in r.names.items()}.get(v) if isinstance(v, str) else v
@@ -1911,7 +1971,7 @@ def group_index(s, r, a, line):
 
 def group(s, e, b, args):
     """m[1] and m.group(1, "name")."""
-    r, sure, digits, _ = rx_info(b.p("match"), e.lineno)
+    r, sure, digits, _ = rx_info(b.p("match"), e.lineno, not whole_only(e))
     if len(args) == 1 and not isinstance(args[0], ast.Constant):
         # The name or number is only known at run time.
         k = s.ev(args[0])
@@ -1937,7 +1997,7 @@ def group(s, e, b, args):
 
 def m_match(s, e, b, m, L):
     x = e.func.value
-    r, sure, _, _ = rx_info(b.p("match"), L)
+    r, sure, _, _ = rx_info(b.p("match"), L, not (m in ("start", "end", "span", "group") and whole_only(e)))
     if e.keywords:
         raise Refused(L, "these arguments are not supported yet")
     if m == "group":
@@ -2127,7 +2187,7 @@ def m_float(s, e, b, m, L):
 
 # ----- methods -----
 real_ = {"int": int, "str": str, "bool": bool, "float": float, "list": list, "dict": dict, "set": set, "tuple": tuple}
-other_ = {"func": lambda: 0, "iter": (x for x in ()), "exc": BaseException(), "match": __import__("re").match("", ""), "pat": __import__("re").compile("")}
+other_ = {"func": lambda: 0, "iter": (x for x in ()), "exc": BaseException(), "match": __import__("re").match("", ""), "pat": re.compile("")}
 
 
 def method(s, e):
@@ -2152,7 +2212,9 @@ def method(s, e):
                 e.lazy, e.is_view, e.is_keys = s.lazy(e.alias), getattr(e.alias, "is_view", False), getattr(e.alias, "is_keys", False)
                 e.cg = lambda: s.g(e.alias)
                 return t
-    own = {"str": STR, "list": LIST, "deque": DEQUE, "dict": DICT, "set": SET, "pat": PAT, "match": MATCH, "dec": DEC, "date": DATE, "dtm": DATE | {"date"}, "delta": {"total_seconds"}, "int": {"bit_length", "bit_count"}, "float": {"is_integer"}}
+    # A method that was written out for one type before more types were known.
+    mixed = any(h[0] == "a method of several types" and h[1:4] == ty.place(e)[:3] for h in s.module.hints)
+    own = {"str": STR, "list": LIST, "tuple": {"index", "count"} if len(b.kinds) > 1 or mixed else (), "deque": DEQUE, "dict": DICT, "set": SET, "pat": PAT, "match": MATCH, "dec": DEC, "date": DATE, "dtm": DATE | {"date"}, "delta": {"total_seconds"}, "int": {"bit_length", "bit_count"}, "float": {"is_integer"}}
     if len(b.kinds - {"none"}) > 1 and all(k.startswith("obj:") for k in b.kinds - {"none"}):
         b = s.only(fn.value, b, b.kinds - {"none"}, f".{m}()", "AttributeError")
         e.ordered = True  # each case computes its own copy of the arguments
@@ -2194,6 +2256,10 @@ def method(s, e):
         e.args = []
     most = {"str.replace": 2, "str.startswith": 1, "str.endswith": 1, "str.find": 2, "str.index": 2, "str.rfind": 1, "str.rindex": 1, "str.count": 1, "str.rsplit": 9, "list.index": 1}.get(f"{kind}.{m}", 0)
     if f"{kind}.{m}" in METHODS and len(e.args) + len(e.keywords) > most - (not good) or kind == "str" and m == "rsplit" and len(e.args) == 2 and isinstance(e.args[0], ast.Constant) and e.args[0].value is None:
+        if mixed and kind == "tuple":
+            return m_tuple(s, e, b, m, L)
+        if mixed:
+            raise Refused(L, f".{m}() with these arguments on one of several types is not supported yet")
         raise Again(e, f"method:{kind}.{m}")
     if kind == "set" and m in ("union", "intersection", "difference") and len(e.args) != 1 and not e.keywords:
         raise Again(e, "a set method with several arguments")
@@ -2231,6 +2297,17 @@ LIST = {"append", "extend", "insert", "pop", "remove", "index", "count", "revers
 DEQUE = {"append", "appendleft", "extend", "pop", "popleft", "remove", "clear", "copy", "rotate", "extendleft", "reverse", "count", "index"}
 DICT = {"total", "elements", "subtract", "get", "setdefault", "pop", "popitem", "keys", "values", "items", "update", "clear", "copy", "most_common", "move_to_end"}
 SET = {"add", "discard", "remove", "pop", "update", "clear", "copy", "union", "intersection", "difference", "symmetric_difference", "issubset", "issuperset", "isdisjoint", "difference_update"}
+
+
+def m_tuple(s, e, b, m, L):
+    """index and count on what may also be another type; methods.py has them for a value that is always a tuple."""
+    if not hasattr(e, "alias"):
+        new = lambda n: ast.copy_location(n, e)
+        e.alias = new(ast.Call(new(ast.Attribute(new(ast.Call(new(ast.Name("list", ast.Load())), [e.func.value], [])), m, ast.Load())), e.args, e.keywords))
+        e.alias.func.value.func.d = None
+    t = s.ev(e.alias)
+    e.cg = lambda: s.g(e.alias)
+    return t
 
 
 def m_str(s, e, b, m, L):
@@ -2333,6 +2410,8 @@ def str_format(s, e):
                     raise Refused(e.lineno, "this format template is not supported yet")
                 if name == "":
                     i += 1
+                    if i > len(e.args) or any(isinstance(a, ast.Starred) for a in e.args):
+                        raise Again(e, "a template known at run time")
                     return e.args[i - 1]
                 return e.args[int(name)] if name.isdigit() else kw[name]
             x = given(name)

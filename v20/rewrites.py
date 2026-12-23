@@ -82,6 +82,16 @@ def contain(body, fresh, old):
     return stmts(f"{how} = 0", old) + [loop], after
 
 
+# Methods of builtin values that are passed around, with the arguments they then usually get.
+BOUND = {k: "a_" for k in ("fullmatch", "match", "search", "findall", "remove", "discard", "pop", "index", "count", "startswith", "endswith", "join")} | {k: "" for k in ("clear", "popleft", "copy", "isdigit", "isalpha")}
+
+# Methods taken from their class, such as frozenset.union, with the arguments after the first.
+UNBOUND = ({k: "a_" for k in ("union", "difference", "intersection", "symmetric_difference", "issubset", "issuperset", "isdisjoint", "add", "discard", "remove", "update", "append", "extend", "index", "count",
+                              "startswith", "endswith", "find", "join", "removeprefix", "removesuffix", "partition", "rpartition", "zfill", "ljust", "rjust", "center")}
+           | {k: "a_=None" for k in ("strip", "lstrip", "rstrip", "split")}
+           | {k: "" for k in ("copy", "clear", "upper", "lower", "title", "capitalize", "swapcase", "casefold", "isdigit", "isalpha", "isalnum", "isspace", "isupper", "islower", "keys", "values", "items", "splitlines")})
+
+
 class Rewrites:
     def __init__(self, d):
         self.d, self.module = d, d.module
@@ -119,6 +129,7 @@ class Rewrites:
         self.setattrs()
         self.held_views()
         self.returned_generators()
+        self.passed_generators()
         self.small_calls()
         self.either_iterator()
         self.bytes_of()
@@ -373,6 +384,42 @@ class Rewrites:
                     self.module.body.insert(0, make)
                     s.value = at(ast.Call(ast.Name(name, ast.Load()), [source, *(ast.Name(v, ast.Load()) for v in free)], []), s)
 
+    def passed_generators(self):
+        """g(e for x in xs for y in ys), where g is a function of the program: a generator function next to the call."""
+        defs = {n.name for n in ast.walk(self.module) if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+
+        def lifted(s):
+            """Function definitions to put before s, whose calls then replace the generators."""
+            out = []
+            parts = [v for f, v in ast.iter_fields(s) if f not in ("body", "orelse", "finalbody", "handlers", "cases")]
+            for n in [n for v in parts for x in (v if isinstance(v, list) else [v]) if isinstance(x, ast.AST) for n in ast.walk(x)]:
+                if not isinstance(n, ast.Call) or (n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, "attr", None)) not in defs:
+                    continue
+                for i, g in enumerate(n.args):
+                    if not isinstance(g, ast.GeneratorExp) or len(g.generators) < 2 or any(isinstance(x, (ast.NamedExpr, ast.Await)) for x in ast.walk(g)):
+                        continue
+                    # Names bound by a lambda or comprehension around the call are not visible before the statement.
+                    around = {x.arg if isinstance(x, ast.arg) else x.id for y in ast.walk(s) if isinstance(y, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)) and y is not g and any(x is n for x in ast.walk(y)) for x in ast.walk(y) if isinstance(x, ast.arg) or isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
+                    if around & {x.id for x in ast.walk(g) if isinstance(x, ast.Name)}:
+                        continue
+                    name = self.d.fresh("generator")
+                    source, g.generators[0].iter = g.generators[0].iter, at(ast.Name("source_", ast.Load()), n)
+                    inner = [at(ast.Expr(ast.Yield(g.elt)), n)]
+                    for c in reversed(g.generators):
+                        for t in reversed(c.ifs):
+                            inner = [at(ast.If(t, inner, []), n)]
+                        inner = [at(ast.For(c.target, c.iter, inner, [], None), n)]
+                    make = stmts(f"def {name}(source_):\n pass", n)[0]
+                    make.body = inner
+                    out.append(make)
+                    n.args[i] = at(ast.Call(ast.Name(name, ast.Load()), [source], []), n)
+            return out
+        for f in [self.module, *(n for n in ast.walk(self.module) if isinstance(n, ast.stmt) and not isinstance(n, ast.ClassDef)), *(h for n in ast.walk(self.module) for h in getattr(n, "handlers", []) + getattr(n, "cases", []))]:
+            for part in ("body", "orelse", "finalbody"):
+                body = getattr(f, part, None)
+                if isinstance(body, list):
+                    setattr(f, part, [y for s in body for y in ([*lifted(s), s] if not isinstance(s, (ast.FunctionDef, ast.ClassDef, ast.While)) else [s])])
+
     def small_calls(self):
         this = self
         plain = lambda f: not (f.args.vararg or f.args.kwarg or f.args.kwonlyargs or f.args.defaults or f.decorator_list)
@@ -430,6 +477,14 @@ class Rewrites:
         # Only names that some class of the program sets; any other name stops the program with an error.
         every = {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)} | {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign)}
         this = self
+        direct = {id(n.value.func) for n in ast.walk(self.module) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)}
+        others = [n for n in ast.walk(self.module) if isinstance(n, ast.Name) and n.id == "setattr" and id(n) not in direct]
+        if others:
+            # Passed as a value, or called inside a lambda.
+            for n in others:
+                n.id = "setattr_"
+            i = next((i for i, s in enumerate(self.module.body) if not isinstance(s, (ast.Import, ast.ImportFrom, ast.Expr))), 0)
+            self.module.body[i:i] = stmts("def setattr_(o_, k_, v_):\n setattr(o_, k_, v_)", others[0])
 
         class Do(ast.NodeTransformer):
             f = None
@@ -450,7 +505,8 @@ class Rewrites:
                 made = [s.value for s in ast.walk(self.f or this.module) if isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == x.id for t in s.targets)]
                 known = [c for c in this.classes if len(made) == 1 and isinstance(made[0], ast.Call) and isinstance(made[0].func, ast.Name) and made[0].func.id == c.name]
                 fields = {s.target.id for c in known for s in c.body if isinstance(s, ast.AnnAssign)} or every
-                names = sorted({c.value for c in ast.walk(self.f or this.module) if isinstance(c, ast.Constant) and isinstance(c.value, str) and c.value in fields})
+                given = self.f is not None and isinstance(key, ast.Name) and key.id in {a.arg for a in self.f.args.args}
+                names = sorted({c.value for c in ast.walk(this.module if given or self.f is None else self.f) if isinstance(c, ast.Constant) and isinstance(c.value, str) and c.value in fields})
                 before = []
                 if isinstance(key, ast.IfExp) and isinstance(key.body, ast.Constant) and isinstance(key.orelse, ast.Constant):
                     names = sorted({key.body.value, key.orelse.value})
@@ -651,6 +707,13 @@ class Rewrites:
         for m in list(c.body):
             if isinstance(m, ast.FunctionDef) and [self.d.full(x) for x in m.decorator_list] == ["functools.cached_property"]:
                 init = next((x for x in c.body if isinstance(x, ast.FunctionDef) and x.name == "__init__"), None)
+                if init is None and any((self.d.full(x.func if isinstance(x, ast.Call) else x) or "") == "dataclasses.dataclass" for x in c.decorator_list):
+                    # A field that the constructor, comparison and text of the object leave out.
+                    n = m.name
+                    m.name, m.decorator_list = n + "_make", []
+                    c.body.insert(0, stmts(f"{n}_kept: object = X", c, X=at(ast.Call(ast.Name('field', ast.Load()), [], [ast.keyword(k, ast.Constant(v)) for k, v in (("default", None), ("init", False), ("repr", False), ("compare", False))]), c))[0])
+                    c.body += stmts(f"@property\ndef {n}(self):\n if self.{n}_kept is None: self.{n}_kept = self.{n}_make()\n return self.{n}_kept", m)
+                    continue
                 if init is None:
                     if c.decorator_list or c.bases:
                         raise Refused(m.lineno, "cached_property needs a class with __init__")
@@ -900,6 +963,17 @@ class Rewrites:
                     this.d.extra += stmts(f"def {f}(xs_):\n def put_(x_): xs_.{n.attr}(x_)\n return put_", n)
                     this.d.extra[-1].body[0].bound = n.attr
                     return at(ast.Call(ast.Name(f, ast.Load()), [n.value], []), n)
+                if isinstance(n.value, ast.Name) and n.value.id in ("str", "list", "dict", "set", "frozenset") and n.value.id not in bound and n.attr in UNBOUND:
+                    ps = UNBOUND[n.attr]
+                    f = this.d.fresh("unbound")
+                    this.d.extra += stmts(f"def {f}(o_{', ' * bool(ps)}{ps}): return o_.{n.attr}({ps.split('=')[0]})" + f" if a_ is not None else o_.{n.attr}()" * ("=" in ps), n)
+                    return at(ast.Name(f, ast.Load()), n)
+                if n.attr in BOUND and n.attr not in made and n.attr not in methods and ast.unparse(n.value) not in modules and not full(n) and not (isinstance(n.value, ast.Name) and n.value.id in ("str", "list", "dict", "set", "int")):
+                    ps = BOUND[n.attr]
+                    f = this.d.fresh("bound")
+                    this.d.extra += stmts(f"def {f}(o_):\n def call_({ps}): return o_.{n.attr}({ps})\n return call_", n)
+                    this.d.extra[-1].body[0].bound = n.attr
+                    return at(ast.Call(ast.Name(f, ast.Load()), [n.value], []), n)
                 if n.attr in methods and n.attr not in fields and ast.unparse(n.value) not in modules and not full(n) and not (isinstance(n.value, ast.Name) and (n.value.id == "self" or n.value.id in kinds)):
                     a = methods[n.attr].args
                     ps = ", ".join(f"{x.arg}_" for x in a.args[1:len(a.args) - len(a.defaults)])
@@ -1037,7 +1111,9 @@ class Rewrites:
             body[i:i + 1] = new
 
     def getattrs(self):
-        """getattr(x, name) with a name computed by the program: one of the methods of the class of x."""
+        """getattr(x, name) with a name computed by the program: a method of the class of x, or a field that some text in the program names."""
+        texts = {n.value for n in ast.walk(self.module) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+        plain = {n.attr for c in self.classes for n in ast.walk(c) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)} | {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)}
         this = self
         by = {c.name: c for c in self.classes}
         up = lambda c: [c] + [y for b in c.bases if isinstance(b, ast.Name) and b.id in by for y in up(by[b.id])]
@@ -1046,6 +1122,8 @@ class Rewrites:
             for t in n.targets if isinstance(n, ast.Assign) else ():
                 if isinstance(t, ast.Name):
                     made.setdefault(t.id, []).append(n.value.func.id if isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) else None)
+
+        called = {id(n.func) for n in ast.walk(self.module) if isinstance(n, ast.Call)}
 
         class Do(ast.NodeTransformer):
             cls = None
@@ -1069,10 +1147,19 @@ class Rewrites:
                 fits = lambda m: isinstance(m, ast.FunctionDef) and m.name.startswith(head) and (head or not m.name.startswith("__"))
                 if isinstance(x, ast.Name) and x.id == "self":
                     cs = [self.cls]
-                elif isinstance(x, ast.Name) and len(set(made.get(x.id, [None]))) == 1 and made[x.id][0] in by:
+                elif isinstance(x, ast.Name) and len(set(made.get(x.id, [None]))) == 1 and made.get(x.id, [None])[0] in by:
                     cs = [by[made[x.id][0]]]
                 else:
                     cs = [c for c in this.classes if any(fits(m) for m in c.body)]
+                named = sorted(t for t in texts & plain if t.startswith(head))
+                # Field names are only tried where nothing but a field can be meant: the result is not called.
+                if (len(cs) != 1 or cs[0] is None or id(n) not in called and named) and named and n.func.id == "getattr" and len(n.args) == 2:
+                    out = stmts(f"missing_attribute(K)", n, K=key)[0].value
+                    if not any(isinstance(s, ast.FunctionDef) and s.name == "missing_attribute" for s in this.d.extra):
+                        this.d.extra += stmts("def missing_attribute(k):\n raise AttributeError('object has no attribute ' + repr(k))", n)
+                    for k in named:
+                        out = stmts(f"X.{k} if K == {k!r} else R", n, X=x, K=key, R=out)[0].value
+                    return out
                 if len(cs) != 1 or cs[0] is None:
                     raise Refused(n.lineno, "getattr with this name is not supported yet")
                 family = up(cs[0])

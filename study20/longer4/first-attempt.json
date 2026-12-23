@@ -1,0 +1,119 @@
+[
+ {
+  "program": "longer4_opus1_automata",
+  "built": false,
+  "seconds": 5.26,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_opus1_automata.py:718: a regular expression must be constant text\n"
+ },
+ {
+  "program": "longer4_opus1_heap",
+  "built": false,
+  "seconds": 1.98,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_opus1_heap.py:87: this statement can never succeed with the types found here\n"
+ },
+ {
+  "program": "longer4_opus1_kinship",
+  "built": false,
+  "seconds": 1.47,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_opus1_kinship.py:291: a regular expression must be constant text\n"
+ },
+ {
+  "program": "longer4_opus1_soundlaw",
+  "built": false,
+  "seconds": 1.25,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_opus1_soundlaw.py:323: a regular expression must be constant text\n"
+ },
+ {
+  "program": "longer4_opus2_automata",
+  "built": false,
+  "seconds": 0.55,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_opus2_automata.py:38: cached_property needs a class with __init__\n"
+ },
+ {
+  "program": "longer4_opus2_heap",
+  "built": true,
+  "seconds": 13.52,
+  "proof": [
+   25,
+   0,
+   18,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer4_opus2_kinship",
+  "built": false,
+  "seconds": 0.46,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_opus2_kinship.py:285: a regular expression must be constant text\n"
+ },
+ {
+  "program": "longer4_opus2_soundlaw",
+  "built": false,
+  "seconds": 0.7,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_opus2_soundlaw.py:323: a regular expression must be constant text\n"
+ },
+ {
+  "program": "longer4_sonnet1_automata",
+  "built": false,
+  "seconds": 2.47,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_sonnet1_automata.py:303: iterating over list or range is not supported yet\n"
+ },
+ {
+  "program": "longer4_sonnet1_heap",
+  "built": false,
+  "seconds": 0.19,
+  "proof": [],
+  "message": "Traceback (most recent call last):\n  File \"/tmp/w/frozen/v20/genesis.py\", line 160, in <module>\n    sys.exit(main())\n             ~~~~^^\n  File \"/tmp/w/frozen/v20/genesis.py\", line 132, in main\n    s = analyse(a.source)\n  File \"/tmp/w/frozen/v20/genesis.py\", line 49, in analyse\n    s = Infer(Desugar(tree).run(), Path(path).name)\n              ~~~~~~~^^^^^^\n  File \"/tmp/w/frozen/v20/desugar.py\", li"
+ },
+ {
+  "program": "longer4_sonnet1_kinship",
+  "built": false,
+  "seconds": 0.45,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_sonnet1_kinship.py:275: a regular expression must be constant text\n"
+ },
+ {
+  "program": "longer4_sonnet1_soundlaw",
+  "built": false,
+  "seconds": 0.64,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_sonnet1_soundlaw.py:302: a regular expression must be constant text\n"
+ },
+ {
+  "program": "longer4_sonnet2_automata",
+  "built": false,
+  "seconds": 1.78,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_sonnet2_automata.py:654: fullmatch is not supported on regular expressions yet\n"
+ },
+ {
+  "program": "longer4_sonnet2_heap",
+  "built": false,
+  "seconds": 0.41,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_sonnet2_heap.py:105: getattr with this name is not supported yet\n"
+ },
+ {
+  "program": "longer4_sonnet2_kinship",
+  "built": false,
+  "seconds": 0.72,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_sonnet2_kinship.py:173: a regular expression must be constant text\n"
+ },
+ {
+  "program": "longer4_sonnet2_soundlaw",
+  "built": false,
+  "seconds": 0.84,
+  "proof": [],
+  "message": "/tmp/w/l4f/longer4_sonnet2_soundlaw.py:173: a regular expression must be constant text\n"
+ }
+]

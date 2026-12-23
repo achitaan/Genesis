@@ -1,11 +1,12 @@
 // Regular expressions: regex.py turns each pattern into C++ functions; this file runs them. Also generators and statistics.
 #pragma once
 
+struct Rx;
 struct RxS {  // state of one match attempt; positions are byte offsets
-  const char *p; size_t n; bool ascii, full = false, must = false; size_t from = 0, end = 0; int last = 0, depth = 0;
+  const char *p; size_t n; bool ascii, full = false, must = false; size_t from = 0, end = 0; int last = 0, depth = 0; const Rx *rx = nullptr;
   int64_t g[64], st[32], cnt[32], at[32];
 };
-struct Rx { int ng; bool (*go)(RxS &, size_t); const char *names[32]; };
+struct Rx { int ng; bool (*go)(RxS &, size_t); const char *names[32]; const struct RxProg *prog = nullptr; };
 using RxP = const Rx *;
 struct RxDeep { RxS &s; RxDeep(RxS &t) : s(t) { if (++s.depth > 20000) fail(E_Runtime, "this text needs too much backtracking", 0); } ~RxDeep() { --s.depth; } };
 HOT uint32_t rx_ch(const RxS &s, size_t &j) { unsigned char c = s.p[j]; if (c < 0x80) { ++j; return c; } return u8get(s.p, j); }
@@ -23,9 +24,170 @@ template <bool A> bool rx_bound(const RxS &s, size_t i) {
 }
 inline bool rx_ref(const RxS &s, int k, size_t &i) { int64_t a = s.g[2 * k], b = s.g[2 * k + 1]; if (b < 0 || s.n - i < (size_t)(b - a) || memcmp(s.p + a, s.p + i, b - a)) return false; i += b - a; return true; }
 
+// Patterns that are only known at run time: the same matching as regex.py writes out, as a program of nodes.
+struct RxN { enum Op { One, Many, Loop, Enter, Open, Close, Alt, At, Look, Ref, End, Yes } op; int next = -1, a = 0, b = 0; int64_t lo = 0, hi = 0; bool flag = false; std::function<bool(uint32_t)> one; std::vector<int> alts; };
+struct RxProg {
+  std::vector<RxN> ns; int start = 0;
+  bool go(int k, RxS &s, size_t i) const {
+    RxDeep deep(s); const RxN &n = ns[k];
+    switch (n.op) {
+    case RxN::One: { if (i >= s.n) return false; uint32_t c = rx_ch(s, i); return n.one(c) && go(n.next, s, i); }
+    case RxN::Many: {
+      int64_t c = 0; auto step = [&] { if (i >= s.n) return false; size_t j = i; if (!n.one(rx_ch(s, j))) return false; i = j; ++c; return true; };
+      if (n.flag) { while (true) { if (c >= n.lo && go(n.next, s, i)) return true; if (c >= n.hi || !step()) return false; } }
+      while (c < n.hi && step()) {}
+      while (c >= n.lo) { if (go(n.next, s, i)) return true; if (c-- == 0) break; i = rx_back(s, i); }
+      return false; }
+    case RxN::Enter: { int64_t c = s.cnt[n.a], l = s.at[n.a]; s.cnt[n.a] = 0; s.at[n.a] = -1; if (go(n.next, s, i)) return true; s.cnt[n.a] = c; s.at[n.a] = l; return false; }
+    case RxN::Loop: {
+      int64_t c = s.cnt[n.a], l = s.at[n.a];
+      auto more = [&] { s.cnt[n.a] = c + 1; s.at[n.a] = i; if (go(n.b, s, i)) return true; s.cnt[n.a] = c; s.at[n.a] = l; return false; };
+      if (c < n.lo) return more();
+      bool may = c < n.hi && l != (int64_t)i;
+      if (n.flag) return go(n.next, s, i) || (may && more());
+      return (may && more()) || go(n.next, s, i); }
+    case RxN::Open: { int64_t o = s.st[n.a]; s.st[n.a] = i; if (go(n.next, s, i)) return true; s.st[n.a] = o; return false; }
+    case RxN::Close: {
+      int g = n.a; int64_t a = s.g[2 * g], b = s.g[2 * g + 1]; int l = s.last; s.g[2 * g] = s.st[g]; s.g[2 * g + 1] = i; s.last = g;
+      if (go(n.next, s, i)) return true;
+      s.g[2 * g] = a; s.g[2 * g + 1] = b; s.last = l; return false; }
+    case RxN::Alt: for (int a : n.alts) if (go(a, s, i)) return true; return false;
+    case RxN::At: {
+      bool ok = n.a == '^' ? i == 0 : n.a == '$' ? i == s.n || (i + 1 == s.n && s.p[i] == 10) : n.a == 'Z' ? i == s.n : s.n && rx_bound<false>(s, i) == (n.a == 'b');  // in empty text \\B fails too, as in Python 3.13
+      return ok && go(n.next, s, i); }
+    case RxN::Look: { RxS o = s; bool yes = go(n.a, s, i); if (n.flag) { s = o; return !yes && go(n.next, s, i); } if (!yes) return false; if (go(n.next, s, i)) return true; s = o; return false; }
+    case RxN::Ref: return rx_ref(s, n.a, i) && go(n.next, s, i);
+    case RxN::Yes: return true;
+    default: return rx_end(s, i);
+    }
+  }
+};
+inline bool rx_run(RxS &s, size_t i) { return s.rx->prog->go(s.rx->prog->start, s, i); }
+// Reads a pattern. bad() covers what is not valid and what is not supported.
+struct RxRead {
+  const std::string &t; int L; RxProg &p; size_t i = 0; int groups = 0, reps = 0; std::vector<std::string> names{""}; std::vector<bool> closed{false};
+  // What was read, before it is known what follows.
+  struct Tree { int kind; std::function<bool(uint32_t)> one; std::vector<Tree> kids; int64_t lo = 0, hi = 0; int g = 0; bool flag = false; };
+  enum { ONE, SEQ, ALT, GROUP, REP, AT, LOOK, REF };
+  [[noreturn]] void bad() { std::string m = "the regular expression " + t + ", built at run time, is not supported by the experiment"; fail(E_Runtime, mkstr(m.data(), m.size()), L); }
+  bool is(char c) const { return i < t.size() && t[i] == c; }
+  bool eat(char c) { if (!is(c)) return false; ++i; return true; }
+  uint32_t ch() { if (i >= t.size()) bad(); unsigned char c = t[i]; if (c < 0x80) { ++i; return c; } return u8get(t.data(), i); }
+  static std::function<bool(uint32_t)> kind(uint32_t c) {
+    switch (c) { case 'd': return rx_digit; case 'w': return rx_word; case 's': return rx_space; case 'D': return [](uint32_t c) { return !rx_digit(c); }; case 'W': return [](uint32_t c) { return !rx_word(c); }; case 'S': return [](uint32_t c) { return !rx_space(c); }; }
+    return {};
+  }
+  uint32_t escaped(uint32_t c) {
+    switch (c) { case 'n': return 10; case 't': return 9; case 'r': return 13; case 'f': return 12; case 'v': return 11; case 'a': return 7; case '\\': return c; }
+    if (c < 128 && isalnum(c)) bad();
+    return c;
+  }
+  Tree set() {
+    bool neg = eat('^'), first = true; std::vector<std::pair<uint32_t, uint32_t>> rs; std::vector<std::function<bool(uint32_t)>> ks;
+    auto item = [&](uint32_t &c) { c = ch(); if (c != '\\') return true; c = ch(); if (auto k = kind(c)) { ks.push_back(k); return false; } c = c == 'b' ? 8 : escaped(c); return true; };
+    while (first || !is(']')) {
+      first = false; uint32_t a, b;
+      if (!item(a)) { if (is('-') && i + 1 < t.size() && t[i + 1] != ']') bad(); continue; }
+      if (is('-') && i + 1 < t.size() && t[i + 1] != ']') { ++i; if (!item(b) || b < a) bad(); rs.push_back({a, b}); } else rs.push_back({a, a});
+    }
+    ++i;
+    return {ONE, [=](uint32_t c) { bool in = false; for (auto &[a, b] : rs) in |= c >= a && c <= b; for (auto &k : ks) in = in || k(c); return in != neg; }, {}};
+  }
+  Tree atom() {
+    uint32_t c = ch();
+    if (c == '.') return {ONE, [](uint32_t c) { return c != 10; }, {}};
+    if (c == '[') return set();
+    if (c == '^' || c == '$') { Tree r{AT, {}, {}}; r.g = c; return r; }
+    if (c == '\\') {
+      c = ch();
+      if (auto k = kind(c)) return {ONE, k, {}};
+      if (c == 'b' || c == 'B' || c == 'Z' || c == 'A') { Tree r{AT, {}, {}}; r.g = c == 'A' ? '^' : c; return r; }
+      if (c >= '1' && c <= '9') { Tree r{REF, {}, {}}; r.g = c - '0'; if ((i < t.size() && isdigit((unsigned char)t[i])) || r.g > groups || !closed[r.g]) bad(); return r; }
+      c = escaped(c);
+    } else if (c == '(') {
+      int g = 0; bool look = false, neg = false;
+      if (eat('?')) {
+        if (eat(':')) {}
+        else if (is('=') || is('!')) { look = true; neg = t[i++] == '!'; }
+        else if (i + 1 < t.size() && t[i] == 'P' && t[i + 1] == '<') {
+          i += 2; std::string n; while (!is('>')) { unsigned char d = i < t.size() ? t[i] : 0; if (!(isalpha(d) || d == '_' || (isdigit(d) && !n.empty()))) bad(); n += d; ++i; }
+          ++i; if (n.empty() || std::find(names.begin(), names.end(), n) != names.end()) bad();
+          g = ++groups; names.push_back(n); closed.push_back(false);
+        } else bad();
+      } else g = ++groups, names.push_back(""), closed.push_back(false);
+      if (groups > 30) bad();
+      Tree r{look ? LOOK : GROUP, {}, {}}; r.g = g; r.flag = neg; r.kids.push_back(alt());
+      if (!eat(')')) bad();
+      if (g) closed[g] = true;
+      return r;
+    } else if (c == '*' || c == '+' || c == '?') bad();
+    return {ONE, [c](uint32_t d) { return d == c; }, {}};
+  }
+  bool times(int64_t &lo, int64_t &hi) {
+    const int64_t many = int64_t(1) << 62;
+    if (eat('*')) { lo = 0, hi = many; return true; }
+    if (eat('+')) { lo = 1, hi = many; return true; }
+    if (eat('?')) { lo = 0, hi = 1; return true; }
+    if (!is('{')) return false;
+    size_t j = i + 1; std::string a, b; bool comma = false;
+    while (j < t.size() && isdigit((unsigned char)t[j])) a += t[j++];
+    if (j < t.size() && t[j] == ',') { comma = true; ++j; while (j < t.size() && isdigit((unsigned char)t[j])) b += t[j++]; }
+    if (j >= t.size() || t[j] != '}' || (a.empty() && !comma)) return false;  // plain text
+    if (a.size() > 8 || b.size() > 8) bad();
+    lo = a.empty() ? 0 : atoll(a.c_str()); hi = !comma ? lo : b.empty() ? many : atoll(b.c_str());
+    if (hi < lo) bad();
+    i = j + 1; return true;
+  }
+  Tree seq() {
+    Tree r{SEQ, {}, {}};
+    while (i < t.size() && t[i] != '|' && t[i] != ')') {
+      Tree x = atom(); int64_t lo, hi;
+      if (times(lo, hi)) {
+        if (x.kind == AT) bad();
+        Tree y{REP, {}, {std::move(x)}}; y.lo = lo; y.hi = hi; y.flag = eat('?');
+        if (is('+') || is('*') || is('?')) bad();
+        int64_t l2, h2; if (times(l2, h2)) bad();
+        x = std::move(y);
+      }
+      r.kids.push_back(std::move(x));
+    }
+    return r;
+  }
+  Tree alt() { Tree r{ALT, {}, {}}; do r.kids.push_back(seq()); while (eat('|')); return r; }
+  int add(RxN n) { p.ns.push_back(std::move(n)); return p.ns.size() - 1; }
+  // The node that matches x and then goes on to node k.
+  int build(const Tree &x, int k) {
+    RxN n{}; n.next = k; n.flag = x.flag;
+    switch (x.kind) {
+    case ONE: n.op = RxN::One; n.one = x.one; return add(n);
+    case SEQ: for (size_t j = x.kids.size(); j-- > 0;) k = build(x.kids[j], k); return k;
+    case ALT: if (x.kids.size() == 1) return build(x.kids[0], k); n.op = RxN::Alt; for (auto &y : x.kids) n.alts.push_back(build(y, k)); return add(n);
+    case GROUP: { if (!x.g) return build(x.kids[0], k); n.op = RxN::Close; n.a = x.g; int c = add(n); n.next = build(x.kids[0], c); n.op = RxN::Open; return add(n); }
+    case AT: n.op = RxN::At; n.a = x.g; return add(n);
+    case REF: n.op = RxN::Ref; n.a = x.g; return add(n);
+    case LOOK: { RxN y{}; y.op = RxN::Yes; n.op = RxN::Look; n.a = build(x.kids[0], add(y)); return add(n); }
+    default:
+      n.lo = x.lo; n.hi = x.hi;
+      if (x.kids[0].kind == ONE) { n.op = RxN::Many; n.one = x.kids[0].one; return add(n); }
+      if (reps >= 31) bad();
+      n.op = RxN::Loop; n.a = reps++; int l = add(n), body = build(x.kids[0], l); p.ns[l].b = body;
+      RxN e{}; e.op = RxN::Enter; e.a = n.a; e.next = l; return add(e);
+    }
+  }
+};
+// The pattern with this text: one that was compiled with the program, or one that is read now. groups is what the program expects, or -1.
+inline RxP rx_pick(const Str &s, const std::unordered_map<std::string, RxP> &known, bool other, int groups, int L) {
+  std::string t(s.p, s.n); auto it = known.find(t); if (it != known.end()) return it->second;
+  static std::unordered_map<std::string, RxP> made; if (auto m = made.find(t); m != made.end() && other) return m->second;
+  auto p = new RxProg; RxRead r{t, L, *p}; auto tree = r.alt(); if (r.i != t.size() || !other || (groups >= 0 && r.groups != groups)) r.bad();
+  RxN end{}; end.op = RxN::End; int last = r.add(end); p->start = r.build(tree, last);
+  auto x = new Rx{r.groups, rx_run, {}, p}; for (int g = 1; g <= r.groups; ++g) if (!r.names[g].empty()) x->names[g] = strdup(r.names[g].c_str());
+  return made[t] = x;
+}
+
 struct Mo : Pooled { int64_t rc = 0; Str s; RxP rx; int last; Vec<int64_t> g; };
 inline RxS rx_state(const Str &s) { RxS t; t.p = s.p; t.n = s.n; t.ascii = s.ascii(); return t; }
-inline bool rx_at(RxP r, RxS &s, size_t i) { for (int k = 0; k <= 2 * r->ng + 1; ++k) s.g[k] = -1; s.last = 0; if (!r->go(s, i)) return false; s.g[0] = i; s.g[1] = s.end; return true; }
+inline bool rx_at(RxP r, RxS &s, size_t i) { for (int k = 0; k <= 2 * r->ng + 1; ++k) s.g[k] = -1; s.last = 0; s.rx = r; if (!r->go(s, i)) return false; s.g[0] = i; s.g[1] = s.end; return true; }
 // Next match at or after byte i. After an empty match the next one at the same place must not be empty.
 inline bool rx_find(RxP r, RxS &s, size_t i, bool must) {
   s.from = i; s.must = must;

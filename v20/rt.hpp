@@ -924,6 +924,7 @@ template <class T> void put_repr(std::string &o, const T &x) {
   else if constexpr (seq_of<T>::ok) put_seq(o, x->v, '[', ']');
   else if constexpr (std::is_same_v<T, PyErr>) { Str n = tyname_(x); o.append(n.p, n.n); o += '('; if (x.kind == E_Key) o.append(x.msg.p, x.msg.n); else if (x.msg.n) put_repr(o, x.msg); o += ')'; }
   else if constexpr (std::is_same_v<T, RangeCur>) { o += "range("; put_int(o, x.a); o += ", "; put_int(o, x.b); if (cmp(x.c, Int(1)) != 0) { o += ", "; put_int(o, x.c); } o += ')'; }
+  else if constexpr (requires { x->rx; x->last; }) { o += "<re.Match object; span=("; put_int(o, rx_off(x, 0)); o += ", "; put_int(o, rx_off(x, 1)); o += "), match="; put_quoted(o, rx_part(x->s, x->g.data(), 0)); o += '>'; }
   else fail(E_Type, "this value cannot be printed", 0);
 }
 template <class T> Str repr_(const T &x) { std::string o; put_repr(o, x); return mkstr(o); }

@@ -352,3 +352,207 @@ def early(x):
     return pick(True, [x], [[x]])
 print(sum([1, 2]), early(3), [i for i in pick(True, [[1], 2], 3)])
 print(pick(True, [deque([3])], [deque([2])]), [len(q) for q in pick(False, [deque([3])], [deque([2])])])
+
+### live_patterns_1
+import re
+def matching(pattern, convert=str):
+    compiled = re.compile(pattern)
+    def parse(word):
+        if not compiled.fullmatch(word): raise ValueError(word)
+        return convert(word)
+    return parse
+KINDS = ("elder", "male")
+NAME = matching(r"[a-z]{1,8}"); NUM = matching(r"[0-9]+", int); K = matching("|".join(KINDS)); W = matching("abc")
+for f in (NAME, NUM, K, W):
+    for w in ("abc", "12", "male", "ABC", ""):
+        try: print(repr(f(w)))
+        except ValueError as e: print("no", e)
+
+### live_patterns_2
+import re
+def shape(p): return re.compile(p).fullmatch
+def has(p, w): return re.search(p, w)
+A = shape(r"[a-z]+|-")
+print([bool(A(x)) for x in ("ab", "-", "4", "")], has("b", "abc").start(), has(r"c$", "abc").group(), has("q", "abc"))
+print([m.group(0) for p in (r"\d+", "(a)(b)") for m in re.finditer(p, "12 ab 7")])
+class Arg:
+    def __init__(self, pattern): self.pattern = re.compile(pattern)
+    def ok(self, w): return self.pattern.match(w) is not None
+print([Arg(p).ok("x1") for p in ["x", r"x\d", "1"]])
+
+### live_patterns_3
+class R:
+    def __init__(self):
+        self.people, self.titles, self.n = {"a": 1}, {"t": 2}, 3
+    def look(self, table, k): return getattr(self, table)[k]
+class B:
+    def __init__(self, s): self.start = s; self.size = 1
+def put(o, k, v, log):
+    log.append((o, k, getattr(o, k)))
+    setattr(o, k, v)
+r = R(); log = []; b = B(5)
+print(r.look("people", "a"), r.look("titles", "t"))
+put(b, "start", 9, log); put(b, "size", 4, log)
+print(b.start, b.size)
+for o, k, v in reversed(log): setattr(o, k, v)
+print(b.start, b.size)
+
+### live_patterns_4
+from dataclasses import dataclass
+from functools import cached_property
+@dataclass(frozen=True)
+class D:
+    n: int
+    xs: tuple
+    @cached_property
+    def dead(self):
+        print("once")
+        return sum(self.xs) + self.n
+    @cached_property
+    def none(self): return [x for x in self.xs if x > self.n]
+a = D(1, (2, 3)); print(a, a.dead, a.dead, a == D(1, (2, 3)), a.none, len({a, D(1, (2, 3))}))
+
+### live_patterns_5
+def each(xs): return [x + 1 for x in xs]
+print(each(range(3)), each([5]), sum(range(4) if len("a") else [1]))
+d = {"a": 1, "b": 2}; q = [3, 4]
+undo = []
+undo.append((d.pop, "a")); undo.append((q.remove, 3)); undo.append((d.pop, "b"))
+for f, a in undo: f(a)
+print(d, q, list(map({"x": 1}.get, "xy")))
+
+### templates_1
+m = (3, "x")
+print("finite {}, longest {}".format(*m), "{0}-{1}-{0}".format(*[1, 2]), "{a} {}".format(*[7], a=2))
+
+### methods_of_unions_1
+class N:
+    def __init__(self): self.m = {1: [("ab", 2), ("b", 3)], 2: [("a", 1)], 3: []}
+    def clo(self, xs): return sorted(set(xs))
+    def go(self, starts):
+        def step(states, letter):
+            return self.clo(t for s in states for ls, t in self.m[s] if letter in ls)
+        return step(starts, "b"), step([1, 2], "a")
+    def direct(self, states, letter):
+        return self.clo(t for s in states for ls, t in self.m[s] if letter in ls)
+n = N(); print(n.go([1]), n.direct([1], "b"), n.clo([3, 3]))
+
+### methods_of_unions_2
+def f(xs):
+    it = iter(xs); print("start"); return [next(it), next(it)]
+def g(k):
+    def inner(m):
+        return f(print("item", a, b) or a * b * m for a in range(k) for b in "xy")
+    return inner(1)
+print(g(3))
+
+### methods_of_unions_3
+t = (4, "a", 4); q = {"k": [t, [1, 4], "ab4"]}
+print(t.index("a"), t.count(4))
+def find(x, v): return x.index(v)
+print(find((1, 2), 2), find([5, 6], 6), find("abc", "c"))
+for x in q["k"][:2]: print(x.index(4), x.count(4))
+print(find("abc", "bc"), find("x4", "4"))
+
+### tuple_methods_1
+t = (4, "a", 4)
+print(t.index("a"))
+
+### tuple_methods_2
+t = (4, "a", 4); q = {"k": [t, [1, 4]]}
+for x in q["k"][:2]: print(x.index(4), x.count(4))
+
+### tuple_methods_3
+t = (4, "a", 4); q = [t, "xab4"]
+for x in q: print(x.index("a"), x.count("a"))
+print("xab".index("ab"), [x.index("ab") for x in q[1:]])
+
+### fields_and_tables_1
+class J:
+    _ABSENT = object()
+    def __init__(self): self.p = []
+    def put(self, table, key, value):
+        self.p.append((table, key, table.get(key, self._ABSENT)))
+        table[key] = value
+    def remove(self, table, key): self.p.append((table, key, table.pop(key)))
+    def undo(self):
+        for table, key, old in reversed(self.p):
+            if old is self._ABSENT: del table[key]
+            else: table[key] = old
+j = J(); a = {"x": 1}; b = {"x": frozenset()}; c = {"q": (1, 2)}
+j.put(a, "x", 2); j.put(a, "y", 3); j.put(b, "x", frozenset({"k"})); j.put(b, "z", frozenset()); j.remove(c, "q"); j.put(c, "r", (3, 4))
+print(a, b, c)
+j.undo(); print(a, b, c)
+
+### fields_and_tables_2
+def alter(t, k, x, change): t[k] = change(t[k], {x})
+t = {"a": frozenset({1})}
+alter(t, "a", 2, frozenset.union); print(sorted(t["a"]))
+alter(t, "a", 1, frozenset.difference); print(sorted(t["a"]))
+
+### fields_and_tables_3
+from dataclasses import dataclass, replace
+@dataclass(frozen=True)
+class A: n: int; m: int = 0
+@dataclass(frozen=True)
+class B: n: str
+xs = [A(1), B("q"), A(3, 4)]
+print([replace(x, n=x.n * 2) for x in xs])
+
+### fields_and_tables_4
+class P:
+    def __init__(self, n): self.n = n; self.spouse = None
+class T:
+    def __init__(self, n): self.n = n
+def marry(a, b): a.spouse, b.spouse = b, a
+hs = {"m": (marry, 2)}
+r = {"a": P("a"), "b": P("b"), "t": T("t")}
+marry(r["a"], r["b"]); print(r["a"].spouse.n, r["b"].spouse.n)
+
+### unbound_methods_1
+def alter(t, k, x, change): t[k] = change(t[k], x)
+t = {"a": "abc"}
+alter(t, "a", "a", str.strip); alter(t, "a", "c", str.rstrip); print(t)
+
+### unbound_methods_2
+def alter(t, k, x, change): t[k] = change(t[k], {x})
+t = {"a": {1}}
+alter(t, "a", 2, set.union); print(sorted(t["a"]))
+
+### unbound_methods_3
+def alter(t, k, x, add):
+    change = frozenset.union if add else frozenset.difference
+    t[k] = change(t[k], {x})
+t = {"a": frozenset({1})}
+alter(t, "a", 2, True); print(sorted(t["a"]))
+alter(t, "a", 1, False); print(sorted(t["a"]))
+
+### unbound_methods_4
+ops = {"u": str.upper, "l": str.lower, "s": str.strip}
+for k in "uls": print(ops[k](" Ab "), end="|")
+print(list(map(str.upper, ["a", "b"])), sorted(["b", "A"], key=str.lower), max(["b", "Z"], key=str.lower))
+sets = {"or": set.union, "and": set.intersection}
+print(sorted(sets["or"]({1}, {2})), sorted(sets["and"]({1, 2}, {2})))
+from functools import reduce
+print(sorted(reduce(set.union, [{1}, {2}], set())), sorted(set.union(*[{1}, {5}])))
+print([f(" x ") for f in (str.strip, str.rstrip)])
+
+### patterns_at_run_time_1
+import re, sys
+def whole(p, w): return bool(re.fullmatch(p, w))
+ops = {"and": 1, "or": 2}
+print(whole("|".join(ops), "or"), whole("|".join(ops), "o"), whole("|".join(sorted(ops)) + "|x+", "xxx"))
+for p in sys.argv[1:] or ["a" + c for c in "+*?"]: print([whole(p, w) for w in ("a", "", "aa")])
+
+### patterns_at_run_time_2
+import re
+def find(p, w):
+    m = re.search(p, w)
+    return m and (m.group(), m.span())
+for k in range(4): print(find("[b-d]{%d,}x" % k, "abcdxbx"), find("(?:ab|c){%d}" % k, "ccabab"))
+
+### patterns_at_run_time_3
+import re
+print(re.search(r"\B", ""), re.search(r"\b", ""), re.search(r"\B", "ab"))
+def f(p): return re.search(p, "")
+print(f("\\" + chr(66)), f(r"\w*") is not None)

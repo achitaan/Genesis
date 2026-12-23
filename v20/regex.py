@@ -156,7 +156,7 @@ class Regex:
             multi = self.flags & re.MULTILINE
             asc = "true" if self.flags & re.ASCII else "false"
             test = {C.AT_BEGINNING: "i == 0" + (" || s.p[i - 1] == 10" if multi else ""), C.AT_BEGINNING_STRING: "i == 0", C.AT_END: "i == s.n || " + ("s.p[i] == 10" if multi else "(i + 1 == s.n && s.p[i] == 10)"),
-                    C.AT_END_STRING: "i == s.n", C.AT_BOUNDARY: f"rx_bound<{asc}>(s, i)", C.AT_NON_BOUNDARY: f"!rx_bound<{asc}>(s, i)"}[a]
+                    C.AT_END_STRING: "i == s.n", C.AT_BOUNDARY: f"rx_bound<{asc}>(s, i)", C.AT_NON_BOUNDARY: f"s.n && !rx_bound<{asc}>(s, i)"}[a]
             return self.fn(f"return ({test}) && {k}(s, i);")
         if op in (C.ASSERT, C.ASSERT_NOT):
             direction, p = a

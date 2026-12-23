@@ -28,6 +28,7 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | [Longer programs](../study20/longer/tasks.txt), compiler 1066fc6 | 0 of 16 | 16 | 1,332 | 0 |
 | [Second set of longer programs](../study20/longer2/tasks.txt), compiler 04add5c | 0 of 16 | 16 | 1,124 | 0 |
 | [Third set of longer programs](../study20/longer3/tasks.txt), compiler be1f38f | 5 of 16, 4 of them correct | 16 | 1,088 | 0 |
+| [Fourth set of longer programs](../study20/longer4/tasks.txt), compiler 7d53e89 | 1 of 16 | 16 | 1,088 | 0 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 2 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
@@ -47,6 +48,10 @@ The second set of longer programs, a spreadsheet, a stock exchange, a chess refe
 The third set is a table store with a query language, a logic circuit simulator, a telephone switchboard and a chemistry calculator, 335 to 697 lines each and 7,120 in all. Before it, the compiler was broadened with common Python in general, not only with what earlier programs had needed. Five of the 16 built at the first attempt. Four of those match CPython on every run. The fifth, a switchboard, stopped with a false `TypeError` in 61 of 68 runs, because a method with `*members` in a table lost its extra arguments. The version from before that work (97f17aa) builds 3 of the same 16, and 2 are correct. So broad work moved the rate from 2 to 4 of 16, and most new programs of this size still need a feature the compiler lacks. The four sessions' programs agree on all 104 inputs in [inputs.py](../study20/longer3/inputs.py).
 
 What the other 11 needed is now supported in general form: counters with any numbers, more library modules, classes based on `dict` and `list`, `yield` in an exception handler, builtins as values, and unpacking tuples of different shapes. Two fallbacks are new. If the types of a small function don't fit all its calls, each call gets its own copy. If types keep growing, they are folded into one type that contains itself.
+
+The fourth set is a memory manager, a family register, a tool for regular languages and a program for sound changes in words, 330 to 808 lines each and 7,291 in all. Only one of the 16 built at the first attempt, and it matches CPython. The version from before the third set (be1f38f) builds none. Ten of the 15 refusals had one cause: a regular expression passed to a function, which was not supported. So the first-attempt rate over the four longer sets is 0, 0, 5 and 1 of 16. **It is not climbing steadily.** Each new subject still brings a common feature that the compiler lacks, and adding what one set needs does little for the next. The four sessions' programs agree on all 104 inputs in [inputs.py](../study20/longer4/inputs.py).
+
+New in general form after it: regular expressions chosen or put together at run time, `getattr` and `setattr` with field names, `cached_property` on dataclasses, methods taken from their class such as `frozenset.union`, and `index` and `count` on a value that may be a tuple or text.
 
 ### Wrong output without an error
 
@@ -72,7 +77,9 @@ Later random programs, and the third longer set, found more:
 - `==` between an object and a value of another type inside a collection could be false when the class says otherwise.
 - The operands of an operator defined by a class could be computed in the wrong order, or twice.
 
-None of the earlier comparisons had hit them. Programs in [programs](programs) guard them, and [fuzz/programs.py](fuzz/programs.py) writes random typed programs, compares them with CPython, and also checks the order in which steps run. Its last batch of 373 random tests had no differences, and the compiler refused 44 more. More faults of this kind may remain, in combinations that neither the programs nor the random tests reach.
+The fourth longer set led to one more: `\B` matched in an empty text, which Python 3.13 does not do.
+
+None of the earlier comparisons had hit them. Programs in [programs](programs) guard them, and [fuzz/programs.py](fuzz/programs.py) writes random typed programs, compares them with CPython, and also checks the order in which steps run. Its last batches, 373 and 157 random tests, had no differences. More faults of this kind may remain, in combinations that neither the programs nor the random tests reach.
 
 ### Other details
 
@@ -86,7 +93,7 @@ Runs use the trial inputs and randomly damaged copies, and compare output, exit 
 
 The second group exposed a serious bug. When the compiler looked at one operation twice, as in `units[region][row["product"]] += n`, it could prove the second look from the success of the first and drop the check, and a missing key then read invalid memory. All proofs now have to hold on every look, and operands are evaluated in Python's order whenever one may fail. Four of the 2,052 proofs counted earlier for the 112 programs relied on this and are run-time checks again. No earlier comparison run had hit the bug.
 
-The longer programs run 1.6 to 7.5 times as fast as CPython. Median over the four programs for each task, from [bench.py](../study20/longer/bench.py): harbor 5.2x, vault 3.0x, wick 2.0x, folio 1.7x. The scripting language gains little because its values can be of any type, so most steps still test the type at run time. The second set runs 2.1 to 5.0 times as fast, from [its bench.py](../study20/longer2/bench.py): chess 3.7x, firewall 3.5x, exchange 2.6x, sheet 2.6x. The third set runs 1.4 to 5.8 times as fast, from [its bench.py](../study20/longer3/bench.py): reagent 5.5x, gates 3.6x (short runs, mostly startup), dialer 2.8x, siphon 2.3x.
+The longer programs run 1.6 to 7.5 times as fast as CPython. Median over the four programs for each task, from [bench.py](../study20/longer/bench.py): harbor 5.2x, vault 3.0x, wick 2.0x, folio 1.7x. The scripting language gains little because its values can be of any type, so most steps still test the type at run time. The second set runs 2.1 to 5.0 times as fast, from [its bench.py](../study20/longer2/bench.py): chess 3.7x, firewall 3.5x, exchange 2.6x, sheet 2.6x. The third set runs 1.4 to 5.8 times as fast, from [its bench.py](../study20/longer3/bench.py): reagent 5.5x, gates 3.6x (short runs, mostly startup), dialer 2.8x, siphon 2.3x. The fourth set, from [its bench.py](../study20/longer4/bench.py): automata 3.1x, soundlaw 3.0x, heap 2.2x, kinship 1.5x. One of the kinship programs is slower than CPython, at 0.7x. About 80% of the lines in that input are errors, and raising and catching an exception costs more in the native build than in CPython. That program also passes numbers, text and objects through the same variables, so most of its steps test the type.
 
 Mean time per task over the four earlier programs for it, with 200,000 input lines and process startup included:
 
@@ -109,7 +116,7 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 ## Limits
 
 - Not supported: files, `bytes`, `complex`, `random`, `hashlib`, `argparse`, `struct`, most other modules, classes with several bases, decorators that are not known or defined in the program, and `yield` inside `try` with `finally`.
-- Supported in part: `re` (patterns must be constant), `datetime` (no time zones or separate times), `csv` (default quoting), `json` (no hooks, and no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), `Enum` (no aliases or flags), and `with` (`__exit__` can't use its arguments).
+- Supported in part: `re` (a pattern put together at run time can't have flags, look back, or a number of groups that no pattern in the program has), `datetime` (no time zones or separate times), `csv` (default quoting), `json` (no hooks, and no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), `Enum` (no aliases or flags), and `with` (`__exit__` can't use its arguments).
 - Printing a `defaultdict` stops the program with an error.
 - Functions passed around with keyword arguments, and dictionaries built from tuples of unknown length, are often refused.
 - Sets keep insertion order, so a program that prints an unsorted set can differ from CPython.
@@ -139,12 +146,12 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 | Decimals and fractions | [exact.hpp](exact.hpp) |
 | Dates, CSV, JSON and text helpers | [lib.hpp](lib.hpp) |
 
-Run `python3 v20/test.py` for the tests, and `python3 v20/fuzz/fuzz.py SEED` to compare the library functions with CPython on random inputs. `python3 v20/fuzz/programs.py SEED COUNT` compares random programs. To repeat the comparisons:
+Run `python3 v20/test.py` for the tests, and `python3 v20/fuzz/fuzz.py SEED` to compare the library functions with CPython on random inputs. `python3 v20/fuzz/programs.py SEED COUNT` compares random programs, and `python3 v20/fuzz/live.py SEED COUNT` compares random regular expressions that are only known at run time. To repeat the comparisons:
 
 ```sh
-python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer,longer2,longer3}/programs/*/*.py
+python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer,longer2,longer3,longer4}/programs/*/*.py
 python3 study20/compare.py OUT
 python3 study20/bench.py OUT SUBMISSIONS    # needs the earlier trial submissions built into OUT
 ```
 
-Set `GENESIS_CXXFLAGS="-DPARANOID -fsanitize=address,undefined"` to keep every check and abort if a proved one fails. The 16 programs of the third longer set pass this way now with no differences. 32 programs from the first two groups, all 32 of the third group and the first 32 longer programs passed in earlier rounds, apart from the set order described above.
+Set `GENESIS_CXXFLAGS="-DPARANOID -fsanitize=address,undefined"` to keep every check and abort if a proved one fails. The 16 programs of the third longer set passed this way with no differences, and so do the 16 of the fourth. 32 programs from the first two groups, all 32 of the third group and the first 32 longer programs passed in earlier rounds, apart from the set order described above.

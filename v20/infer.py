@@ -592,8 +592,17 @@ class Infer:
             if len(objs) > 1:
                 # One of several classes, each with its own field.
                 b = self.only(t.value, b, objs, f".{t.attr}", "AttributeError")
-                t.several = [(b.view({k}), self.field(t, b.view({k}), True)) for k in sorted(b.kinds)]
+                t.several = []
+                for k in sorted(b.kinds):
+                    one, c = b.view({k}), b.p(k).cls
+                    # A class whose objects can't be given this field stops the program there.
+                    unable = t.attr not in c.sure and any(h[0] == f"late:{c.name}.{t.attr}" for h in self.module.hints)
+                    t.several.append((one, None if unable else self.field(t, one, True)))
+                if not any(f for _, f in t.several):
+                    raise Refused(t.lineno, f"setting {t.attr} from outside the class is not supported yet")
                 for one, f in t.several:
+                    if f is None:
+                        continue
                     flow(src, f)
                     self.mutate(one.p(next(iter(one.kinds))), "set")
                 return
@@ -720,7 +729,7 @@ class Infer:
         if isinstance(t, ast.Attribute) and getattr(t, "several", None):
             self.n += 1
             q = f"o{self.n}"
-            parts = " else ".join(f"if constexpr (std::is_same_v<D<decltype({q})>, {ctype(one)}>) {q}->m_{t.attr} = co<{ctype(f)}>(v{q});" for one, f in t.several)
+            parts = " else ".join(f"if constexpr (std::is_same_v<D<decltype({q})>, {ctype(one)}>) " + (f"{q}->m_{t.attr} = co<{ctype(f)}>(v{q});" if f else f"fail(E_Runtime, str_(S_(\"setting {t.attr} on this class is not supported by the experiment\")), {t.lineno});") for one, f in t.several)
             return f"{{ auto v{q} = {code}; std::visit([&](auto&& {q}) {{ {parts} }}, ({self.g(t.value)}).v); }}"
         if isinstance(t, ast.Attribute):
             return f"{self.g(t.value)}->m_{t.attr} = co<{ctype(t.fld)}>({code});"
@@ -2116,8 +2125,6 @@ class Infer:
         if getattr(e, "nar", None) is None or not getattr(e, "empty_ok", False):
             t = self.only(e, t, {"list", "tuple", "set", "deque", "dict", "str", "iter", "range"}, "iteration")
         if len(t.kinds) != 1:
-            if "range" in t.kinds:
-                raise Refused(e.lineno, f"iterating over {' or '.join(sorted(t.kinds))} is not supported yet")
             if not hasattr(e, "elt"):
                 e.elt = T()
             for k in sorted(t.kinds):
@@ -2125,7 +2132,7 @@ class Infer:
                     for x in t.p(k).items:
                         flow(x, e.elt)
                     continue
-                flow(T("str") if k == "str" else t.p(k).k if k == "dict" else collapse(t.p(k)).e, e.elt)
+                flow(T("str") if k == "str" else T("int") if k == "range" else t.p(k).k if k == "dict" else collapse(t.p(k)).e, e.elt)
             return e.elt
         k = next(iter(t.kinds))
         if k == "str":
@@ -2773,10 +2780,7 @@ class Infer:
 
     def e_Compiled(self, e):
         import calls
-        t = calls.rx_value(self, e, e.args[0], e.flags)
-        e.own = getattr(e, "own", None) or next(iter(e.rxp.fs))
-        e.cg = lambda: f"RxP(&rx{e.own.id})"
-        return t
+        return calls.compiled(self, e)
 
     def e_Slot(self, e):
         e.cg = lambda: f"co<{ctype(e.fixed)}>({e.id})"
@@ -2786,6 +2790,9 @@ class Infer:
     def e_Call(self, e):
         import calls
         e.lazy = e.never = False
+        if getattr(e, "method_of", None) and self.ev(e.args[0]).kinds - {e.method_of, "none"}:
+            # Written out for one type, before it was known that there are more.
+            raise Again(e, "a method of several types")
         # Library rules may ask for an argument's type more than once, but it is computed once.
         once = [x for x in [*e.args, *(k.value for k in e.keywords), *([e.func.value] if isinstance(e.func, ast.Attribute) else [])] if not self.known.get(id(x))]
         return self.given({id(x): None for x in once if not isinstance(x, (ast.Lambda, ast.Starred))}, lambda: calls.call(self, e))

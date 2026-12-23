@@ -48,7 +48,7 @@ class Fun:
         self.node, self.name, self.parent, self.id = node, name, parent, next(Fun.ids)
         self.vars, self.params, self.ret = [], [], T()
         self.assigns, self.effects, self.calls, self.uses = set(), set(), set(), set()
-        self.live = self.recursive = False
+        self.live = self.recursive = self.gen = False
         self.cls = None
         self.body = node.body if isinstance(node.body, list) else None
         self.defaults = []
@@ -443,8 +443,12 @@ class Resolver:
             new, _ = self.loop(new, step)
             self.loops.pop()
             self.update(env, new)
-        elif isinstance(e, (ast.Await, ast.Yield, ast.YieldFrom)):
-            raise Refused(e.lineno, "generator functions are not supported yet")
+        elif isinstance(e, (ast.Await, ast.YieldFrom)):
+            raise Refused(e.lineno, "this use of await or yield from is not supported yet")
+        elif isinstance(e, ast.Yield):
+            self.scope.fun.gen = True
+            if e.value is not None:
+                self.expr(e.value, env)
         else:
             for c in ast.iter_child_nodes(e):
                 if isinstance(c, ast.keyword):

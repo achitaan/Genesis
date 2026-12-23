@@ -8,23 +8,31 @@ import ast
 import types_ as ty
 from facts import INF, State, Terms, const_int, join
 from scope import Fun, Resolver, Var
-from types_ import NUM, P, Refused, T, align, collapse, ctype, flow, merge, of, resized, unify
+from types_ import EXACT, NUM, P, Refused, T, align, collapse, ctype, flow, merge, of, resized, unify
 
 EXC = {"BaseException": "E_Base", "Exception": "E_Exception", "ArithmeticError": "E_Arith", "ZeroDivisionError": "E_ZeroDiv",
        "LookupError": "E_Lookup", "KeyError": "E_Key", "IndexError": "E_Index", "ValueError": "E_Value", "TypeError": "E_Type",
        "AttributeError": "E_Attr", "RuntimeError": "E_Runtime", "RecursionError": "E_Recursion", "StopIteration": "E_StopIter",
        "NameError": "E_Name", "UnboundLocalError": "E_Unbound", "OverflowError": "E_Overflow", "UnicodeDecodeError": "E_Unicode",
-       "AssertionError": "E_Assert", "OSError": "E_OS", "EOFError": "E_EOF", "SystemExit": "E_Exit"}
+       "AssertionError": "E_Assert", "OSError": "E_OS", "EOFError": "E_EOF", "SystemExit": "E_Exit",
+       "SyntaxError": "E_Syntax", "NotImplementedError": "E_NotImpl", "InvalidOperation": "E_InvalidOp", "DivisionByZero": "E_DivZero",
+       "DecimalException": "E_DecimalEx", "StatisticsError": "E_Stats", "FileNotFoundError": "E_NoFile", "KeyboardInterrupt": "E_Interrupt"}
 PARENT = {"Exception": "BaseException", "ArithmeticError": "Exception", "ZeroDivisionError": "ArithmeticError", "LookupError": "Exception",
           "KeyError": "LookupError", "IndexError": "LookupError", "ValueError": "Exception", "TypeError": "Exception", "AttributeError": "Exception",
           "RuntimeError": "Exception", "RecursionError": "RuntimeError", "StopIteration": "Exception", "NameError": "Exception",
           "UnboundLocalError": "NameError", "OverflowError": "ArithmeticError", "UnicodeDecodeError": "ValueError", "AssertionError": "Exception",
-          "OSError": "Exception", "EOFError": "Exception", "SystemExit": "BaseException"}
+          "OSError": "Exception", "EOFError": "Exception", "SystemExit": "BaseException", "SyntaxError": "Exception", "NotImplementedError": "RuntimeError",
+          "DecimalException": "ArithmeticError", "InvalidOperation": "DecimalException", "DivisionByZero": "ZeroDivisionError", "StatisticsError": "ValueError",
+          "FileNotFoundError": "OSError", "KeyboardInterrupt": "BaseException"}
 SEQ = {"list", "deque"}
 STR_BOOL = {"isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii", "isupper", "islower", "startswith", "endswith"}
 STR_STR = {"strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix", "removesuffix", "ljust", "rjust", "center", "zfill"}
 STR_INT = {"find", "rfind", "index", "rindex", "count"}
-MODULES = {"sys", "heapq", "math", "bisect", "collections", "functools", "itertools", "dataclasses", "typing", "__future__"}
+MODULES = {"sys", "heapq", "math", "bisect", "collections", "functools", "itertools", "dataclasses", "typing", "__future__",
+           "re", "decimal", "fractions", "statistics", "operator", "string", "enum"}
+
+
+QUALIFIED = {"InvalidOperation": "decimal.InvalidOperation", "DivisionByZero": "decimal.DivisionByZero", "StatisticsError": "statistics.StatisticsError"}
 
 
 class Dead(Exception):
@@ -51,7 +59,13 @@ class Infer:
                 self.declare(s)
         for f in self.r.funs.values():
             f.live = f is self.main
+            if f.gen:
+                f.ret.find().ks["iter"] = P("iter")
         self.n = 0
+        self.rx, self.qualified = {}, QUALIFIED
+        self.vol, self.volv = set(), set()  # what a suspended generator may change at any time
+        stores = [n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)]
+        self.consts = {s.targets[0].id: s.value for s in module.body if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and stores.count(s.targets[0].id) == 1}
 
     # ----- classes -----
     def declare(self, s):
@@ -61,22 +75,27 @@ class Infer:
                 raise Refused(s.lineno, "exception classes with a body are not supported yet")
             self.excs[s.name], self.parent[s.name] = "X_" + s.name, base
             return
-        if s.bases or s.keywords or s not in self.module.body:
+        named = base is not None and (base == "$namedtuple" or getattr(getattr(s.bases[0], "d", None) and s.bases[0].d.find().var, "module", None) == "typing.NamedTuple" or base == "NamedTuple")
+        if s.bases and not named or s.keywords or s not in self.module.body:
             raise Refused(s.lineno, "class inheritance and local classes are not supported yet")
         deco = [ast.unparse(d) for d in s.decorator_list]
         if deco and deco[0].split("(")[0] not in ("dataclass", "dataclasses.dataclass"):
             raise Refused(s.lineno, "this class decorator is not supported yet")
-        if deco and "(" in deco[0]:
-            raise Refused(s.lineno, "dataclass options are not supported yet")
+        opts = {k.arg: getattr(k.value, "value", None) for k in s.decorator_list[0].keywords} if deco and isinstance(s.decorator_list[0], ast.Call) else {}
+        if len(deco) > 1 or set(opts) - {"frozen", "slots", "order"}:
+            raise Refused(s.lineno, "these dataclass options are not supported yet")
         p = P("obj")
         c = p.cls = type("Class", (), {})()
-        c.name, c.node, c.p, c.fields, c.methods, c.data, c.order = s.name, s, p, {}, {}, bool(deco), []
+        c.name, c.node, c.p, c.fields, c.methods, c.data, c.order = s.name, s, p, {}, {}, bool(deco) or named, []
+        c.named, c.frozen, c.cmp, c.props = named, bool(opts.get("frozen")), bool(opts.get("order")), set()
         for b in s.body:
             if isinstance(b, ast.FunctionDef):
+                if named or b.decorator_list and [ast.unparse(d) for d in b.decorator_list] != ["property"]:
+                    raise Refused(b.lineno, "this method decorator is not supported yet" if b.decorator_list else "methods of a NamedTuple are not supported yet")
                 if b.decorator_list:
-                    raise Refused(b.lineno, "method decorators are not supported yet")
+                    c.props.add(b.name)
                 c.methods[b.name] = self.r.funs[b]
-            elif isinstance(b, ast.AnnAssign) and deco:
+            elif isinstance(b, ast.AnnAssign) and c.data:
                 c.order.append((b.target.id, b.value))
                 c.fields[b.target.id] = T()
             elif isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant) or isinstance(b, ast.Pass):
@@ -86,7 +105,7 @@ class Infer:
             else:
                 raise Refused(b.lineno, "class attributes are not supported yet")
         for m in c.methods:
-            if m.startswith("__") and m not in ("__init__", "__lt__", "__str__", "__repr__"):
+            if m.startswith("__") and m not in ("__init__", "__lt__", "__str__", "__repr__", "__eq__", "__hash__", "__post_init__"):
                 raise Refused(s.lineno, f"{m} is not supported yet")
         init = c.methods.get("__init__")
         c.sure = set(n for n, _ in c.order)
@@ -118,10 +137,10 @@ class Infer:
         self.final = True
         # Effects and captured names settle here; the last walk then sees them all.
         for _ in range(8):
-            before = [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()]
+            before = [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()] + [len(self.vol), len(self.volv)]
             self.obs, self.sites, self.loops_open = {}, [], {}
             self.walk_all()
-            if before == [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()] and _:
+            if before == [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()] + [len(self.vol), len(self.volv)] and _:
                 break
         if ty.changes != self.settled:
             raise Refused(0, "type inference did not settle")
@@ -161,7 +180,7 @@ class Infer:
                 self.st.unbound.add(v)
         end = self.block(f.node.body, self.st)
         f.falls = end is not None
-        if end is not None and f is not self.main:
+        if end is not None and f is not self.main and not f.gen:
             flow(T("none"), f.ret)
 
     # ----- obligations -----
@@ -273,7 +292,7 @@ class Infer:
             e = e.target
         if isinstance(e, ast.Name):
             v = self.var_of(e)
-            return self.terms.add(f"v{v.id}", {v}, ()) if v else None
+            return self.terms.add(f"v{v.id}", {v}, ()) if v and v not in self.volv else None
         if isinstance(e, ast.Constant) and isinstance(e.value, str):
             return self.terms.add(repr(e.value), (), ())
         if isinstance(e, ast.Constant) and type(e.value) is int:
@@ -283,10 +302,15 @@ class Infer:
             if a and b and hasattr(e.value, "ty"):
                 ia, ib = self.terms.info[a], self.terms.info[b]
                 ps = [e.value.ty.p(k) for k in e.value.ty.kinds if k in ("list", "dict", "deque")]
+                if any(self.volatile(p) for p in ps):
+                    return None
                 return self.terms.add(f"{a}[{b}]", ia[0] | ib[0], ia[1] | ib[1] | set(ps))
         if isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id == "len" and len(e.args) == 1:
             return self.lenterm(e.args[0])
         return None
+
+    def volatile(self, p):
+        return bool(self.vol) and any(q.find() is p for q in self.vol)
 
     def cont(self, e):
         """Term for the contents of a container, forgotten when the container changes."""
@@ -296,7 +320,7 @@ class Infer:
         i = self.terms.info[t]
         for k in ("list", "dict", "set", "deque"):
             if k in e.ty.kinds:
-                return self.terms.add(f"in({t})", i[0], i[1], e.ty.p(k))
+                return None if self.volatile(e.ty.p(k)) else self.terms.add(f"in({t})", i[0], i[1], e.ty.p(k))
         return None
 
     def lenterm(self, e):
@@ -307,6 +331,8 @@ class Infer:
         for k in ("list", "dict", "set", "deque"):
             if k in e.ty.kinds:
                 sub = e.ty.p(k)
+                if self.volatile(sub):
+                    return None
         return self.terms.add(f"len({t})", i[0], i[1], sub)
 
     def lin(self, e):
@@ -374,6 +400,8 @@ class Infer:
     def decimal(self, e):
         if isinstance(e, ast.Constant) and isinstance(e.value, str):
             return e.value.isascii() and e.value.isdigit()
+        if getattr(e, "digits", False):
+            return True
         t = self.term(e)
         return t is not None and (("dec", t) in self.st.f or {("dig", t), ("asc", t)} <= self.st.f)
 
@@ -407,6 +435,8 @@ class Infer:
                 s = self.term(src)
                 if s and v not in self.terms.info[s][0]:
                     facts = [(f[0], *(me if x == s else x for x in f[1:])) for f in st.f if s in f[1:]]
+                if kinds == {"str"} and getattr(src, "digits", False):
+                    facts.append(("dec", me))
                 L = self.lenterm(src)
                 if not L or v not in self.terms.info[L][0]:
                     i = self.terms.add(f"len({me})", {v}, (), next((t.p(k) for k in ("list", "dict", "set", "deque") if k in kinds), None))
@@ -891,10 +921,28 @@ class Infer:
         if isinstance(e.op, ast.Invert):
             e.cg = lambda: f"inv(num({self.g(e.operand)}))"
             return T("int")
-        r = T(*({"float"} & t.kinds), *({"int"} if t.kinds & {"int", "bool"} else ()))
+        r = T(*((EXACT | {"float"}) & t.kinds), *({"int"} if t.kinds & {"int", "bool"} else ()))
         fn = "neg" if isinstance(e.op, ast.USub) else ""
         e.cg = lambda: f"una<{ctype(r)}>({self.g(e.operand)}, [](auto x) {{ return {fn}(num(x)); }})" if len(t.kinds) > 1 else f"{fn}(num({self.g(e.operand)}))"
         return r
+
+    def e_Yield(self, e):
+        if not getattr(e, "stmt", False):
+            raise Refused(e.lineno, "using the value of yield is not supported yet")
+        if getattr(self, "handling", 0):
+            raise Refused(e.lineno, "yield inside except is not supported yet")
+        p = self.f.ret.p("iter")
+        t = self.ev(e.value) if e.value is not None else T("none")
+        if e.value is not None and self.lazy(e.value) or "iter" in t.kinds:
+            raise Refused(e.lineno, "yielding an iterator is not supported yet")
+        flow(t, p.e)
+        # Other code runs before the generator continues.
+        info = self.terms.info
+        self.st._drop(lambda t: info[t][1] or info[t][2] or any(v.captured for v in info[t][0]))
+        for v in [v for v in self.st.kinds if v.captured]:
+            del self.st.kinds[v]
+        e.cg = lambda: f"{{ {ctype(p.e)} y = {self.gs(e.value, p.e) if e.value is not None else f'co<{ctype(p.e)}>(None())'}; co_yield std::move(y); }}"
+        return T("none")
 
     CATS = {"add": [NUM, {"str"}, {"list"}, {"tuple"}], "sub": [NUM, {"set"}], "mul": [NUM], "bit": [{"int", "bool"}, {"set"}, {"dict"}], "num": [NUM]}
 
@@ -994,7 +1042,10 @@ class Infer:
         kinds = set()
         for x in a.kinds:
             for y in b.kinds:
-                kinds.add("float" if op == "Div" or "float" in (x, y) else "int")
+                ex = EXACT & {x, y}
+                if ex and ("float" in (x, y) or len(ex) > 1 or op == "Pow"):
+                    raise Refused(L, f"{ast.unparse(e)} mixes {x} and {y}" if op != "Pow" else "powers of decimals and fractions are not supported yet")
+                kinds.add(("int" if op == "FloorDiv" and ex == {"frac"} else next(iter(ex))) if ex else "float" if op == "Div" or "float" in (x, y) else "int")
         if op in ("BitAnd", "BitOr", "BitXor") and a.kinds == b.kinds == {"bool"}:
             c = {"BitAnd": "&", "BitOr": "|", "BitXor": "^"}[op]
             e.cg = lambda: two(lambda x, y: f"(bool)((int)(bool){x} {c} (int)(bool){y})")
@@ -1005,7 +1056,7 @@ class Infer:
             lo, hi = self.rng(e.right if isinstance(e, ast.BinOp) else e.value)
             d = e.right if isinstance(e, ast.BinOp) else e.value
             t = self.term(d)
-            self.ob(e, "zero", not fl and (lo > 0 or hi < 0 or (t and ("ne0", t) in self.st.f)), "ZeroDivisionError", f"{ast.unparse(d)} is not zero")
+            self.ob(e, "zero", not fl and (lo > 0 or hi < 0 or (t and ("ne0", t) in self.st.f)), "InvalidOperation" if "dec" in a.kinds | b.kinds else "ZeroDivisionError", f"{ast.unparse(d)} is not zero")
         if op in ("Pow", "LShift", "RShift"):
             d = e.right if isinstance(e, ast.BinOp) else e.value
             if op == "Pow" and not fl and self.rng(d)[0] < 0:
@@ -1014,7 +1065,7 @@ class Infer:
                 self.ob(e, "shift", self.rng(d)[0] >= 0, "ValueError", f"{ast.unparse(d)} is not negative")
         simple = {"Add": "add", "Sub": "sub", "Mult": "mul", "BitAnd": "band", "BitOr": "bor", "BitXor": "bxor"}
         n = lambda t, c: c if t.kinds == {"int"} else f"num({c})"
-        if kinds == {"int"} and len(a.kinds) == len(b.kinds) == 1:
+        if kinds == {"int"} and len(a.kinds) == len(b.kinds) == 1 and not EXACT & a.kinds | EXACT & b.kinds:
             if op in simple:
                 e.cg = lambda: two(lambda x, y: f"{simple[op]}({n(a, x)}, {n(b, y)})")
             elif op in ("FloorDiv", "Mod"):
@@ -1130,7 +1181,21 @@ class Infer:
     def bare(self, e):
         if self.lazy(e):
             raise Refused(e.lineno, "printing an iterator is not supported")
+        self.printable(e.ty, e.lineno)
         return self.g(e)
+
+    def printable(self, t, line, busy=()):
+        t = t.find()
+        if t in busy:
+            return
+        for k, p in list(t.ks.items()):
+            if p is not None and not k.startswith("obj:"):
+                p = p.find()
+                if p.names:
+                    raise Refused(line, "printing a NamedTuple is not supported yet")
+                for x in [p.e, p.k, p.v, *(p.items or ()), *(p.shape or ())]:
+                    if x is not None:
+                        self.printable(x, line, busy + (t,))
 
     def e_JoinedStr(self, e):
         parts, args = [], []
@@ -1182,7 +1247,10 @@ class Infer:
                 if s is not None and t is not None:
                     return all(self.orderable(u, v) for u, v in zip(s, t))
                 return self.orderable(collapse(p).e if s is None else p.e, collapse(q).e if t is None else q.e)
-        return len(x) == 1 and x == y and next(iter(x)).startswith("obj:") and "__lt__" in a.p(next(iter(x))).cls.methods
+        if not (len(x) == 1 and x == y and next(iter(x)).startswith("obj:")):
+            return False
+        c = a.p(next(iter(x))).cls
+        return "__lt__" in c.methods or c.cmp and all(self.orderable(t, t) for t in c.fields.values())
 
     def call_lt(self, t):
         for k in t.kinds:
@@ -1208,7 +1276,7 @@ class Infer:
             return lambda p, q: f"({neg}same_obj({p}, {q}))"
         if n in ("Eq", "NotEq"):
             align(a, b)
-            if any(k in a.kinds for k in ("iter", "func")):
+            if any(k in a.kinds for k in ("iter", "func", "pat", "match")):
                 raise Refused(L, "comparing iterators or functions is not supported")
             return lambda p, q: f"({'!' if n == 'NotEq' else ''}eq({p}, {q}))"
         if n in ("In", "NotIn"):
@@ -1338,7 +1406,7 @@ class Infer:
             return yes, no
         x = e
         if t.kinds - {"none"}:
-            always = {k for k in t.kinds if k in ("func",) or k.startswith("obj:")} | ({"tuple"} if "tuple" in t.kinds and t.p("tuple").items else set())
+            always = {k for k in t.kinds if k in ("func", "pat", "match") or k.startswith("obj:")} | ({"tuple"} if "tuple" in t.kinds and t.p("tuple").items else set())
             yes = self.narrow(yes, x, t.kinds - {"none"})
             no = self.narrow(no, x, t.kinds - always)
         else:
@@ -1563,7 +1631,10 @@ class Infer:
         if self.lazy(e.value):
             raise Refused(L, "indexing an iterator is not supported")
         b = self.no_empty(e.value, b, True)
-        b = self.only(e.value, b, {"list", "dict", "str", "tuple", "deque"}, "indexing") if e.value.nar is None else b
+        b = self.only(e.value, b, {"list", "dict", "str", "tuple", "deque", "match"}, "indexing") if e.value.nar is None else b
+        if b.kinds == {"match"}:
+            import calls
+            return calls.group(self, e, b, [e.slice])
         if len(b.kinds) != 1:
             raise Refused(L, f"indexing a value that may be {' or '.join(sorted(b.kinds))} is not supported yet")
         k = next(iter(b.kinds))
@@ -1668,6 +1739,28 @@ class Infer:
                 return T("int")
             raise Refused(e.lineno, f"{m} is not supported yet")
         b = self.ev(e.value)
+        if e.attr in ("numerator", "denominator") and b.kinds & {"frac", "int"}:
+            self.only(e.value, b, {"frac", "int"}, "attribute access", "AttributeError")
+            e.cg = lambda: f"una<Int>({self.g(e.value)}, [](auto x) {{ return frac_(x).{e.attr[0]}; }})"
+            return T("int")
+        if "match" in b.kinds or "pat" in b.kinds:
+            import calls
+            return calls.rx_attr(self, e, b)
+        if b.kinds and b.kinds <= {"tuple", "none"} and "tuple" in b.kinds:
+            b = self.only(e.value, b, {"tuple"}, "attribute access", "AttributeError")
+            p = b.p("tuple")
+            if not p.names or p.items is None or e.attr not in p.names:
+                raise Refused(e.lineno, f"a tuple has no attribute {e.attr}")
+            i = p.names.index(e.attr)
+            e.cg = lambda: f"at<{i}>({self.g(e.value)})"
+            return p.items[i]
+        for k in b.kinds:
+            if k.startswith("obj:") and e.attr in b.p(k).cls.props:
+                if not hasattr(e, "alias"):
+                    e.alias = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(e.value, e.attr, ast.Load()), e), [], []), e)
+                t = self.ev(e.alias)
+                e.cg = lambda: self.g(e.alias)
+                return t
         f = self.field(e, b)
         e.cg = lambda: f"{self.g(e.value)}->m_{e.attr}"
         return f
@@ -1970,6 +2063,13 @@ class Infer:
         fn.fcode = lambda: f"[&]({', '.join(f'const auto& p{i}' for i in range(len(args)))}) {{ return {self.gs(call, r)}; }}"
         return r
 
+    def e_Compiled(self, e):
+        import calls
+        t = calls.rx_value(self, e, e.args[0], e.flags)
+        e.own = getattr(e, "own", None) or next(iter(e.rxp.fs))
+        e.cg = lambda: f"RxP(&rx{e.own.id})"
+        return t
+
     def e_Slot(self, e):
         e.cg = lambda: f"co<{ctype(e.fixed)}>({e.id})"
         return e.fixed
@@ -2015,7 +2115,12 @@ class Infer:
             if v.owner is self.f and v in self.st.unbound and self.final and not hasattr(v, "fun"):
                 raise Refused(e.lineno, f"{v.name} may not be assigned before {f.name} uses it")
         self.effects(f)
-        cover = [c for cs in self.cover for c in cs]
+        cover = [] if f.gen else [c for cs in self.cover for c in cs]
+        if f.gen:
+            # Its body runs later, whenever the caller asks for an item.
+            self.vol |= {p for p, _ in f.effects}
+            self.volv |= f.assigns
+            e.owned = not any(x is not None and (self.lazy(x) or t.kinds & {"iter", "func"}) for x, t in slots.values()) and f
         self.sites.append((self.f, f, cover))
         order = [slots[n] for n in names]
 
@@ -2052,6 +2157,8 @@ class Infer:
         return m(s)
 
     def s_Expr(self, s):
+        if isinstance(s.value, ast.Yield):
+            s.value.stmt = True
         if not isinstance(s.value, ast.Constant):
             self.ev(s.value)
         return self.st
@@ -2336,11 +2443,17 @@ class Infer:
     def s_Return(self, s):
         if self.f is self.main:
             raise Refused(s.lineno, "return outside a function")
-        if s.value is None:
+        if self.f.gen:
+            if s.value is not None and not (isinstance(s.value, ast.Constant) and s.value.value is None):
+                raise Refused(s.lineno, "returning a value from a generator is not supported yet")
+        elif s.value is None:
             flow(T("none"), self.f.ret)
         else:
             t = self.ev(s.value)
-            if "iter" in t.kinds:
+            own = getattr(s.value, "owned", False)
+            if own and self.final and self.caps(own):
+                own = False
+            if "iter" in t.kinds and not own:
                 raise Refused(s.lineno, "returning an iterator is not supported yet; return a list")
             flow(t, self.f.ret)
         return None

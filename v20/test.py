@@ -70,9 +70,10 @@ PROOFS = {
 }
 REFUSED = {
     "import": "import socket\n",
-    "generator": "def f():\n    yield 1\nfor x in f():\n    print(x)\n",
     "type mix": "print('a' + 1)\n",
 }
+
+SAME |= {p.stem: p.read_text() for p in sorted((HERE / "programs").glob("*.py"))}
 
 
 def run(cmd):

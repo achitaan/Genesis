@@ -21,14 +21,15 @@ class Emit:
         users = [n for n in names if s.excs[n].startswith("X_")]
         from infer import EXC
         order = ["E_Base", "E_Exception", "E_Arith", "E_ZeroDiv", "E_Lookup", "E_Key", "E_Index", "E_Value", "E_Type", "E_Attr", "E_Runtime",
-                 "E_Recursion", "E_StopIter", "E_Name", "E_Unbound", "E_Overflow", "E_Unicode", "E_Assert", "E_OS", "E_EOF", "E_Exit"]
+                 "E_Recursion", "E_StopIter", "E_Name", "E_Unbound", "E_Overflow", "E_Unicode", "E_Assert", "E_OS", "E_EOF", "E_Exit",
+                 "E_Syntax", "E_NotImpl", "E_InvalidOp", "E_DivZero", "E_DecimalEx", "E_Stats", "E_NoFile", "E_Interrupt"]
         back = {v: k for k, v in EXC.items()}
         known = [back[o] for o in order]
         table = known + users
         if users:
             head.append("enum { " + ", ".join(f"X_{n} = {len(known) + i}" for i, n in enumerate(users)) + " };")
         head.append("const int err_parent[] = {" + ", ".join(str(table.index(s.parent.get(n, "BaseException"))) for n in table) + "};")
-        head.append("const char *const err_name[] = {" + ", ".join(cstr(n) for n in table) + "};")
+        head.append("const char *const err_name[] = {" + ", ".join(cstr(s.qualified.get(n, n)) for n in table) + "};")
         head.append("static Ref<List<Str>> args_; static Ref<List<Str>> argv_() { return args_; }")
         for c in s.classes.values():
             head.append(f"struct O_{c.name};")
@@ -36,10 +37,8 @@ class Emit:
         for c in s.classes.values():
             fields = " ".join(f"{ctype(t)} m_{n}{{}};" for n, t in c.fields.items() if t.kinds)
             extra = ""
-            for m, sig in (("__str__", "Str m_str()"), ("__repr__", "Str m_repr()"), ("__lt__", f"bool m_lt(const Ref<O_{c.name}>& o)")):
-                f = c.methods.get(m)
-                if f and f.live:
-                    extra += f" {sig};"
+            for sig, _ in self.special(c):
+                extra += f" {sig};"
             head.append(f"struct O_{c.name} : Pooled {{ int64_t rc = 0; {fields}{extra} }};")
         for v in s.main.vars:
             if v in shared and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None) and v.t.kinds:
@@ -48,13 +47,12 @@ class Emit:
             if f is not s.main:
                 head.append(self.signature(f) + ";")
         for c in s.classes.values():
-            f = c.methods.get("__lt__")
-            if f and f.live:
-                head.append(f"bool O_{c.name}::m_lt(const Ref<O_{c.name}>& o) {{ return truth({f.c}(Ref<O_{c.name}>(this), o)); }}")
+            for sig, code in self.special(c):
+                ret, rest = sig.split(" ", 1)
+                head.append(f"{ret} O_{c.name}::{rest} {{ {code} }}")
+        head += [r.code() for r in s.rx.values()]
         tail = """
-int main(int argc, char **argv) {
-  args_ = mk<List<Str>>();
-  for (int i = 0; i < argc; ++i) args_->v.push_back(mkstr(argv[i], strlen(argv[i])));
+static void run_() {
   int code = 0;
   try { %s(); }
   catch (PyErr &e) {
@@ -65,8 +63,43 @@ int main(int argc, char **argv) {
   flush_out();
   _exit(code);
 }
+int main(int argc, char **argv) {
+  args_ = mk<List<Str>>();
+  for (int i = 0; i < argc; ++i) args_->v.push_back(mkstr(argv[i], strlen(argv[i])));
+  on_big_stack(run_);
+}
 """ % (s.main.c, s.file.replace("\\", "").replace('"', "").replace("%", "%%"))
         return "\n".join(head + bodies) + tail
+
+    def special(self, c):
+        """Member functions the runtime calls to compare, hash and print objects of class c."""
+        me = f"Ref<O_{c.name}>"
+        out = []
+
+        def use(m, sig, call):
+            f = c.methods.get(m)
+            if f and f.live:
+                out.append((sig, call(f.c)))
+            return m in c.methods
+        fields = [n for n, _ in c.order if c.fields[n].kinds]
+        if len(fields) != len(c.order):
+            return out
+        use("__str__", "Str m_str()", lambda f: f"return {f}({me}(this));")
+        if not use("__repr__", "Str m_repr()", lambda f: f"return {f}({me}(this));") and c.data:
+            parts = ", ".join(f"T_(\"{', ' if i else ''}{n}=\"), repr_(m_{n})" for i, n in enumerate(fields))
+            out.append(("Str m_repr()", f"return concat(T_(\"{c.name}(\"), {parts}{', ' if parts else ''}T_(\")\"));"))
+        if not use("__lt__", f"bool m_lt(const {me}& o)", lambda f: f"return truth({f}({me}(this), o));") and c.cmp:
+            out.append((f"bool m_lt(const {me}& o)", f"return lt({self.tie(fields)}, {self.tie(fields, 'o->')}, 0);"))
+        eq = use("__eq__", f"bool m_eq(const {me}& o)", lambda f: f"return truth({f}({me}(this), o));")
+        if not eq and c.data:
+            out.append((f"bool m_eq(const {me}& o)", f"return eq({self.tie(fields)}, {self.tie(fields, 'o->')});"))
+        if not use("__hash__", "uint64_t m_hash()", lambda f: f"return hash_({f}({me}(this)));") and (eq or c.data):
+            out.append(("uint64_t m_hash()", f"return hash_({self.tie(fields)});" if c.frozen and not eq else f"fail(E_Type, \"unhashable type: '{c.name}'\", 0);"))
+        return out
+
+    @staticmethod
+    def tie(fields, at=""):
+        return f"std::tie({', '.join(f'{at}m_{n}' for n in fields)})"
 
     def signature(self, f):
         caps = [v for v in sorted(f.uses, key=lambda v: v.id) if v.owner is not self.s.main and v.owner is not f and not hasattr(v, "fun") and v.captured]
@@ -84,9 +117,9 @@ int main(int argc, char **argv) {
             if f is self.s.main and v.captured:
                 continue
             decl.append(f"{ctype(v.t)} {v.c}{{}};" + (f" bool {v.c}_set = false;" if v.flag else ""))
-        if f.recursive:
+        if f.recursive and not f.gen:
             decl.append(f"Depth depth_({f.node.lineno});")
-        end = "" if f is self.s.main else f"return co<{ctype(f.ret)}>(None());" if f.falls else "__builtin_unreachable();"
+        end = "" if f is self.s.main else "co_return;" if f.gen else f"return co<{ctype(f.ret)}>(None());" if f.falls else "__builtin_unreachable();"
         return f"{self.signature(f)} {{\n{' '.join(decl)}\n{body}\n{end}\n}}"
 
     def block(self, body):
@@ -109,6 +142,8 @@ int main(int argc, char **argv) {
     def s_Expr(self, s):
         if isinstance(s.value, ast.Constant):
             return ""
+        if isinstance(s.value, ast.Yield):
+            return self.s.g(s.value)
         return f"(void){self.s.g(s.value)};"
 
     def s_Pass(self, s):
@@ -239,6 +274,8 @@ int main(int argc, char **argv) {
         return f"if ({test}) {{\n{a}\n}}" + (f" else {{\n{b}\n}}" if b else "")
 
     def s_Return(self, s):
+        if self.f.gen:
+            return "co_return;"
         if s.value is None:
             return f"return co<{ctype(self.f.ret)}>(None());"
         return f"return {self.s.gs(s.value, self.f.ret)};"

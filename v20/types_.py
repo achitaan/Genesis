@@ -1,8 +1,9 @@
 """Types for the Genesis 2 experiment: sets of possible kinds plus shared container payloads."""
 import itertools
 
-ORDER = ["none", "bool", "int", "float", "str", "list", "tuple", "dict", "set", "deque", "iter", "range", "func", "exc"]
-NUM = {"bool", "int", "float"}
+ORDER = ["none", "bool", "int", "float", "str", "list", "tuple", "dict", "set", "deque", "iter", "range", "func", "exc", "dec", "frac", "pat", "match"]
+EXACT = {"dec", "frac"}
+NUM = {"bool", "int", "float"} | EXACT
 changes = 0
 
 
@@ -37,6 +38,7 @@ class P:
         self.params, self.ret, self.fs = [], None, set()
         self.modes = set()     # dict: "default", "counter"
         self.cls = None
+        self.names = None      # field names of a named tuple
 
     def find(self):
         p = self
@@ -116,6 +118,8 @@ def unify(p, q):
     p.up = q
     if p.n != q.n:
         q.n = None
+    if p.names != q.names:
+        q.names = None
     q.modes |= p.modes
     q.fs |= p.fs
     if p.shape is not None:
@@ -160,12 +164,15 @@ def flow(src, dst):
             if k not in dst.ks:
                 q = P("tuple")
                 if p.items is not None:
-                    q.items = [T() for _ in p.items]
+                    q.items, q.names = [T() for _ in p.items], p.names
                 dst.ks[k] = q
                 bump()
             q = dst.ks[k].find()
             if p is q:
                 continue
+            if p.names != q.names and q.names is not None:
+                q.names = None
+                bump()
             if q.items is not None and p.items is not None and len(p.items) == len(q.items):
                 for a, b in zip(p.items, q.items):
                     flow(a, b)
@@ -208,7 +215,7 @@ def ctype(t, busy=()):
 
 
 def ckind(k, p, busy=()):
-    simple = {"none": "None", "bool": "Bool", "int": "Int", "float": "double", "str": "Str", "range": "RangeCur", "exc": "PyErr"}
+    simple = {"none": "None", "bool": "Bool", "int": "Int", "float": "double", "str": "Str", "range": "RangeCur", "exc": "PyErr", "dec": "Dec", "frac": "Frac", "pat": "RxP", "match": "Ref<Mo>"}
     if k in simple:
         return simple[k]
     c = lambda t: ctype(t, busy)

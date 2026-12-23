@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+from desugar import Desugar  # noqa: E402
 from emit import Emit  # noqa: E402
 from infer import Infer  # noqa: E402
 from types_ import Refused  # noqa: E402
@@ -27,7 +28,7 @@ class Report:
 def analyse(path):
     src = Path(path).read_text()
     sys.setrecursionlimit(20000)
-    s = Infer(ast.parse(src, str(path)), Path(path).name)
+    s = Infer(Desugar(ast.parse(src, str(path))).run(), Path(path).name)
     s.run()
     return s
 
@@ -72,7 +73,7 @@ def compile_(s, out, extra=()):
     pch.mkdir(exist_ok=True)
     tag = "".join(c if c.isalnum() else "_" for c in "".join(extra))
     gch = pch / f"rt{tag}" / "rt.hpp.gch"
-    if not gch.exists() or gch.stat().st_mtime < max((HERE / f).stat().st_mtime for f in ("rt.hpp", "unicode.inc")):
+    if not gch.exists() or gch.stat().st_mtime < max((HERE / f).stat().st_mtime for f in ("rt.hpp", "exact.hpp", "rx.hpp", "unicode.inc")):
         gch.parent.mkdir(exist_ok=True)
         tmp = gch.with_suffix(f".{os.getpid()}")
         subprocess.run([CXX, *FLAGS, *extra, "-x", "c++-header", HERE / "rt.hpp", "-o", tmp], check=True)

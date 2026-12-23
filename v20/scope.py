@@ -48,6 +48,7 @@ class Fun:
         self.node, self.name, self.parent, self.id = node, name, parent, next(Fun.ids)
         self.vars, self.params, self.ret = [], [], T()
         self.assigns, self.effects, self.calls, self.uses = set(), set(), set(), set()
+        self.direct = set()  # the functions called by name, not through a value
         self.live = self.recursive = self.gen = False
         self.cls = None
         self.body = node.body if isinstance(node.body, list) else None
@@ -253,9 +254,8 @@ class Resolver:
         env, scope.fun.param_defs = {}, []
         if hasattr(node, "args"):
             a = node.args
-            if a.vararg or a.kwarg:
-                raise Refused(node.lineno, "*args and **kwargs parameters are not supported yet")
-            for x in a.posonlyargs + a.args + a.kwonlyargs:
+            node.rest = getattr(node, "rest", False) or a.vararg is not None
+            for x in [*a.posonlyargs, *a.args, *([a.vararg] if a.vararg else []), *a.kwonlyargs, *([a.kwarg] if a.kwarg else [])]:
                 self.store(x, x.arg, env)
                 scope.fun.param_defs.append(x.d)
         if isinstance(node.body, list):

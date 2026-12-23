@@ -10,7 +10,7 @@ import string
 
 from classes import Classes
 from templates import BUFFER, MORE
-from types_ import Refused
+from types_ import Refused, place
 
 OPS = {"add": "a + b", "sub": "a - b", "mul": "a * b", "floordiv": "a // b", "truediv": "a / b", "mod": "a % b", "pow": "a ** b", "neg": "-a", "pos": "+a", "abs": "abs(a)",
        "and_": "a & b", "or_": "a | b", "xor": "a ^ b", "lshift": "a << b", "rshift": "a >> b", "invert": "~a", "not_": "not a", "truth": "bool(a)", "lt": "a < b", "le": "a <= b",
@@ -42,6 +42,23 @@ def accumulate_initial(xs, f, initial):
     for x in xs:
         total = f(total, x)
         yield total
+
+def sum_from(xs, total):
+    for x in xs:
+        total = total + x
+    return total
+
+def sum_objects(xs):
+    first = True
+    for x in xs:
+        if first:
+            total = 0 + x
+            first = False
+        else:
+            total = total + x
+    if first:
+        return 0
+    return total
 
 def from_iterable(xss):
     for xs in xss:
@@ -208,7 +225,7 @@ def reduce_3(f, xs, total):
     return total
 """
 TEMPLATES = {f.name: f for f in ast.parse(TEMPLATES + MORE).body}
-BUILTINS = {"max": "max(a, b)", "min": "min(a, b)"} | {f: "{}(a)" for f in ("int", "str", "float", "bool", "len", "abs", "sum", "sorted", "list", "tuple", "set", "ord", "chr", "round", "repr")}
+BUILTINS = {"max": "max(a, b)", "min": "min(a, b)", "pow": "pow(a, b)", "divmod": "divmod(a, b)"} | {f: "{}(a)" for f in ("int", "str", "float", "bool", "len", "abs", "sum", "any", "all", "print", "hash", "bin", "hex", "sorted", "list", "tuple", "set", "ord", "chr", "round", "repr")}
 CALENDAR = {"day_name": list(calendar.day_name), "day_abbr": list(calendar.day_abbr), "month_name": list(calendar.month_name), "month_abbr": list(calendar.month_abbr)}
 ERRORS = {"decimal": {"InvalidOperation", "DivisionByZero", "DecimalException"}, "statistics": {"StatisticsError"}}
 
@@ -228,6 +245,15 @@ def expr(text, at, **parts):
     return e
 
 
+def expr_stmt(text, at):
+    """Parse one statement and place it at another one."""
+    s = ast.parse(text).body[0]
+    for n in ast.walk(s):
+        if "lineno" in n._attributes:
+            n.lineno, n.col_offset = at.lineno, 0
+    return s
+
+
 def own(body):
     """Nodes of a function body, without nested functions."""
     todo = list(body)
@@ -236,6 +262,15 @@ def own(body):
         yield n
         if not isinstance(n, (ast.FunctionDef, ast.Lambda, ast.ClassDef)):
             todo += ast.iter_child_nodes(n)
+
+
+def dollar(text):
+    """Parse text in which names may contain a dollar sign."""
+    t = ast.parse(text.replace("$", "ˑ"))
+    for n in ast.walk(t):
+        if isinstance(n, ast.Name):
+            n.id = n.id.replace("ˑ", "$")
+    return t
 
 
 class Desugar(ast.NodeTransformer):
@@ -254,6 +289,7 @@ class Desugar(ast.NodeTransformer):
         for n in ast.walk(module):
             taken = n.id if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) else n.arg if isinstance(n, ast.arg) else n.name if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else None
             self.mods.pop(taken, None), self.froms.pop(taken, None)
+        self.taken = {n.id if isinstance(n, ast.Name) else n.arg if isinstance(n, ast.arg) else n.name for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) or isinstance(n, (ast.arg, ast.FunctionDef, ast.ClassDef))}
         self.n = 0
         self.tree = Classes(self)
         self.tree.run()
@@ -263,12 +299,15 @@ class Desugar(ast.NodeTransformer):
         methods = {id(f) for c in self.classes.values() for f in c.body}
         self.bound = {f.name for f in ast.walk(module) if isinstance(f, ast.FunctionDef) and id(f) not in methods} | {n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(module) if isinstance(n, ast.arg)}
         self.shared, self.static, self.cls = {}, {}, None
+        self.own_value = set()
         self.enums = {}
         # Whether type(x) is compared with classes held in variables. Then int in a table or argument means the class.
         kind = lambda x: isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "type"
         fixed = lambda x: kind(x) or isinstance(x, ast.Name) and (x.id in self.classes or x.id in dir(__import__("builtins"))) or isinstance(x, (ast.Tuple, ast.List, ast.Set)) and all(fixed(y) for y in x.elts)
         self.class_values = any(isinstance(n, ast.Compare) and any(kind(x) for x in [n.left, *n.comparators]) and not all(fixed(x) for x in [n.left, *n.comparators]) for n in ast.walk(module))
         self.caught = {h.name for h in ast.walk(module) if isinstance(h, ast.ExceptHandler) and h.name}
+        self.all_members = {}
+        self.spreads = any(isinstance(n, ast.Call) and any(isinstance(x, ast.Starred) for x in n.args) and not (isinstance(n.func, ast.Name) and (n.func.id in self.functions or n.func.id in self.classes or n.func.id in ("print", "zip", "max", "min", "map"))) for n in ast.walk(module))
         self.find_writers()
 
     def run(self):
@@ -283,6 +322,10 @@ class Desugar(ast.NodeTransformer):
                 for n in ast.walk(c):
                     n.lineno, n.col_offset = s.lineno, 0
                 self.module.body[i] = self.classes[c.name] = c
+        for c in self.classes.values():
+            # A class method that sets an attribute of its class would set another one when called on a subclass.
+            sets = lambda f: isinstance(f, ast.FunctionDef) and getattr(f, "inherited", False) and any(ast.unparse(d) == "classmethod" for d in f.decorator_list) and any(isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name) and n.value.id == f.args.args[0].arg for n in ast.walk(f))
+            c.body = [s for s in c.body if not sets(s)] or [ast.copy_location(ast.Pass(), c)]
         for c in list(self.classes.values()):
             self.members(c)
         body = []
@@ -291,6 +334,11 @@ class Desugar(ast.NodeTransformer):
             out = out if isinstance(out, list) else [out] if out is not None else []
             after = [x for a in getattr(s, "after", []) for x in (lambda r: r if isinstance(r, list) else [r])(self.visit(a))]
             body += getattr(s, "before", []) + out + after
+        shared = set(self.shared.values())
+        for f in [n for s in body + self.extra for n in ast.walk(s) if isinstance(n, ast.FunctionDef)]:
+            changed = sorted({n.id for n in own(f.body) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id in shared})
+            if changed:
+                f.body.insert(0, ast.copy_location(ast.Global(changed), f))
         at = next((i for i, s in enumerate(body) if not (isinstance(s, ast.ImportFrom) and s.module == "__future__" or isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))), 0)
         self.module.body = body[:at] + self.extra + body[at:]
         return self.module
@@ -337,8 +385,8 @@ class Desugar(ast.NodeTransformer):
     def members(self, c):
         """Move class attributes, static and class methods out of the class body."""
         bases = [self.full(b) or ast.unparse(b) for b in c.bases]
-        deco = {(self.full(d.func if isinstance(d, ast.Call) else d) or ast.unparse(d)).split(".")[-1] for d in c.decorator_list}
-        if bases in (["enum.Enum"], ["enum.IntEnum"], ["enum.StrEnum"], ["str", "enum.Enum"], ["int", "enum.Enum"]):
+        deco = {(self.full(d.func if isinstance(d, ast.Call) else d) or ast.unparse(d.func if isinstance(d, ast.Call) else d)).split(".")[-1] for d in c.decorator_list}
+        if bases in (["enum.Enum"], ["enum.IntEnum"], ["enum.StrEnum"], ["str", "enum.Enum"], ["int", "enum.Enum"], ["enum.Flag"], ["enum.IntFlag"]):
             return self.enum(c, "+".join(bases))
         data = "dataclass" in deco or bases in (["typing.NamedTuple"], ["$namedtuple"])
         c.before, c.after, body = [], [], []
@@ -347,74 +395,150 @@ class Desugar(ast.NodeTransformer):
             target = s.targets[0] if isinstance(s, ast.Assign) and len(s.targets) == 1 else s.target if isinstance(s, ast.AnnAssign) and s.value is not None else None
             constant = isinstance(target, ast.Name) and target.id != "__slots__" and (not data or isinstance(s, ast.Assign) or "ClassVar" in ast.unparse(s.annotation))
             if constant:
-                if target.id in written and self.assigns(c, target.id):
-                    raise Refused(s.lineno, "assigning to a class attribute through an object is not supported yet")
-                if any(isinstance(n, ast.Attribute) and n.attr == target.id and isinstance(n.ctx, ast.Load) and not (isinstance(n.value, ast.Name) and n.value.id in ("self", "cls", *self.classes)) for n in ast.walk(self.module)):
+                through = self.set_on_class(target.id) if target.id in written else set()
+                own_value = target.id in written and self.assigns(c, target.id)
+                if not own_value and any(isinstance(n, ast.Attribute) and n.attr == target.id and isinstance(n.ctx, ast.Load) and not (isinstance(n.value, ast.Name) and n.value.id in ("self", "cls", *self.classes)) for n in ast.walk(self.module)):
                     # Read through an object whose class is not known here.
                     get = ast.parse(f"@property\ndef {target.id}(self): return C").body[0]
-                    get.body[0].value = name(f"{c.name}${target.id}", s)
+                    get.body[0].value = name(self.shared[s.inherited, target.id] if through and getattr(s, "inherited", None) else f"{c.name}${target.id}", s)
                     for x in ast.walk(get):
                         if "lineno" in x._attributes:
                             x.lineno, x.col_offset = s.lineno, 0
                     body.append(get)
+                if through and getattr(s, "inherited", None):
+                    if c.name in through:
+                        raise Refused(s.lineno, "assigning to an inherited class attribute is not supported yet")
+                    # The value stays with the base class, where it can change.
+                    self.shared[c.name, target.id] = self.shared[s.inherited, target.id]
+                    continue
+                if own_value:
+                    if through or data:
+                        raise Refused(s.lineno, "assigning to a class attribute through an object is not supported yet")
+                    # The class gives the first value, and each object has its own from then on.
+                    init = next((m for m in c.body if isinstance(m, ast.FunctionDef) and m.name == "__init__"), None)
+                    if init is None:
+                        init = expr_stmt("def __init__(self): pass", s)
+                        c.body.append(init)
+                    init.body.insert(0, expr_stmt(f"{init.args.args[0].arg}.{target.id} = {c.name}.{target.id}", s))
                 g = f"{c.name}${target.id}"
                 self.shared[c.name, target.id] = g
+                if own_value:
+                    self.own_value.add((c.name, target.id))
                 self.cls, self.selfname = c, None
                 c.before.append(ast.copy_location(ast.Assign([name(g, s, ast.Store())], Local(self, c).visit(self.visit(s.value))), s))
                 self.cls = None
                 continue
             kinds = {ast.unparse(d) for d in getattr(s, "decorator_list", [])}
             if isinstance(s, ast.FunctionDef) and kinds & {"staticmethod", "classmethod"} and len(kinds) == 1:
-                g = f"{c.name}${s.name}"
-                self.static[c.name, s.name] = g
-                s.name, s.decorator_list, s.cls_name = g, [], c.name
-                if "classmethod" in kinds:
-                    first = s.args.args.pop(0).arg
-                    for n in ast.walk(s):
-                        if isinstance(n, ast.Name) and n.id == first:
-                            n.id = c.name
-                c.after.append(s)
+                c.after.append(self.unbind(c, s, "classmethod" in kinds))
                 continue
+            if not isinstance(s, (ast.FunctionDef, ast.AnnAssign, ast.Assign, ast.Pass)) and not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)) or isinstance(target, ast.Subscript):
+                # A statement in the class body, such as TABLE["add"] = add.
+                bound = {n.id for n in ast.walk(s) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+                if isinstance(s, (ast.Expr, ast.Assign, ast.AugAssign)) and not bound:
+                    self.cls, self.selfname = c, None
+                    c.before.append(Local(self, c).visit(self.visit(s)))
+                    self.cls = None
+                    continue
             body.append(s)
         c.body = body or [ast.copy_location(ast.Pass(), c)]
+
+    def unbind(self, c, f, has_class):
+        """A static or class method becomes a function of the module."""
+        g = f"{c.name}${f.name}"
+        self.static[c.name, f.name] = g
+        f.name, f.decorator_list, f.cls_name = g, [], c.name
+        if has_class:
+            first = f.args.args.pop(0).arg
+            for n in ast.walk(f):
+                if isinstance(n, ast.Name) and n.id == first:
+                    n.id = c.name
+        return f
+
+    def set_on_class(self, attr):
+        """The classes through whose name, or through cls in a class method, attr is assigned."""
+        out = set()
+        for k in [self.module, *self.classes.values()]:
+            for f in k.body:
+                if getattr(f, "inherited", False):
+                    continue
+                first = {f.args.args[0].arg: k.name} if k is not self.module and isinstance(f, ast.FunctionDef) and f.args.args and any(ast.unparse(d) == "classmethod" for d in f.decorator_list) else {}
+                for n in ast.walk(f):
+                    if isinstance(n, ast.Attribute) and n.attr == attr and not isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name):
+                        x = first.get(n.value.id, n.value.id)
+                        out |= {x} & set(self.classes)
+        return out
 
     def assigns(self, c, attr):
         """Whether attr may be assigned on an object of class c."""
         for k in self.classes.values():
             for n in ast.walk(k):
-                if isinstance(n, ast.Attribute) and n.attr == attr and not isinstance(n.ctx, ast.Load):
+                if isinstance(n, ast.Attribute) and n.attr == attr and not isinstance(n.ctx, ast.Load) and not (isinstance(n.value, ast.Name) and n.value.id in ("cls", *self.classes)):
                     if not (isinstance(n.value, ast.Name) and n.value.id == "self") or k is c:
                         return True
         inside = {id(n) for k in self.classes.values() for n in ast.walk(k)}
-        return any(isinstance(n, ast.Attribute) and n.attr == attr and not isinstance(n.ctx, ast.Load) and id(n) not in inside for n in ast.walk(self.module))
+        return any(isinstance(n, ast.Attribute) and n.attr == attr and not isinstance(n.ctx, ast.Load) and id(n) not in inside and not (isinstance(n.value, ast.Name) and n.value.id in self.classes) for n in ast.walk(self.module))
 
     def enum(self, c, base):
-        names, count, c.after, methods = [], 0, [], []
+        names, count, c.after, methods, known, flag = [], 0, [], [], {}, base in ("enum.Flag", "enum.IntFlag")
+        c.decorator_list = []
+
+        class Earlier(ast.NodeTransformer):
+            def visit_Name(self, n):
+                return copy.deepcopy(known[n.id]) if n.id in known else n
+        values, private = [], []
         for s in c.body:
-            if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name):
-                v = s.value
+            if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and s.targets[0].id.startswith("_"):
+                if s.targets[0].id not in ("_ignore_", "_order_"):
+                    raise Refused(s.lineno, "this enumeration body is not supported yet")
+            elif isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name):
+                v, key = s.value, s.targets[0].id
                 if isinstance(v, ast.Call) and (self.full(v.func) == "enum.auto"):
-                    v = ast.copy_location(ast.Constant(s.targets[0].id.lower() if base == "enum.StrEnum" else count + 1), v)
-                count = v.value if isinstance(v, ast.Constant) and type(v.value) is int else count
-                names.append(s.targets[0].id)
-                g = f"{c.name}${names[-1]}"
-                self.shared[c.name, names[-1]] = g
-                c.after.append(ast.copy_location(ast.Assign([name(g, s, ast.Store())], ast.copy_location(ast.Call(name(c.name, s), [ast.copy_location(ast.Constant(names[-1]), s), v], []), s)), s))
+                    v = ast.copy_location(ast.Constant(key.lower() if base == "enum.StrEnum" else 1 << count.bit_length() if flag else count + 1), v)
+                else:
+                    v = Earlier().visit(v)
+                if flag and not isinstance(v, ast.Constant):
+                    try:
+                        v = ast.copy_location(ast.Constant(eval(compile(ast.Expression(v), "", "eval"), {"__builtins__": {}})), v)
+                    except Exception:
+                        raise Refused(s.lineno, "this enumeration value is not supported yet") from None
+                count = max(count, v.value) if isinstance(v, ast.Constant) and type(v.value) is int else count
+                known[key] = v
+                same = next((n for n, w in values if ast.dump(w) == ast.dump(v)), None)
+                g = f"{c.name}${same or key}"
+                self.shared[c.name, key] = g
+                if same:  # Another name for the same member.
+                    private.append((key, same))
+                    continue
+                if isinstance(v, ast.Constant) and any(isinstance(w, ast.Constant) and w.value == v.value for _, w in values):
+                    raise Refused(s.lineno, "these enumeration values are not supported yet")
+                values.append((key, v))
+                if not flag or v.value.bit_count() == 1:
+                    names.append(key)
+                c.after.append(ast.copy_location(ast.Assign([name(g, s, ast.Store())], ast.copy_location(ast.Call(name(c.name, s), [ast.copy_location(ast.Constant(key), s), v], []), s)), s))
             elif isinstance(s, ast.FunctionDef):
-                methods.append(s)
+                kinds = {ast.unparse(d) for d in s.decorator_list}
+                if kinds & {"staticmethod", "classmethod"} and len(kinds) == 1:
+                    c.after.append(self.unbind(c, s, "classmethod" in kinds))
+                else:
+                    methods.append(s)
             elif not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant) or isinstance(s, ast.Pass)):
                 raise Refused(s.lineno, "this enumeration body is not supported yet")
         given = {m.name for m in methods}
-        values = [s.value for s in c.body if isinstance(s, ast.Assign)]
-        if not names or given & {"__init__", "__new__", "_missing_", "_generate_next_value_"} or any(ast.unparse(x) == "staticmethod" or ast.unparse(x) == "classmethod" for m in methods for x in m.decorator_list):
+        if not names or given & {"__new__", "_missing_", "_generate_next_value_"}:
             raise Refused(c.lineno, "this kind of enumeration is not supported yet")
-        if len({ast.dump(v) for v in values}) < len(values) - sum(isinstance(v, ast.Call) for v in values):
-            raise Refused(c.lineno, "two names for one enumeration value are not supported yet")
+        self.all_members[c.name] = [(k, same or k) for k, same in [*((k, None) for k, _ in values), *private]]
+        init = next((m for m in methods if m.name == "__init__"), None)
         find = {}
         for key, var, err in (("name", "x", "KeyError(x)"), ("value", "x", f"ValueError(f'{{x!r}} is not a valid {c.name}')")):
             find[key] = f"{c.name}$by_{key}"
-            f = ast.parse(f"def f(x):\n for m in M:\n  if m.{key} == x: return m\n raise {err}").body[0]
-            f.name, f.body[0].iter = find[key], ast.List([ast.Name(f"{c.name}${n}", ast.Load()) for n in names], ast.Load())
+            f = dollar(f"def f(x):\n for m in M:\n  if m.{key} == x: return m\n raise {err}").body[0]
+            f.name, f.body[0].iter = find[key], ast.List([ast.Name(f"{c.name}${n}", ast.Load()) for n, _ in values], ast.Load())
+            if flag and key == "value":
+                known_bits = 0
+                for _, v in values:
+                    known_bits |= v.value
+                f.body[-1:] = dollar(f"if x & ~{known_bits}: raise ValueError(f'{{x!r}} is not a valid {c.name}')\nreturn {c.name}('|'.join(m.name for m in [{', '.join(f'{c.name}${n}' for n in names)}] if m.value & x), x)").body
             for x in ast.walk(f):
                 if "lineno" in x._attributes:
                     x.lineno, x.col_offset = c.lineno, 0
@@ -422,11 +546,53 @@ class Desugar(ast.NodeTransformer):
         self.enums[c.name] = names
         c.bases = []
         new = ast.parse(f"class C:\n def __init__(self, name, value):\n  self.name = name\n  self.value = value\n def __str__(self):\n  return '{c.name}.' + self.name\n def __repr__(self):\n  return f'<{c.name}.{{self.name}}: {{self.value!r}}>'").body[0].body
+        if init is not None:
+            # def __init__(self, sign, order) takes the parts of the value.
+            methods.remove(init)
+            given.discard("__init__")
+            ps = init.args.args[1:]
+            if init.args.vararg or init.args.kwonlyargs or init.args.defaults or any(len(v.elts) != len(ps) if isinstance(v, ast.Tuple) else len(ps) != 1 for _, v in values):
+                raise Refused(init.lineno, "this enumeration constructor is not supported yet")
+            me = init.args.args[0].arg
+            parts = "value" if not isinstance(values[0][1], ast.Tuple) else None
+            new[0] = ast.parse(f"def __init__({me}, name, value$):\n {me}.name = name\n {me}.value = value$".replace("$", "_" if any(p.arg == "value" for p in ps) else "")).body[0]
+            if any(p.arg == "name" for p in ps):
+                new[0].args.args[1].arg = new[0].body[0].value.id = "name_"
+            whole = new[0].args.args[2].arg
+            new[0].body += [ast.parse(f"{p.arg} = {parts and whole or f'{whole}[{i}]'}").body[0] for i, p in enumerate(ps)] + init.body
         for n in new:
             for x in ast.walk(n):
                 x.lineno, x.col_offset = c.lineno, 0
         text = ""
-        if base != "enum.Enum":
+        if flag:
+            N = c.name
+            text = f"""def __str__(self):
+ return {"str(self.value)" if base == "enum.IntFlag" else f"'{N}.' + self.name if self.value else '{N}(0)'"}
+def __repr__(self):
+ return f'<{N}.{{self.name}}: {{self.value}}>' if self.value else '<{N}: 0>'
+def __hash__(self):
+ return self.value
+def __eq__(self, o):
+ return isinstance(o, {N}) and self.value == o.value
+def __bool__(self):
+ return self.value != 0
+def __contains__(self, o):
+ return o.value & self.value == o.value
+def __iter__(self):
+ for m in [{", ".join(f"{N}${n}" for n in names)}]:
+  if m.value & self.value: yield m
+def __len__(self):
+ return self.value.bit_count()
+def __or__(self, o):
+ return {N}$by_value(self.value | o.value)
+def __and__(self, o):
+ return {N}$by_value(self.value & o.value)
+def __xor__(self, o):
+ return {N}$by_value(self.value ^ o.value)
+def __invert__(self):
+ return {N}$by_value({known_bits} & ~self.value)
+"""
+        elif base != "enum.Enum":
             text = "def __str__(self):\n return str(self.value)\n"
             other = f"(o.value if isinstance(o, {c.name}) else o)"
             both = {"__eq__": "==", "__lt__": "<", "__le__": "<=", "__gt__": ">", "__ge__": ">="}
@@ -439,7 +605,7 @@ class Desugar(ast.NodeTransformer):
                 text += f"def {m}(self, o):\n return {a} {op} {b}\n"
             if base in ("str+enum.Enum", "int+enum.Enum"):
                 text = text.replace("return str(self.value)", f"return '{c.name}.' + self.name")
-        extra = ast.parse(text).body
+        extra = dollar(text).body
         for n in extra:
             for x in ast.walk(n):
                 x.lineno, x.col_offset = c.lineno, 0
@@ -453,20 +619,62 @@ class Desugar(ast.NodeTransformer):
         return c
 
     # ----- names and calls -----
-    def value(self, x):
+    def value(self, x, table=False):
         """A builtin stored or passed as a value becomes a lambda."""
+        if table and self.spreads and isinstance(x, ast.Name) and x.id in ("max", "min", "print") and x.id not in self.bound:
+            # It may be called with any number of arguments.
+            out = expr(f"lambda a, b: {x.id}((a, *b))" if x.id != "print" else "lambda b: print(*b)", x)
+            out.rest = True
+            return out
         if isinstance(x, ast.Name) and x.id in ("int", "str", "float", "bool", "list", "tuple", "dict", "set") and x.id not in self.bound and self.class_values:
             return ast.copy_location(ast.Call(name("native_cls", x), [ast.copy_location(ast.Constant(x.id), x)], []), x)
         if isinstance(x, ast.Name) and x.id in BUILTINS and x.id not in self.bound:
-            return self.lam(BUILTINS[x.id].format(x.id), x)
+            return self.known(self.lam(BUILTINS[x.id].format(x.id), x), x)
+        if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id == "str" and "str" not in self.bound and x.attr in ("ljust", "rjust", "center", "split", "startswith", "endswith", "join", "count", "find"):
+            return self.known(self.lam(f"a.{x.attr}(b)", x), x)
+        if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id == "str" and "str" not in self.bound and x.attr in ("upper", "lower", "strip", "title", "capitalize", "isdigit", "isalpha", "isalnum", "isspace", "isupper", "islower"):
+            return self.known(self.lam(f"a.{x.attr}()", x), x)
+        m = self.full(x) if isinstance(x, (ast.Attribute, ast.Name)) else None
+        if m and m.startswith("math.") and m[5:] in ("sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "log2", "log10", "floor", "ceil", "trunc", "fabs", "factorial", "isqrt", "radians", "degrees", "hypot", "gcd", "lcm", "pow", "atan2", "fmod", "comb", "copysign", "isnan", "isinf", "prod", "fsum"):
+            two = m[5:] in ("hypot", "gcd", "lcm", "pow", "atan2", "fmod", "comb", "copysign")
+            return self.known(self.lam(f"{ast.unparse(x)}({'a, b' if two else 'a'})", x), x)
         return x
 
+    @staticmethod
+    def known(f, x):
+        f.same = ast.unparse(x)
+        return f
+
+    def makers(self, xs):
+        """In a table that also holds functions, a class is a function that makes an object."""
+        if not any(isinstance(x, ast.Lambda) or isinstance(x, ast.Name) and x.id in self.functions for x in xs):
+            return xs
+        out = []
+        for x in xs:
+            c = self.classes.get(x.id) if isinstance(x, ast.Name) else None
+            init = next((m for m in c.body if isinstance(m, ast.FunctionDef) and m.name == "__init__"), None) if c is not None else None
+            a = init.args if init is not None else None
+            if a is None and c is not None and all(not isinstance(s, ast.AnnAssign) for s in c.body):
+                a = ast.arguments([], [ast.arg("self")], None, [], [], None, [])
+            elif a is None and c is not None and all(s.value is None or isinstance(s.value, ast.Constant) for s in c.body if isinstance(s, ast.AnnAssign)):
+                fs = [s for s in c.body if isinstance(s, ast.AnnAssign)]
+                a = ast.arguments([], [ast.arg("self"), *(ast.arg(s.target.id) for s in fs)], None, [], [], None, [s.value for s in fs if s.value])
+            if a is None or a.kwarg or a.kwonlyargs and any(d is None for d in a.kw_defaults) or x.id in self.enums:
+                out.append(x)
+                continue
+            ps = [p.arg + "_" for p in a.args[1:]] + ([a.vararg.arg + "_"] if a.vararg else [])
+            f = expr(f"lambda {', '.join(ps)}: {x.id}({', '.join(ps[:-1] + ['*' + ps[-1]] if a.vararg else ps)})", x)
+            f.optional, f.rest, f.called = [copy.deepcopy(d) for d in a.defaults], bool(a.vararg), x.id
+            out.append(f)
+        return out
+
     def visit_Dict(self, d):
+        d.values = self.makers(d.values)
         self.generic_visit(d)
-        d.values = [self.value(v) for v in d.values]
+        d.values = [self.value(v, True) for v in d.values]
         return d
 
-    visit_Tuple = visit_List = lambda self, t: (self.generic_visit(t), setattr(t, "elts", [self.value(v) for v in t.elts] if isinstance(t.ctx, ast.Load) else t.elts), t)[2]
+    visit_Tuple = visit_List = lambda self, t: (self.generic_visit(t), setattr(t, "elts", [self.value(v, True) for v in t.elts] if isinstance(t.ctx, ast.Load) else t.elts), t)[2]
 
     def lam(self, text, at):
         used = {n.id for n in ast.walk(ast.parse(text)) if isinstance(n, ast.Name)}
@@ -499,6 +707,11 @@ class Desugar(ast.NodeTransformer):
         return self.library(n) or n
 
     def visit_Attribute(self, n):
+        if n.attr == "__class__" and isinstance(n.ctx, ast.Load) and "type" not in self.bound:
+            return self.visit(ast.copy_location(ast.Call(name("type", n), [n.value], []), n))
+        if n.attr == "__members__" and isinstance(n.value, ast.Name) and n.value.id in self.enums:
+            ms = self.all_members[n.value.id]
+            return ast.copy_location(ast.Dict([ast.copy_location(ast.Constant(k), n) for k, _ in ms], [name(f"{n.value.id}${g}", n) for _, g in ms]), n)
         new = self.library(n)
         if new:
             return new
@@ -506,9 +719,11 @@ class Desugar(ast.NodeTransformer):
             c = n.value.id
             mine = self.cls is not None and c in ("self", "cls") and self.cls.name
             for k in (c, mine):
+                if (k, n.attr) in self.own_value and c == "self":
+                    continue
                 g = self.shared.get((k, n.attr)) or self.static.get((k, n.attr))
                 if g:
-                    return name(g, n)
+                    return name(g, n, n.ctx)
         self.generic_visit(n)
         return n
 
@@ -605,6 +820,8 @@ class Desugar(ast.NodeTransformer):
             if None not in names and len(names) > len(ks):
                 a[1] = ast.copy_location(ast.Tuple([name(n, e) for n in dict.fromkeys(names)], ast.Load()), e)
             return e
+        if m == "sum" and ("sum of objects", *place(e)) in getattr(self.module, "hints", ()):
+            return self.template("sum_from" if len(a) + len(kw) > 1 else "sum_objects", e, [*a, *kw.values()])
         new = self.more(e, m, a, kw)
         if new is not None:
             return new
@@ -695,23 +912,67 @@ class Desugar(ast.NodeTransformer):
         if m in ("bisect.bisect_left", "bisect.bisect_right", "bisect.bisect", "bisect.insort", "bisect.insort_right") and set(kw) == {"key"} and len(a) == 2:
             return self.template({"bisect_left": "bisect_left_key", "insort": "insort_key", "insort_right": "insort_key"}.get(m[7:], "bisect_right_key"), e, [*a, kw["key"]])
         if (m == "sorted" and m not in self.bound and len(a) == 1) and isinstance(kw.get("key"), ast.Call) and self.full(kw["key"].func) == "functools.cmp_to_key":
-            out = self.template("sorted_cmp", e, [a[0], kw["key"].args[0]])
             if "reverse" in kw:
-                raise Refused(e.lineno, "reverse with cmp_to_key is not supported yet")
-            return out
+                return self.template("sorted_cmp_reverse", e, [a[0], kw["key"].args[0], kw["reverse"]])
+            return self.template("sorted_cmp", e, [a[0], kw["key"].args[0]])
+        if m == "map" and len(a) > 2 and m not in self.bound:
+            q = range(len(a) - 1)
+            xs, ys = ", ".join(f"x{i}" for i in q), ", ".join(f"y{i}" for i in q)
+            return self.template(ast.parse(f"def map_{len(q)}(f, {xs}):\n for {ys} in zip({xs}):\n  yield f({ys})").body[0], e, a)
         if m == "functools.partial" and a:
             f, given = a[0], a[1:]
-            if isinstance(f, ast.Name) and f.id in self.functions and all(isinstance(x, (ast.Constant, ast.Name)) for x in [*given, *kw.values()]):
+            g, skip = None, 0
+            if isinstance(f, ast.Name) and f.id in self.functions:
                 g = next(g for g in ast.walk(self.module) if isinstance(g, ast.FunctionDef) and g.name == f.id)
-                rest = [x.arg for x in g.args.args[len(given):] if x.arg not in kw]
-                last = len(rest) - max(0, len(g.args.defaults) - sum(1 for k in kw if k in [x.arg for x in g.args.args[len(g.args.args) - len(g.args.defaults):]]))
-                lam = expr(f"lambda {', '.join('p_' + r for r in rest[:last])}: 0", e)
-                lam.body = ast.copy_location(ast.Call(f, [*given], [*e.keywords, *(ast.copy_location(ast.keyword(r, name("p_" + r, e)), e) for r in rest[:last])]), e)
-                return lam
+            elif isinstance(f, ast.Name) and f.id in self.classes:
+                g = next((g for g in self.classes[f.id].body if isinstance(g, ast.FunctionDef) and g.name == "__init__"), None)
+                skip = 1
+                if g is None:
+                    fields = [x for x in self.classes[f.id].body if isinstance(x, ast.AnnAssign)]
+                    g = ast.FunctionDef("f", ast.arguments([], [ast.arg(x.target.id) for x in fields], None, [], [], None, [ast.copy_location(ast.Constant(None), e) for x in fields if x.value]), [], []) if fields and all(x.value is None or isinstance(x.value, ast.Constant) for x in fields) else None
+                    skip = 0
+                    if g:
+                        g.args.defaults = [x.value for x in fields if x.value]
+            elif isinstance(f, ast.Lambda):
+                g = f
+            elif isinstance(f, ast.Attribute):
+                # A method of an object, or one that was a static or class method.
+                gs = [g for k in self.classes.values() if not (isinstance(f.value, ast.Name) and f.value.id == "self") or k is self.cls for g in k.body if isinstance(g, ast.FunctionDef) and g.name == f.attr]
+                shape = {ast.dump(g.args) for g in gs}
+                g, skip = (gs[0], 1) if len(shape) == 1 else (None, 0)
+            if g is not None and not (g.args.vararg or g.args.kwarg or g.args.kwonlyargs or g.args.posonlyargs) and None not in kw and not any(isinstance(x, ast.Starred) for x in given):
+                ps = g.args.args[skip:]
+                opt = dict(zip([p.arg for p in ps[len(ps) - len(g.args.defaults):]], g.args.defaults)) if g.args.defaults else {}
+                rest = [x.arg for x in ps[len(given):]]
+                # After a keyword argument has been given, the later ones can only be passed by name.
+                cut = next((i for i, x in enumerate(rest) if x in kw), len(rest))
+                after = [x for x in rest[cut:] if x not in kw]
+                if all(x in opt for x in after) and set(kw) <= set(rest):
+                    rest = rest[:cut]
+                    held = [*(("g_f", f) for _ in range(isinstance(f, (ast.Attribute, ast.Lambda)))), *((f"g_{i}", x) for i, x in enumerate(given)), *((f"k_{k}", x) for k, x in kw.items())]
+                    if isinstance(f, ast.Attribute):
+                        held[0] = ("g_f", f.value)
+                    call = {ast.Attribute: f"g_f.{getattr(f, 'attr', '')}", ast.Lambda: "g_f"}.get(type(f)) or f.id
+                    text = f"lambda {', '.join('p_' + r for r in rest)}: {call}({', '.join([f'g_{i}' for i in range(len(given))] + ['p_' + r for r in rest] + [f'{k}=k_{k}' for k in kw])})"
+                    lam = expr(text, e)
+                    lam.optional, lam.rest, lam.called = [copy.deepcopy(opt[r]) for r in rest if r in opt], False, f.id if isinstance(f, ast.Name) else ast.unparse(f)[:30]
+                    if all(isinstance(x, ast.Constant) for _, x in held):
+                        d = dict(held)
+
+                        class Put(ast.NodeTransformer):
+                            def visit_Name(self, n):
+                                return copy.deepcopy(d.get(n.id, n))
+                        lam.body = Put().visit(lam.body)
+                        return lam
+                    make = expr_stmt(f"def partial({', '.join(n for n, _ in held)}): return 0", e)
+                    make.body[0].value = lam
+                    return self.template(make, e, [x for _, x in held])
             if isinstance(f, ast.Name) and f.id == "int" and f.id not in self.bound and set(kw) == {"base"}:
                 return expr("lambda a: int(a, b)", e, b=kw["base"])
             if isinstance(f, ast.Name) and f.id in ("pow", "max", "min") and f.id not in self.bound and len(given) == 1 and isinstance(given[0], (ast.Constant, ast.Name)) and not kw:
                 return expr("lambda a: f(b, a)", e, f=f, b=given[0])
+        if m == "re.escape" and len(a) == 1 and ("escaping text", *place(e)) in getattr(self.module, "hints", ()):
+            return expr("''.join(['\\\\' + c_ if c_ in S else c_ for c_ in X])", e, X=a[0], S=const("()[]{}?*+-|^$\\.&~# \t\n\r\v\f"))
         if m == "copy.copy" and len(a) == 1:
             return native("native_copy", a[0])
         if m == "copy.deepcopy" and len(a) == 1:
@@ -782,7 +1043,7 @@ class Desugar(ast.NodeTransformer):
             return native("native_maketrans", *a, *([const("")] if len(a) == 2 else [])) if len(a) in (2, 3) else self.template("maketrans_dict", e, a)
         if ast.unparse(f) == "sys.stdout.writelines" and len(a) == 1:
             return expr("sys_write(''.join(x))", e, sys_write=ast.copy_location(ast.Attribute(f.value, "write", ast.Load()), e), x=a[0])
-        if f.attr in ("union", "intersection") and not kw:
+        if f.attr in ("union", "intersection") and not kw and not any(isinstance(g, ast.FunctionDef) and g.name == f.attr for c in self.classes.values() for g in c.body):
             if isinstance(f.value, ast.Name) and f.value.id == "set" and "set" not in self.bound:
                 xs = a[0].value if len(a) == 1 and isinstance(a[0], ast.Starred) else ast.copy_location(ast.List(a, ast.Load()), e) if not any(isinstance(x, ast.Starred) for x in a) else None
                 if xs is not None:
@@ -878,6 +1139,7 @@ class Desugar(ast.NodeTransformer):
 
     def visit_Compare(self, n):
         """type(x) is C compares the names of the types."""
+        n.comparators = [self.members_of(x) if isinstance(o, (ast.In, ast.NotIn)) else x for o, x in zip(n.ops, n.comparators)]
         kind = lambda x: isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "type" and "type" not in self.bound and len(x.args) == 1
         xs = [n.left, *n.comparators]
         if len(xs) == 2 and any(kind(x) for x in xs) and isinstance(n.ops[0], (ast.Is, ast.IsNot, ast.Eq, ast.NotEq, ast.In, ast.NotIn)):
@@ -901,12 +1163,16 @@ class Desugar(ast.NodeTransformer):
         self.generic_visit(n)
         if self.class_values:
             n.left, n.comparators = self.value(n.left), [self.value(x) for x in n.comparators]
+        else:
+            fun = lambda x: self.value(x) if isinstance(x, ast.Name) and x.id not in ("int", "str", "float", "bool", "list", "tuple", "dict", "set", "type", "object") else x
+            n.left, n.comparators = fun(n.left), [fun(x) for x in n.comparators]
         return n
 
     def visit_Expr(self, s):
         c = s.value
-        if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr == "sort" and not c.args and len(c.keywords) == 1 and c.keywords[0].arg == "key" and isinstance(c.keywords[0].value, ast.Call) and self.full(c.keywords[0].value.func) == "functools.cmp_to_key":
-            new = expr("sorted(x, key=k)", s, x=c.func.value, k=c.keywords[0].value)
+        if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr == "sort" and not c.args and any(k.arg == "key" and isinstance(k.value, ast.Call) and self.full(k.value.func) == "functools.cmp_to_key" for k in c.keywords):
+            new = expr("sorted(x)", s, x=c.func.value)
+            new.keywords = c.keywords
             t = ast.copy_location(ast.Subscript(c.func.value, ast.copy_location(ast.Slice(), s), ast.Store()), s)
             return self.visit(ast.copy_location(ast.Assign([t], new), s))
         if isinstance(s.value, ast.YieldFrom):
@@ -1059,6 +1325,13 @@ class Desugar(ast.NodeTransformer):
                 fields = [s.target.id for s in self.classes[c].body if isinstance(s, ast.AnnAssign)]
                 for f, q in [*zip(fields, p.patterns), *zip(p.kwd_attrs, p.kwd_patterns)]:
                     self.pattern(q, expr("x." + f, p, x=x), tests, binds)
+        elif isinstance(p, T.MatchMapping):
+            tests.append(expr("isinstance(x, dict)", p, x=x))
+            for k, q in zip(p.keys, p.patterns):
+                tests.append(expr("k in x", p, x=x, k=self.visit(k)))
+                self.pattern(q, expr("x[k]", p, x=x, k=k), tests, binds)
+            if p.rest:
+                binds.append((p.rest, expr("{k_: v_ for k_, v_ in x.items() if k_ not in ks}", p, x=x, ks=ast.copy_location(ast.List(list(p.keys), ast.Load()), p))))
         else:
             raise Refused(p.lineno, "this pattern is not supported yet")
 

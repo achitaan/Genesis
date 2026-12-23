@@ -1,4 +1,5 @@
 """Types for the Genesis 2 experiment: sets of possible kinds plus shared container payloads."""
+import ast
 import itertools
 import re
 
@@ -24,6 +25,18 @@ class Refused(Exception):
     def __init__(self, line, msg):
         super().__init__(msg)
         self.line, self.msg = line, msg
+
+
+class Again(Refused):
+    """The types show that a call must be written out in another way: start again, knowing that."""
+    def __init__(self, e, kind):
+        super().__init__(e.lineno, f"{kind} is not supported here")
+        self.hint = kind, *place(e)
+
+
+def place(e):
+    """Where an expression stands in the source, told apart from its first part."""
+    return type(e).__name__, e.lineno, e.col_offset, getattr(e, "end_col_offset", None)
 
 
 class Names(tuple):
@@ -54,11 +67,13 @@ class P:
         self.shape = None      # list literal with one type per position
         self.items = None      # fixed-length tuple
         self.n = None          # known length, while nothing resizes the list
+        self.varies = False    # no single length, for good
         self.params, self.ret, self.fs = [], None, set()
         self.any = False       # function: may take different numbers of arguments; e is the type of any argument
         self.modes = set()     # dict: "default", "counter"
         self.cls = None
         self.names = None      # field names of a named tuple
+        self.lost = False      # it may be a named tuple or a plain one, which prints differently
 
     def find(self):
         p = self
@@ -136,6 +151,7 @@ def collapse(p):
 
 def resized(p):
     p = collapse(p)
+    p.varies = True
     if p.n is not None:
         p.n = None
         bump()
@@ -157,8 +173,10 @@ def unify(p, q):
         return
     bump()
     p.up = q
+    q.varies |= p.varies or None not in (p.n, q.n) and p.n != q.n
     if p.n != q.n:
         q.n = None
+    q.lost |= p.lost or p.names != q.names
     if p.names != q.names:
         q.names = None
     q.modes |= p.modes
@@ -283,8 +301,8 @@ def flow_(src, dst):
             q = dst.ks[k].find()
             if p is q:
                 continue
-            if p.names != q.names and q.names is not None:
-                q.names = None
+            if (p.lost or p.names != q.names) and not q.lost:
+                q.names, q.lost = None, True
                 bump()
             if q.items is not None and p.items is not None and len(p.items) == len(q.items):
                 for a, b in zip(p.items, q.items):
@@ -418,3 +436,24 @@ def ckind(k, p, busy=()):
     if k.startswith("obj:"):
         return f"Ref<O_{k[4:]}>"
     return f"Ref<{ {'set': 'Set', 'deque': 'Deque', 'iter': 'Iter'}[k]}<{c(p.e)}>>"
+
+
+def again(x):
+    """A second copy of an expression, or of a list of them, that refers to the same variables."""
+    if any(isinstance(y, (ast.Lambda, ast.NamedExpr)) for z in (x if isinstance(x, list) else [x]) if isinstance(z, ast.AST) for y in ast.walk(z)):
+        return x
+    if isinstance(x, list):
+        return [again(y) for y in x]
+    if not isinstance(x, ast.AST):
+        return x
+    y = type(x)(**{f: again(v) for f, v in ast.iter_fields(x)})
+    if "lineno" in x._attributes:
+        ast.copy_location(y, x)
+    for k in ("d", "id"):
+        if hasattr(x, k):
+            setattr(y, k, getattr(x, k))
+    if type(x).__name__ == "Slot":
+        y.first = x if x.first is None else x.first
+    elif hasattr(x, "fixed"):
+        y.fixed = x.fixed
+    return y

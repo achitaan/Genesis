@@ -50,6 +50,31 @@ def sorted_cmp(xs, f):
         width *= 2
     return xs
 
+def sorted_cmp_reverse(xs, f, back):
+    xs = list(xs)
+    if back:
+        xs.reverse()
+    width = 1
+    while width < len(xs):
+        out = []
+        for i in range(0, len(xs), 2 * width):
+            a, b = xs[i:i + width], xs[i + width:i + 2 * width]
+            j = k = 0
+            while j < len(a) and k < len(b):
+                if f(b[k], a[j]) < 0:
+                    out.append(b[k])
+                    k += 1
+                else:
+                    out.append(a[j])
+                    j += 1
+            out.extend(a[j:])
+            out.extend(b[k:])
+        xs = out
+        width *= 2
+    if back:
+        xs.reverse()
+    return xs
+
 def bisect_left_key(xs, x, f):
     lo, hi = 0, len(xs)
     while lo < hi:

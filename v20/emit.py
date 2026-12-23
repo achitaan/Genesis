@@ -23,7 +23,8 @@ class Emit:
         from infer import EXC
         order = ["E_Base", "E_Exception", "E_Arith", "E_ZeroDiv", "E_Lookup", "E_Key", "E_Index", "E_Value", "E_Type", "E_Attr", "E_Runtime",
                  "E_Recursion", "E_StopIter", "E_Name", "E_Unbound", "E_Overflow", "E_Unicode", "E_Assert", "E_OS", "E_EOF", "E_Exit",
-                 "E_Syntax", "E_NotImpl", "E_InvalidOp", "E_DivZero", "E_DecimalEx", "E_Stats", "E_NoFile", "E_Interrupt", "E_Csv", "E_Json"]
+                 "E_Syntax", "E_NotImpl", "E_InvalidOp", "E_DivZero", "E_DecimalEx", "E_Stats", "E_NoFile", "E_Interrupt", "E_Csv", "E_Json",
+                 "E_Perm", "E_Exists", "E_IsDir", "E_NotDir", "E_Timeout", "E_Conn", "E_Import", "E_NoMod", "E_Float", "E_Memory", "E_Buffer", "E_Uni", "E_Warn", "E_UserWarn", "E_DepWarn", "E_RunWarn", "E_GenExit"]
         back = {v: k for k, v in EXC.items()}
         known = [back[o] for o in order]
         table = known + users
@@ -32,6 +33,7 @@ class Emit:
         head.append("const int err_parent[] = {" + ", ".join(str(table.index(s.parent.get(n, "BaseException"))) for n in table) + "};")
         head.append("const char *const err_name[] = {" + ", ".join(cstr(s.qualified.get(n, n)) for n in table) + "};")
         head.append("static Ref<List<Str>> args_; static Ref<List<Str>> argv_() { return args_; }")
+        self.copies = any(isinstance(n, ast.Name) and n.id in ("native_copy", "native_deepcopy") for n in ast.walk(s.module))
         for c in s.classes.values():
             head.append(f"struct O_{c.name};")
         at = len(head)
@@ -41,7 +43,9 @@ class Emit:
             extra = ""
             for sig, _ in self.special(c):
                 extra += f" {sig};"
-            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name)}; int64_t rc = 0; {fields}{extra} }};")
+            if self.copies:
+                extra += f" void m_deep(const Ref<O_{c.name}> &r, Copies &m, int L); void m_copy(const Ref<O_{c.name}> &r);"
+            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name.removesuffix("$data"))}; int64_t rc = 0; {fields}{extra} }};")
         for v in s.main.vars:
             if v in shared and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None) and v.t.kinds:
                 head.append(f"static {ctype(v.t)} {v.c}{{}};" + (f" static bool {v.c}_set;" if v.flag else ""))
@@ -52,6 +56,10 @@ class Emit:
             for sig, code in self.special(c):
                 ret, rest = sig.split(" ", 1)
                 head.append(f"{ret} O_{c.name}::{rest} {{ {code} }}")
+            if self.copies:
+                fields = [n for n, t in c.fields.items() if t.kinds]
+                head.append(f"void O_{c.name}::m_deep(const Ref<O_{c.name}> &r, Copies &m, int L) {{ {' '.join(f'r->m_{n} = deep_(m_{n}, m, L);' for n in fields)} }}")
+                head.append(f"void O_{c.name}::m_copy(const Ref<O_{c.name}> &r) {{ {' '.join(f'r->m_{n} = m_{n};' for n in fields)} }}")
         head += [r.code() for r in s.rx.values()]
         head[at:at] = structures()
         tail = """
@@ -78,17 +86,23 @@ int main(int argc, char **argv) {
         """Member functions the runtime calls to compare, hash and print objects of class c."""
         me = f"Ref<O_{c.name}>"
         out, two = [], object()
+        mine = lambda f: f"co<{ctype(f.params[0].t)}>({me}(this))"  # self can be typed as one of several classes
 
         def use(m, sig, call):
             f = c.methods.get(m)
             if f and f.live:
-                out.append((sig, f"return truth({f.c}({me}(this), co<{ctype(f.params[1].t)}>(o)));" if call is two else call(f.c)))
+                out.append((sig, f"return truth({f.c}({mine(f)}, co<{ctype(f.params[1].t)}>(o)));" if call is two else call(f.c, mine(f))))
+                if call is two:
+                    # The method can also be given values of other types.
+                    p = f.params[1].t
+                    for k in sorted(p.kinds - {"none", "obj:" + c.name}) if len(p.kinds) > 1 else ():
+                        out.append((sig.split("(")[0] + f"(const {ctype(p.view({k}))}& o)", out[-1][1]))
             return m in c.methods
         fields = [n for n, _ in c.order if c.fields[n].kinds]
         if len(fields) != len(c.order):
             return out
-        use("__str__", "Str m_str()", lambda f: f"return {f}({me}(this));")
-        if not use("__repr__", "Str m_repr()", lambda f: f"return {f}({me}(this));") and c.data:
+        use("__str__", "Str m_str()", lambda f, me: f"return {f}({me});")
+        if not use("__repr__", "Str m_repr()", lambda f, me: f"return {f}({me});") and c.data:
             parts = ", ".join(f"T_(\"{', ' if i else ''}{n}=\"), repr_(m_{n})" for i, n in enumerate(n for n in fields if n not in c.hide["repr"]))
             out.append(("Str m_repr()", f"return concat(T_(\"{c.name}(\"), {parts}{', ' if parts else ''}T_(\")\"));"))
         if "astuple_" in c.methods and "__eq__" not in c.methods and "__hash__" not in c.methods:
@@ -97,14 +111,14 @@ int main(int argc, char **argv) {
         fields = [n for n in fields if n not in c.hide["compare"]]
         if not use("__lt__", f"bool m_lt(const {me}& o)", two) and c.cmp:
             out.append((f"bool m_lt(const {me}& o)", f"return lt({self.tie(fields)}, {self.tie(fields, 'o->')}, 0);"))
-        for m, how in (("__bool__", "truth({})"), ("__len__", "{}.v != 0")):
+        for m, how in (("__bool__", "truth({})"), ("__len__", "truth({})")):
             if m in c.methods:
-                use(m, "bool m_truth()", lambda f, how=how: "return " + how.format(f"{f}({me}(this))") + ";")
+                use(m, "bool m_truth()", lambda f, me, how=how: "return " + how.format(f"{f}({me})") + ";")
                 break
         eq = use("__eq__", f"bool m_eq(const {me}& o)", two)
         if not eq and c.data and not c.byid:
             out.append((f"bool m_eq(const {me}& o)", f"return eq({self.tie(fields)}, {self.tie(fields, 'o->')});"))
-        if not use("__hash__", "uint64_t m_hash()", lambda f: f"return hash_({f}({me}(this)));") and (eq or c.data and not c.byid):
+        if not use("__hash__", "uint64_t m_hash()", lambda f, me: f"return hash_({f}({me}));") and (eq or c.data and not c.byid):
             out.append(("uint64_t m_hash()", f"return hash_({self.tie(fields)});" if c.frozen and not eq else f"fail(E_Type, \"unhashable type: '{c.name}'\", 0);"))
         return out
 
@@ -318,6 +332,8 @@ int main(int argc, char **argv) {
         if s.exc_name is None:
             return "throw;"
         S = self.s
+        if s.exc_name == "?":
+            return f"throw PyErr({S.g(s.exc)});"
         if s.exc_name == "SystemExit":
             return f"exit_({S.g(s.arg) if s.arg is not None else 'None()'}, {s.lineno});"
         text = "Str()" if s.arg is None else f"{'repr_' if s.exc_name == 'KeyError' else 'str_'}({S.g(s.arg)})"
@@ -347,6 +363,8 @@ int main(int argc, char **argv) {
             if isinstance(t, ast.Name):
                 v = t.d.find().var
                 out += f"{v.c} = {ctype(v.t)}{{}};" + (f" {v.c}_set = false;" if v.flag else "")
+            elif getattr(t, "own", False):
+                out += f"(void){t.cg()};"
             elif isinstance(t.slice, ast.Slice):
                 out += S.hoist([t.value, t.slice.lower, t.slice.upper, t.slice.step], lambda: f"del_slice({S.g(t.value)}, {S.slice_code(t.slice)}, {s.lineno})") + ";"
             else:

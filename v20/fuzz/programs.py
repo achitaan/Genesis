@@ -61,6 +61,52 @@ class Spot:
     y: int
 
 
+class Coin:
+    """Works with whole numbers on both sides."""
+
+    def __init__(self, n):
+        self.n = n
+
+    def __add__(self, o):
+        return Coin(self.n + (o.n if isinstance(o, Coin) else o))
+
+    def __radd__(self, o):
+        return Coin(o + self.n)
+
+    def __sub__(self, o):
+        return Coin(self.n - (o.n if isinstance(o, Coin) else o))
+
+    def __rsub__(self, o):
+        return Coin(o - self.n)
+
+    def __neg__(self):
+        return Coin(-self.n)
+
+    def __abs__(self):
+        return Coin(abs(self.n))
+
+    def __lt__(self, o):
+        return self.n < (o.n if isinstance(o, Coin) else o)
+
+    def __gt__(self, o):
+        return self.n > (o.n if isinstance(o, Coin) else o)
+
+    def __eq__(self, o):
+        return isinstance(o, Coin) and self.n == o.n
+
+    def __len__(self):
+        return abs(self.n) % 5
+
+    def __contains__(self, x):
+        return x == self.n
+
+    def __getitem__(self, i):
+        return self.n + i
+
+    def __repr__(self):
+        return f"Coin({self.n})"
+
+
 Pair = namedtuple("Pair", "left right")
 YES = len("a") == 1
 NO = not YES
@@ -132,7 +178,7 @@ class Test:
             return ("deque", self.type(d + 1))
         if k == 17:
             return ("or", *r.sample(["int", "str", "none", ("list", "int"), ("tuple", "int", "int"), "float", "bool"], 2))
-        return r.choice(["Shape", "Item", "Spot", "Pair"])
+        return r.choice(["Shape", "Item", "Spot", "Pair", "Coin", "Coin"])
 
     # ----- expressions -----
     def e(self, t, d=0):
@@ -171,8 +217,8 @@ class Test:
             return r.choice(["0.5", "2.0", "-1.25", "3.0", "0.0", "1e20"])
         if t == "none":
             return "None"
-        if t in ("Shape", "Item", "Spot", "Pair"):
-            return {"Shape": f"{r.choice(['Shape', 'Box'])}({self.leaf('int')})", "Item": f"Item({self.leaf('str')})", "Spot": f"Spot({self.leaf('int')}, {self.leaf('int')})", "Pair": f"Pair({self.leaf('int')}, {self.leaf('str')})"}[t]
+        if t in ("Shape", "Item", "Spot", "Pair", "Coin"):
+            return {"Coin": f"Coin({self.leaf('int')})", "Shape": f"{r.choice(['Shape', 'Box'])}({self.leaf('int')})", "Item": f"Item({self.leaf('str')})", "Spot": f"Spot({self.leaf('int')}, {self.leaf('int')})", "Pair": f"Pair({self.leaf('int')}, {self.leaf('str')})"}[t]
         if t[0] == "or":
             return self.leaf(r.choice(t[1:]))
         if t[0] == "tuple":
@@ -329,6 +375,13 @@ class Test:
     def t_Item(self, t, d):
         r, e = self.r, lambda t: self.e(t, d)
         return r.choice([lambda: f"Item({e('str')})", lambda: f"Item({e('str')}, {e('int')})", lambda: f"Item({e('str')}, tags={e(('list', 'str'))})"])()
+
+    def t_Coin(self, t, d):
+        r, e = self.r, lambda t: self.e(t, d)
+        some = lambda: r.choice([e("Coin"), f"pick({e('bool')}, {e('int')}, {e('Coin')})", f"heard({e('Coin')})", e("int")])
+        a, b = r.choice([(e("Coin"), some()), (some(), e("Coin"))])
+        return r.choice([lambda: f"({a} {r.choice('+-')} {b})", lambda: f"({a} {r.choice('+-')} {b})", lambda: f"(-{e('Coin')})", lambda: f"abs(pick({e('bool')}, {e('Coin')}, {e('Coin')}))", lambda: f"pick({a} {r.choice('<>')} {b}, {e('Coin')}, {e('Coin')})",
+                         lambda: f"Coin(len(pick({e('bool')}, {e('Coin')}, {e(('list', 'int'))})))", lambda: f"Coin(int({e('int')} in pick({e('bool')}, {e('Coin')}, {e(('list', 'int'))})))", lambda: f"Coin(pick({e('bool')}, {e('Coin')}, [4, 5, 6])[{r.randrange(3)}])"])()
 
     def t_Spot(self, t, d):
         return f"Spot({self.e('int', d)}, {self.e('int', d)})"

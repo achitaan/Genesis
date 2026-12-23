@@ -129,7 +129,7 @@ inline Str mkstr(const std::string &s) { return mkstr(s.data(), s.size()); }
 struct PyErr { int kind; Str msg; int line; };
 struct Cls { Str name; bool operator==(const Cls &o) const { return name.n == o.name.n && !memcmp(name.p, o.name.p, name.n); } };  // a class used as a value
 enum { E_Base, E_Exception, E_Arith, E_ZeroDiv, E_Lookup, E_Key, E_Index, E_Value, E_Type, E_Attr, E_Runtime,
-       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_Json, E_User };
+       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_Json, E_Perm, E_Exists, E_IsDir, E_NotDir, E_Timeout, E_Conn, E_Import, E_NoMod, E_Float, E_Memory, E_Buffer, E_Uni, E_Warn, E_UserWarn, E_DepWarn, E_RunWarn, E_GenExit, E_User };
 extern const int err_parent[];
 extern const char *const err_name[];
 inline bool err_is(int k, int want) { while (k != want) { if (k == E_Base) return false; k = err_parent[k]; } return true; }
@@ -191,8 +191,9 @@ inline Int ipow(Int a, Int b, int L) {
 }
 inline Int ipow3(Int a, Int b, Int m, int L) {
   if (m.v == 0) fail(E_Value, "pow() 3rd argument cannot be 0", L);
-  if (b.v < 0) fail(E_Value, "negative exponents with a modulus are not supported", L);
-  mpz_class r; mpz_powm(r.get_mpz_t(), a.z().get_mpz_t(), b.z().get_mpz_t(), m.z().get_mpz_t());
+  mpz_class r, base = a.z(), power = b.z();
+  if (b.v < 0) { if (!mpz_invert(base.get_mpz_t(), base.get_mpz_t(), m.z().get_mpz_t())) fail(E_Value, "base is not invertible for the given modulus", L); power = -power; }
+  mpz_powm(r.get_mpz_t(), base.get_mpz_t(), power.get_mpz_t(), m.z().get_mpz_t());
   if (sgn(r) && sgn(m.z()) < 0) r += m.z();
   return norm(r);
 }
@@ -226,7 +227,15 @@ template <class... T> struct Rec : Pooled { int64_t rc = 0; std::tuple<T...> v; 
 template <class T> struct Vt { using E = T; Ref<List<T>> r; };
 template <class T> struct Deque : Pooled { using E = T; int64_t rc = 0; std::deque<T> v; std::optional<Int> cap; };
 template <class T> struct Iter { using E = T; int64_t rc = 0; std::function<bool(T *)> f; };
-template <class S> using Fn = std::function<S>;
+template <class T, class C> Ref<Iter<T>> iter_(C c, int L);
+template <class T> struct is_iter : std::false_type {};
+template <class T> struct is_iter<Ref<Iter<T>>> : std::true_type { using E = T; };
+// Each function value has an identity, which copies keep: functions are equal when they are the same function.
+inline uint64_t fn_ids = 0;
+template <class S> struct Fn : std::function<S> { using std::function<S>::function; const char *name = "<lambda>"; uint64_t id = ++fn_ids; };
+template <class F, class L> F ident(uint64_t id, L &&l) { F f(std::forward<L>(l)); f.id = id; return f; }
+inline uint64_t fn_id(uint64_t h, std::initializer_list<const void *> ps) { for (auto p : ps) h = (h ^ (uint64_t)p) * 0x9e3779b97f4a7c15ull; return h | (1ull << 63); }
+template <class F, class L> F named(const char *n, L &&l) { F f(std::forward<L>(l)); f.name = n; return f; }
 template <class T> struct is_fn : std::false_type {};
 template <class S> struct is_fn<Fn<S>> : std::true_type {};
 // A bool with its own storage, so vector elements are addressable.
@@ -267,6 +276,8 @@ inline double hash_arg(const mpq_class &q) { return q.get_d(); }
 
 HOT Int num(const Un<Bool, Int> &a) { return std::visit([](auto &&x) { return num(x); }, a.v); }
 
+// The same type once the names given to recursive types are removed.
+template <class A, class B> constexpr bool same_plain = (wrapped<A> || wrapped<B>) && std::is_same_v<D<decltype(plain(std::declval<const A &>()))>, D<decltype(plain(std::declval<const B &>()))>>;
 // Convert a value to its storage type. Every conversion here is one inference has allowed.
 template <class To, class From> HOT decltype(auto) co(From &&x) {
   using F = D<From>;
@@ -279,14 +290,15 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
   else if constexpr (std::is_same_v<To, Bool> || (std::is_same_v<To, bool> && std::is_same_v<F, Bool>)) return To((bool)x);
   else if constexpr (is_un<F>::value) {
     if constexpr (is_un<To>::value) return std::visit([](auto &&y) -> To {
-      if constexpr (in_un<D<decltype(y)>, To>::value) return To{y}; else if constexpr (is_tup<D<decltype(y)>>::value || is_vt<D<decltype(y)>>::value) return co<To>(y); else fail(E_Type, "unexpected type", 0); }, x.v);
-    else if constexpr (!in_un<To, F>::value) return []() -> To { fail(E_Type, "unexpected type", 0); }();
+      if constexpr (in_un<D<decltype(y)>, To>::value) return To{y}; else return co<To>(y); }, x.v);
+    else if constexpr (!in_un<To, F>::value) return std::visit([](auto &&y) -> To { if constexpr (same_plain<To, D<decltype(y)>>) return To(plain(y)); else fail(E_Type, "unexpected type", 0); }, x.v);
     else { if (auto *p = std::get_if<To>(&x.v); LIKELY(p)) return To(*p); fail(E_Type, "unexpected type", 0); }
   } else if constexpr (is_un<To>::value) {
     if constexpr (in_un<F, To>::value) return To{std::forward<From>(x)};
     else if constexpr (std::is_same_v<F, bool>) return To{Bool(x)};
     else return std::apply([&](auto... t) { To r; bool hit = false; ((void)([&] { using C = typename decltype(t)::type;
-      if constexpr (is_tup<C>::value && is_tup<F>::value) { if constexpr (std::tuple_size_v<C> == std::tuple_size_v<F>) { r.v = co<C>(x); hit = true; } }
+      if constexpr (same_plain<C, F>) { r.v = C(plain(x)); hit = true; }
+      else if constexpr (is_tup<C>::value && is_tup<F>::value) { if constexpr (std::tuple_size_v<C> == std::tuple_size_v<F>) { r.v = co<C>(x); hit = true; } }
       else if constexpr (is_vt<C>::value && (is_tup<F>::value || is_vt<F>::value)) { r.v = co<C>(x); hit = true; }
       else if constexpr (is_fn<C>::value && std::is_class_v<F> && std::is_constructible_v<C, F>) { r.v = C(x); hit = true; } }()), ...); if (!hit) fail(E_Type, "unexpected type", 0); return r; },
       []<class... C>(std::type_identity<Un<C...>>) { return std::tuple<std::type_identity<C>...>{}; }(std::type_identity<typename un_of<To>::type>{}));
@@ -297,8 +309,11 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
   } else if constexpr (is_vt<To>::value && is_vt<F>::value) {
     auto l = mk<List<typename To::E>>(); for (auto &a : x.r->v) l->v.push_back(co<typename To::E>(a)); return To{l};
   } else if constexpr (std::is_same_v<F, None> && !std::is_constructible_v<To, From>) return []() -> To { fail(E_Type, "unexpected type", 0); }();  // from an always empty collection
-  else return To(std::forward<From>(x));
+  else if constexpr (is_iter<To>::value && requires { x.next(); x.get(); }) return iter_<typename is_iter<To>::E>(x, 0);
+  else if constexpr (std::is_constructible_v<To, From &&>) return To(std::forward<From>(x));
+  else return []() -> To { fail(E_Type, "unexpected type", 0); }();
 }
+inline Str fn_name(const char *s) { return mkstr(s, strlen(s)); }
 // Narrow to a subset of the possible types, or raise TypeError.
 template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type, const char *none = "unsupported operation on None") {
   if constexpr (std::is_same_v<To, F>) return x;
@@ -363,6 +378,7 @@ template <class A, class B> HOT bool eq(const A &a, const B &b) {
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return eq(a, x); }, b.v);
   else if constexpr (is_ex<A> || is_ex<B>) { if constexpr ((is_ex<A> || is_num<A>) && (is_ex<B> || is_num<B>)) return cmpx(a, b) == 0; else return false; }
   else if constexpr (std::is_same_v<A, Cls> && std::is_same_v<B, Cls>) return a == b;
+  else if constexpr (is_fn<A>::value && std::is_same_v<A, B>) return a.id == b.id;
   else if constexpr (is_time<A> && std::is_same_v<A, B>) return tkey(a) == tkey(b);
   else if constexpr (std::is_same_v<A, RangeCur> && std::is_same_v<B, RangeCur>) return range_eq(a, b);
   else if constexpr (is_num<A> && is_num<B>) {
@@ -381,6 +397,8 @@ template <class A, class B> HOT bool eq(const A &a, const B &b) {
   else if constexpr (is_tup<B>::value && requires { a->m_tuple(); }) return eq(a->m_tuple(), b);
   else if constexpr (is_tup<A>::value && requires { b->m_tuple(); }) return eq(a, b->m_tuple());
   else if constexpr (is_ref<A>::value && std::is_same_v<A, B>) { if constexpr (requires { a->m_eq(b); }) return a.p == b.p || a->m_eq(b); else return a.p == b.p; }
+  else if constexpr (requires { a->m_eq(b); }) return a->m_eq(b);
+  else if constexpr (requires { b->m_eq(a); }) return b->m_eq(a);
   else return false;
 }
 template <class A, class B> HOT bool lt(const A &a, const B &b, int L);
@@ -443,10 +461,19 @@ HOT uint64_t hash_(const Str &s) {
 }
 inline uint64_t hash_(const Cls &c) { return hash_(c.name); }
 template <class... T> uint64_t hash_(const std::tuple<T...> &t);
-template <class S> uint64_t hash_(const std::function<S> &) { fail(E_Type, "hashing a function is not supported", 0); }
+template <class S> uint64_t hash_(const Fn<S> &f) { return mix(f.id); }
 template <class T> uint64_t hash_(const Vt<T> &t);
 template <class... T> uint64_t hash_(const Un<T...> &u) { return std::visit([](auto &&x) { return hash_(x); }, u.v); }
-template <class T> uint64_t hash_(const Ref<T> &r) { if constexpr (requires { r->m_hash(); }) return r->m_hash(); else return mix((uint64_t)r.p); }
+template <class T> uint64_t hash_(const Ref<T> &r) { if constexpr (requires { r->m_hash(); }) return r->m_hash(); else if constexpr (is_table<Ref<T>>::value) {
+    if constexpr (requires { requires std::is_same_v<D<decltype(r->e[0].v)>, Unit>; }) {
+      // The same items give the same hash in whatever order they were added.
+      if (r->mode == 4) { uint64_t h = r->live * 0x9e3779b97f4a7c15ull; for (auto &x : r->e) if (x.on) h += mix(x.h ^ 0x517cc1b727220a95ull); return mix(h); }
+      fail(E_Type, "unhashable type: 'set'", 0);
+    } else fail(E_Type, "unhashable type: 'dict'", 0); }
+  else if constexpr (is_list<Ref<T>>::value) fail(E_Type, "unhashable type: 'list'", 0);
+  else if constexpr (requires { r->cap; }) fail(E_Type, "unhashable type: 'collections.deque'", 0);
+  else if constexpr (requires { std::tuple_size<D<decltype(r->v)>>::value; }) return hash_(r->v);
+  else return mix((uint64_t)r.p); }
 template <class... T> HOT uint64_t hash_(const std::tuple<T...> &t) {
   uint64_t h = 7; std::apply([&](auto &&...a) { ((h = h * 0x9e3779b97f4a7c15ull + hash_(a)), ...); }, t); return mix(h);
 }
@@ -635,6 +662,11 @@ inline Int range_len(const RangeCur &r) {
 inline bool range_eq(const RangeCur &a, const RangeCur &b) {
   Int n = range_len(a); if (cmp(n, range_len(b)) != 0) return false;
   return n.v == 0 || cmp(a.a, b.a) == 0 && (cmp(n, Int(1)) == 0 || cmp(a.c, b.c) == 0);
+}
+inline Int range_at(const RangeCur &r, Int i, int L) {
+  Int n = range_len(r); if (cmp(i, Int(0)) < 0) i = add(i, n);
+  if (cmp(i, Int(0)) < 0 || cmp(i, n) >= 0) fail(E_Index, "range object index out of range", L);
+  return add(r.a, mul(i, r.c));
 }
 inline uint64_t hash_(const RangeCur &r) { Int n = range_len(r); return n.v == 0 ? 5 : cmp(n, Int(1)) == 0 ? hash_(r.a) + 1 : mix(hash_(n) ^ hash_(r.a) * 3 ^ hash_(r.c) * 5); }
 struct StrCur { Str s; size_t i = 0, k = 0; bool next() { i += k; if (i >= s.n) return false; k = u8len(s.p[i]); return true; } Str get() { return s.sub(i, k); } };
@@ -1109,7 +1141,7 @@ inline double float_(const Str &s, int L) {
 }
 template <class T> requires(is_num<T>) double float_(T a, int) { return dbl(a); }
 template <class A, class B> double truediv(A a, B b, int L) {
-  double y = dbl(b); if (y == 0) fail(E_ZeroDiv, "division by zero", L);
+  double y = dbl(b); if (y == 0) fail(E_ZeroDiv, std::is_same_v<A, double> || std::is_same_v<B, double> ? "float division by zero" : "division by zero", L);
   if constexpr (!std::is_same_v<A, double> && !std::is_same_v<B, double>) { Int p = num(a), q = num(b); if (!(p.small() && q.small() && std::llabs(p.i()) < (1LL << 53) && std::llabs(q.i()) < (1LL << 53))) {
     // Correctly rounded: scale to 55+ quotient bits and fold the remainder into a sticky bit.
     mpz_class n = abs(p.z()), d = abs(q.z()); if (sgn(n) == 0) return 0; long s = (long)mpz_sizeinbase(d.get_mpz_t(), 2) - (long)mpz_sizeinbase(n.get_mpz_t(), 2) + 66; if (s > 0) n <<= s; else d <<= -s;
@@ -1123,6 +1155,11 @@ inline double fpow(double a, double b, int L) { if (a == 0 && b < 0) fail(E_Zero
 inline Int round_(double d, int L) { return int_(std::nearbyint(d), L); }
 inline double round_(double d, Int n, int) { if (std::isnan(d) || std::isinf(d) || n.i() > 300) return d; if (n.v < 0) { double p = std::pow(10.0, (double)-n.i()); return std::nearbyint(d / p) * p; } char b[700]; snprintf(b, 700, "%.*f", (int)n.i(), d); return strtod(b, nullptr); }
 inline Int round_(Int a, int) { return a; }
+inline Int round_(Int a, Int n, int L) {
+  if (!lt(n, Int(0), L)) return a;
+  Int p = ipow(Int(10), neg(n), L), q = floordiv(a, p, L), r = mul(mod(a, p, L), Int(2));
+  if (lt(p, r, L) || (eq(p, r) && eq(mod(q, Int(2), L), Int(1)))) q = add(q, Int(1));
+  return mul(q, p); }
 inline Int ord_(const Str &s, int L) { if (slen(s) != 1) fail(E_Type, "ord() expected a character", L); size_t i = 0; return Int((int64_t)u8get(s.p, i)); }
 inline Str chr_(Int a, int L) { if (a.v < 0 || !a.small() || a.i() > 0x10ffff) fail(E_Value, "chr() arg not in range(0x110000)", L); std::string o; u8put(o, a.i()); return mkstr(o); }
 
@@ -1200,6 +1237,10 @@ DYN(dyn_mul, else if constexpr (std::is_same_v<A, Str> && is_num<B>) return co<R
 inline double neg(double a) { return -a; } inline double abs_(double a) { return std::fabs(a); }
 inline Dec neg(const Dec &a) { return d_neg(a, 0); } inline Dec abs_(const Dec &a) { return d_abs(a, 0); } inline Frac neg(const Frac &a) { return f_neg(a); } inline Frac abs_(const Frac &a) { return {abs_(a.n), a.d}; }
 inline Dec num(const Dec &a) { return a; } inline Frac num(const Frac &a) { return a; }
+// Where an object is, for the identity of a method taken from it.
+template <class T> const void *same_ptr(const T &a) {
+  if constexpr (wrapped<T>) return same_ptr(plain(a)); else if constexpr (is_un<T>::value) return std::visit([](auto &&x) { return same_ptr(x); }, a.v);
+  else if constexpr (is_ref<T>::value) return a.p; else return (const void *)hash_(a); }
 template <class T, class U> HOT bool same_obj(const T &a, const U &b) {
   if constexpr (is_un<T>::value) return std::visit([&](auto &&x) { return same_obj(x, b); }, a.v);
   else if constexpr (is_un<U>::value) return std::visit([&](auto &&y) { return same_obj(a, y); }, b.v);
@@ -1208,6 +1249,10 @@ template <class T, class U> HOT bool same_obj(const T &a, const U &b) {
     // Whether equal text is the same object is up to the implementation; here it is when the characters are shared.
     if constexpr (is_ref<T>::value) return a.p == b.p; else if constexpr (std::is_same_v<T, Str>) return a.p == b.p && a.n == b.n; else return eq(a, b);
   } else return false; }
+template <class T> bool is_exc(const T &x, std::initializer_list<int> ks) {
+  if constexpr (is_un<T>::value) return std::visit([&](auto &&y) { return is_exc(y, ks); }, x.v);
+  else if constexpr (std::is_same_v<T, PyErr>) { for (int k : ks) if (err_is(x.kind, k)) return true; return false; }
+  else return false; }
 template <class T> HOT bool is_none(const T &x) { if constexpr (std::is_same_v<T, None>) return true; else if constexpr (is_un<T>::value) { if constexpr (in_un<None, T>::value) return std::holds_alternative<None>(x.v); else return false; } else return false; }
 template <class T> Str tyname_(const T &x) {
   if constexpr (std::is_same_v<T, Cls>) return S_("type"); else

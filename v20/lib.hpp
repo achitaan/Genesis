@@ -263,18 +263,37 @@ template <class T, class U> Int m_count(const Ref<Deque<T>> &x, const U &y, int)
 template <class T, class U> Int m_index(const Ref<Deque<T>> &x, const U &y, int L) { int64_t i = 0; for (auto &a : x->v) { if (eq(a, y)) return Int(i); ++i; } fail(E_Value, concat(T_(""), repr_(y), T_(" is not in deque")), L); }
 
 // ---------- copies ----------
-template <class T> T deepcopy_(const T &x, int L) {
-  if constexpr (wrapped<T>) return T(deepcopy_(plain(x), L));
-  else if constexpr (is_un<T>::value) return std::visit([&](auto &&y) -> T { return T{deepcopy_(y, L)}; }, x.v);
-  else if constexpr (is_list<T>::value) { auto r = mk<List<typename D<decltype(*x)>::E>>(); r->v.reserve(x->v.size()); for (auto &a : x->v) r->v.push_back(deepcopy_(a, L)); return r; }
-  else if constexpr (is_vt<T>::value) { auto r = mk<List<typename T::E>>(); for (auto &a : x.r->v) r->v.push_back(deepcopy_(a, L)); return T{r}; }
-  else if constexpr (is_tup<T>::value) return std::apply([&](auto &&...a) { return T(deepcopy_(a, L)...); }, x);
-  else if constexpr (tup_of<T>::ok) return std::apply([&](auto &...a) { return mk<D<decltype(*x)>>(deepcopy_(a, L)...); }, x->v);
-  else if constexpr (is_table<T>::value) { auto r = m_copy(x, L); for (auto &e : r->e) if (e.on) if constexpr (!std::is_same_v<D<decltype(e.v)>, Unit>) e.v = deepcopy_(e.v, L); return r; }
-  else if constexpr (requires { x->cap; }) { auto r = mk<D<decltype(*x)>>(); r->cap = x->cap; for (auto &a : x->v) r->v.push_back(deepcopy_(a, L)); return r; }
-  else if constexpr (requires { x->m_deep(L); }) return x->m_deep(L);
+// Copies made so far, by the address of the original, so that shared and circular structures keep their shape.
+struct Copies { std::unordered_map<const void *, std::shared_ptr<void>> seen; };
+template <class T> T deep_(const T &x, Copies &m, int L);
+template <class T, class F> T copied(const T &x, Copies &m, const T &fresh, F fill) {
+  m.seen[&*x] = std::make_shared<std::pair<T, T>>(x, fresh); fill(fresh); return fresh;
+}
+template <class T> const T *copy_of(const T &x, Copies &m) { auto i = m.seen.find(&*x); return i == m.seen.end() ? nullptr : &((std::pair<T, T> *)i->second.get())->second; }
+template <class T> T deep_(const T &x, Copies &m, int L) {
+  if constexpr (wrapped<T>) return T(deep_(plain(x), m, L));
+  else if constexpr (is_un<T>::value) return std::visit([&](auto &&y) -> T { return T{deep_(y, m, L)}; }, x.v);
+  else if constexpr (is_list<T>::value) { if (auto p = copy_of(x, m)) return *p; return copied(x, m, mk<List<typename D<decltype(*x)>::E>>(), [&](auto &r) { r->v.reserve(x->v.size()); for (size_t i = 0; i < x->v.size(); ++i) r->v.push_back(deep_(x->v[i], m, L)); }); }
+  else if constexpr (is_vt<T>::value) { auto r = mk<List<typename T::E>>(); for (auto &a : x.r->v) r->v.push_back(deep_(a, m, L)); return T{r}; }
+  else if constexpr (is_tup<T>::value) return std::apply([&](auto &&...a) { return T{deep_(a, m, L)...}; }, x);
+  else if constexpr (tup_of<T>::ok) return std::apply([&](auto &...a) { return mk<D<decltype(*x)>>(deep_(a, m, L)...); }, x->v);
+  else if constexpr (is_table<T>::value) {
+    if (auto p = copy_of(x, m)) return *p;
+    auto n = mk<D<decltype(*x)>>(); n->mode = x->mode;
+    if constexpr (requires { n->make; }) n->make = x->make;
+    return copied(x, m, n, [&](auto &r) { for (auto &e : x->e) if (e.on) { if constexpr (std::is_same_v<D<decltype(e.v)>, Unit>) r->set(deep_(e.k, m, L), Unit()); else r->set(deep_(e.k, m, L), deep_(e.v, m, L)); } });
+  }
+  else if constexpr (requires { x->cap; }) { if (auto p = copy_of(x, m)) return *p; return copied(x, m, mk<D<decltype(*x)>>(), [&](auto &r) { r->cap = x->cap; for (auto &a : x->v) r->v.push_back(deep_(a, m, L)); }); }
+  else if constexpr (requires(T r) { x->m_deep(r, m, L); }) { if (auto p = copy_of(x, m)) return *p; return copied(x, m, mk<D<decltype(*x)>>(), [&](auto &r) { x->m_deep(r, m, L); }); }
   else return x;
 }
+template <class T> T deepcopy_(const T &x, int L) { Copies m; return deep_(x, m, L); }
+template <class T> T copy_obj(const T &x) { auto r = mk<D<decltype(*x)>>(); x->m_copy(r); return r; }
+
+// ---------- * arguments ----------
+template <class T> void star_count(const Ref<List<T>> &l, int low, int high, const char *f, int L) {
+  int n = l->v.size(); if (n < low || (high >= 0 && n > high)) fail(E_Type, concat(T_(""), mkstr(f, strlen(f)), T_("() got the wrong number of arguments")), L); }
+template <class E, class T> Vt<E> star_rest(const Ref<List<T>> &l, size_t k) { auto r = mk<List<E>>(); for (size_t i = k; i < l->v.size(); ++i) r->v.push_back(co<E>(l->v[i])); return Vt<E>{r}; }
 
 // ---------- csv writing ----------
 template <class T> void csv_cell(std::string &o, const T &x, char delim, const Str &end, bool alone) {
@@ -388,7 +407,8 @@ template <class E> struct AnyCur { std::function<bool(E *)> f; E v; bool next() 
 template <class E, class U> AnyCur<E> any_cur(const U &u, int L) {
   if constexpr (wrapped<U>) return any_cur<E>(plain(u), L);
   else return std::visit([&](auto &&x) -> AnyCur<E> {
-    if constexpr (requires { cur(x, L); }) return {[c = cur(x, L)](E *o) mutable { if (!c.next()) return false; *o = co<E>(c.get()); return true; }, E()};
+    if constexpr (is_tup<D<decltype(x)>>::value) { if constexpr (std::tuple_size_v<D<decltype(x)>> == 0) return {[](E *) { return false; }, E()}; else return any_cur<E>(Un<Ref<List<E>>>{{std::apply([](auto... a) { auto r = mk<List<E>>(); (r->v.push_back(co<E>(a)), ...); return r; }, x)}}, L); }
+    else if constexpr (requires { cur(x, L); }) return {[c = cur(x, L)](E *o) mutable { if (!c.next()) return false; *o = co<E>(c.get()); return true; }, E()};
     else __builtin_trap();
   }, u.v);
 }

@@ -14,7 +14,7 @@ sys.path.insert(0, str(HERE))
 from desugar import Desugar  # noqa: E402
 from emit import Emit  # noqa: E402
 from infer import Infer  # noqa: E402
-from types_ import Refused  # noqa: E402
+from types_ import Again, Refused  # noqa: E402
 
 CXX = os.environ.get("GENESIS_CXX", "g++-14")
 FLAGS = ["-std=c++20", "-O2", "-w", "-fno-plt"]
@@ -32,10 +32,18 @@ def analyse(path):
     # Named tuples are values unless the program needs their class at run time; then they become objects.
     for objects in (False, True) if "amedtuple" in src or "amedTuple" in src else (False,):
         try:
-            tree = ast.parse(src, str(path))
-            tree.tuple_objects = objects
-            s = Infer(Desugar(tree).run(), Path(path).name)
-            s.run()
+            hints = set()
+            while True:
+                tree = ast.parse(src, str(path))
+                tree.tuple_objects, tree.hints = objects, hints
+                s = Infer(Desugar(tree).run(), Path(path).name)
+                try:
+                    s.run()
+                    break
+                except Again as e:
+                    if e.hint in hints:
+                        raise
+                    hints.add(e.hint)
             s.code = Emit(s).program()
             return s
         except Refused as e:

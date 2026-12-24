@@ -5,6 +5,24 @@ from infer import cstr, declines
 from types_ import Refused, ctype, merged, of, structures
 
 
+def in_order(s):
+    """The parts of a statement that always run when it does, each after the parts that it is made of."""
+    for x in [s.test] if isinstance(s, ast.IfExp) else s.values[:1] if isinstance(s, ast.BoolOp) else [] if isinstance(s, ast.Lambda) else ast.iter_child_nodes(s):
+        yield from in_order(x)
+        yield x
+
+
+def gives_up(s, seen=()):
+    """Whether a statement never completes because it calls a function of the program that always raises an error."""
+    for e in in_order(s):
+        f = getattr(e, "callee", None)
+        if f and f not in seen and not f.ret.kinds and not f.falls:
+            stops = [x for x in ast.walk(f.node) if isinstance(x, ast.stmt) and (getattr(x, "cut", False) or isinstance(x, ast.Return) and not getattr(x, "live", True))]
+            if all(not getattr(x, "why", None) and gives_up(x, (*seen, f)) for x in stops) and (stops or any(isinstance(x, ast.Raise) for x in ast.walk(f.node))):
+                return True
+    return False
+
+
 class Emit:
     def __init__(self, s):
         self.s, self.n = s, 0
@@ -49,7 +67,7 @@ class Emit:
                 extra += f" {sig};"
             if self.copies:
                 extra += f" void m_deep(const Ref<O_{c.name}> &r, Copies &m, int L); void m_copy(const Ref<O_{c.name}> &r);"
-            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name.removesuffix("$data"))}; int64_t rc = 0; static constexpr int cid = {ids[c.name]}; static constexpr bool kin(int i) {{ return {' || '.join(f'i == {ids[k]}' for k in sorted(getattr(c.node, 'family', ())) if k in ids and k != c.name) or 'false'}; }} {'static constexpr bool also_plain = true; ' if getattr(c.node, 'plain', None) else ''}{fields}{extra} }};")
+            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name.removesuffix("$data"))}; int64_t rc = 0; static constexpr int cid = {ids[c.name]}; {"static constexpr bool was_tuple = true;" if "astuple_" in c.methods else ""} static constexpr bool kin(int i) {{ return {' || '.join(f'i == {ids[k]}' for k in sorted(getattr(c.node, 'family', ())) if k in ids and k != c.name) or 'false'}; }} {'static constexpr bool also_plain = true; ' if getattr(c.node, 'plain', None) else ''}{fields}{extra} }};")
         for v in s.main.vars:
             if v in shared and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None) and v.t.kinds:
                 head.append(f"static {ctype(v.t)} {v.c}{{}};" + (f" static bool {v.c}_set;" if v.flag else ""))
@@ -295,11 +313,19 @@ int main(int argc, char **argv) {
             return f'stop("this function is called in a way that the experiment did not foresee", {s.lineno}); __builtin_unreachable();'
         if not s.why and self.f is not self.s.main and self.s.lenient:
             # Nothing says what type a value here has, so no value should get here.
+            if not gives_up(s):
+                self.s.doubts.append((s.lineno, "no type was found for a value here"))
+            else:
+                e = next((e for e in in_order(s) if isinstance(e, ast.Call)), None)
+                if e is not None and hasattr(e, "cg") and getattr(e, "callee", None) and not e.callee.ret.kinds and not e.callee.falls:
+                    return f"{self.s.g(e)}; __builtin_unreachable();"
             return f'stop("the experiment found no type for a value here", {s.lineno}); __builtin_unreachable();'
         if s.why and self.s.lenient:
             if s.says and self.calm(s, s.says[0]):
                 e, exc, text = s.says
                 return f"{{ auto y = {self.s.g(e)}; wrong_({self.s.excs[exc]}, {cstr(text)}, y, {s.lineno}); __builtin_unreachable(); }}"
+            if "is outside the" not in s.why:
+                self.s.doubts.append((s.lineno, s.why))
             return f'stop({cstr("this step always fails: " + s.why)}, {s.lineno}); __builtin_unreachable();'
         e = Refused(s.lineno, s.why or "this statement can never succeed with the types found here")
         e.always = True

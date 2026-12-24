@@ -2,11 +2,20 @@
 import ast
 import collections
 import copy
+import csv
+import datetime
+import decimal
+import fractions
+import io
+import random
+import re
 
 from classes import at, is_super, me, stmts
 from types_ import place, Refused
 
 LEAVING = (ast.Return, ast.Break, ast.Continue)
+LIBRARY = (datetime.date, datetime.datetime, datetime.time, datetime.timedelta, datetime.tzinfo, re.Pattern, re.Match, random.Random, decimal.Decimal,
+           fractions.Fraction, collections.OrderedDict, io.StringIO, io.BytesIO, csv.DictWriter, csv.DictReader)
 
 
 def inside(body):
@@ -612,6 +621,8 @@ class Rewrites:
                         self.module.body.insert(0, make)
                         s.value = at(ast.Call(ast.Name(name, ast.Load()), given + [ast.Name(v, ast.Load()) for v in sorted(free)], []), s)
                         continue
+                    while isinstance(s.value, ast.Call) and isinstance(s.value.func, ast.Name) and s.value.func.id == "iter" and len(s.value.args) == 1:
+                        s.value = s.value.args[0]
                     s.value = stmts("(x_ for x_ in ITER)", s, ITER=s.value)[0].value
                 if isinstance(s, ast.Return) and isinstance(s.value, ast.GeneratorExp):
                     g = s.value
@@ -619,6 +630,9 @@ class Rewrites:
                     if any(isinstance(n, ast.NamedExpr) for n in ast.walk(g)):
                         continue
                     source, first.iter = first.iter, at(ast.Name("source_", ast.Load()), first.iter)
+                    if isinstance(source, ast.Call) and isinstance(source.func, ast.Attribute) and source.func.attr in ("items", "keys", "values") and not source.args and not source.keywords and not any(m.name == source.func.attr for m in funs):
+                        # The generator gets the dictionary, not a view of it.
+                        source, first.iter = source.func.value, at(ast.Call(at(ast.Attribute(first.iter, source.func.attr, ast.Load()), source), [], []), source)
                     bound = {n.id for c in g.generators for n in ast.walk(c.target) if isinstance(n, ast.Name)}
                     free = sorted({n.id for n in ast.walk(g) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)} & mine - bound)
                     name = self.d.fresh("generator")
@@ -1287,6 +1301,37 @@ class Rewrites:
         inside = [g for g in ast.walk(f) if isinstance(g, ast.FunctionDef) and g is not f] if f else []
         return bool(inside) and inside[-1].args.vararg is not None and len(inside[-1].args.args) == 1 and not inside[-1].args.kwonlyargs and inside[-1].args.kwarg is None
 
+    def keeps_signature(self, d):
+        """Is d a decorator of the program whose function hands (*args), or (self, *args), on to the method?"""
+        f = next((s for s in self.module.body if isinstance(s, ast.FunctionDef) and isinstance(d, ast.Name) and s.name == d.id), None)
+        inside = [g for g in ast.walk(f) if isinstance(g, ast.FunctionDef) and g is not f] if f else []
+        return len(inside) == 1 and inside[0].args.vararg is not None and len(inside[0].args.args) < 2 and not inside[0].args.kwonlyargs
+
+    def takes_self(self, m):
+        """For a method with a decorator whose function takes (*args, **options) and only hands them on: a copy of the decorator that takes (self, *args)."""
+        d = m.decorator_list[0]
+        i = next((i for i, s in enumerate(self.module.body) if isinstance(s, ast.FunctionDef) and isinstance(d, ast.Name) and s.name == d.id), None)
+        if i is None or any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == m.name and n.keywords for n in ast.walk(self.module)):
+            return False
+        f = copy.deepcopy(self.module.body[i])
+        inside = [g for g in ast.walk(f) if isinstance(g, ast.FunctionDef) and g is not f]
+        if len(inside) != 1 or not inside[0].args.vararg or inside[0].args.args or inside[0].args.kwonlyargs:
+            return False
+        g = inside[0]
+        va, kw = g.args.vararg.arg, g.args.kwarg.arg if g.args.kwarg else None
+        for n in ast.walk(g):
+            if isinstance(n, ast.Call):
+                n.args = [y for x in n.args for y in ([at(ast.Name("self_", ast.Load()), n), x] if isinstance(x, ast.Starred) and isinstance(x.value, ast.Name) and x.value.id == va else [x])]
+                n.keywords = [k for k in n.keywords if not (k.arg is None and isinstance(k.value, ast.Name) and k.value.id == kw)]
+        spread = {id(n.value) for n in ast.walk(g) if isinstance(n, ast.Starred)}
+        if any(isinstance(n, ast.Name) and (n.id == kw or n.id == va and id(n) not in spread) for n in ast.walk(g)):
+            return False
+        g.args.args, g.args.kwarg = [at(ast.arg("self_"), g)], None
+        f.name = f"{f.name}${m.name}"
+        self.lifted.append((self.module.body[i], f))
+        m.decorator_list = [at(ast.Name(f.name, ast.Load()), d)]
+        return True
+
     def streams(self):
         """sys.stdout or print passed around as a value, list.append bound to its list, and object() as a unique value."""
         kinds = {c.name for c in self.classes}
@@ -1399,7 +1444,7 @@ class Rewrites:
 
     def unbound(self):
         """Class.method used as a value, or called with the object as its first argument."""
-        ms = {(c.name, m.name): m for c in self.classes for m in c.body if isinstance(m, ast.FunctionDef) and not m.decorator_list and not m.name.startswith("__")}
+        ms = {(c.name, m.name): m for c in self.classes for m in c.body if isinstance(m, ast.FunctionDef) and all(self.keeps_signature(d) for d in m.decorator_list) and not m.name.startswith("__")}
         def known(f, n):
             f.called, f.unbound = f"{n.value.id}.{n.attr}", True
             return f
@@ -1464,8 +1509,19 @@ class Rewrites:
             ps = [a.arg for a in f.args.args]
             if body is not self.module.body and not deco:
                 ps = ps[1:]
-            uses = [n for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and n.attr == name or isinstance(n, ast.Name) and n.id == name]
+            if body is self.module.body:
+                uses = [n for n in ast.walk(self.module) if isinstance(n, ast.Name) and n.id == name]
+            elif any(hasattr(t, name) for t in (str, list, dict, set, tuple, bytes, collections.Counter, collections.deque)):
+                continue  # x.name() may be a call on a value of a built-in type
+            else:
+                uses = [n for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and n.attr == name]
             calls = [n for n in ast.walk(self.module) if isinstance(n, ast.Call) and any(n.func is u for u in uses)]
+            if body is not self.module.body and any(n.keywords for n in calls) and any(hasattr(t, name) for t in LIBRARY):
+                continue  # x.name(a=1) may be a call on a value from a module, with its parameters in another order
+            for n in calls:
+                # A class or a list given by name is found at its place too.
+                while n.keywords and len(n.args) < len(ps) and n.keywords[0].arg == ps[len(n.args)] and not any(isinstance(x, ast.Starred) for x in n.args):
+                    n.args.append(n.keywords.pop(0).value)
             if not calls or len(calls) != len(uses) or any(isinstance(a, ast.Starred) for n in calls for a in n.args) or any(c is n for c in calls for n in ast.walk(f)):
                 continue
             stored = {n.id for n in ast.walk(f) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)}
@@ -1547,6 +1603,7 @@ class Rewrites:
             for t in n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, (ast.AnnAssign, ast.NamedExpr)) else ():
                 if isinstance(t, ast.Attribute):
                     puts.setdefault(t.attr, []).append(n)
+        around = {id(n): g for g in ast.walk(self.module) if isinstance(g, ast.FunctionDef) for n in ast.walk(g)}
 
         def class_of(x, f, seen=()):
             """The names of the classes that x may be an object of, as far as assignments and annotations show, or None."""
@@ -1558,7 +1615,7 @@ class Rewrites:
             if ast.dump(x) in seen:
                 return set()
             if isinstance(x, ast.Attribute):
-                values = [(n, None) for n in puts.get(x.attr, ())]
+                values = [(n, around.get(id(n))) for n in puts.get(x.attr, ())]
             elif isinstance(x, ast.Name) and f is not None:
                 a = next((a for a in ast.walk(f) if isinstance(a, ast.arg) and a.arg == x.id), None)
                 if a is not None:
@@ -1672,7 +1729,7 @@ class Rewrites:
                         if fits(m):
                             ms.setdefault(m.name, m)
                 from shims import Shims
-                wrapped = lambda m: len(m.decorator_list) == 1 and this.takes_all(m.decorator_list[0])
+                wrapped = lambda m: len(m.decorator_list) == 1 and (this.takes_all(m.decorator_list[0]) or this.takes_self(m))
                 usable = lambda m: (all(Shims.gives_back(this, d) for d in m.decorator_list) or wrapped(m)) and m.args.args and not m.args.kwarg and not m.args.kwonlyargs
                 other = {k for k, m in ms.items() if not usable(m)} | {y for c in family for z in ast.walk(c) for y in ([z.attr] if isinstance(z, ast.Attribute) and isinstance(z.ctx, ast.Store) and isinstance(z.value, ast.Name) and z.value.id == "self" else [z.id] if isinstance(z, ast.Name) and isinstance(z.ctx, ast.Store) and any(z in ast.walk(s) for s in c.body if isinstance(s, (ast.Assign, ast.AnnAssign))) else []) if y.startswith(head)}
                 if not head and id(n) in called and len(texts & ms.keys()) > 1:
@@ -1696,7 +1753,10 @@ class Rewrites:
                     f.optional, f.rest, f.called = [copy.deepcopy(d) for d in a.defaults], bool(a.vararg), f"{cs[0].name}.{m.name}"
                     out = stmts(f"F if K == {m.name!r} else R", n, F=f, K=key, R=out)[0].value
                 return out
+        self.lifted = []
         Do().visit(self.module)
+        for f, copied in self.lifted:
+            self.module.body.insert(self.module.body.index(f) + 1, copied)
 
     def patterns(self):
         """A regular expression chosen by a condition: test the condition, then use a constant pattern."""
@@ -1735,8 +1795,8 @@ class Rewrites:
     def bound_methods(self):
         """self.method used as a value becomes a lambda that calls it."""
         for c in self.classes:
-            ms = {m.name: m for m in c.body if isinstance(m, ast.FunctionDef) and not m.decorator_list}
-            for f in ms.values():
+            ms = {m.name: m for m in c.body if isinstance(m, ast.FunctionDef) and (not m.decorator_list or all(self.keeps_signature(d) for d in m.decorator_list))}
+            for f in [m for m in c.body if isinstance(m, ast.FunctionDef) and (m.name in ms or m.args.args and "staticmethod" not in [ast.unparse(d) for d in m.decorator_list])]:
                 this = me(f)
                 calls = {id(n.func) for n in ast.walk(f) if isinstance(n, ast.Call)}
                 # A method in a table or a variable may later be called with any of its arguments.
@@ -1748,7 +1808,7 @@ class Rewrites:
                         if id(n) in calls or n.attr not in ms or not isinstance(n.ctx, ast.Load) or not isinstance(n.value, ast.Name) or n.value.id != this:
                             return n
                         a = ms[n.attr].args
-                        if id(n) in kept and not a.kwonlyargs and not a.kwarg:
+                        if (id(n) in kept or a.vararg) and not a.kwonlyargs and not a.kwarg:
                             ps = [f"{x.arg}_" for x in a.args[1:]] + ([f"{a.vararg.arg}_"] if a.vararg else [])
                             out = at(ast.parse(f"lambda {', '.join(ps)}: {this}.{n.attr}({', '.join(ps[:-1] + ['*' + ps[-1]] if a.vararg else ps)})", mode="eval").body, n)
                             out.optional, out.rest, out.called = [copy.deepcopy(d) for d in a.defaults], bool(a.vararg), f"{c.name}.{n.attr}"

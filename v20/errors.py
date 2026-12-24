@@ -296,6 +296,7 @@ class Errors:
             text = "def errors$raise(x):\n errors$note(x)\n"
             for n in names:
                 text += f" if isinstance(x, ({n}$data,)): raise {n}(native_told(x))\n"
+            text += " if x is None: raise TypeError('exceptions must derive from BaseException')\n native_stop('raising this value is not supported by the experiment')\n"
             f = stmts(text, old)
             for t in ast.walk(f[0]):
                 if isinstance(t, ast.If):

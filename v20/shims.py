@@ -715,7 +715,33 @@ class Shims:
                 return placed(copy.deepcopy(named[n.id].value), n) if n.id in named else n
         Do().visit(self.module)
 
+    def returned_names(self):
+        """x = E; return x is return E, which also works for an iterator and for a name that has held values of other types."""
+        for f in [n for n in ast.walk(self.module) if isinstance(n, ast.FunctionDef)]:
+            nested = {id(y) for n in ast.walk(f) if n is not f and isinstance(n, (ast.FunctionDef, ast.Lambda, ast.ClassDef)) for y in ast.walk(n)}
+            kept = {y.id for n in ast.walk(f) if id(n) in nested or isinstance(n, ast.Try) for y in ([n] if id(n) in nested else [z for s in n.finalbody for z in ast.walk(s)]) if isinstance(y, ast.Name)}
+            kept |= {k for n in ast.walk(f) if isinstance(n, (ast.Global, ast.Nonlocal)) for k in n.names}
+            for n in ast.walk(f):
+                for ss in (getattr(n, "body", None), getattr(n, "orelse", None), getattr(n, "finalbody", None)):
+                    if id(n) in nested or not isinstance(ss, list) or len(ss) < 2 or not isinstance(ss[-1], ast.Return) or not isinstance(ss[-1].value, ast.Name):
+                        continue
+                    x, s = ss[-1].value.id, ss[-2]
+                    if x not in kept and isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and s.targets[0].id == x:
+                        ss[-2:] = [ast.copy_location(ast.Return(s.value), s)]
+
     def run(self):
+        for n in ast.walk(self.module):
+            # setattr(x, "name", v) as a statement is x.name = v.
+            for ss in (getattr(n, "body", None), getattr(n, "orelse", None), getattr(n, "finalbody", None)):
+                for i, y in enumerate(ss if isinstance(ss, list) else ()):
+                    c = y.value if isinstance(y, ast.Expr) else None
+                    if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "setattr" and len(c.args) == 3 and not c.keywords and isinstance(c.args[0], (ast.Name, ast.Attribute)) and isinstance(c.args[1], ast.Constant) and isinstance(c.args[1].value, str) and c.args[1].value.isidentifier():
+                        ss[i] = ast.copy_location(ast.Assign([ast.copy_location(ast.Attribute(c.args[0], c.args[1].value, ast.Store()), y)], c.args[2]), y)
+        self.returned_names()
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.Call):
+                # f(*(a, b)) is f(a, b).
+                n.args = [y for x in n.args for y in (x.value.elts if isinstance(x, ast.Starred) and isinstance(x.value, (ast.Tuple, ast.List)) else [x])]
         for n in ast.walk(self.module):
             for k, x in ast.iter_fields(n):
                 for i, y in enumerate(x if isinstance(x, list) else [x]):

@@ -394,12 +394,19 @@ inline Str fn_name(const char *s) { return mkstr(s, strlen(s)); }
 template <class T> Str tpname_(const T &x);
 template <class A, class B> [[noreturn]] void bad_op(const char *op, const A &a, const B &b, int L);
 template <class Y> [[noreturn]] void wrong_(int kind, const char *m, const Y &y, int L);
+// The same type, except that in one of them a part that contains itself is written as the structure around it.
+template <class A, class B> struct alike_ : std::bool_constant<std::is_same_v<A, B> || same_plain<A, B> || std::is_same_v<typename un_of<A>::type, typename un_of<B>::type>> {};
+template <class... A, class... B> requires(sizeof...(A) == sizeof...(B) && !std::is_same_v<std::tuple<A...>, std::tuple<B...>>) struct alike_<std::tuple<A...>, std::tuple<B...>> : std::bool_constant<(alike_<A, B>::value && ...)> {};
+template <class A, class B> constexpr bool alike = alike_<A, B>::value;
 template <class To, class F> HOT bool fits(const F &x) {
   if constexpr (std::is_same_v<To, F>) return true;
   else if constexpr (std::is_same_v<F, None>) return false;
+  else if constexpr (wrapped<F>) return fits<To>(plain(x));
+  else if constexpr (!is_un<F>::value) return same_plain<F, To> || in_un<F, To>::value;
   else return std::visit([&](auto &&y) -> bool {
     using Y = D<decltype(y)>;
-    if constexpr (std::is_same_v<Y, To> || in_un<Y, To>::value) return true;
+    if constexpr (alike<Y, To> || in_un<Y, To>::value) return true;
+    else if constexpr (wrapped<Y> || same_plain<Y, To>) return fits<To>(plain(y));
     else return requires { requires D<decltype(*y)>::also_plain; requires std::is_same_v<D<decltype(y->m_value)>, To> || in_un<D<decltype(y->m_value)>, To>::value; };
   }, x.v);
 }
@@ -410,9 +417,12 @@ template <class... No, class F> HOT void not_meant(const F &x, int L) {
 template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type, const char *why = "unsupported operand type") {
   if constexpr (std::is_same_v<To, F>) return x;
   else if constexpr (std::is_same_v<F, None>) wrong_(kind, why, x, L);
+  else if constexpr (wrapped<F>) return want<To>(plain(x), L, kind, why);
+  else if constexpr (!is_un<F>::value) { if constexpr (same_plain<F, To> || in_un<F, To>::value) return co<To>(x); else wrong_(kind, why, x, L); }
   else return std::visit([&](auto &&y) -> To {
     using Y = D<decltype(y)>;
-    if constexpr (std::is_same_v<Y, To> || in_un<Y, To>::value) return co<To>(y);
+    if constexpr (alike<Y, To> || in_un<Y, To>::value) return co<To>(y);
+    else if constexpr (wrapped<Y> || same_plain<Y, To>) return want<To>(plain(y), L, kind, why);
     else if constexpr (requires { requires D<decltype(*y)>::also_plain; requires std::is_same_v<D<decltype(y->m_value)>, To> || in_un<D<decltype(y->m_value)>, To>::value; }) return co<To>(y->m_value);
     else wrong_(kind, why, y, L);
   }, x.v);
@@ -1508,7 +1518,7 @@ template <class T> [[noreturn]] None exit_(const T &x, int L) {
 struct Depth { int L; Depth(int l) : L(l) { if (++d > max) { --d; fail(E_Recursion, "maximum recursion depth exceeded", l); } } ~Depth() { --d; } static inline int d = 0, max = 990; };
 inline None set_limit(Int n, int L) { if (n.v < 2) fail(E_Value, "recursion limit must be greater or equal than 1", L); Depth::max = n.small() ? (int)std::clamp<int64_t>(n.i() - 10, 1, 1000000) : 1000000; return {}; }
 template <class A, class... K> HOT bool isk(const A &x) {
-  if constexpr (is_un<A>::value) return std::visit([](auto &&y) { return (std::is_same_v<D<decltype(y)>, K> || ...); }, x.v); else return (std::is_same_v<A, K> || ...); }
+  if constexpr (is_un<A>::value) return std::visit([](auto &&y) { return (alike<D<decltype(y)>, K> || ...); }, x.v); else return (alike<A, K> || ...); }
 template <class... T> Int int_(const Un<T...> &u, int L) { return std::visit([&](auto &&y) -> Int { if constexpr (requires { int_(y, L); }) return int_(y, L); else fail(E_Type, "int() argument must be a string or a number", L); }, u.v); }
 template <class T> [[noreturn]] T dead(int L) { fail(E_Dead, "an operation that always fails", L); }
 // Numeric operators on values that may be int or float.
@@ -1594,6 +1604,8 @@ template <class T> Str tpname_(const T &x) {
   }
 }
 template <class Y> [[noreturn]] COLD void wrong_(int kind, const char *m, const Y &y, int L) {
+  if constexpr (requires { requires D<decltype(*y)>::was_tuple; }) if (kind == E_Type) stop("this use of a named tuple in a variable that also holds other types is not supported by the experiment", L);
+
   constexpr bool list = is_list<Y>::value || tup_of<Y>::ok && !is_tup<Y>::value, tuple = is_tup<Y>::value || is_vt<Y>::value;
   if (strstr(m, "not subscriptable")) {  // the index does not fit this type
     if constexpr (std::is_same_v<Y, Str>) fail(E_Type, "string indices must be integers, not 'str'", L);

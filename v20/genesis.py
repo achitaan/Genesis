@@ -73,6 +73,7 @@ def analyse(path, start=0, lenient=False):
                 tree.tuple_objects, tree.hints = objects, hints
                 placed.count, tree.path = 0, str(path)
                 class_names(tree)
+                types_.shown.clear()
                 unshadow(tree)
                 Marks(tree).run()
                 Marks(tree).docs()
@@ -85,10 +86,14 @@ def analyse(path, start=0, lenient=False):
                 Clock(tree).run()
                 Library(tree, generic).run()
                 s = Infer(notes.spread(Desugar(tree).run()), Path(path).name)
-                s.lenient = lenient
+                s.lenient, s.doubts = lenient, []
                 try:
                     s.run()
                     s.code, s.way = Emit(s).program(), way
+                    if s.doubts:
+                        # Python would hardly fail here. More likely the types are wrong, and then the program must not be built.
+                        line, why = min(s.doubts)
+                        raise Refused(line, f"this step can never succeed with the types found here: {why}")
                     return s
                 except Again as e:
                     new = getattr(e, "hints", {e.hint}) - hints

@@ -253,6 +253,7 @@ def tuple_parent(t):
 
 DEPTH = 5
 folding = False  # Whether infer.run calls fold, for programs whose types keep growing.
+shown = {}  # the __name__ of a decorated function, where it is the name of the wrapper
 flowing = set()
 
 

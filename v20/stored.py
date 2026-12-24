@@ -88,7 +88,7 @@ def views(module):
                     return False
                 n = m
             p = up.get(id(y))
-            if not (isinstance(p, (ast.For, ast.comprehension, ast.Starred, ast.YieldFrom)) or isinstance(p, ast.Call) and y in p.args and not isinstance(p.func, ast.Attribute) and p.func.id not in classes and p.func.id not in funs):
+            if not (isinstance(p, (ast.For, ast.comprehension, ast.Starred, ast.YieldFrom)) or isinstance(p, ast.Call) and y in p.args and isinstance(p.func, ast.Name) and p.func.id not in classes and p.func.id not in funs):
                 return False
         return bool(funs.get(name)) or isinstance(call.func, ast.Attribute) and name not in INTO or isinstance(call.func, ast.Name) and name in dir(__import__("builtins"))
     for n in ast.walk(module):

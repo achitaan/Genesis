@@ -8,6 +8,7 @@ import collections
 import builtins
 import copy
 
+import types_
 from types_ import Refused
 
 
@@ -336,6 +337,16 @@ class Classes:
                     out += self.written_out(x, s.name, funs) or [self.registration(x, at(ast.Name(s.name, ast.Load()), x))]
             s.decorator_list = []
             body += out
+        for home in [n for s in body for n in ast.walk(s) if isinstance(getattr(n, "body", None), list) and not isinstance(n, ast.ClassDef)]:
+            # A decorated function inside another function.
+            for f in [f for f in home.body if isinstance(f, ast.FunctionDef) and f.decorator_list and all(isinstance(head(x), ast.Name) and mine(x) and not self.returns_itself(x, funs) for x in f.decorator_list)]:
+                out = [f]
+                for x in reversed(f.decorator_list):
+                    out = self.decorate(funs[head(x).id], x, out, f)
+                    self.applied.add(head(x).id)
+                f.decorator_list = []
+                i = home.body.index(f)
+                home.body[i:i + 1] = out
         # A decorator that is only used as one has been copied and is no longer needed.
         hidden = set()  # in a function that has a variable of that name
         for f in ast.walk(self.module):
@@ -434,6 +445,9 @@ class Classes:
     def decorate(self, d, x, out, f, owner=None):
         d = copy.deepcopy(d)
         lift = []
+        if not hasattr(f, "called_"):
+            f.called_ = f.title_ = f.name  # f itself gets another name when it is decorated for the first time
+        name = f.called_
         self.d.n += 1
         tag = f"${self.d.n}"
         if isinstance(x, ast.Call):
@@ -462,19 +476,27 @@ class Classes:
             for n in ast.walk(s):
                 # The wrapper gets the name of the function.
                 if isinstance(n, ast.Name) and n.id == inner[0].name:
-                    n.id = f.name
+                    n.id = name
         names = {n.id for s in lift + late for n in ast.walk(s) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} - shared
-        target = next(s for s in out if isinstance(s, ast.FunctionDef) and s.name == f.name)
+        target = next(s for s in out if isinstance(s, ast.FunctionDef) and s.name == name)
         ps = [a.arg for a in f.args.posonlyargs + f.args.args + f.args.kwonlyargs]
-        raw = title = f.name
+        raw, title = name, f.title_
         new = []
         if inner:
             g = inner[0]
-            raw = f"{f.name}$raw{self.d.n}"
+            g.name_ = g.name
+            raw = f"{name}$raw{self.d.n}"
             va, kw = g.args.vararg, g.args.kwarg
             keeps = getattr(f, "keeps_args", False)
             if keeps:
                 va = None
+            handed = {id(k.value) for n in ast.walk(g) if isinstance(n, ast.Call) for k in n.keywords if k.arg is None}
+            if kw and f.args.vararg and not any(n.keywords for n in ast.walk(self.module) if isinstance(n, ast.Call) and (n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", None)) == name) and all(id(n) in handed for n in ast.walk(g) if isinstance(n, ast.Name) and n.id == kw.arg):
+                # Nothing is ever given by name, so the wrapper has nothing to hand on.
+                for n in ast.walk(g):
+                    if isinstance(n, ast.Call):
+                        n.keywords = [k for k in n.keywords if k.arg is not None or not (isinstance(k.value, ast.Name) and k.value.id == kw.arg)]
+                g.args.kwarg = kw = None
             if (va or kw) and (f.args.vararg and (kw or not va or only_star(g, va.arg)) or f.args.kwarg or len(g.args.args) > len(ps) or g.args.kwonlyargs):
                 raise Refused(x.lineno, "this decorator is not supported yet")
             for p_ in (va, kw):
@@ -493,7 +515,7 @@ class Classes:
                     n.id = lead.get(n.id, n.id + "_w")
             if any(isinstance(n, ast.Name) and n.id == a.arg and not isinstance(n.ctx, ast.Load) for a in (va, kw) if a for n in ast.walk(g)):
                 raise Refused(x.lineno, "this decorator is not supported yet")
-            calls = [n for n in ast.walk(self.module) if isinstance(n, ast.Call) and (n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", None)) == f.name]
+            calls = [n for n in ast.walk(self.module) if isinstance(n, ast.Call) and (n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", None)) == name]
             plain = all(not n.keywords and len(n.args) + (owner is not None) == len(ps) and not any(isinstance(y, ast.Starred) for y in n.args) for n in calls) and not only
 
             class Args(ast.NodeTransformer):
@@ -515,7 +537,7 @@ class Classes:
 
                 def visit_Attribute(self, n):
                     if n.attr == "__name__" and isinstance(n.value, ast.Name) and n.value.id == p:
-                        return at(ast.Constant(f.name), n)
+                        return at(ast.Constant(f.title_), n)
                     self.generic_visit(n)
                     return n
             if not (va or kw or keeps) and [a.arg for a in g.args.args] != ps and len(g.args.args) != len(ps):
@@ -524,7 +546,7 @@ class Classes:
             if va or kw:
                 g.args = copy.deepcopy(f.args)
             heads = {id(n.func) for n in calls}
-            stored = any(isinstance(n, ast.Name) and n.id == f.name and isinstance(n.ctx, ast.Load) and id(n) not in heads for s in [*self.module.body, *lift, *late] for n in ast.walk(s))
+            stored = any(isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Load) and id(n) not in heads for s in [*self.module.body, *lift, *late] for n in ast.walk(s))
             if va and not f.args.vararg and stored and any(isinstance(h, ast.ExceptHandler) and (h.type is None or {k.id for k in ast.walk(h.type) if isinstance(k, ast.Name)} & {"TypeError", "Exception", "BaseException"}) for h in ast.walk(g)):
                 # A call with a wrong number of arguments fails inside the wrapper, which handles it.
                 raise Refused(x.lineno, "a decorator that handles calls with a wrong number of arguments is not supported yet")
@@ -532,7 +554,9 @@ class Classes:
             g.body = [s for s in g.body if not isinstance(s, ast.Nonlocal)]
             if changed:
                 g.body.insert(0, at(ast.Global(sorted(changed)), g))
-            g.name, g.decorator_list = f.name, []
+            g.name, g.decorator_list = name, []
+            if not hasattr(g, "wraps"):
+                f.title_ = inner[0].name_
             if hasattr(g, "wraps"):
                 g._fields = tuple(x for x in g._fields if x != "wraps")
                 del g.wraps
@@ -555,4 +579,5 @@ class Classes:
                         n.func, n.args = at(ast.Attribute(n.args[0], raw, ast.Load()), n), n.args[1:]
                 if any(isinstance(n, ast.Name) and n.id == raw for n in ast.walk(s)):
                     raise Refused(x.lineno, "this decorator is not supported yet")
+        types_.shown[f"{owner}${name}" if owner else name] = f.title_
         return out + lift + new + late

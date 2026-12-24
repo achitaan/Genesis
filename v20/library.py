@@ -461,8 +461,13 @@ class Library:
             for n in ast.walk(self.module):
                 x = n.func if isinstance(n, ast.Call) else n
                 k = x.id if isinstance(x, ast.Name) else x.attr if isinstance(x, ast.Attribute) else None
-                if k in one:
+                if k in one and isinstance(x, ast.Attribute) == isinstance(homes[k], ast.ClassDef):
                     (calls if isinstance(n, ast.Call) else uses).setdefault(k, []).append(n)
+            for k in [k for k in calls if isinstance(homes[k], ast.ClassDef) and any(hasattr(t, k) for t in (str, list, dict, set, tuple, bytes))]:
+                # x.items() without the parameters of the method is a call on a value of a built-in type.
+                a = one[k].args
+                if any(len(n.args) + len(n.keywords) < len(a.args) - len(a.defaults) - 1 for n in calls[k]):
+                    del one[k], calls[k]
             # The parameters that are called, there or in a function they are passed on to.
             called = {k: {a.arg for a in f.args.args} & {n.func.id for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)} for k, f in one.items()}
 

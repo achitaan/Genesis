@@ -32,7 +32,7 @@ SEQ = {"list", "deque"}
 STR_BOOL = {"isidentifier", "isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii", "isupper", "islower", "startswith", "endswith"}
 STR_STR = {"swapcase", "casefold", "expandtabs", "strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix", "removesuffix", "ljust", "rjust", "center", "zfill"}
 # The methods that let an object take part in an operation on builtin types.
-NEEDS = {"iteration": ["__iter__"], "indexing": ["__getitem__"], "len": ["__len__"], "in": ["__contains__", "__iter__"], "item assignment": ["__setitem__"], "del": ["__delitem__"],
+NEEDS = {"iteration": ["__iter__"], "unpacking": ["__iter__"], "slicing": ["__getitem__"], "sum": ["__iter__"], "reversed": ["__reversed__", "__getitem__"], "indexing": ["__getitem__"], "len": ["__len__"], "in": ["__contains__", "__iter__"], "item assignment": ["__setitem__"], "del": ["__delitem__"],
          "arithmetic": [f"__{r}{n}__" for r in ("", "r") for n in ("add", "sub", "mul", "truediv", "floordiv", "mod", "pow", "and", "or", "xor", "neg")], "int": ["__int__"], "float": ["__float__"], "abs": ["__abs__"], "round": ["__round__"]}
 STR_INT = {"find", "rfind", "index", "rindex", "count"}
 DUNDER = {f"__{n}__" for n in ("getattr init lt gt le ge str repr eq hash post_init add sub mul truediv floordiv mod pow divmod matmul and or xor lshift rshift radd rsub rmul rtruediv rfloordiv rmod rpow rand ror rxor "
@@ -1231,6 +1231,8 @@ class Infer:
     @staticmethod
     def shown_name(n):
         """The __name__ of a function that may have been renamed: C$f, f$2, f$plain and f$raw3 are all f."""
+        if n in ty.shown:
+            return ty.shown[n]
         parts = re.sub(r"[$](plain|raw[0-9]*)(?=[$]|$)", "", n).split("$")
         return parts[-1] if not parts[-1].isdigit() else parts[0]
 

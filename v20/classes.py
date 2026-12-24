@@ -151,7 +151,8 @@ class Classes:
                 f.name = s.targets[0].id
                 c.body[c.body.index(s)] = f
         own = {s.name for s in c.body if isinstance(s, ast.FunctionDef)}
-        mine = {t.id for s in c.body for t in (s.targets if isinstance(s, ast.Assign) else [s.target] if isinstance(s, ast.AnnAssign) else []) if isinstance(t, ast.Name)}
+        own |= {t.id for s in c.body if isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value for t in (s.targets if isinstance(s, ast.Assign) else [s.target]) if isinstance(t, ast.Name)}
+        mine = own | {t.id for s in c.body for t in (s.targets if isinstance(s, ast.Assign) else [s.target] if isinstance(s, ast.AnnAssign) else []) if isinstance(t, ast.Name)}
         used = set()
         methods = {s.name: s for s in b.body if isinstance(s, ast.FunctionDef)}
         for m in c.body:

@@ -65,6 +65,13 @@ def generators(module):
             if any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in nodes):
                 funs[f] = nodes
     if any(h[0] == "send() on any generator" for h in getattr(module, "hints", ())):
+        none = [n for n in ast.walk(module) if isinstance(n, ast.Call) and ast.unparse(n) in ("iter(())", "iter([])")]
+        if none:
+            f = placed(ast.parse("def no_items_():\n for x_ in ():\n  yield x_").body[0], none[0])
+            module.body.insert(next((i for i, s in enumerate(module.body) if isinstance(s, (ast.FunctionDef, ast.ClassDef))), 0), f)
+            funs[f] = list(own(f))
+            for n in none:
+                n.func, n.args = placed(ast.Name("no_items_", ast.Load()), n), []
         picked = {f: nodes for f, nodes in funs.items() if not f.decorator_list}  # one name holds generators of several kinds
     else:
         picked = {}

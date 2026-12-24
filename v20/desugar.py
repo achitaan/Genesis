@@ -311,7 +311,7 @@ def reduce_3(f, xs, total):
     return total
 """
 TEMPLATES = {f.name: f for f in ast.parse(TEMPLATES + MORE).body}
-BUILTINS = {"max": "max(a, b)", "min": "min(a, b)", "pow": "pow(a, b)", "divmod": "divmod(a, b)"} | {f: "{}(a)" for f in ("int", "str", "float", "bool", "len", "abs", "sum", "any", "all", "print", "hash", "bin", "hex", "sorted", "list", "tuple", "set", "ord", "chr", "round", "repr")}
+BUILTINS = {"max": "max(a, b)", "min": "min(a, b)", "pow": "pow(a, b)", "divmod": "divmod(a, b)"} | {f: "{}(a)" for f in ("int", "str", "float", "bool", "len", "abs", "sum", "any", "all", "print", "hash", "bin", "hex", "sorted", "iter", "list", "tuple", "set", "ord", "chr", "round", "repr")}
 CALENDAR = {"day_name": list(calendar.day_name), "day_abbr": list(calendar.day_abbr), "month_name": list(calendar.month_name), "month_abbr": list(calendar.month_abbr)}
 ERRORS = {"decimal": {"InvalidOperation", "DivisionByZero", "DecimalException"}, "statistics": {"StatisticsError"}, "dataclasses": {"FrozenInstanceError"}}
 
@@ -396,6 +396,7 @@ class Desugar(ast.NodeTransformer):
         kind = lambda x: isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "type"
         fixed = lambda x: kind(x) or isinstance(x, ast.Name) and (x.id in self.classes or x.id in dir(__import__("builtins"))) or isinstance(x, (ast.Tuple, ast.List, ast.Set)) and all(fixed(y) for y in x.elts)
         self.class_values = any(isinstance(n, ast.Compare) and any(kind(x) for x in [n.left, *n.comparators]) and not all(fixed(x) for x in [n.left, *n.comparators]) for n in ast.walk(module))
+        self.class_values |= any(isinstance(n, ast.Subscript) and kind(n.slice) and isinstance(n.value, ast.Name) and any(isinstance(t, ast.Assign) and isinstance(t.value, ast.Dict) and isinstance(t.targets[0], ast.Name) and t.targets[0].id == n.value.id for f in ast.walk(module) if isinstance(f, ast.FunctionDef) for t in f.body) for n in ast.walk(module))
         self.class_values |= any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "isinstance" and len(n.args) == 2 and isinstance(n.args[1], (ast.Name, ast.Subscript, ast.Attribute, ast.Call)) and not fixed(n.args[1]) for n in ast.walk(module))
         # How many arguments the functions held in variables, tables and fields are called with.
         held = lambda f: isinstance(f, ast.Name) and f.id not in self.functions and f.id not in self.classes and f.id not in dir(__import__("builtins")) and f.id not in self.froms or isinstance(f, (ast.Subscript, ast.Call)) or isinstance(f, ast.Attribute) and f.attr not in self.functions
@@ -525,7 +526,9 @@ class Desugar(ast.NodeTransformer):
                     if init is None:
                         init = expr_stmt("def __init__(self): pass", s)
                         c.body.append(init)
-                    init.body.insert(0, expr_stmt(f"{init.args.args[0].arg}.{target.id} = {c.name}.{target.id}", s))
+                    first = expr_stmt(f"{init.args.args[0].arg}.{target.id} = CLASS.{target.id}", s)
+                    first.value.value.id = c.name
+                    init.body.insert(0, first)
                 g = f"{c.name}${target.id}"
                 self.shared[c.name, target.id] = g
                 if own_value:
@@ -859,6 +862,8 @@ def __invert__(self):
         d.values = self.makers(d.values)
         self.generic_visit(d)
         d.values = [self.value(v, True) for v in d.values]
+        if self.class_values:
+            d.keys = [self.value(k) if isinstance(k, ast.Name) and k.id in ("int", "str", "float", "bool", "list", "tuple", "dict", "set") else k for k in d.keys]
         return d
 
     def visit_Tuple(self, t):
@@ -1227,6 +1232,8 @@ def __invert__(self):
             return self.template(ast.parse(f"def map_{len(q)}(f, {xs}):\n for {ys} in zip({xs}):\n  yield f({ys})").body[0], e, a)
         if m == "functools.partial" and a:
             f, given = a[0], a[1:]
+            if isinstance(f, ast.Lambda) and kw.keys() - {x.arg for x in f.args.args} and isinstance(f.body, ast.Call) and isinstance(f.body.func, ast.Attribute) and [ast.unparse(x) for x in f.body.args] == [x.arg for x in f.args.args]:
+                f = f.body.func  # a method that has been written as a lambda, which only shows its positional parameters
             g, skip = None, 0
             if isinstance(f, ast.Name) and f.id in self.functions:
                 g = next(g for g in ast.walk(self.module) if isinstance(g, ast.FunctionDef) and g.name == f.id)
@@ -1246,6 +1253,16 @@ def __invert__(self):
                 gs = [g for k in self.classes.values() if not (isinstance(f.value, ast.Name) and f.value.id == "self") or k is self.cls for g in k.body if isinstance(g, ast.FunctionDef) and g.name == f.attr]
                 shape = {ast.dump(g.args) for g in gs}
                 g, skip = (gs[0], 1) if len(shape) == 1 else (None, 0)
+            elif isinstance(f, ast.Name):
+                # The function that a decorator gets: the decorated functions show how many parameters it has.
+                homes = [d for d in ast.walk(self.module) if isinstance(d, ast.FunctionDef) and d.args.args and d.args.args[0].arg == f.id]
+                called = lambda k, x: isinstance(k := k.func if isinstance(k, ast.Call) else k, ast.Name) and k.id in x
+                makers = {h.name for d in homes for h in ast.walk(self.module) if isinstance(h, ast.FunctionDef) and (h is d or d in h.body)}
+                gs = [x for x in ast.walk(self.module) if isinstance(x, ast.FunctionDef) and (any(called(d, makers) for d in x.decorator_list) or any(isinstance(c, ast.Call) and called(c.func, makers) and len(c.args) == 1 and ast.unparse(c.args[0]) == x.name for c in ast.walk(self.module)))]
+                if len(homes) == 1 and gs and len({len(x.args.args) for x in gs}) == 1 and not any(x.args.defaults or x.args.vararg or x.args.kwarg or x.args.kwonlyargs for x in gs) and not kw:
+                    g = ast.FunctionDef("f", ast.arguments([], [ast.arg(f"q{i}") for i in range(len(gs[0].args.args))], None, [], [], None, []), [], [])
+                    f = ast.copy_location(ast.Lambda(ast.arguments([], [ast.arg(f"q{i}") for i in range(len(g.args.args))], None, [], [], None, []), ast.Call(f, [ast.Name(f"q{i}", ast.Load()) for i in range(len(g.args.args))], [])), f)
+                    ast.fix_missing_locations(f)
             if g is not None and not (g.args.vararg and (g.args.kwonlyargs or kw) or g.args.kwarg or g.args.posonlyargs) and None not in kw and not any(isinstance(x, ast.Starred) for x in given):
                 ps = g.args.args[skip:]
                 opt = dict(zip([p.arg for p in ps[len(ps) - len(g.args.defaults):]], g.args.defaults)) if g.args.defaults else {}
@@ -1628,11 +1645,33 @@ def __invert__(self):
             subject = name(t, m)
         first = last = None
         cases = []
+        named = lambda p: any(isinstance(n, (ast.MatchAs, ast.MatchStar)) and n.name or isinstance(n, ast.MatchMapping) and n.rest for n in ast.walk(p))
+
+        def ways(p):
+            """The patterns that a pattern with names inside | stands for."""
+            if isinstance(p, ast.MatchOr) and named(p):
+                return [w for x in p.patterns for w in ways(x)]
+            if not any(isinstance(n, ast.MatchOr) and named(n) for n in ast.walk(p)):
+                return [p]
+            if isinstance(p, ast.MatchAs):
+                return [ast.copy_location(ast.MatchAs(w, p.name), p) for w in ways(p.pattern)]
+            keys = [k for k in ("patterns", "kwd_patterns") if hasattr(p, k)]
+            out = [copy.copy(p)]
+            for k in keys:
+                for i, x in enumerate(getattr(p, k)):
+                    new = []
+                    for w in ways(x):
+                        for q in out:
+                            q = copy.copy(q)
+                            setattr(q, k, [*getattr(q, k)[:i], w, *getattr(q, k)[i + 1:]])
+                            new.append(q)
+                    out = new
+            return out
         for c in m.cases:
-            if isinstance(c.pattern, ast.MatchOr) and any(isinstance(n, (ast.MatchAs, ast.MatchStar)) and n.name for n in ast.walk(c.pattern)):
-                cases += [ast.match_case(p, copy.deepcopy(c.guard), copy.deepcopy(c.body)) for p in c.pattern.patterns]
-            else:
-                cases.append(c)
+            all_ = ways(c.pattern)
+            if len(all_) > 32 or c.guard and len(all_) > 1 and not isinstance(c.pattern, ast.MatchOr):
+                raise Refused(c.pattern.lineno, "names inside | patterns are not supported yet")
+            cases += [ast.match_case(copy.deepcopy(p), copy.deepcopy(c.guard), copy.deepcopy(c.body)) for p in all_] if len(all_) > 1 else [c]
         m.cases = cases
         for c in cases:
             tests, binds = [], []

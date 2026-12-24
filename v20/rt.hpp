@@ -341,11 +341,14 @@ HOT Int num(const Un<Bool, Int> &a) { return std::visit([](auto &&x) { return nu
 
 // The same type once the names given to recursive types are removed.
 template <class A, class B> constexpr bool same_plain = (wrapped<A> || wrapped<B>) && std::is_same_v<D<decltype(plain(std::declval<const A &>()))>, D<decltype(plain(std::declval<const B &>()))>>;
+template <class A> constexpr bool wrapped_vt() { if constexpr (wrapped<A> && !is_un<A>::value) return is_vt<typename base_of<A>::type>::value; else return false; }
+template <class A, class B> constexpr bool same_size() { if constexpr (is_tup<A>::value && is_tup<B>::value) return std::tuple_size_v<A> == std::tuple_size_v<B>; else return false; }
 // Convert a value to its storage type. Every conversion here is one inference has allowed.
 template <class To, class From> HOT decltype(auto) co(From &&x) {
   using F = D<From>;
   if constexpr (std::is_same_v<To, F>) return To(std::forward<From>(x));
   else if constexpr (wrapped<To> && !is_un<To>::value && !wrapped<F> && is_tup<typename base_of<To>::type>::value && is_tup<F>::value) return To(co<typename base_of<To>::type>(std::forward<From>(x)));
+  else if constexpr (wrapped_vt<To>() && (is_tup<F>::value || is_vt<F>::value)) return To(co<typename base_of<To>::type>(std::forward<From>(x)));
   else if constexpr (std::is_same_v<F, None> && (std::is_same_v<To, Bool> || std::is_same_v<To, bool> || std::is_same_v<To, Int> || std::is_same_v<To, double>)) return []() -> To { stop("a value of an unexpected type is not supported by the experiment", 0); }();
   else if constexpr (std::is_same_v<To, None> && !is_un<F>::value) return []() -> None { stop("a value of an unexpected type is not supported by the experiment", 0); }();
   else if constexpr ((std::is_same_v<To, Bool> || std::is_same_v<To, bool>) && is_un<F>::value) {
@@ -354,7 +357,8 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
   else if constexpr (is_un<F>::value) {
     if constexpr (is_un<To>::value) return std::visit([](auto &&y) -> To {
       if constexpr (in_un<D<decltype(y)>, To>::value) return To{y}; else return co<To>(y); }, x.v);
-    else if constexpr (!in_un<To, F>::value) return std::visit([](auto &&y) -> To { if constexpr (same_plain<To, D<decltype(y)>>) return To(plain(y)); else if constexpr (is_vt<To>::value && (is_tup<D<decltype(y)>>::value || is_vt<D<decltype(y)>>::value)) return co<To>(y); else stop("a value of an unexpected type is not supported by the experiment", 0); }, x.v);
+    else if constexpr (!in_un<To, F>::value) return std::visit([](auto &&y) -> To { if constexpr (same_plain<To, D<decltype(y)>>) return To(plain(y)); else if constexpr (is_vt<To>::value && (is_tup<D<decltype(y)>>::value || is_vt<D<decltype(y)>>::value)) return co<To>(y);
+      else if constexpr (same_size<To, D<decltype(y)>>()) return co<To>(y); else stop("a value of an unexpected type is not supported by the experiment", 0); }, x.v);
     else { if (auto *p = std::get_if<To>(&x.v); LIKELY(p)) return To(*p); stop("a value of an unexpected type is not supported by the experiment", 0); }
   } else if constexpr (is_un<To>::value) {
     if constexpr (in_un<F, To>::value) return To{std::forward<From>(x)};

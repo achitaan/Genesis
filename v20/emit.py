@@ -2,7 +2,7 @@
 import ast
 
 from infer import cstr, declines
-from types_ import Refused, ctype, structures
+from types_ import Refused, ctype, merged, of, structures
 
 
 class Emit:
@@ -88,7 +88,7 @@ int main(int argc, char **argv) {
   on_big_stack(run_);
 }
 """ % (s.main.c, *[s.file.replace("\\", "").replace('"', "").replace("%", "%%")] * 2, ("" if (d := getattr(s.module, "max_digits", None)) is None else f" max_digits = {d};") + (" tuples_named = true;" if any(c.named for c in s.classes.values()) else ""))
-        return "\n".join(head + bodies) + tail
+        return merged("\n".join(head + bodies)) + tail
 
     def special(self, c):
         """Member functions the runtime calls to compare, hash and print objects of class c."""
@@ -160,10 +160,10 @@ int main(int argc, char **argv) {
         while more := {f for f in fit - self.soft if f.reach & self.soft}:
             self.soft |= more
 
-    def signature(self, f, more=""):
+    def signature(self, f, more="", ret=None):
         caps = self.caught(f)
         ps = [f"Hold<{ctype(v.t)}> {v.c}_b" if f.gen and v.boxed else f"{ctype(v.t)}& {v.c}" for v in caps] + [f"{ctype(v.t)} {v.c}{'_p' if v.boxed else ''}" for v in f.params]
-        ret = "void" if f is self.s.main else ctype(f.ret) if f.ret.kinds else "None"
+        ret = ret if ret else "void" if f is self.s.main else ctype(f.ret) if f.ret.kinds else "None"
         return f"static {ret} {f.c}{more}({', '.join(ps)})"
 
     def function(self, f):
@@ -184,7 +184,12 @@ int main(int argc, char **argv) {
         if f.recursive and not f.gen:
             decl.append(f"Depth depth_({f.node.lineno});")
         end = "" if f is self.s.main else "co_return;" if f.gen else f"return co<{ctype(f.ret)}>(None());" if f.falls else "__builtin_unreachable();"
-        out = f"{self.signature(f, '_x' if f in self.soft else '')} {{\n{' '.join(decl)}\n{body}\n{end}\n}}"
+        # In a table with functions that return a list, a generator has to give either of the two.
+        both = f.gen and f.ret.kinds - {"iter"}
+        out = f"{self.signature(f, '_g' if both else '_x' if f in self.soft else '', ctype(of('iter', f.ret.p('iter'))) if both else None)} {{\n{' '.join(decl)}\n{body}\n{end}\n}}"
+        if both:
+            names = [f"{v.c}_b" if v.boxed else v.c for v in self.caught(f)] + [f"std::move({v.c}{'_p' if v.boxed else ''})" for v in f.params]
+            out += f"\n{self.signature(f)} {{ return co<{ctype(f.ret)}>({f.c}_g({', '.join(names)})); }}"
         if f in self.soft:
             names = [v.c for v in self.caught(f)] + [f"std::move({v.c}{'_p' if v.boxed else ''})" for v in f.params]
             out += f"\n{self.signature(f)} {{ auto r = {f.c}_x({', '.join(names)}); if (UNLIKELY(soft_on)) throw soft_take(); return r; }}"

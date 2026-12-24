@@ -1412,13 +1412,16 @@ def b_isinstance(s, e):
     x = e.args[0]
     t = s.ev(x)
     k = e.args[1]
-    names = [n.id for n in (k.elts if isinstance(k, ast.Tuple) else [k]) if isinstance(n, ast.Name)]
-    known = BUILTIN_KINDS
+    nothing = lambda n: isinstance(n, ast.Constant) and n.value is None or isinstance(n, ast.Call) and ast.unparse(n) in ("type(None)", "native_type(None)") or isinstance(n, ast.Name) and n.id == "NoneType"
+    names = ["NoneType" if nothing(n) else n.id for n in (k.elts if isinstance(k, ast.Tuple) else [k]) if isinstance(n, ast.Name) or nothing(n)]
+    if isinstance(k, ast.Tuple) and len(names) < len(k.elts):
+        raise Refused(e.lineno, "this isinstance check is not supported yet")
+    known = BUILTIN_KINDS | {"NoneType": {"none"}}
     if names and all(n in s.excs for n in names) and "exc" in t.kinds:
         e.isin, e.by_value = {"exc"}, True
         e.cg = lambda: f"([](const auto& x) {{ return is_exc(x, {{{', '.join(s.excs[n] for n in names)}}}); }})({s.g(x)})"
         return T("bool")
-    if len(names) == 1 and names[0] not in known and names[0] not in s.classes and k.d is not None or isinstance(k, (ast.Subscript, ast.Attribute, ast.Call)):
+    if len(names) == 1 and names[0] not in known and names[0] not in s.classes and k.d is not None or isinstance(k, (ast.Subscript, ast.Attribute, ast.Call)) and "NoneType" not in names:
         # The class is only known when the program runs.
         u = s.only(k, s.ev(k), {"cls", "tuple"}, "isinstance")
         found = lambda: sorted(set().union(*(v.p("cls").fs for v in ([u] if "cls" in u.kinds else []) + (u.p("tuple").items or [u.p("tuple").e] if "tuple" in u.kinds else []) if "cls" in v.kinds)))
@@ -2904,7 +2907,11 @@ def method(s, e):
         if k.startswith("obj:") and m not in b.p(k).cls.methods and m in b.p(k).cls.sure:
             # A function stored in a field.
             return held_call(s, e, s.ev(fn))
+    if m == "send" and "iter" in b.kinds and all(k in ("iter", "none") or k.startswith("obj:Generator_") for k in b.kinds):
+        raise Again(e, "send() on any generator")
     objs = {k for k in b.kinds if k.startswith("obj:")}
+    if objs and "iter" in b.kinds and m in ("close", "throw"):
+        raise Refused(L, f".{m}() of a value that may be a generator or something else is not supported yet")
     if len(objs) > 1 and not any(m in own.get(k, ()) for k in b.kinds):
         b = s.only(fn.value, b, objs, f".{m}()", "AttributeError")
         e.ordered = True  # each case computes its own copy of the arguments
@@ -2957,8 +2964,8 @@ def method(s, e):
     if s.lazy(fn.value):
         raise Refused(L, "methods on iterators are not supported")
     if any(k in real_ and any(m in vars(c) for c in real_[k].__mro__[:-1]) for k in b.kinds - good) or any(k == "cls" or k in other_ and hasattr(other_[k], m) for k in b.kinds - good):
-        if m == "send" and "iter" in b.kinds and all(k == "iter" or k.startswith("obj:Generator_") for k in b.kinds):
-            raise Again(e, "send() on any generator")
+        if b.kinds == {"bool", "int"} and m in ("bit_length", "bit_count"):
+            return m_int(s, e, b, m, L)
         raise Refused(L, f".{m}() on {' or '.join(sorted(b.kinds))} is not supported yet")
     b = s.only(fn.value, b, good, f".{m}()", "AttributeError")
     if len(good) > 1:

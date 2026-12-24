@@ -338,6 +338,39 @@ def octets_item(x, i):
     if isinstance(x, (bytes, bytearray)): return x[i]
     return x[i]
 ''', ["bytes", "bytearray"]),
+    "octets_io": ('''
+class OctetsIO:
+    def __init__(self, data=None):
+        self.xs_, self.at_, self.closed = data.xs[:] if data is not None else [], 0, False
+    def read(self, size=-1):
+        n = len(self.xs_) if size is None or size < 0 else self.at_ + size
+        part = self.xs_[self.at_:n]
+        self.at_ += len(part)
+        return bytes(part)
+    def readline(self):
+        i = self.at_
+        while i < len(self.xs_) and self.xs_[i] != 10: i += 1
+        return self.read(i + 1 - self.at_)
+    def write(self, data):
+        if self.at_ > len(self.xs_): self.xs_ += [0] * (self.at_ - len(self.xs_))
+        if self.at_ == len(self.xs_): self.xs_ += data.xs
+        else: self.xs_[self.at_:self.at_ + len(data)] = data.xs
+        self.at_ += len(data)
+        return len(data)
+    def getvalue(self): return bytes(self.xs_[:])
+    def tell(self): return self.at_
+    def seek(self, at, whence=0):
+        if whence == 0 and at < 0: raise ValueError(f'negative seek value {at}')
+        self.at_ = max(0, at if whence == 0 else self.at_ + at if whence == 1 else len(self.xs_) + at)
+        return self.at_
+    def truncate(self, size=None):
+        n = self.at_ if size is None else size
+        self.xs_ = self.xs_[:n]
+        return n
+    def close(self): self.closed = True
+    def __enter__(self): return self
+    def __exit__(self, a, b, c): self.closed = True
+''', ["bytes"]),
     "octets_whole": ('''
 def octets_whole(x, base=10):
     if not isinstance(x, (bytes, bytearray)): return int(x, base) if isinstance(x, str) else int(x)
@@ -609,6 +642,11 @@ class Octets:
         f = {"octets_hash": "OctetsHash", "octets_blake": "OctetsBlake"}.get(f, f)
         return at(ast.Call(ast.Name(f, ast.Load()), list(args), list(keywords)), n)
 
+    def stream(self, n):
+        if "octets_io" not in self.need:
+            self.need.append("octets_io")
+        return at(ast.Name("OctetsIO", ast.Load()), n)
+
     def run(self):
         this = self
         hints = {h[1:] for h in self.module.hints if h[0] == "method:str.encode"}
@@ -622,9 +660,15 @@ class Octets:
                 return n
 
             def visit_Name(self, n):
+                if this.full(n) == "io.BytesIO" and isinstance(n.ctx, ast.Load):
+                    return this.stream(n)
                 if n.id in ("bytes", "bytearray") and this.full(n) == n.id and n.id not in this.need:
                     this.need.append(n.id)
                 return n
+
+            def visit_Attribute(self, n):
+                self.generic_visit(n)
+                return this.stream(n) if this.full(n) == "io.BytesIO" else n
 
             def visit_Subscript(self, n):
                 spot = place(n)

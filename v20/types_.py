@@ -296,7 +296,7 @@ def flow_(src, dst):
                     top = top.find()
                     flow(src, top)
                     continue
-                if p.items is None and loops(src):
+                if p.items is None and (loops(src) or loops(src, dst)):
                     dst.ks[k] = p
                     bump()
                     continue
@@ -358,15 +358,16 @@ def inner(p):
     return [t.find() for t in ([p.e] if p.e is not None else []) + [x for x in (p.k, p.vals, p.ret) if x is not None] + (p.items or []) + (p.shape or []) + p.params]
 
 
-def loops(t):
-    """Does a value of type t contain values of type t?"""
+def loops(t, end=None):
+    """Does a value of type t contain values of type t, or of type end?"""
+    end = end or t
     seen, todo = set(), [t]
     while todo:
         for k, p in todo.pop().ks.items():
             if p is None or k.startswith("obj:"):
                 continue
             for x in inner(p):
-                if x is t:
+                if x is end:
                     return True
                 if x not in seen:
                     seen.add(x)
@@ -440,7 +441,28 @@ def ctype(t, busy=()):
     if t not in named and loops(t):
         named[t] = None
         named[t] = body(t)
-    return f"R{list(named).index(t)}" if t in named else body(t)
+    return f"R_{list(named).index(t)}$" if t in named else body(t)
+
+
+def alike():
+    """Types that contain themselves and have the same shape are one type in C++: the name to use for each of them."""
+    names = [f"R_{i}$" for i in range(len(named))]
+    bodies = list(named.values())
+    group = dict.fromkeys(names, 0)
+    while True:
+        shapes = {}
+        new = {n: shapes.setdefault((group[n], re.sub(r"R_\d+\$", lambda m: f"<{group[m[0]]}>", b)), len(shapes)) for n, b in zip(names, bodies)}
+        if len(set(new.values())) == len(set(group.values())):
+            break
+        group = new
+    first = {}
+    return {n: first.setdefault(group[n], n) for n in names}
+
+
+def merged(code):
+    """The program with one name for types of the same shape."""
+    use = alike()
+    return re.sub(r"R_\d+\$", lambda m: use.get(m[0], m[0]), code) if any(k != v for k, v in use.items()) else code
 
 
 def body(t):
@@ -452,9 +474,11 @@ def body(t):
 
 def structures():
     """C++ for the types that contain themselves."""
-    names = {t: f"R{i}" for i, t in enumerate(named)}
-    out = [f"struct {n};" for n in names.values()]
-    for t, b in named.items():
+    use = alike()
+    names = {t: f"R_{i}$" for i, t in enumerate(named)}
+    kept = {t: b for t, b in named.items() if use[names[t]] == names[t]}
+    out = [f"struct {names[t]};" for t in kept]
+    for t, b in kept.items():
         n = names[t]
         if not b.startswith("Un<"):
             out.append(f"template <> struct base_of<{n}> {{ using type = {b}; }};")
@@ -463,7 +487,7 @@ def structures():
         """Named types that are stored inside b, and not behind a reference."""
         todo, depth, i, found = [], 0, 0, set()
         while i < len(b):
-            m = re.compile(r"(Ref|Vt|std::function)<|R\d+|[<>]").match(b, i)
+            m = re.compile(r"(Ref|Vt|std::function)<|R_\d+\$|[<>]").match(b, i)
             if not m:
                 i += 1
                 continue
@@ -476,9 +500,9 @@ def structures():
             elif not depth and m[0] != ">":
                 found.add(m[0])
         return found
-    order, left = [], list(named)
+    order, left = [], list(kept)
     while left:
-        ready = [t for t in left if not held(named[t]) & {names[x] for x in left}] or left[:1]
+        ready = [t for t in left if not {use[x] for x in held(named[t])} & {names[x] for x in left}] or left[:1]
         order += ready
         left = [t for t in left if t not in ready]
     for t in order:

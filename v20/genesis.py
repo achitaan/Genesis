@@ -92,6 +92,8 @@ def analyse(path, start=0, lenient=False):
                     return s
                 except Again as e:
                     new = getattr(e, "hints", {e.hint}) - hints
+                    if not new and e.hint[0] == "keeping an iterator":
+                        new = {("send() on any generator", *e.hint[1:])} - hints
                     if not new:
                         raise
                     hints |= new

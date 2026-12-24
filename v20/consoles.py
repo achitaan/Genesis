@@ -175,19 +175,30 @@ class DictReader_:
 '''
 
 
+STOP = 'if len(row) > len(names): native_stop("a row with more fields than the header is not supported by the experiment here")'
+
+
 def readers(shims):
     """csv.DictReader(rows) where the program asks for .fieldnames."""
     module, full = shims.module, shims.full
-    if not any(isinstance(n, ast.Attribute) and n.attr == "fieldnames" and isinstance(n.ctx, ast.Load) for n in ast.walk(module)):
+    if not any(isinstance(n, ast.Attribute) and n.attr == "fieldnames" and isinstance(n.ctx, ast.Load) or isinstance(n, ast.keyword) and n.arg in ("restkey", "restval") for n in ast.walk(module)):
         return
     for n in ast.walk(module):
-        if isinstance(n, ast.Call) and full(n.func) == "csv.DictReader" and len(n.args) == 1 and all(k.arg in ("delimiter", "skipinitialspace") for k in n.keywords):
+        if isinstance(n, ast.Call) and full(n.func) == "csv.DictReader" and len(n.args) == 1 and all(k.arg in ("delimiter", "skipinitialspace") or k.arg in ("restkey", "restval") and isinstance(k.value, ast.Constant) for k in n.keywords):
             count = sum(isinstance(f, ast.FunctionDef) and f.name.startswith("csv_rows_") for f in module.body) + 1
             made = placed(ast.parse(f"def csv_rows_{count}(xs):\n r = csv.reader(xs)\n for row in r: yield r.line_num, row").body[0], n)
-            made.body[0].value.keywords = n.keywords
-            module.body.insert(next((i for i, s in enumerate(module.body) if isinstance(s, (ast.FunctionDef, ast.ClassDef))), 0), made)
+            rest = {k.arg: k.value for k in n.keywords if k.arg in ("restkey", "restval")}
+            made.body[0].value.keywords = [k for k in n.keywords if k.arg not in rest]
+            module.body.insert(next((i for i, s in enumerate(module.body) if not isinstance(s, (ast.Import, ast.ImportFrom, ast.Expr))), 0), made)
+            if isinstance(n.args[0], ast.Call) and full(n.args[0].func) == "io.StringIO":
+                n.args[0] = placed(ast.Call(ast.Name("list", ast.Load()), [n.args[0]], []), n)  # nothing else reads it
             inner = placed(ast.Call(ast.Name(made.name, ast.Load()), n.args, []), n)
             n.func, n.args, n.keywords = placed(ast.Name("DictReader_", ast.Load()), n), [inner], []
-            shims.add(READER, n)
+            text = READER
+            if "restkey" in rest:
+                text = text.replace(STOP, "extra = row[len(names):]").replace("        return d\n", f"        if extra: d[{rest['restkey'].value!r}] = extra\n        return d\n")
+            if "restval" in rest:
+                text = text.replace("else None\n", f"else {rest['restval'].value!r}\n")
+            shims.add(text, n)
             if not any(isinstance(s, ast.Import) and any(a.name == "csv" and not a.asname for a in s.names) for s in module.body):
                 module.body.insert(next((i for i, s in enumerate(module.body) if isinstance(s, (ast.Import, ast.ImportFrom)) and getattr(s, "module", "") != "__future__"), 0), placed(ast.parse("import csv").body[0], n))

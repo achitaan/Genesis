@@ -11,6 +11,7 @@ import sys
 from library import placed
 from idioms import LIBRARY, partials
 from arguments import arguments
+from arrays import arrays
 from consoles import consoles, readers
 from files import files
 from mixins import mixins
@@ -513,6 +514,15 @@ class Shims:
         Do().visit(self.module)
 
     def run(self):
+        for n in ast.walk(self.module):
+            for k, x in ast.iter_fields(n):
+                for i, y in enumerate(x if isinstance(x, list) else [x]):
+                    if isinstance(y, (ast.Name, ast.Attribute)) and self.full(y) == "types.NoneType":
+                        new = placed(ast.parse("type(None)", mode="eval").body, y)
+                        if isinstance(x, list):
+                            x[i] = new
+                        else:
+                            setattr(n, k, new)
         # A library module that is imported and never used.
         names = {n.id for n in ast.walk(self.module) if isinstance(n, ast.Name)}
         for s in ast.walk(self.module):
@@ -526,10 +536,13 @@ class Shims:
         self.written_tables()
         self.field_names()
         self.optional_parameters()
+        self.keyword_tables()
+        self.keyword_handlers()
         self.class_helpers()
         self.code_objects()
         consoles(self)
         readers(self)
+        arrays(self)
         arguments(self, getattr(self.module, "path", "program.py"))
         files(self)
         mixins(self.module, self.full)
@@ -680,6 +693,90 @@ class Shims:
                 for i, x in reversed(list(enumerate(xs))):
                     if isinstance(x, ast.Starred) and isinstance(x.value, ast.Name) and x.value.id in members:
                         xs[i:i + 1] = [placed(ast.parse(f"{x.value.id}.{k}", mode="eval").body, x) for k in members[x.value.id]]
+
+    def keyword_tables(self):
+        """TABLE[name](data, *rest, options=x), where every function in the table has the parameter after a *: it becomes the first parameter."""
+        defs = {f.name: f for f in self.module.body if isinstance(f, ast.FunctionDef) and not f.decorator_list}
+        calls = [n for n in ast.walk(self.module) if isinstance(n, ast.Call)]
+        direct = {id(n.func) for n in calls}
+        kept = {n.id for n in ast.walk(self.module) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and id(n) not in direct and n.id in defs and defs[n.id].args.kwonlyargs}
+        if not kept or any(isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) and n.id in kept or isinstance(n, ast.arg) and n.arg in kept for n in ast.walk(self.module)):
+            return
+        shapes = {tuple(a.arg for a in defs[k].args.kwonlyargs) for k in kept}
+        names = min(shapes)
+        given = lambda n: {k.arg for k in n.keywords}
+        still = lambda xs: all(isinstance(x.value if isinstance(x, ast.Starred) else x, (ast.Name, ast.Constant)) for x in xs)  # so the order does not matter
+        held = [n for n in calls if (isinstance(n.func, ast.Name) and n.func.id in self.stored - {*defs} or isinstance(n.func, ast.Subscript)) and given(n) & {*names}]
+        mine = held + [n for n in calls if isinstance(n.func, ast.Name) and n.func.id in kept]
+        plain = all(given(n) == {*names} and (still(k.value for k in n.keywords) or still(n.args)) for n in mine)
+
+
+        if len(shapes) != 1 or not held or not plain or any(any(defs[k].args.kw_defaults) or defs[k].args.kwarg or defs[k].args.posonlyargs for k in kept):
+            return
+        for k in kept:
+            a = defs[k].args
+            a.args, a.kwonlyargs, a.kw_defaults = a.kwonlyargs + a.args, [], []
+        for n in mine:
+            by = {k.arg: k.value for k in n.keywords}
+            n.args, n.keywords = [by[k] for k in names] + n.args, []
+
+    def keyword_handlers(self):
+        """h = getattr(self, f"on_{word}", None), then h(*args, **options): a method that asks for each name in turn."""
+        for c in [c for c in self.module.body if isinstance(c, ast.ClassDef)]:
+            methods = [m for m in c.body if isinstance(m, ast.FunctionDef) and m.args.args and not m.decorator_list]
+            for f in methods[:]:
+                me = f.args.args[0].arg
+                for s in [s for s in ast.walk(f) if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name)]:
+                    g, h = s.value, s.targets[0].id
+                    if not (isinstance(g, ast.Call) and isinstance(g.func, ast.Name) and g.func.id == "getattr" and len(g.args) == 3 and ast.unparse(g.args[0]) == me and ast.unparse(g.args[2]) == "None"):
+                        continue
+                    key = g.args[1]
+                    head = key.values[0].value if isinstance(key, ast.JoinedStr) and isinstance(key.values[0], ast.Constant) else key.left.value if isinstance(key, ast.BinOp) and isinstance(key.left, ast.Constant) else ""
+                    calls = [n for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == h]
+                    tests = [n for n in ast.walk(f) if isinstance(n, ast.Compare) and isinstance(n.left, ast.Name) and n.left.id == h and isinstance(n.ops[0], (ast.Is, ast.IsNot)) and ast.unparse(n.comparators[0]) == "None"]
+                    if not isinstance(head, str) or not head or len(calls) != 1 or sum(isinstance(n, ast.Name) and n.id == h for n in ast.walk(f)) != 2 + len(tests):
+                        continue
+                    n = calls[0]
+                    spread = [k for k in n.keywords if k.arg is None]
+                    mine = [m for m in methods if m.name.startswith(head)]
+                    if len(spread) != 1 or len(n.keywords) != 1 or not mine or any(isinstance(b, ast.Name) and any(isinstance(d, ast.ClassDef) and d.name == b.id for d in self.module.body) for b in c.bases) or any(isinstance(d, ast.ClassDef) and any(ast.unparse(b) == c.name for b in d.bases) for d in self.module.body):
+                        continue
+                    pick = f"{head}named_"
+                    text = f"def {pick}(self_, name_, args_, options_):\n"
+                    for m in mine:
+                        text += f" if name_ == {m.name!r}:\n" + self.bound_by_hand(m)
+                    c.body.append(placed(ast.parse(text + " return None").body[0], n))
+                    names = [m.name for m in mine]
+                    s.value = expr(f"K if K in {(*names, '')!r} else None", s, K=key) if isinstance(key, (ast.Name, ast.Constant)) else expr(f"next((k_ for k_ in [K] if k_ in {(*names, '')!r}), None)", s, K=key)
+                    args = placed(ast.List(n.args, ast.Load()), n)
+                    n.func = placed(ast.Attribute(ast.Name(me, ast.Load()), pick, ast.Load()), n)
+                    n.args, n.keywords = [placed(ast.Name(h, ast.Load()), n), args, spread[0].value], []
+
+    def bound_by_hand(self, m):
+        """Code that calls the method m with args_ and options_, or raises the TypeError that Python would."""
+        a = m.args
+        ps = [p.arg for p in a.args[1:]]
+        defaults = dict(zip(ps[len(ps) - len(a.defaults):], a.defaults)) if a.defaults else {}
+        only = {p.arg: d for p, d in zip(a.kwonlyargs, a.kw_defaults)}
+        shown = any(isinstance(h, ast.ExceptHandler) and h.name and (h.type is None or any(isinstance(k, ast.Name) and k.id in ("TypeError", "Exception", "BaseException") for k in ast.walk(h.type))) for h in ast.walk(self.module))
+        wrong = "native_stop('the text of this TypeError is not supported by the experiment')" if shown else f"raise TypeError({m.name + '() got arguments that do not fit'!r})"
+        out = []
+        if not a.vararg:
+            out.append(f"if len(args_) > {len(ps)}: {wrong}")
+        if not a.kwarg:
+            out.append(f"if any([k_ not in {(*ps, *only, '')!r} for k_ in options_]): {wrong}")
+        for i, p in enumerate(ps):
+            out.append(f"if len(args_) > {i} and {p!r} in options_: {wrong}")
+            if p not in defaults:
+                out.append(f"if len(args_) <= {i} and {p!r} not in options_: {wrong}")
+        out += [f"if {p!r} not in options_: {wrong}" for p, d in only.items() if d is None]
+        value = lambda p, d: f"(options_[{p!r}] if {p!r} in options_ else {ast.unparse(d)})" if d is not None else f"options_[{p!r}]"
+        given = [f"args_[{i}] if len(args_) > {i} else {value(p, defaults.get(p))}" for i, p in enumerate(ps)]
+        given += [f"*args_[{len(ps)}:]"] * bool(a.vararg) + [f"{p}={value(p, d)}" for p, d in only.items()]
+        if a.kwarg:
+            given.append(f"**{{k_: v_ for k_, v_ in options_.items() if k_ not in {(*ps, *only, '')!r}}}")
+        out.append(f"return self_.{m.name}({', '.join(given)})")
+        return "".join(f"  {x}\n" for x in out)
 
     def class_helpers(self):
         """A plain function in a class that only decorates the methods below it moves in front of the class."""
@@ -1016,11 +1113,18 @@ class Shims:
         if "slice" in self.stored or any(isinstance(n, ast.Name) and n.id == "slice" and id(n) not in {id(c.func) for c in ast.walk(self.module) if isinstance(c, ast.Call)} for n in ast.walk(self.module)):
             return
         this = self
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "slice" and len(n.args) == 1 and isinstance(n.args[0], ast.Starred) and not n.keywords:
+                n.func, n.args = placed(ast.Name("span_slice_", ast.Load()), n), [n.args[0].value]
+                this.add("def span_slice_(p):\n if len(p) != 2: native_stop('slice(*x) with other than two values is not supported by the experiment')\n return slice_(p[0], p[1], None)\n", n)
 
         class Do(ast.NodeTransformer):
             def visit_Subscript(self, n):
                 self.generic_visit(n)
                 s = n.slice
+                if isinstance(s, ast.Call) and isinstance(s.func, ast.Name) and s.func.id == "span_slice_" and isinstance(n.ctx, ast.Load):
+                    this.add("def span_of_(x, p):\n if len(p) != 2: native_stop('slice(*x) with other than two values is not supported by the experiment')\n return x[p[0]:p[1]]\n", n)
+                    return placed(ast.Call(ast.Name("span_of_", ast.Load()), [n.value, s.args[0]], []), n)
                 if isinstance(s, ast.Call) and isinstance(s.func, ast.Name) and s.func.id == "slice_":
                     n.slice = placed(ast.Slice(*(None if isinstance(a, ast.Constant) and a.value is None else a for a in s.args)), s)
                 return n
@@ -1033,7 +1137,7 @@ class Shims:
                 a = [none(), *n.args, none()] if len(n.args) == 1 else [*n.args, none()][:3]
                 return placed(ast.Call(ast.Name("slice_", ast.Load()), a, []), n)
         Do().visit(self.module)
-        first = next((n for n in ast.walk(self.module) if isinstance(n, ast.Name) and n.id == "slice_"), None)
+        first = next((n for n in ast.walk(self.module) if isinstance(n, ast.Name) and n.id in ("slice_", "span_slice_")), None)
         if first is not None:
             this.add(SLICE, first)
 

@@ -228,6 +228,7 @@ class Idioms:
                         kinds.append(ps[method].annotation if len(ps) > method else None)
                 if not s.decorator_list or not plain:
                     continue
+                kinds = [ast.Name("NoneType", ast.Load()) if k is not None and ast.unparse(k) in ("type(None)", "None", "types.NoneType") else k for k in kinds]
                 kinds = [k for x in kinds for k in (x.elts if isinstance(x, ast.Tuple) else self.parts(x))]
                 if not all(isinstance(k, ast.Name) for k in kinds):
                     return
@@ -247,8 +248,9 @@ class Idioms:
             tests = {k: s for k, s in tests}
             for k in sorted(tests, key=lambda k: -len(bases(k)) - (k == "bool") * 0.5):
                 call = f"{ps[0] + '.' if method else ''}{tests[k].name}({', '.join(ps[method:])})"
-                test = stmts(f"if isinstance({ps[method]}, {k}): return {call}", f)
-                test[0].test.args[1].id = LIBRARY.get(self.full(test[0].test.args[1]), k)
+                test = stmts(f"if {ps[method]} is None: return {call}" if k == "NoneType" else f"if isinstance({ps[method]}, {k}): return {call}", f)
+                if k != "NoneType":
+                    test[0].test.args[1].id = LIBRARY.get(self.full(test[0].test.args[1]), k)
                 body += test
             f.body = body + f.body
             at_ = scope.body.index(f)

@@ -373,9 +373,15 @@ def noted_{a}_(f):
             def visit(self, n):
                 n = super().visit(n)
                 for h in hints if isinstance(n, ast.expr) and not hasattr(n, "listed") else ():
-                    if h[1:] == place(n) and h[0].startswith("iterating an object"):
+                    merged = h[0].startswith("iterating an object") and h[2:4] == (getattr(n, "lineno", 0), getattr(n, "col_offset", 0)) and isinstance(n, ast.Call) and d.full(n.func) == "heapq.merge"
+                    if (merged or h[1:] == place(n)) and h[0].startswith("iterating an object"):
                         n.listed = True
-                        return this.call(f"def items(x):\n" + "".join(f" if isinstance(x, {c}):\n  for y in x: yield y\n  return\n" for c in h[0].split(":")[1].split(",")) + " for y in x: yield y", n, [n])
+                        walk = lambda x: this.call(f"def items(x):\n" + "".join(f" if isinstance(x, {c}):\n  for y in x: yield y\n  return\n" for c in dict.fromkeys(c for g in hints if g[2:4] == h[2:4] and g[0].startswith("iterating an object") for c in g[0].split(":")[1].split(","))) + (" for y in x: yield y" if not merged else ""), n, [x])
+                        if merged:
+                            # The collections that are merged are the ones to walk through.
+                            n.args = [this.at(ast.Starred(expr("[W for x_ in X]", n, W=walk(this.at(ast.Name("x_", ast.Load()), n)), X=x.value), ast.Load()), n) if isinstance(x, ast.Starred) else walk(x) for x in n.args]
+                            return n
+                        return walk(n)
                 if isinstance(n, ast.expr) and any(h[0].startswith(("the value of an enumeration", "an enumeration or something else:")) and h[2:] == place(n)[1:] for h in hints) and not hasattr(n, "bare"):
                     n.bare = True
                     for h in hints:

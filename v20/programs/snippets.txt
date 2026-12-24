@@ -10809,3 +10809,383 @@ c.difference_update(*a); print(sorted(c))
 def f(xs):
     return xs[0].intersection(*xs[1:]) if xs else set()
 print(sorted(f(a)), f([]))
+### r10r4_a
+import dataclasses
+from dataclasses import dataclass
+class CommandError(Exception): pass
+def error_at(c, m):
+    return CommandError(f"column {c}: {m}")
+def err2(c, a):
+    s = str(a)
+    return error_at(c, f"odd {s}")
+def f(x):
+    if x == 1: raise error_at(3, "bad")
+    if x == 2: raise err2(4, x)
+    return x
+for i in range(4):
+    try: print(f(i))
+    except CommandError as e: print("E", e)
+### r10r4_b
+b = bytearray()
+b += b"0110"; b += b"1111"
+print(int(b[0:8], 2), int(b"12"), int(bytes([49, 50]), 8), bytes(int(b[i:i + 8], 2) for i in range(0, len(b), 8)))
+print(b"ab\0\0".rstrip(b"\0"), b"xxabx".strip(b"x"), b"xyz".lstrip(b"xy"), b" a ".strip(None), bytearray(b"a\0").rstrip(b"\0"))
+try: print(int(b"1x", 2))
+except ValueError as e: print(e)
+### r10r4_c
+from dataclasses import dataclass
+class Bad(Exception): pass
+class Worse(Bad): pass
+@dataclass
+class T:
+    type: str
+    max: int
+    sorted: bool = False
+def mk(k, m): return Bad(m) if k else Worse(m)
+def fail(m): return Worse(m)
+for i in range(3):
+    t = T("a", max(i, 1), bool(sorted([i])))
+    try:
+        if i == 1: raise fail(t.type)
+        if i == 2: raise mk(1, t.type)
+        print(type(t) is T, type(i) is int, t)
+    except Worse as e: print("W", e)
+    except Bad as e: print("B", e)
+### r10r4_d
+def bs(bits, a, b): return sum(int(bits[i:i + 8], 2) for i in range(a, b, 8)) % 256
+class W:
+    def __init__(self): self.bits = bytearray()
+    def add(self, n, w): self.bits += f"{n:0{w}b}".encode(); return self
+    def sum(self): return bs(self.bits, 0, len(self.bits))
+class R:
+    def __init__(self, data): self.bits = "".join(f"{b:08b}" for b in data)
+    def sum(self): return bs(self.bits, 0, len(self.bits))
+print(W().add(255, 8).add(7, 8).sum(), R(b"\x01\xff").sum(), R(bytes([3, 4])).bits)
+def last(x): return x[-1], x[0]
+print(last(b"ab"), last("ab"), last([1, 2]), last(bytearray(b"z")))
+### r10r4_e
+class M:
+    def __init__(self, n): self.n = n; self.deal = None
+    def start(self): self.deal = [1]; return []
+    def bid(self, seat, value): return [f"{seat} bids {value}"]
+    def hand(self, seat): return [f"{seat}: {self.deal}"]
+    def score(self): return ["s"]
+class R:
+    def __init__(self): self.match: M | None = None
+    def ex(self, words):
+        command, *fields = words
+        if command == "new": self.match = M(1); return []
+        match = self.match
+        if match is None: raise ValueError("none")
+        if command in ("bid", "hand"):
+            name, *rest = fields
+            return getattr(match, command)(name.upper(), *rest)
+        return getattr(match, command)()
+r = R()
+for l in ("score", "new", "bid a 3", "start", "hand a", "score"):
+    try: print(r.ex(l.split()))
+    except ValueError as e: print(e)
+### r10r5_pm
+from functools import partial
+class A:
+    def al(self, a, b, *, local):
+        print(a, b, local, self.n)
+    def st(self): print("st")
+    def one(self, x): print(x)
+    def go(self, line):
+        self.n = 1
+        verb, *args = line.split()
+        cs = {"st": self.st, "one": self.one, "g": partial(self.al, local=False), "l": partial(self.al, local=True)}
+        if verb not in cs: raise ValueError(verb)
+        try: cs[verb](*args)
+        except TypeError: raise ValueError("wrong number " + verb) from None
+a = A()
+for l in ("st", "one 2", "g a b", "l c d", "g 1", "zz"):
+    try: a.go(l)
+    except ValueError as e: print("E", e)
+### r10r5_sd
+from functools import singledispatch
+from decimal import Decimal
+@singledispatch
+def r(v): return str(v)
+@r.register
+def _(v: Decimal): return f"{v:,f}"
+@r.register
+def _(v: type(None)): return "-"
+@r.register(list)
+def _(v): return "[" + ",".join(r(x) for x in v) + "]"
+print(r(1), r(Decimal("1234.50")), r(None), r([1, None, "a"]))
+### r10r5_or
+def f(ws):
+    match ws:
+        case [n] | [n, "as", _] as all_: return n, all_[-1]
+        case ["x", ("a" | "b") as k, y] | ["y", k, y]: return k, y
+        case [("p", v) | (v, "q"), *rest]: return v, rest
+        case _: return None
+for s in (["a"], ["a", "as", "b"], ["x", "a", "3"], ["y", "z", "4"], ["x", "c", "4"], [("p", 1), 2], [(5, "q")]):
+    print(f(s))
+### r10r5_dr
+import csv, io
+r = csv.DictReader(io.StringIO("id,a,b\n1,2,3\n4,5\n\n6,7,8,9,10\n"), restkey="_x", restval="")
+print(r.fieldnames)
+for d in r:
+    print(d["id"].strip(), d.get("a", "").strip(), d["b"], "_x" in d, d)
+### r10r5_ew
+class E(Exception):
+    word: "W | None" = None
+class W:
+    def __init__(self, n): self.name = n
+def f(i):
+    e = E(f"bad {i}")
+    if i > 1: e.word = W("w" * i)
+    raise e
+for i in range(4):
+    try:
+        try: f(i)
+        except E as e:
+            if e.word is None and i: e.word = W("in")
+            raise
+    except E as e: print(e, e.word.name if e.word else "-")
+### r10r5_kt
+def table(data, *, options): return f"t {data} {sorted(options)}"
+def bar(data, a, b, *, options): return f"b {data} {a} {b} {options.pop('w', '1')}"
+C = {"table": (table, 0), "bar": (bar, 2)}
+def go(line):
+    c, *rest = line.split()
+    r, n = C[c]
+    pos = [w for w in rest if "=" not in w]
+    options = dict(w.split("=", 1) for w in rest if "=" in w)
+    if len(pos) != n: return "bad"
+    return r([1], *pos, options=options)
+for l in ("table", "bar x y w=3", "bar x", "table z=1 a=2"): print(go(l))
+print(table(2, options={"q": "1"}))
+### r10r5_ty
+class Q: pass
+def kind(v):
+    names = {bool: "bool", int: "int", str: "string", list: "list", Q: "quotation"}
+    return names[type(v)]
+for x in (True, 3, "a", [1], Q()): print(kind(x))
+def k2(v):
+    names = {bool: "bool", int: "int"}
+    try: return names[type(v)]
+    except KeyError as e: return "none"
+print(k2(1), k2("a"))
+### r10r5_pd
+from functools import partial, wraps
+S = {}
+class Step:
+    def __init__(self, run): self.run = run
+    def __call__(self, records): return self.run(records)
+def step(name):
+    def decorate(func):
+        @wraps(func)
+        def build(args, ctx): return Step(partial(func, args.strip(), ctx))
+        S[name] = build
+        return func
+    return decorate
+@step("take")
+def take(args, ctx, records):
+    ctx.append(args)
+    for i, r in enumerate(records):
+        if i < int(args): yield r
+@step("dbl")
+def dbl(args, ctx, records):
+    for r in records: yield r * 2
+notes = []
+print(list(S["dbl"](" ", notes)(S["take"](" 2 ", notes)([1, 2, 3]))), notes)
+### r10r5_gk
+class A:
+    def __init__(self, xs): self.xs = xs
+    def match(self, ctx, st):
+        for x in self.xs:
+            if st + x <= ctx: yield st + x
+class B:
+    def __init__(self, items): self.items = items
+    def match(self, ctx, st):
+        if not self.items:
+            yield st
+            return
+        pending = [self.items[0].match(ctx, st)]
+        while pending:
+            if (r := next(pending[-1], None)) is None: pending.pop()
+            elif len(pending) == len(self.items): yield r
+            else: pending.append(self.items[len(pending)].match(ctx, r))
+class C:
+    def __init__(self, i): self.i = i
+    def match(self, ctx, st):
+        if span := (1, 3): yield len("abcdef"[slice(*span)]) + st + self.i
+print(list(B([A([1, 2]), A([3, 4]), C(1)]).match(9, 0)), list(B([]).match(1, 5)), list(B([B([A([1])]), A([2, 9])]).match(9, 0)))
+### r10r5_nt
+class R:
+    def __init__(self, a): self.allow = a
+def f(hits):
+    blocked = next(((r, p) for r, p in hits if not r.allow), None)
+    rule, path = blocked or next(iter(hits), (None, ()))
+    return (rule.allow if rule else None), path
+print(f([]), f([(R(True), ("a",))]), f([(R(True), ("a",)), (R(False), ("b", "c"))]))
+### r10r5_bl
+def f(xs): return [x.bit_length() for x in xs if isinstance(x, int)]
+print(f([True, 5, "a", 1023]))
+### r10r5_mg
+def a(d, n):
+    return [f"{d}:{n}"] * n
+def b(d, n):
+    if n > 5: raise ValueError("big")
+    yield f"b{d}"
+    for i in range(n): yield str(i)
+def c(d, n): return (x for x in "xyz"[:n])
+def e(d, n): return ("t", d)
+T = {"a": a, "b": b, "c": c, "e": e}
+for k in "abce":
+    f = T[k]
+    print(k, ", ".join(f("q", 2)))
+    for x in f("r", 3): print(x, end=" ")
+    print()
+try: print(list(T["b"]("z", 9)))
+except ValueError as x: print(x)
+### r10r6_tn
+from decimal import Decimal
+from fractions import Fraction
+import types
+xs = [1, None, "a", Decimal(2), 2.5, Fraction(1, 2), True]
+print([isinstance(x, (Decimal, type(None))) for x in xs])
+print([isinstance(x, (int, type(None))) for x in xs])
+print([isinstance(x, type(None)) for x in xs])
+print([isinstance(x, (type(None),)) for x in xs])
+print([isinstance(x, types.NoneType) for x in xs])
+print([isinstance(x, (str, types.NoneType, Fraction)) for x in xs])
+print([isinstance(x, int | None) for x in xs], [isinstance(x, (int | None, str)) for x in xs])
+N = type(None)
+print([isinstance(x, N) for x in xs])
+print([type(x) in (int, type(None)) for x in xs], [type(x) is type(None) for x in xs])
+rows = [["a", Decimal(1)], ["b", None]]
+print([all(isinstance(r[i], (Decimal, type(None))) for r in rows) for i in range(2)])
+### r10r7_io
+import io
+from io import BytesIO
+class R(io.BytesIO):
+    def exactly(self, n):
+        d = self.read(n)
+        if len(d) != n: raise ValueError(f"wanted {n}, got {len(d)}")
+        return d
+    def byte(self): return self.exactly(1)[0]
+def put(out: io.BytesIO, v):
+    while v > 127:
+        out.write(bytes([v & 127 | 128])); v >>= 7
+    out.write(bytes([v]))
+o = io.BytesIO(); put(o, 300); put(o, 5); n = o.write(b"abc"); print(o.getvalue(), o.tell(), n)
+r = R(o.getvalue()); print(r.byte(), r.read(2), r.read(), r.read(1), r.tell())
+try: r.exactly(2)
+except ValueError as e: print(e)
+r.seek(1); r.write(b"ZZ"); print(r.getvalue(), r.read(1)); r.seek(0, 2); r.write(b"!"); print(r.getvalue())
+with BytesIO(b"a\nbc\nd") as f:
+    while line := f.readline(): print(line)
+b = BytesIO(bytearray(b"xyz")); print(b.read(-1), b.seek(1), b.read())
+### r10r7_tup
+def ev(e):
+    match e:
+        case ("num", n): return n
+        case ("add", a, b): return ev(a) + ev(b)
+        case ("seq", *xs): return max(ev(x) for x in xs)
+def ps(ts):
+    t = ts.pop(0)
+    if t == "(":
+        a = ps(ts); op = ts.pop(0); b = ps(ts); ts.pop(0)
+        return ("add", a, b) if op == "+" else ("seq", a, b)
+    return ("num", int(t))
+def block(xs):
+    out = []
+    for x in xs:
+        if isinstance(x, list): out.append(("block", block(x)))
+        else: out.append(("s", x))
+    return out
+print(ev(ps(list("(1+(2+3))"))), ev(ps(list("((1+4),2)"))), block([1, [2, [3]], []]))
+### r10r8_ab
+from abc import ABC, abstractmethod
+class P(ABC):
+    size = 4
+    @property
+    @abstractmethod
+    def label(self): ...
+    @property
+    def kind(self): return "k" + self.label
+    def go(self): return "go"
+class A(P):
+    label = "a"
+class B(P):
+    label = kind = "b"
+    @property
+    def size(self): return 9
+class C(P): pass
+class D(A):
+    def label(self): return "meth"
+    go = 3
+print(A().label, A().kind, B().kind, B().label, A().size, B().size, D().label(), D().go, A().go())
+try: C()
+except TypeError as e: print(e)
+for x in (A(), B()): print(x.label, x.kind, x.size)
+### r10r9_ar
+from array import array
+from collections import defaultdict
+a = array("I", [3, 1, 2]); a.append(9); print(a, len(a), a[0], a[-1], a[1:3], sum(a), sorted(a), 9 in a)
+a[1] = 7; a.extend(range(2)); print(a.tolist(), a.pop(), a.index(7), a.count(1), a == array("I", [3, 7, 2, 9, 0]))
+def f(xs: array) -> int:
+    t = 0
+    for x in xs: t += x
+    return t
+print(f(a), array("d", [1, 2.5]), array("i"), a.typecode, a.itemsize)
+d: defaultdict[str, array] = defaultdict(lambda: array("I"))
+d["x"].append(4); d["x"].append(5); d["y"].append(1); print(dict(d), [list(v) for v in d.values()])
+try: a[10]
+except IndexError as e: print(e)
+try: a.remove(100)
+except ValueError as e: print(e)
+### r10r10_kh
+class R:
+    def __init__(self): self.log = []
+    def read(self, words):
+        directive, *words = words
+        handler = getattr(self, f"on_{directive}", None)
+        if handler is None: raise ValueError(f"unknown {directive!r}")
+        options = dict(w.split("=", 1) for w in words if "=" in w)
+        try: handler(*(w for w in words if "=" not in w), **options)
+        except TypeError: raise ValueError(f"wrong arguments for {directive!r}") from None
+    def on_runway(self, name, *, landing="3", takeoff="2"): self.log.append((name, landing, takeoff))
+    def on_gate(self, name, kind="normal"): self.log.append((name, kind))
+    def on_set(self, **settings):
+        for k, v in settings.items(): self.log.append((k, v))
+    def on_flight(self, ident, size, *marks, passengers="0", fuel=None): self.log.append((ident, size, len(marks), passengers, fuel or "none"))
+r = R()
+for l in ("runway a landing=4", "runway b", "gate c", "gate d x", "gate e kind=q", "set a=1 b=2", "flight x 1", "flight y 2 m n fuel=3", "flight z", "gate", "gate a b c", "runway a b", "nope", "gate a zz=1", "runway landing=2", "set x"):
+    try: r.read(l.split())
+    except ValueError as e: print("E", e)
+for x in r.log: print(x)
+### r10r11_dy
+def a(log):
+    log.append("a")
+    return
+    yield
+def b(log):
+    x = yield 1
+    log.append(x)
+    y = yield 2
+    log.append(y)
+def c(log):
+    if log: return
+    yield
+log = []
+def run(p, v):
+    try: r = p.send(v)
+    except StopIteration: return "stop"
+    return r
+ps = [b(log), a(log), c(log)]
+print([run(p, None) for p in ps]); print(run(ps[0], 5), run(ps[0], 6), log)
+### r10r11_dz
+def a(log):
+    log.append("a")
+    return
+    yield
+log = []
+print(list(a(log)), log)
+for x in a(log): print(x)
+g = a(log); print(log, next(g, "end"), log)

@@ -1,0 +1,82 @@
+[
+ {
+  "program": "longer9_opus1_frames",
+  "built": false,
+  "message": "longer9_opus1_frames.py:357: bits may be obj:bytearray, and indexing on one of several types is not supported yet"
+ },
+ {
+  "program": "longer9_opus1_infer",
+  "built": false,
+  "message": "longer9_opus1_infer.py:219: a stored function that uses variables of an outer function is not supported yet"
+ },
+ {
+  "program": "longer9_opus1_terrain",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer9_opus1_tricks",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer9_opus2_frames",
+  "built": false,
+  "message": "longer9_opus2_frames.py:526: rstrip takes 1 arguments but 2 were given"
+ },
+ {
+  "program": "longer9_opus2_infer",
+  "built": false,
+  "message": "longer9_opus2_infer.py:185: a stored function that uses variables of an outer function is not supported yet"
+ },
+ {
+  "program": "longer9_opus2_terrain",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer9_opus2_tricks",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer9_sonnet1_frames",
+  "built": false,
+  "message": "longer9_sonnet1_frames.py:337: bits may be obj:bytearray, and indexing on one of several types is not supported yet"
+ },
+ {
+  "program": "longer9_sonnet1_infer",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer9_sonnet1_terrain",
+  "built": false,
+  "message": "longer9_sonnet1_terrain.py:234: the attribute __dict__ of this value is not supported yet"
+ },
+ {
+  "program": "longer9_sonnet1_tricks",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer9_sonnet2_frames",
+  "built": false,
+  "message": "longer9_sonnet2_frames.py:487: rstrip takes 1 arguments but 2 were given"
+ },
+ {
+  "program": "longer9_sonnet2_infer",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer9_sonnet2_terrain",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer9_sonnet2_tricks",
+  "built": true,
+  "message": ""
+ }
+]

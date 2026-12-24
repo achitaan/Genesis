@@ -366,7 +366,7 @@ template <class T> None m_rotate(const Ref<Deque<T>> &x, int L) { return m_rotat
 template <class T, class X> None m_extendleft(const Ref<Deque<T>> &x, X &&y, int L) { auto l = list_<T>(std::forward<X>(y), L); for (auto &a : l->v) m_appendleft(x, a, L); return {}; }
 template <class T> None m_reverse(const Ref<Deque<T>> &x, int) { std::reverse(x->v.begin(), x->v.end()); return {}; }
 template <class T, class U> Int m_count(const Ref<Deque<T>> &x, const U &y, int) { int64_t n = 0; for (auto &a : x->v) n += eq(a, y); return Int(n); }
-template <class T, class U> Int m_index(const Ref<Deque<T>> &x, const U &y, int L) { int64_t i = 0; for (auto &a : x->v) { if (eq(a, y)) return Int(i); ++i; } fail(E_Value, concat(T_(""), repr_(y), T_(" is not in deque")), L); }
+template <class T, class U> Int m_index(const Ref<Deque<T>> &x, const U &y, int L) { int64_t i = 0; for (auto &a : x->v) { if (eq(a, y)) return Int(i); ++i; } fail(E_Value, not_in(y, " is not in deque"), L); }
 
 // ---------- copies ----------
 // Copies made so far, by the address of the original, so that shared and circular structures keep their shape.
@@ -512,6 +512,13 @@ template <class R> struct JsonIn {
 };
 template <class R> R json_loads(const Str &s, int L) { JsonIn<R> j{s, L}; j.ws(); R r = j.value(); j.ws(); if (j.i != s.n) j.bad("Extra data", j.i); return r; }
 inline double clock_() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
+inline None sleep_(double s, int L) {
+  if (std::isnan(s)) fail(E_Value, "Invalid value NaN (not a number)", L);
+  if (s < 0) fail(E_Value, "sleep length must be non-negative", L);
+  flush_out();
+  timespec t{(time_t)s, (long)((s - std::floor(s)) * 1e9)}; while (nanosleep(&t, &t)) {}
+  return None();
+}
 inline double now_() { timespec t; clock_gettime(CLOCK_REALTIME, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 template <class T> T replace_(const T &x, OI y, OI m, OI d, int L) { Ymd c = ymd(x.d); T r = x; r.d = date_(y ? *y : Int(c.y), m ? *m : Int(c.m), d ? *d : Int(c.d), L).d; return r; }
 inline Dtm replace_(const Dtm &x, OI y, OI m, OI d, OI H, OI M, OI S, OI U, int L) {
@@ -608,6 +615,7 @@ template <class T> Str named_repr(const T &t, const char *name, std::initializer
 [[noreturn]] void slice_fail(int64_t have, int64_t want, int L) { fail(E_Value, concat(T_("attempt to assign sequence of size "), Int(have), T_(" to extended slice of size "), Int(want)), L); }
 inline Str exc_arg(const PyErr &e, int L) {
   untold(e.msg);
+  if (e.many > 0) stop("args of an error made with these values is not supported by the experiment", L);
   if (e.kind != E_Key) return e.msg;
   const Str &m = e.msg; if (m.n >= 2 && (m.p[0] == '\'' || m.p[0] == '"') && !memchr(m.p, '\\', m.n)) return m.sub(1, m.n - 2);
   stop("args of this KeyError is not supported by the experiment", L);

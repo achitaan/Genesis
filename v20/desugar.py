@@ -5,8 +5,11 @@ the operator module, and itertools functions, which are copied from the template
 """
 import math
 import ast
+import builtins
 import calendar
+import collections
 import copy
+import re
 import string
 
 import chance
@@ -377,6 +380,8 @@ class Desugar(ast.NodeTransformer):
         # How many arguments the functions held in variables, tables and fields are called with.
         held = lambda f: isinstance(f, ast.Name) and f.id not in self.functions and f.id not in self.classes and f.id not in dir(__import__("builtins")) and f.id not in self.froms or isinstance(f, (ast.Subscript, ast.Call)) or isinstance(f, ast.Attribute) and f.attr not in self.functions
         calls = lambda name: [n for n in ast.walk(self.within or module) if isinstance(n, ast.Call) and held(n.func) and (name is None or isinstance(n.func, ast.Name) and n.func.id == name or isinstance(n.func, ast.Attribute) and n.func.attr == name)]
+        self.library_call = False
+        self.words = lambda name: [{k.arg for k in n.keywords} for n in calls(name)]
         # A call with *arguments counts as None.
         self.arities = lambda name: {None if any(isinstance(a, ast.Starred) for a in n.args) else len(n.args) for n in calls(name)}
         self.function = None
@@ -625,6 +630,7 @@ class Desugar(ast.NodeTransformer):
                     x.lineno, x.col_offset = c.lineno, 0
             self.extra.append(f)
         self.enums[c.name] = names
+        c.enum = True
         c.bases = []
         new = ast.parse(f"class C:\n def __init__(self, name, value):\n  self.name = name\n  self.value = value\n def __str__(self):\n  return '{c.name}.' + self.name\n def __repr__(self):\n  return f'<{c.name}.{{self.name}}: {{self.value!r}}>'").body[0].body
         if init is not None:
@@ -706,6 +712,30 @@ def __invert__(self):
         if isinstance(x, ast.Name) and x.id in ("max", "min", "sorted") and x.id not in self.bound and self.target and len(ks := self.named(self.target)) == 1 and (ks := next(iter(ks))) and set(ks) <= {"key", "default", "reverse"}:
             # Every call gives one value and the same named arguments.
             return self.known(expr(f"lambda a, {', '.join(ks)}: {x.id}(a, {', '.join(f'{k}={k}' for k in ks)})", x), x)
+        if isinstance(x, ast.Name) and x.id in ("max", "min", "sorted", "round") and x.id not in self.bound:
+            words, counts = self.words(self.target) or self.words(None), self.arities(self.target) or self.arities(None)
+            known = {"sorted": ["key", "reverse"], "round": []}.get(x.id, ["key", "default"])
+            if x.id == "round" and 2 in counts:
+                f = expr("lambda a, b: round(a, b) if b is not None else round(a)" if 1 in counts else "lambda a, b: round(a, b)", x)
+                f.optional = [ast.copy_location(ast.Constant(None), x)] if 1 in counts else []
+                return self.known(f, x)
+            ks = [k for k in known if any(k in w for w in words)]
+            if ks and not self.library_call and (x.id == "sorted" or counts == {1}):
+                always = [k for k in ks if all(k in w for w in words)]
+                some = [k for k in ks if k not in always]
+                if len(some) < 2:
+                    call = lambda ks: f"{x.id}({', '.join(['a', *(f'{k}={k}' for k in ks)])})"
+                    text = call(ks) if not some or some == ["reverse"] else f"{call(always)} if {some[0]} is None else {call(ks)}"
+                    f = expr(f"lambda {', '.join(['a', *always, *some])}: {text}", x)
+                    f.optional = [ast.copy_location(ast.Constant(False if k == "reverse" else None), x) for k in some]
+                    return self.known(f, x)
+        if not self.class_values and isinstance(x, (ast.Name, ast.Attribute)) and self.full(x) in ("decimal.Decimal", "fractions.Fraction"):
+            two = self.full(x)[0] == "f" and (self.arities(self.target) or self.arities(None)) == {2}
+            return self.known(self.visit(self.lam(f"{ast.unparse(x)}({'a, b' if two else 'a'})", x)), x)
+        if not self.class_values and isinstance(x, ast.Name) and x.id not in self.bound and x.id not in self.classes and isinstance(e := getattr(builtins, x.id, None), type) and issubclass(e, Exception):
+            return self.known(self.lam(f"{x.id}(a)", x), x)
+        if isinstance(x, ast.Name) and not self.class_values and x.id in self.classes and any(self.full(b) == "typing.NamedTuple" or ast.unparse(b) == "$namedtuple" for b in self.classes[x.id].bases):
+            return self.makers([x, self.lam("a", x)])[0]
         if isinstance(x, ast.Name) and x.id in ("max", "min", "print") and x.id not in self.bound:
             # How many arguments it gets depends on the calls of the variable or table that holds it.
             counts = self.arities(self.target) or self.arities(None) - {0}
@@ -771,7 +801,15 @@ def __invert__(self):
         d.values = [self.value(v, True) for v in d.values]
         return d
 
-    visit_Tuple = visit_List = lambda self, t: (self.generic_visit(t), setattr(t, "elts", [self.value(v, True) for v in t.elts] if isinstance(t.ctx, ast.Load) else t.elts), t)[2]
+    def visit_Tuple(self, t):
+        self.generic_visit(t)
+        # (ValueError, KeyError) is for except and isinstance.
+        errors = all(isinstance(x, ast.Name) and isinstance(e := getattr(builtins, x.id, None), type) and issubclass(e, BaseException) for x in t.elts)
+        if isinstance(t.ctx, ast.Load) and not errors:
+            t.elts = [self.value(v, True) for v in t.elts]
+        return t
+
+    visit_List = visit_Tuple
 
     def lam(self, text, at):
         used = {n.id for n in ast.walk(ast.parse(text)) if isinstance(n, ast.Name)}
@@ -845,7 +883,10 @@ def __invert__(self):
         self.target = None
         if self.cls is not None:
             a.defaults = [Local(self, self.cls).visit(d) for d in a.defaults]
-        a.kw_defaults = [d and self.visit(d) for d in a.kw_defaults]
+        for i, (p, d) in enumerate(zip(a.kwonlyargs, a.kw_defaults)):
+            self.target = p.arg
+            a.kw_defaults[i] = d and self.value(self.visit(d))
+        self.target = None
         return a
 
     def methods_named(self):
@@ -862,7 +903,10 @@ def __invert__(self):
             if hasattr(x, "lineno"):
                 x.lineno, x.col_offset = e.lineno, e.col_offset
         self.extra.append(f)
-        return ast.copy_location(ast.Call(name(f.name, e), [self.value(a) for a in args], list(keywords)), e)
+        self.library_call = True
+        args = [self.value(a) for a in args]
+        self.library_call = False
+        return ast.copy_location(ast.Call(name(f.name, e), args, list(keywords)), e)
 
     def pool(self, e, kind, n, outer):
         """itertools.product, combinations and permutations with a constant length, as nested loops."""
@@ -884,7 +928,26 @@ def __invert__(self):
         lines.append(" " * (n + 1) + f"yield ({' '.join(item(i) + ',' for i in range(n))})")
         return ast.parse("\n".join(lines)).body[0]
 
+    def shown_args(self, x):
+        """e.args where only its text matters."""
+        if isinstance(x, ast.Attribute) and x.attr == "args" and isinstance(x.value, ast.Name) and x.value.id in self.caught and not hasattr(x, "own"):
+            return ast.copy_location(ast.Call(name("native_excargs", x), [x.value], []), x)
+        return x
+
+    def visit_FormattedValue(self, n):
+        if n.format_spec is None:
+            new = self.shown_args(n.value)
+            if new is not n.value:
+                n.value, n.conversion = new, -1
+        self.generic_visit(n)
+        return n
+
     def visit_Call(self, e):
+        if isinstance(e.func, ast.Name) and e.func.id in ("print", "str", "repr") and e.func.id not in self.bound:
+            new = [self.shown_args(x) for x in e.args]
+            if e.func.id != "print" and new != e.args:
+                return new[0]
+            e.args = new
         m = self.full(e.func) or (e.func.id if isinstance(e.func, ast.Name) else "")
         if isinstance(e.func, ast.Name) and e.func.id in self.enums and len(e.args) == 1 and not e.keywords:
             return ast.copy_location(ast.Call(name(f"{e.func.id}$by_value", e), [self.visit(e.args[0])], []), e)
@@ -900,7 +963,9 @@ def __invert__(self):
             one = lambda c: ast.copy_location(ast.Call(e.func, [copy.deepcopy(e.args[0]), c], []), e)
             return self.visit(ast.copy_location(ast.IfExp(k.test, one(k.body), one(k.orelse)), e))
         if m != "isinstance":
-            e.args = [self.members_of(x) for x in e.args]
+            # list(Color) and "".join(…) walk through the members, but a function of the program may do anything with the class.
+            if not isinstance(e.func, ast.Name) and self.full(e.func) is None and e.func.__class__ is ast.Attribute and e.func.attr in ("extend", "update", "join", "union", "extendleft", "intersection", "difference", "issubset", "issuperset") or self.full(e.func) or isinstance(e.func, ast.Name) and e.func.id not in self.functions and e.func.id not in self.classes and e.func.id not in self.bound:
+                e.args = [self.members_of(x) for x in e.args]
         if m in ("sys.set_int_max_str_digits",):
             if len(a0 := e.args) == 1 and isinstance(a0[0], ast.Constant):
                 self.module.max_digits = a0[0].value
@@ -916,9 +981,9 @@ def __invert__(self):
                     opts["encoding"] = ast.copy_location(ast.Constant("utf-8"), e)
                     return expr("x.removeprefix('\ufeff')", e, x=self.stdin(e, "$read", opts))
                 return self.stdin(e, "$read", opts)
-        if ast.unparse(e.func) in ("sys.stdin.reconfigure", "sys.stdout.reconfigure") and not e.args and all(isinstance(k.value, ast.Constant) for k in e.keywords):
+        if ast.unparse(e.func) in ("sys.stdin.reconfigure", "sys.stdout.reconfigure", "sys.stderr.reconfigure") and not e.args and all(isinstance(k.value, ast.Constant) for k in e.keywords):
             opts = {k.arg: k.value for k in e.keywords}
-            if set(opts) <= {"encoding", "errors", "line_buffering", "newline"} and "newline" not in opts:
+            if set(opts) <= {"encoding", "errors", "line_buffering", "write_through", "newline"} and ("newline" not in opts or ".stdin." not in ast.unparse(e.func) and opts["newline"].value in (None, "", "\n")):
                 return self.stdin(e, "$reconfigure", opts) if ".stdin." in ast.unparse(e.func) else ast.copy_location(ast.Constant(None), e)
         if m == "typing.cast" and len(e.args) == 2:
             return self.visit(e.args[1])
@@ -936,6 +1001,13 @@ def __invert__(self):
                 self.within = f if self.target and any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == self.target for n in ast.walk(f)) else None
                 e.args[i] = self.value(x)
             self.target = self.within = None
+            for k in e.keywords:
+                k.value = self.value(k.value)
+        elif isinstance(e.func, ast.Attribute) and called in ("append", "appendleft", "add", "insert", "setdefault", "get", "pop"):
+            e.args = [self.value(x) for x in e.args]
+        elif isinstance(e.func, ast.Attribute) and not any(hasattr(k, called) for k in (str, list, dict, set, tuple, collections.deque, re.Pattern, re.Match)) and not self.full(e.func):
+            # A function held in a field.
+            e.args = [self.value(x) for x in e.args]
             for k in e.keywords:
                 k.value = self.value(k.value)
         elif isinstance(e.func, ast.Name) and called in self.bound and called not in self.imported:
@@ -1195,6 +1267,8 @@ def __invert__(self):
             return out if m == "json.dumps" else ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(a[1], "write", ast.Load()), e), [out], []), e)
         if m in ("time.time", "time.perf_counter", "time.monotonic", "time.process_time") and not a:
             return native("native_now" if m == "time.time" else "native_clock")
+        if m == "time.sleep" and len(a) == 1:
+            return native("native_sleep", a[0])
         if m == "io.StringIO" and not a and not kw:
             c = "$Buffer"
             if c not in self.classes:
@@ -1302,6 +1376,29 @@ def __invert__(self):
         return e
 
     visit_SetComp = visit_ListComp
+
+    def visit_ExceptHandler(self, h):
+        h.type = h.type and (h.type if isinstance(h.type, ast.Name) else ast.copy_location(ast.Tuple([self.visit(x) for x in h.type.elts], ast.Load()), h.type) if isinstance(h.type, ast.Tuple) else self.visit(h.type))
+        h.body = [y for s in h.body for y in (lambda r: r if isinstance(r, list) else [r] if r is not None else [])(self.visit(s))]
+        return h
+
+    def visit_BoolOp(self, e):
+        self.generic_visit(e)
+        e.values = [self.value(x) for x in e.values]
+        return e
+
+    def visit_NamedExpr(self, e):
+        self.target = e.target.id
+        self.generic_visit(e)
+        self.target = e.target.id
+        e.value = self.value(e.value)
+        self.target = None
+        return e
+
+    def visit_Yield(self, e):
+        self.generic_visit(e)
+        e.value = self.value(e.value) if e.value is not None else None
+        return e
 
     def visit_DictComp(self, e):
         self.generic_visit(e)

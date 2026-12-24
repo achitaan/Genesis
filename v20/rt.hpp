@@ -124,16 +124,24 @@ inline Str mkstr(const char *p, size_t n) {
 }
 inline Str mkstr(const std::string &s) { return mkstr(s.data(), s.size()); }
 #define S_(x) Str(x, sizeof(x) - 1)
+// A single ASCII character is a piece of this table: no buffer to count or to keep alive.
+struct Ones { char d[256]; constexpr Ones() : d() { for (int i = 0; i < 128; ++i) d[2 * i] = (char)i; } };
+inline constexpr Ones ONES;
+HOT Str one(const Str &s, size_t i, size_t k) { return LIKELY(k == 1) ? Str(ONES.d + 2 * (unsigned char)s.p[i], 1) : s.sub(i, k); }
+// Room for n more elements, at least doubling, so that many small additions stay cheap.
+template <class V> HOT void room(V &v, size_t n) { if (v.capacity() < v.size() + n) v.reserve(std::max(v.size() + n, 2 * v.capacity())); }
 struct Lit { const char *p; size_t n; };
 #define T_(x) Lit{x, sizeof(x) - 1}
 
 // ---------- errors ----------
-struct PyErr { int kind; Str msg; int line; };
+struct PyErr { int kind; Str msg; int line; int many = 0; Str args{}; };  // many: 0 if msg is the only argument, -1 for none, else how many there are; args: their texts
 struct Cls { Str name; bool operator==(const Cls &o) const { return name.n == o.name.n && !memcmp(name.p, o.name.p, name.n); } };  // a class used as a value
 enum { E_Base, E_Exception, E_Arith, E_ZeroDiv, E_Lookup, E_Key, E_Index, E_Value, E_Type, E_Attr, E_Runtime,
        E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_Re, E_Json, E_Perm, E_Exists, E_IsDir, E_NotDir, E_Timeout, E_Conn, E_Import, E_NoMod, E_Float, E_Memory, E_Buffer, E_Uni, E_Warn, E_UserWarn, E_DepWarn, E_RunWarn, E_GenExit, E_UniEnc, E_Frozen, E_Dead, E_User };
 extern const int err_parent[];
 extern const char *const err_name[];
+extern const char *const own_classes[];
+inline void (*at_end)() = nullptr;  // what is left to do before the program ends
 struct Stop { Str msg; int line; };
 // The text of an error whose values can't be shown: only a program that asks for it stops.
 inline const char *const UNTOLD = "(this text is not supported by the experiment)";
@@ -150,7 +158,7 @@ template <class A, class B> [[noreturn]] void no_order(const A &a, const B &b, i
 [[noreturn]] COLD inline void stop(const char *m, int L) { throw Stop{mkstr(m, strlen(m)), line_(L)}; }
 inline void untold(const Str &m) { if (UNLIKELY(m.p == UNTOLD)) throw Stop{Str("this value cannot be printed", 28), 0}; }
 [[noreturn]] COLD inline void stop(Str m, int L) { throw Stop{m, line_(L)}; }
-[[noreturn]] COLD inline void fail(int k, const char *m, int L) { throw PyErr{k, mkstr(m, strlen(m)), line_(L)}; }
+[[noreturn]] COLD inline void fail(int k, const char *m, int L) { throw PyErr{k, mkstr(m, strlen(m)), line_(L), *m ? 0 : -1}; }
 [[noreturn]] COLD inline void fail(int k, Str m, int L) { throw PyErr{k, m, line_(L)}; }
 
 // An error on its way to its handler without a C++ throw, which costs over a microsecond. A function that may end
@@ -215,6 +223,7 @@ inline Int ipow(Int a, Int b, int L) {
   if (!b.small()) fail(E_Overflow, "exponent too large", L);
   mpz_class r; mpz_pow_ui(r.get_mpz_t(), a.z().get_mpz_t(), b.i()); return norm(r);
 }
+template <class T> T ipow_any(Int a, Int b, int L);
 inline Int ipow3(Int a, Int b, Int m, int L) {
   if (m.v == 0) fail(E_Value, "pow() 3rd argument cannot be 0", L);
   mpz_class r, base = a.z(), power = b.z();
@@ -675,11 +684,14 @@ template <bool P = false, class T> HOT T &idx(const Ref<List<T>> &x, Int i, int 
 template <bool P = false, class T> HOT T &idx(const Ref<Deque<T>> &x, Int i, int L) { return x->v[norm_idx<P>(i, x->v.size(), L, "deque index out of range")]; }
 template <bool P = false, class T> HOT T &idx(const Vt<T> &x, Int i, int L) { return x.r->v[norm_idx<P>(i, x.r->v.size(), L, "tuple index out of range")]; }
 template <bool P = false> inline Str idx(const Str &x, Int i, int L) {
-  if (x.ascii()) return x.sub(norm_idx<P>(i, x.n, L, "string index out of range"), 1);
-  size_t k = bytepos(x, norm_idx<P>(i, slen(x), L, "string index out of range")); return x.sub(k, u8len(x.p[k]));
+  if (x.ascii()) return one(x, norm_idx<P>(i, x.n, L, "string index out of range"), 1);
+  size_t k = bytepos(x, norm_idx<P>(i, slen(x), L, "string index out of range")); return one(x, k, u8len(x.p[k]));
 }
 template <class T> Str repr_(const T &x);
-template <class T> [[noreturn]] COLD void key_fail(const T &k, int L) { fail(E_Key, repr_(k), L); }
+// The text of a value in an error. A named tuple does not know its class here, so its text can be shown but not used.
+inline bool tuples_named = false;
+template <class T> Str told_repr(const T &x) { if constexpr (is_tup<T>::value || is_vt<T>::value || is_un<T>::value) if (tuples_named && (!is_un<T>::value || repr_(x).p[0] == '(')) return Str(UNTOLD, strlen(UNTOLD)); return repr_(x); }
+template <class T> [[noreturn]] COLD void key_fail(const T &k, int L) { fail(E_Key, told_repr(k), L); }
 // What a Counter holds for a missing key.
 template <class V> V zero_() { if constexpr (std::is_constructible_v<V, Int>) return V(Int(0)); else return V(); }
 template <bool P = false, class K, class V> HOT V &idx(const Ref<Dict<K, V>> &x, const K &k, int L) {
@@ -737,7 +749,9 @@ template <class T> None set_slice(const Ref<List<T>> &x, OI a, OI b, OI c, const
     if (at.size() != w.size()) slice_fail(w.size(), at.size(), L);
     for (size_t i = 0; i < at.size(); ++i) x->v[at[i]] = w[i]; return {};
   }
-  auto w = y->v; if (e < s) e = s; x->v.erase(x->v.begin() + s, x->v.begin() + e); x->v.insert(x->v.begin() + s, w.begin(), w.end()); return {};
+  if (e < s) e = s;
+  if (y.p != x.p && y->v.size() == size_t(e - s)) { std::copy(y->v.begin(), y->v.end(), x->v.begin() + s); return {}; }
+  auto w = y->v; x->v.erase(x->v.begin() + s, x->v.begin() + e); x->v.insert(x->v.begin() + s, w.begin(), w.end()); return {};
 }
 
 // ---------- iteration: a cursor has next() then get() ----------
@@ -780,7 +794,7 @@ inline RangeCur slice(const RangeCur &r, OI a, OI b, OI c, int L) {
   return RangeCur{add(r.a, mul(i, r.c)), add(r.a, mul(j, r.c)), mul(r.c, step)};
 }
 inline uint64_t hash_(const RangeCur &r) { Int n = range_len(r); return n.v == 0 ? 5 : cmp(n, Int(1)) == 0 ? hash_(r.a) + 1 : mix(hash_(n) ^ hash_(r.a) * 3 ^ hash_(r.c) * 5); }
-struct StrCur { Str s; size_t i = 0, k = 0; bool next() { i += k; if (i >= s.n) return false; k = u8len(s.p[i]); return true; } Str get() { return s.sub(i, k); } };
+struct StrCur { Str s; size_t i = 0, k = 0; bool next() { i += k; if (i >= s.n) return false; k = u8len(s.p[i]); return true; } Str get() { return one(s, i, k); } };
 template <class T> struct IterCur { Ref<Iter<T>> r; T v; bool next() { return r->f(&v); } T &get() { return v; } };
 template <class T, size_t N> struct ArrCur { T a[N]; size_t i = (size_t)-1; bool next() { return ++i < N; } T &get() { return a[i]; } };
 template <class T> SeqCur<Ref<List<T>>> cur(const Ref<List<T>> &x, int) { return {x}; }
@@ -830,7 +844,7 @@ template <class X, class F> HOT void each(X &&x, int L, F &&f) {
   if constexpr (is_push<D<X>>::value) x.f(f);
   else { auto c = cur(std::forward<X>(x), L); while (c.next()) if (!f(c.get())) return; }
 }
-template <class T, class X> Ref<List<T>> list_(X &&x, int L) { auto r = mk<List<T>>(); if constexpr (std::is_same_v<D<X>, Ref<List<T>>>) r->v = x->v; else each(x, L, [&](auto &&y) { r->v.push_back(co<T>(y)); return true; }); return r; }
+template <class T, class X> Ref<List<T>> list_(X &&x, int L) { auto r = mk<List<T>>(); if constexpr (std::is_same_v<D<X>, Ref<List<T>>>) r->v = x->v; else if constexpr (std::is_same_v<D<X>, Str> && std::is_same_v<T, Str>) { r->v.reserve(x.n); for (size_t i = 0, k; i < x.n; i += k) { k = u8len(x.p[i]); r->v.push_back(one(x, i, k)); } } else each(x, L, [&](auto &&y) { r->v.push_back(co<T>(y)); return true; }); return r; }
 template <class T, class X> Vt<T> tuple_(X &&x, int L) { return Vt<T>{list_<T>(x, L)}; }
 template <class T, class X> RevCur<T> rev_(X &&x, int L) { auto l = list_<T>(x, L); size_t n = l->v.size(); return {std::move(l->v), n}; }
 template <class T, class X> Ref<Set<T>> set_(X &&x, int L) { auto r = mk<Set<T>>(); each(x, L, [&](auto &&y) { r->set(co<T>(y), Unit()); return true; }); return r; }
@@ -932,7 +946,7 @@ template <class A, class B> bool in_(const A &a, const B &b, int L) {
 template <class T, class U> HOT None m_append(const Ref<List<T>> &x, U &&y, int) { if (!x->v.capacity()) x->v.reserve(4); x->v.push_back(co<T>(std::forward<U>(y))); return {}; }
 template <class T, class U> HOT None m_append(const Ref<Deque<T>> &x, U &&y, int) { x->v.push_back(co<T>(std::forward<U>(y))); if (x->cap && (int64_t)x->v.size() > x->cap->i()) x->v.pop_front(); return {}; }
 template <class T, class U> None m_appendleft(const Ref<Deque<T>> &x, U &&y, int) { x->v.push_front(co<T>(y)); if (x->cap && (int64_t)x->v.size() > x->cap->i()) x->v.pop_back(); return {}; }
-template <class T, class X> None m_extend(const Ref<List<T>> &x, X &&y, int L) { if constexpr (std::is_same_v<D<X>, Ref<List<T>>>) { size_t n = y->v.size(); x->v.reserve(x->v.size() + n); for (size_t i = 0; i < n; ++i) x->v.push_back(T(y->v[i])); } else each(y, L, [&](auto &&z) { x->v.push_back(co<T>(z)); return true; }); return {}; }
+template <class T, class X> None m_extend(const Ref<List<T>> &x, X &&y, int L) { if constexpr (std::is_same_v<D<X>, Ref<List<T>>>) { size_t n = y->v.size(); room(x->v, n); for (size_t i = 0; i < n; ++i) x->v.push_back(T(y->v[i])); } else each(y, L, [&](auto &&z) { x->v.push_back(co<T>(z)); return true; }); return {}; }
 template <class T, class X> None m_extend(const Ref<Deque<T>> &x, X &&y, int L) { each(y, L, [&](auto &&z) { m_append(x, z, L); return true; }); return {}; }
 template <class T, class U> None m_insert(const Ref<List<T>> &x, Int i, U &&y, int) { int64_t n = x->v.size(), k = i.i(); if (k < 0) k = std::max<int64_t>(0, k + n); if (k > n) k = n; x->v.insert(x->v.begin() + k, co<T>(y)); return {}; }
 template <bool P = false, class T> HOT T m_pop(const Ref<List<T>> &x, int L) { if (CHECK(P, x->v.empty())) fail(E_Index, "pop from empty list", L); T r = std::move(x->v.back()); x->v.pop_back(); return r; }
@@ -940,11 +954,12 @@ template <bool P = false, class T> HOT T m_pop(const Ref<Deque<T>> &x, int L) { 
 template <bool P = false, class T> HOT T m_popleft(const Ref<Deque<T>> &x, int L) { if (CHECK(P, x->v.empty())) fail(E_Index, "pop from an empty deque", L); T r = std::move(x->v.front()); x->v.pop_front(); return r; }
 template <bool P = false, class T> T m_pop(const Ref<List<T>> &x, Int i, int L) { if (CHECK(P, x->v.empty())) fail(E_Index, "pop from empty list", L); size_t k = norm_idx<P>(i, x->v.size(), L, "pop index out of range"); T r = std::move(x->v[k]); x->v.erase(x->v.begin() + k); return r; }
 template <class T, class U> None m_remove(const Ref<List<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) { x->v.erase(x->v.begin() + i); return {}; } fail(E_Value, "list.remove(x): x not in list", L); }
-template <class T, class U> None m_remove(const Ref<Deque<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) { x->v.erase(x->v.begin() + i); return {}; } fail(E_Value, concat(repr_(y), T_(" is not in deque")), L); }
+template <class T> COLD Str not_in(const T &x, const char *where);
+template <class T, class U> None m_remove(const Ref<Deque<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) { x->v.erase(x->v.begin() + i); return {}; } fail(E_Value, not_in(y, " is not in deque"), L); }
 template <bool P = false, class T> None del_(const Ref<List<T>> &x, Int i, int L) { x->v.erase(x->v.begin() + norm_idx<P>(i, x->v.size(), L, "list assignment index out of range")); return {}; }
 template <bool P = false, class T> None del_(const Ref<Deque<T>> &x, Int i, int L) { x->v.erase(x->v.begin() + norm_idx<P>(i, x->v.size(), L, "deque index out of range")); return {}; }
 template <bool P = false, class K, class V> None del_(const Ref<Dict<K, V>> &x, const K &k, int L) { if (!x->erase(k)) key_fail(k, L); return {}; }
-template <class T, class U> Int m_index(const Ref<List<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) return Int(i); fail(E_Value, cat(repr_(y), mkstr(" is not in list", 15)), L); }
+template <class T, class U> Int m_index(const Ref<List<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) return Int(i); fail(E_Value, not_in(y, " is not in list"), L); }
 template <class T, class U> Int m_count(const Ref<List<T>> &x, const U &y, int) { int64_t n = 0; for (auto &z : x->v) n += eq(z, y); return Int(n); }
 template <class T> None m_reverse(const Ref<List<T>> &x, int) { std::reverse(x->v.begin(), x->v.end()); return {}; }
 template <class T> None m_clear(const Ref<T> &x, int) { if constexpr (requires { x->live; }) x->clear(); else x->v.clear(); return {}; }
@@ -979,7 +994,12 @@ template <class T> None s_assign(const Ref<Set<T>> &a, const Ref<Set<T>> &b) { t
 template <class T> Ref<List<T>> cat(const Ref<List<T>> &a, const Ref<List<T>> &b) { auto r = mk<List<T>>(); r->v.reserve(a->v.size() + b->v.size()); r->v = a->v; r->v.insert(r->v.end(), b->v.begin(), b->v.end()); return r; }
 template <class T> Vt<T> cat(const Vt<T> &a, const Vt<T> &b) { return Vt<T>{cat(a.r, b.r)}; }
 template <class T> Ref<List<T>> rep(const Ref<List<T>> &a, Int n, int L) { auto r = mk<List<T>>(); if (!n.small()) fail(E_Overflow, "repeat count too large", L); int64_t k = n.i(); if (k > 0) { r->v.reserve(a->v.size() * k); while (k-- > 0) r->v.insert(r->v.end(), a->v.begin(), a->v.end()); } return r; }
-inline Str rep(const Str &a, Int n, int L) { std::string o; if (!n.small()) fail(E_Overflow, "repeat count too large", L); for (int64_t k = n.i(); k > 0; --k) o.append(a.p, a.n); return mkstr(o); }
+inline Str rep(const Str &a, Int n, int L) {
+  if (!n.small()) fail(E_Overflow, "repeat count too large", L); int64_t k = n.i(); if (k <= 0 || !a.n) return Str(); if (k == 1) return a;
+  if ((uint64_t)k > (1ull << 40) / a.n) throw std::bad_alloc();
+  Buf *q = newbuf(a.n * k); if (a.n == 1) memset(q->d, a.p[0], k); else for (int64_t i = 0; i < k; ++i) memcpy(q->d + i * a.n, a.p, a.n);
+  q->ascii = a.ascii(); return Str(q, q->d, a.n * k);
+}
 // The counts of a Counter are integers unless the program puts other numbers in.
 template <class K, class V> HOT V &cslot(const Ref<Dict<K, V>> &x, const K &k) { uint64_t h = hash_(k); int64_t i = x->find(k, h); return i < 0 ? x->insert(k, h, zero_<V>()) : x->e[i].v; }
 template <class R, class A, class B> R c_add(const A &a, const B &b);
@@ -1056,12 +1076,21 @@ template <class K, class V> void put_tab(std::string &o, const Ref<Dict<K, V>> &
   for (auto *p : es) { auto &e = *p; if (!f) o += ", "; f = false; put_repr(o, e.k); if constexpr (!std::is_same_v<V, Unit>) { o += ": "; put_repr(o, e.v); } }
   o += '}'; if (d->mode >= 2) o += ')';
 }
+COLD inline void put_class(std::string &o, const Str &x) {
+  std::string s = x.s();
+  for (int i = 0; own_classes[i]; i += 2) if (s == own_classes[i]) { o += own_classes[i + 1]; return; }
+  static const char *const known[] = {"", "NoneType bool int float str list tuple dict set frozenset type range function complex bytes object Exception BaseException ArithmeticError ZeroDivisionError LookupError KeyError IndexError ValueError TypeError AttributeError RuntimeError RecursionError StopIteration NameError UnboundLocalError OverflowError AssertionError OSError EOFError SystemExit SyntaxError NotImplementedError FileNotFoundError KeyboardInterrupt ",
+    "collections.", "Counter defaultdict OrderedDict deque ", "decimal.", "Decimal InvalidOperation DivisionByZero DecimalException ", "fractions.", "Fraction ", "datetime.", "date datetime timedelta ", "json.decoder.", "JSONDecodeError "};
+  for (int i = 0; i < 12; i += 2) if ((" " + std::string(known[i + 1])).find(" " + s + " ") != std::string::npos) { o += "<class '"; o += known[i]; o += s; o += "'>"; return; }
+  stop("this class cannot be printed yet", 0);
+}
 template <class T> void put_repr(std::string &o, const T &x) {
   if constexpr (wrapped<T>) return put_repr(o, plain(x)); else
   if constexpr (std::is_same_v<T, Str>) put_quoted(o, x);
   else if constexpr (std::is_same_v<T, Int>) put_int(o, x);
   else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) o += (bool)x ? "True" : "False";
   else if constexpr (std::is_same_v<T, None>) o += "None";
+  else if constexpr (std::is_same_v<T, Cls>) put_class(o, x.name);
   else if constexpr (std::is_same_v<T, double>) o += fstr(x);
   else if constexpr (is_time<T>) repr_time(o, x);
   else if constexpr (std::is_same_v<T, Dec>) { o += "Decimal('"; put_dec(o, x); o += "')"; }
@@ -1074,16 +1103,27 @@ template <class T> void put_repr(std::string &o, const T &x) {
   else if constexpr (requires { x->cap; }) { o += "deque("; put_seq(o, x->v, '[', ']'); if (x->cap) { o += ", maxlen="; put_int(o, *x->cap); } o += ')'; }
   else if constexpr (requires { x->m_repr(); }) put(o, x->m_repr());
   else if constexpr (seq_of<T>::ok) put_seq(o, x->v, '[', ']');
-  else if constexpr (std::is_same_v<T, PyErr>) { untold(x.msg); Str n = tyname_(x); o.append(n.p, n.n); o += '('; if (x.kind == E_Overflow && x.msg.n > 3 && !memcmp(x.msg.p, "(34", 3)) o.append(x.msg.p + 1, x.msg.n - 2); else if (x.kind == E_Key || (x.kind == E_InvalidOp || x.kind == E_DivZero) && x.msg.n && x.msg.p[0] == '[') o.append(x.msg.p, x.msg.n); else if (x.msg.n) put_repr(o, x.msg); o += ')'; }
+  else if constexpr (std::is_same_v<T, PyErr>) { untold(x.msg); untold(x.args); Str n = tyname_(x); o.append(n.p, n.n); o += '('; if (x.many > 0) o.append(x.args.p, x.args.n); else if (x.kind == E_Overflow && x.msg.n > 3 && !memcmp(x.msg.p, "(34", 3)) o.append(x.msg.p + 1, x.msg.n - 2); else if (x.kind == E_Key || (x.kind == E_InvalidOp || x.kind == E_DivZero) && x.msg.n && x.msg.p[0] == '[') o.append(x.msg.p, x.msg.n); else if (!x.many) put_repr(o, x.msg); o += ')'; }
   else if constexpr (std::is_same_v<T, RangeCur>) { o += "range("; put_int(o, x.a); o += ", "; put_int(o, x.b); if (cmp(x.c, Int(1)) != 0) { o += ", "; put_int(o, x.c); } o += ')'; }
   else if constexpr (requires { x->rx; x->last; }) { o += "<re.Match object; span=("; put_int(o, rx_off(x, 0)); o += ", "; put_int(o, rx_off(x, 1)); o += "), match="; put_quoted(o, rx_part(x->s, x->g.data(), 0)); o += '>'; }
   else stop("this value cannot be printed", 0);
 }
 template <class T> Str repr_(const T &x) { std::string o; put_repr(o, x); return mkstr(o); }
+// An error made with values other than one text.
+template <class... A> COLD PyErr made_err(int k, int L, const A &...a) {
+  PyErr e{k, Str(), line_(L), (int)sizeof...(A)};
+  e.args = told_([&] { std::string o; ((o += o.empty() ? "" : ", ", put_repr(o, a)), ...); return mkstr(o); });
+  if constexpr (sizeof...(A) == 1) { if (k == E_Key) e.msg = e.args; else e.msg = told_([&] { return str_(a...); }); }
+  else e.msg = e.args.p == UNTOLD ? e.args : told_([&] { std::string o = "("; o.append(e.args.p, e.args.n); o += ')'; return mkstr(o); });
+  return e;
+}
+[[noreturn]] COLD inline void fail(PyErr e) { throw e; }
+COLD inline Str err_args(const PyErr &e) { std::string o; put_repr(o, e); o.erase(0, o.find('(')); if (e.many == 1 || !e.many) o.insert(o.size() - 1, ","); return mkstr(o); }
 template <class T> HOT Str str_(const T &x) { if constexpr (std::is_same_v<T, Str>) return x; else { char b[24]; if constexpr (std::is_same_v<T, Int>) if (x.small()) { auto r = std::to_chars(b, b + 24, x.i()); return mkstr(b, r.ptr - b); } std::string o; put(o, x); return mkstr(o); } }
 // Reuses one growing buffer; taking it by move keeps nested calls safe.
 struct Scratch { static inline std::string keep; std::string o; Scratch() : o(std::move(keep)) { o.clear(); } ~Scratch() { if (o.capacity() < 1 << 20) keep = std::move(o); } };
 template <class... A> Str concat(const A &...a) { Scratch s; (put(s.o, a), ...); return mkstr(s.o); }
+template <class T> COLD Str not_in(const T &x, const char *where) { Str s = told_repr(x); if (s.p == UNTOLD) return s; return concat(s, mkstr(where, strlen(where))); }
 inline Str cat(const Str &a, const Str &b) {
   if (!a.n) return b; if (!b.n) return a;
   Buf *q = newbuf(a.n + b.n); memcpy(q->d, a.p, a.n); memcpy(q->d + a.n, b.p, b.n); q->ascii = a.ascii() && b.ascii(); return Str(q, q->d, a.n + b.n);
@@ -1311,6 +1351,13 @@ inline Str m_rjust(const Str &s, Int w, int L) { return pad(s, w, S_(" "), 1, L)
 inline Str m_center(const Str &s, Int w, int L) { return pad(s, w, S_(" "), 2, L); }
 inline Str m_zfill(const Str &s, Int w, int) { int64_t p = w.i() - (int64_t)slen(s); if (p <= 0) return s; std::string o; size_t k = s.n && (s.p[0] == '-' || s.p[0] == '+'); o.append(s.p, k); o.append(p, '0'); o.append(s.p + k, s.n - k); return mkstr(o); }
 template <class X> Str m_join(const Str &s, X &&x, int L) {
+  if constexpr (std::is_same_v<D<X>, Ref<List<Str>>>) {
+    auto &v = x->v; if (v.empty()) return Str(); if (v.size() == 1) return v[0];
+    size_t n = s.n * (v.size() - 1); for (auto &y : v) n += y.n; if (!n) return Str();
+    Buf *b = newbuf(n); char *d = b->d; bool f = true;
+    for (auto &y : v) { if (!f && s.n) { memcpy(d, s.p, s.n); d += s.n; } f = false; if (y.n == 1) *d++ = y.p[0]; else { memcpy(d, y.p, y.n); d += y.n; } }
+    b->ascii = all_ascii(b->d, n); return Str(b, b->d, n);
+  }
   Scratch q; std::string &o = q.o; bool f = true;
   each(x, L, [&](auto &&y) { if (!f) o.append(s.p, s.n); f = false; if constexpr (std::is_same_v<D<decltype(y)>, Str>) o.append(y.p, y.n); else { Str z = want<Str>(y, L); o.append(z.p, z.n); } return true; });
   return mkstr(o);
@@ -1460,6 +1507,7 @@ inline Frac x_pow_f(const Frac &a, const Frac &n, int L) {
   if (n.n.v >= 0) return {ipow(a.n, n.n, L), ipow(a.d, n.n, L)};
   if (!a.n.v) fail(E_ZeroDiv, concat(T_("Fraction("), str_(ipow(a.d, neg(n.n), L)), T_(", 0)")), L);
   Int p = ipow(a.d, neg(n.n), L), q = ipow(a.n, neg(n.n), L); return lt(q, Int(0), L) ? Frac{neg(p), neg(q)} : Frac{p, q}; }
+template <class T> T ipow_any(Int a, Int b, int L) { if (b.v < 0 && a.v != 0) return T(fpow(dbl(a), dbl(b), L)); return T(ipow(a, b, L)); }
 NUMOP(o_pow, x_pow, ipow(x, y, L), fpow(p, q, L))
 template <class R, class A, class B, class F> R bin(const A &a, const B &b, F f) {
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return bin<R>(x, b, f); }, a.v); else if constexpr (is_un<B>::value) return std::visit([&](auto &&y) { return bin<R>(a, y, f); }, b.v); else return co<R>(f(a, b)); }

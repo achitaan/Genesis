@@ -18,7 +18,7 @@ class Emit:
         self.shared = shared
         self.soften(funs)
         bodies = [self.function(f) for f in funs]
-        head = ['#include "rt.hpp"', *(['#include "unorm.hpp"'] if getattr(s, "unorm", False) else []), "std::string out_buf; In stdin_;"]
+        head = ['#include "rt.hpp"', *(['#include "unorm.hpp"'] if getattr(s, "unorm", False) else []), *(['#include "files.hpp"'] if getattr(s, "files", False) else []), *(['#include "hashes.hpp"'] if getattr(s, "hashes", False) else []), "std::string out_buf; In stdin_;"]
         names = list(s.excs)
         users = [n for n in names if s.excs[n].startswith("X_")]
         from infer import EXC
@@ -33,6 +33,8 @@ class Emit:
             head.append("enum { " + ", ".join(f"X_{n} = {len(known) + i}" for i, n in enumerate(users)) + " };")
         head.append("const int err_parent[] = {" + ", ".join(str(table.index(s.parent.get(n, "BaseException"))) for n in table) + "};")
         head.append("const char *const err_name[] = {" + ", ".join(cstr(s.qualified.get(n, n)) for n in table) + "};")
+        shown = getattr(s.module, "class_names", {})
+        head.append("const char *const own_classes[] = {" + "".join(f"{cstr(n)}, {cstr(x)}, " for n, x in shown.items()) + "nullptr};")
         head.append("static Ref<List<Str>> args_; static Ref<List<Str>> argv_() { return args_; }")
         self.copies = any(isinstance(n, ast.Name) and n.id in ("native_copy", "native_deepcopy") for n in ast.walk(s.module))
         for c in s.classes.values():
@@ -77,6 +79,7 @@ static void run_() {
   } catch (Stop &e) { flush_out(); fprintf(stderr, "%s:%%d: %%s\\n", e.line, e.msg.s().c_str()); code = 70; }
   flush_out();
   if (watching && code != 70) left_early();
+  if (at_end) at_end();
   _exit(code);
 }
 int main(int argc, char **argv) {
@@ -84,7 +87,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < argc; ++i) args_->v.push_back(mkstr(argv[i], strlen(argv[i])));
   on_big_stack(run_);
 }
-""" % (s.main.c, *[s.file.replace("\\", "").replace('"', "").replace("%", "%%")] * 2, "" if (d := getattr(s.module, "max_digits", None)) is None else f" max_digits = {d};")
+""" % (s.main.c, *[s.file.replace("\\", "").replace('"', "").replace("%", "%%")] * 2, ("" if (d := getattr(s.module, "max_digits", None)) is None else f" max_digits = {d};") + (" tuples_named = true;" if any(c.named for c in s.classes.values()) else ""))
         return "\n".join(head + bodies) + tail
 
     def special(self, c):
@@ -111,6 +114,9 @@ int main(int argc, char **argv) {
         text = lambda m: (lambda f, me: f"{f}({me}); return Str();" if not c.methods[m].ret.kinds else f"return {f}({me});" if c.methods[m].ret.kinds <= {"str"} else f"return want<Str>({f}({me}), {c.methods[m].node.lineno}, E_Type, \"{m} returned non-string\");")
         use("__str__", "Str m_str()", text("__str__"))
         if not use("__repr__", "Str m_repr()", text("__repr__")) and c.data:
+            for n in fields:
+                if n not in c.hide["repr"]:
+                    self.s.printable(c.fields[n], c.node.lineno)
             parts = ", ".join(f"T_(\"{', ' if i else ''}{n}=\"), repr_(m_{n})" for i, n in enumerate(n for n in fields if n not in c.hide["repr"]))
             out.append(("Str m_repr()", f"return concat(T_(\"{c.name}(\"), {parts}{', ' if parts else ''}T_(\")\"));"))
         if "astuple_" in c.methods and "__eq__" not in c.methods and "__hash__" not in c.methods:
@@ -130,6 +136,12 @@ int main(int argc, char **argv) {
             out.append(("bool m_unsure()", "return true;"))
         if not eq and c.data and not c.byid:
             out.append((f"bool m_eq(const {me}& o)", f"return eq({self.tie(fields)}, {self.tie(fields, 'o->')});"))
+        if getattr(self.s, "hashes", False):
+            if not use("__hash__", "int64_t m_pyhash(int L)", lambda f, me: f"return pyhash_of({f}({me}), L);"):
+                if c.frozen and not eq and c.data and not c.byid:
+                    out.append(("int64_t m_pyhash(int L)", f"return pyhash({self.tie(fields)}, L);"))
+                elif c.byid or not eq and not c.data:
+                    out.append(("void m_plain_id()", ""))
         if not use("__hash__", "uint64_t m_hash()", lambda f, me: f"return hash_({f}({me}));") and (eq or c.data and not c.byid):
             out.append(("uint64_t m_hash()", f"return hash_({self.tie(fields)});" if c.frozen and not eq else f"fail(E_Type, \"unhashable type: '{c.name}'\", 0);"))
         return out
@@ -270,13 +282,30 @@ int main(int argc, char **argv) {
             return self.s.g(s.value) + ";"
         if isinstance(s, (ast.Return, ast.Assign)) and isinstance(s.value, ast.Call) and hasattr(s.value, "cg"):
             return self.s.g(s.value) + "; __builtin_unreachable();"
+        if hasattr(s.at, "declined") and self.calm(s, s.at):
+            return f"{self.s.g(s.at)}; __builtin_unreachable();"
         if not s.why and self.f is not self.s.main and any(not v.t.kinds for v in self.f.params):
             # A function that is kept in a table but never called with a value: nothing says what its parameters are.
             return f'stop("this function is called in a way that the experiment did not foresee", {s.lineno}); __builtin_unreachable();'
         if not s.why and self.f is not self.s.main and self.s.lenient:
             # Nothing says what type a value here has, so no value should get here.
             return f'stop("the experiment found no type for a value here", {s.lineno}); __builtin_unreachable();'
-        raise Refused(s.lineno, s.why or "this statement can never succeed with the types found here")
+        if s.why and self.s.lenient:
+            if s.says and self.calm(s, s.says[0]):
+                e, exc, text = s.says
+                return f"{{ auto y = {self.s.g(e)}; wrong_({self.s.excs[exc]}, {cstr(text)}, y, {s.lineno}); __builtin_unreachable(); }}"
+            return f'stop({cstr("this step always fails: " + s.why)}, {s.lineno}); __builtin_unreachable();'
+        e = Refused(s.lineno, s.why or "this statement can never succeed with the types found here")
+        e.always = True
+        raise e
+
+    @staticmethod
+    def calm(s, e):
+        """Whether nothing in s can print, fail or change a value before e is looked at."""
+        parts = [s.test] if isinstance(s, (ast.If, ast.While, ast.Assert)) else [s.iter] if isinstance(s, ast.For) else [s] if isinstance(s, (ast.Expr, ast.Assign, ast.AnnAssign, ast.Return)) else []
+        found = [n for x in parts for n in ast.walk(x)]
+        holds = lambda n: any(m is e for m in ast.walk(n))
+        return any(n is e for n in found) and all(n is e or isinstance(n, (ast.Name, ast.Constant, ast.expr_context, ast.operator, ast.unaryop, ast.cmpop, ast.Attribute, ast.keyword, ast.Tuple, ast.List)) or holds(n) and not isinstance(n, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.BoolOp, ast.IfExp)) for n in found)
 
     def s_Expr(self, s):
         if isinstance(s.value, ast.Constant):
@@ -441,6 +470,10 @@ int main(int argc, char **argv) {
         return f"return {self.s.gs(s.value, self.f.ret)};"
 
     def s_Assert(self, s):
+        if s.msg is None:
+            return f"if (!{self.s.truth(s.test)}) fail(PyErr{{E_Assert, Str(), {s.lineno}, -1}});"
+        if hasattr(s.msg, "cg") and (getattr(s.msg, "nar", None) or s.msg.ty).kinds != {"str"}:
+            return f"if (!{self.s.truth(s.test)}) fail(made_err(E_Assert, {s.lineno}, {self.s.g(s.msg)}));"
         msg = f"str_({self.s.g(s.msg)})" if s.msg and hasattr(s.msg, "cg") else "Str()"
         return f"if (!{self.s.truth(s.test)}) fail(E_Assert, {msg}, {s.lineno});"
 
@@ -452,7 +485,13 @@ int main(int argc, char **argv) {
             return self.throw(S.g(s.exc))
         if s.exc_name == "SystemExit":
             return f"exit_({S.g(s.arg) if s.arg is not None else 'None()'}, {s.lineno});"
-        text = "Str()" if s.arg is None else f"{'repr_' if s.exc_name == 'KeyError' else 'str_'}({S.g(s.arg)})"
+        if s.args and (len(s.args) > 1 or (s.arg.nar or s.arg.ty if getattr(s.arg, "nar", None) else s.arg.ty).kinds != {"str"}):
+            made = S.seq(s.args, [S.g(a) for a in s.args], lambda *q: f"made_err({S.excs[s.exc_name]}, {s.lineno}, {', '.join(q)})")
+            return f"fail({made});" if self.way == "throw" else f"{{ soft({made}); {self.leave()} }}"
+        if s.arg is None:
+            made = f"PyErr{{{S.excs[s.exc_name]}, Str(), {s.lineno}, -1}}"
+            return f"fail({made});" if self.way == "throw" else f"{{ soft({made}); {self.leave()} }}"
+        text = f"{'repr_' if s.exc_name == 'KeyError' else 'str_'}({S.g(s.arg)})"
         if self.way == "throw":
             return f"fail({S.excs[s.exc_name]}, {text}, {s.lineno});"
         return f"{{ soft({S.excs[s.exc_name]}, {text}, {s.lineno}); {self.leave()} }}"

@@ -215,6 +215,8 @@ class Classes:
 
     def names(self, c):
         """type(self) names the class of each copy; drop NotImplemented, which only reports an unsupported operand."""
+        inside = {id(n) for m in ast.walk(self.d.module) if isinstance(m, ast.FunctionDef) and m.name == "__hash__" for n in ast.walk(m)}
+        hashed = any(isinstance(n, ast.Name) and n.id == "hash" and id(n) not in inside for n in ast.walk(self.d.module))
         for m in c.body:
             if not isinstance(m, ast.FunctionDef):
                 continue
@@ -240,7 +242,7 @@ class Classes:
                     if isinstance(n.value, ast.Name) and n.value.id == "NotImplemented":
                         m.unsure = True
                         return stmts("return native_declined()" if eq else "raise TypeError('\\x01declined')", n)[0]
-                    if m.name == "__hash__" and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) and n.value.func.id == "hash":
+                    if m.name == "__hash__" and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) and n.value.func.id == "hash" and (isinstance(n.value.args[0], ast.Tuple) or not hashed):
                         return at(ast.Return(n.value.args[0]), n)
                     if m.name == "__iter__" and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) and n.value.func.id == "iter":
                         return [*stmts("for item_ in xs: yield item_", n, xs=n.value.args[0]), at(ast.Return(None), n)]
@@ -426,13 +428,14 @@ class Classes:
         lift += [s for s in d.body[:-1] if s not in inner and s not in late]
         if owner is not None and late:
             raise Refused(x.lineno, "this method decorator is not supported yet")
+        shared = {x for s in d.body if isinstance(s, ast.Global) for x in s.names}
         lift, late = ([s for s in ss if not isinstance(s, ast.Global)] for ss in (lift, late))
         for s in late:
             for n in ast.walk(s):
                 # The wrapper gets the name of the function.
                 if isinstance(n, ast.Name) and n.id == inner[0].name:
                     n.id = f.name
-        names = {n.id for s in lift + late for n in ast.walk(s) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+        names = {n.id for s in lift + late for n in ast.walk(s) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} - shared
         target = next(s for s in out if isinstance(s, ast.FunctionDef) and s.name == f.name)
         ps = [a.arg for a in f.args.posonlyargs + f.args.args + f.args.kwonlyargs]
         raw = f.name

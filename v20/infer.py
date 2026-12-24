@@ -9,7 +9,7 @@ import types_ as ty
 from facts import INF, State, Terms, const_int, join
 from scope import Fun, Resolver, Var
 from notes import rules_out
-from types_ import again, Again, EXACT, NUM, P, TIMES, Refused, T, align, collapse, ctype, flow, loose, merge, of, resized, unify
+from types_ import again, Again, EXACT, Late, NUM, P, TIMES, Refused, T, align, collapse, ctype, flow, loose, merge, of, resized, unify
 
 EXC = {"BaseException": "E_Base", "Exception": "E_Exception", "ArithmeticError": "E_Arith", "ZeroDivisionError": "E_ZeroDiv",
        "LookupError": "E_Lookup", "KeyError": "E_Key", "IndexError": "E_Index", "ValueError": "E_Value", "TypeError": "E_Type",
@@ -50,6 +50,13 @@ WRONG |= {".replace()": "replace() argument 1 must be str, not @", ".replace() 2
 WRONG |= dict.fromkeys(["chr", "this conversion", "range", ".ljust()", ".rjust()", ".center()", ".zfill()", "maxsplit", "rounding"], "'@' object cannot be interpreted as an integer")
 WRONG |= {f"{k} index": f"{k} indices must be integers or slices, not @" for k in ("list", "tuple", "range")}
 WRONG |= {f".{m}()": f"{m}() argument 1 must be str, not @" for m in ("count", "find", "index", "rfind", "rindex")} | {f".{m}()": f"{m} first arg must be str or a tuple of str, not @" for m in ("startswith", "endswith")}
+
+
+def first_sign(d):
+    """Whether an expression starts with a minus sign."""
+    while isinstance(d, ast.BinOp):
+        d = d.left
+    return isinstance(d, ast.UnaryOp) and isinstance(d.op, ast.USub)
 
 
 SIGN = {"Add": "+", "Sub": "-", "Mult": "*", "Div": "/", "FloorDiv": "//", "Mod": "%", "Pow": "** or pow()", "BitAnd": "&", "BitOr": "|", "BitXor": "^", "LShift": "<<", "RShift": ">>", "MatMult": "@"}
@@ -98,6 +105,8 @@ class Infer:
         for s in ast.walk(module):
             if isinstance(s, ast.ClassDef):
                 self.declare(s)
+        import stored
+        stored.mark(module, {n for n, c in self.classes.items() if c.data and "__init__" not in c.methods})
         for f in self.r.funs.values():
             f.live = f is self.main
             if f.gen:
@@ -195,7 +204,7 @@ class Infer:
                 raise self.again[0]
             what = self.refused and (self.refused.line, self.refused.msg)
             why, times = what, times + 1 if what and what == why else 0
-            if times > 9:
+            if times > 9 and not isinstance(self.refused, Late):
                 raise self.refused
             if ty.folding and (n >= 6 or ty.changes == before):
                 ty.fold(self.roots())
@@ -205,7 +214,7 @@ class Infer:
                     raise Refused(0, "type inference did not settle")
             if ty.changes == before:
                 if self.refused:
-                    raise self.refused
+                    raise self.refused.make() if isinstance(self.refused, Late) else self.refused
                 break
         else:
             raise self.refused or Refused(0, "type inference did not settle")
@@ -215,11 +224,11 @@ class Infer:
         self.final = True
         # Effects and captured names settle here; the last walk then sees them all.
         for _ in range(8):
-            before = [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()] + [len(self.vol), len(self.volv)]
+            before = [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()] + [len(self.vol), len(self.volv), sum(hasattr(v, "unsure") for v in self.main.vars)]
             self.obs, self.sites, self.loops_open, self.closures = {}, [], {}, []
             ty.named.clear()  # an earlier walk may have named a type that has grown since
             self.walk_all()
-            if before == [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()] + [len(self.vol), len(self.volv)] and _:
+            if before == [(f, len(f.effects), len(f.assigns), len(f.uses), f.live) for f in self.r.funs.values()] + [len(self.vol), len(self.volv), sum(hasattr(v, "unsure") for v in self.main.vars)] and _:
                 break
         if ty.changes != self.settled:
             raise Refused(0, "type inference did not settle")
@@ -302,8 +311,14 @@ class Infer:
                 raise Again(e, "iterating an object or a collection:" + ",".join(k[4:] for k in mine))
             if mine:
                 raise Refused(getattr(e, "lineno", 0), f"{ast.unparse(e)} may be {bad}, and {what} on one of several types is not supported yet")
+            if not good and "cls" in t.kinds and what != "raise" and any(f.name.removesuffix("$by_value") in t.p("cls").fs for f in self.r.funs.values() if f.name.endswith("$by_value")):
+                raise Refused(getattr(e, "lineno", 0), f"{what} on an enumeration that is held in a variable is not supported yet")
             if not good:
-                raise Dead(f"{ast.unparse(e)} is always {bad} here, so {what} fails")
+                d = Dead(f"{ast.unparse(e)} is always {bad} here, so {what} fails")
+                name = what[1:].removesuffix("()")
+                text = f"'@' object has no attribute '{name}'" if exc == "AttributeError" and what[0] == "." and name.isidentifier() else WRONG.get(what)
+                d.says = (e, exc, text) if text and bad and hasattr(e, "cg") else None
+                raise d
             e.nar, e.empty_ok, e.nar_exc = t.view(good), False, self.excs[exc]
             name = what[1:].removesuffix("()")
             e.nar_msg = f"'@' object has no attribute '{name}'" if exc == "AttributeError" and what[0] == "." and name.isidentifier() else WRONG.get(what)
@@ -323,6 +338,9 @@ class Infer:
             if isinstance(e, Slot):
                 raise Open(e)
             raise Again(e, "the value of an enumeration")
+        mine = sorted(k[4:] for k in t.kinds if k.startswith("obj:") and getattr(t.p(k).cls.node, "plain", None) in allowed)
+        if mine and len(mine) < len(t.kinds) and not isinstance(e, Slot):
+            raise Again(e, "an enumeration or something else:" + ",".join(mine))
 
     def ev_open(self, node):
         """The type of an expression with placeholders, using the value inside where one stands for an object based on int or str."""
@@ -564,10 +582,31 @@ class Infer:
         return t is not None and (("dec", t) in self.st.f or {("dig", t), ("asc", t)} <= self.st.f)
 
     # ----- assignment -----
+    def handed(self, e, given, fs):
+        """An iterator passed to a function value, and one that comes back."""
+        mine = lambda x: getattr(x, "owned", False) and not self.caps(x.owned)
+        all_mine = not any(not isinstance(x, ast.Starred) and "iter" in x.ty.kinds and not mine(x) for x in given if hasattr(x, "ty"))
+        for v in [v for f in fs for v in f.params] if not all_mine else ():
+            if not getattr(v, "borrowed", False):
+                v.borrowed = True
+                ty.bump()
+        if all_mine and not any(self.caps(f) for f in fs):
+            from calls import Free
+            e.owned = Free
+
+    def lend(self, v, t, e):
+        """Note a variable that may hold an iterator which needs the variables of some running function."""
+        if e is None:
+            return  # an item of a collection holds what it needs
+        if "iter" in t.kinds and not (getattr(e, "owned", False) and not self.caps(e.owned)) and not getattr(v, "borrowed", False):
+            v.borrowed = True
+            ty.bump()
+
     def set_var(self, v, t, e=None):
         """Bind v to a value of type t, optionally the expression e."""
         st = self.st
         flow(t, v.t)
+        self.lend(v, t, e)
         info, new, facts = None, [], []
         if self.final and e is not None and not self.lazy(e):
             me = f"v{v.id}"
@@ -743,7 +782,10 @@ class Infer:
                 x.lst = x.lst if hasattr(x, "lst") else T()
                 if "list" not in x.lst.kinds:
                     x.lst.find().ks["list"] = P("list")
-                merge(x.lst.p("list").e, el) if x.lst.p("list").e.find() is not el.find() else None
+                if k in ("str", "range"):
+                    flow(el, x.lst.p("list").e)
+                elif x.lst.p("list").e.find() is not el.find():
+                    merge(x.lst.p("list").e, el)
                 self.assign(x.value, x.lst)
             else:
                 self.assign(x, el)
@@ -977,6 +1019,14 @@ class Infer:
         e.nar = None
         t = m(e)
         e.ty = t
+        if "iter" in t.kinds and (isinstance(e, (ast.Attribute, ast.Subscript)) or isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) and e.func.attr in ("pop", "popleft", "get", "setdefault", "get_nowait") and not getattr(e, "owned", False)):
+            from calls import Free
+            e.owned = Free  # it was stored, so it holds what it needs
+        if isinstance(e, ast.IfExp) and "iter" in t.kinds and all(not x.live or "iter" not in x.ty.kinds or getattr(x, "owned", False) and not self.caps(x.owned) for x in (e.body, e.orelse)):
+            from calls import Free
+            e.owned = Free
+        if hasattr(e, "stored") and "iter" in t.kinds and not (getattr(e, "owned", False) and not self.caps(e.owned)):
+            raise Again(e, "keeping an iterator")
         if not t.kinds or getattr(e, "never", False):
             d = Dead()
             d.node = e
@@ -1049,6 +1099,8 @@ class Infer:
                 v.flag = v.flag or self.final
                 if self.final:
                     self.ob(e, "bound", False, "UnboundLocalError", f"{e.id} may not be assigned yet")
+        if hasattr(v, "unsure") and v.owner is not self.f:
+            self.ob(e, "bound", False, "NameError", f"{e.id} is assigned before it is used")
         t = v.t if kinds is None or kinds == full else v.t.view(kinds)
 
         def cg():
@@ -1058,6 +1110,9 @@ class Infer:
                 c = f"(({v.c}_set ? void() : fail({why}, {e.lineno})), {v.c})"
             return c if ctype(t) == ctype(v.t) else f"co<{ctype(t)}>({c})"
         e.cg = cg
+        if "iter" in t.kinds:
+            from calls import Free
+            e.owned = not getattr(v, "borrowed", False) and Free
         return t
 
     def class_value(self, e, names):
@@ -1280,7 +1335,7 @@ class Infer:
     @staticmethod
     def stops(x, d):
         """Remember whether x fails by itself, as a call of a function that always raises does."""
-        x.runs = isinstance(x, (ast.Call, ast.Subscript)) and d is not None and getattr(d, "node", None) is x and hasattr(x, "cg")
+        x.runs = (isinstance(x, (ast.Call, ast.Subscript)) or hasattr(x, "declined")) and d is not None and getattr(d, "node", None) is x and hasattr(x, "cg")
 
     def dead_code(self, x, t="None", own=None):
         """C++ of type t for a part that never gives a value."""
@@ -1402,7 +1457,12 @@ class Infer:
             n = {"Add": "add", "Sub": "sub", "Mult": "mul", "Div": "truediv", "FloorDiv": "floordiv", "Mod": "mod", "Pow": "pow", "MatMult": "matmul", "BitAnd": "and", "BitOr": "or", "BitXor": "xor", "LShift": "lshift", "RShift": "rshift"}[op]
             if self.taken(e, [e.left, e.right], lambda p, q: ast.BinOp(p, e.op, q)):
                 return e.taken.ty
-            t = self.dunder(e, e.left, a, f"__{n}__", [e.right])
+            try:
+                t = self.dunder(e, e.left, a, f"__{n}__", [e.right])
+            except Dead:
+                if not self.may_decline(a, f"__{n}__"):
+                    raise
+                t = T()  # it never gives a value for these types, but the other side may
             sign = getattr(e, "sign", SIGN[op])
             bad = lambda: f"bad_op(\"{sign}\", {self.g(e.left)}, {self.g(e.right)}, {e.lineno})"
             if t is not None and self.may_decline(a, f"__{n}__"):
@@ -1415,6 +1475,15 @@ class Infer:
                     return self.other_side(e, t, e.dun, lambda: None, bad)
             if t is not None:
                 return t
+            # Without a method of its own, a named tuple that is kept as an object works like a plain tuple.
+            whole = lambda t: len(t.kinds) == 1 and next(iter(t.kinds)).startswith("obj:") and "astuple_" in t.p(next(iter(t.kinds))).cls.methods
+            if op in ("Add", "Mult") and (whole(a) or whole(b)):
+                if not hasattr(e, "untupled"):
+                    turn = lambda x, t: ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(x, "astuple_", ast.Load()), e), [], []), e) if whole(t) else x
+                    e.untupled = ast.copy_location(ast.BinOp(turn(e.left, a), e.op, turn(e.right, b)), e)
+                r = self.given({id(x): x.ty for x in (e.left, e.right) if id(x) not in self.known}, lambda: self.ev(e.untupled))
+                e.cg = lambda: self.g(e.untupled)
+                return r
         if self.several(op, a.kinds - {"none"}, b.kinds - {"none"}):
             return self.pairs(e, op, a, b)
         if op == "Mult" and ("list" in a.kinds or "str" in a.kinds or "list" in b.kinds or "str" in b.kinds or "tuple" in a.kinds | b.kinds):
@@ -1434,7 +1503,7 @@ class Infer:
         a, b = self.asset(e.left, a), self.asset(e.right, b)
         both = [c for c in self.CATS[cats] if a.kinds & c and b.kinds & c]
         if not both:
-            raise Dead(f"{ast.unparse(e)} mixes {'/'.join(sorted(a.kinds))} and {'/'.join(sorted(b.kinds))}")
+            raise self.mix(e, f"{ast.unparse(e)} mixes {'/'.join(sorted(a.kinds))} and {'/'.join(sorted(b.kinds))}")
         if len(both) > 1:
             return self.mixed(e, op, a, b)
         a, b = self.only(e.left, a, both[0], "this operation"), self.only(e.right, b, both[0], "this operation")
@@ -1521,7 +1590,7 @@ class Infer:
         x, y = min(a.kinds), min(b.kinds)
         r = table.get((x, y))
         if r is None:
-            raise Dead(f"{ast.unparse(e)} mixes {x} and {y}")
+            raise self.mix(e, f"{ast.unparse(e)} mixes {x} and {y}")
         if "float" in (x, y):
             self.ob(e, "finite", False, "ValueError", f"{ast.unparse(e)} is a time that exists")
         if op in ("Div", "FloorDiv", "Mod"):
@@ -1568,7 +1637,7 @@ class Infer:
                     node.dead = True
         self.st = st
         if out is None:
-            raise Dead(f"{ast.unparse(e)} mixes {'/'.join(sorted(a.kinds))} and {'/'.join(sorted(b.kinds))}")
+            raise self.mix(e, f"{ast.unparse(e)} mixes {'/'.join(sorted(a.kinds))} and {'/'.join(sorted(b.kinds))}")
         st.become(out)
         sign = getattr(e, "sign", SIGN.get(op, op))
 
@@ -1624,6 +1693,11 @@ class Infer:
                 raise Again(e, "a negative power")
             if op == "Pow" and EXACT & a.kinds:
                 self.ob(e, "zero", False, "InvalidOperation" if "dec" in a.kinds else "ZeroDivisionError", f"{ast.unparse(d)} is not negative")
+            elif op == "Pow" and kinds == {"int"} and len(a.kinds) == len(b.kinds) == 1 and first_sign(d) and self.rng(d)[0] < 0:
+                # 10 ** -n is a float when n is above zero.
+                r = T("int", "float")
+                e.cg = lambda: two(lambda x, y: f"ipow_any<{ctype(r)}>(num({x}), num({y}), {L})")
+                return r
             elif op == "Pow" and not fl and self.rng(d)[0] < 0:
                 self.ob(e, "pow", False, "ValueError", f"{ast.unparse(d)} is not negative")
             elif op != "Pow":
@@ -1651,7 +1725,7 @@ class Infer:
     def repeat(self, e, a, b):
         text = lambda p, q: p.kinds & {"list", "str", "tuple"} and q.kinds & {"int", "bool"}
         if not (a.kinds & NUM and b.kinds & NUM or text(a, b) or text(b, a)):
-            raise Dead(f"{ast.unparse(e)} mixes {'/'.join(sorted(a.kinds))} and {'/'.join(sorted(b.kinds))}")
+            raise self.mix(e, f"{ast.unparse(e)} mixes {'/'.join(sorted(a.kinds))} and {'/'.join(sorted(b.kinds))}")
         s, k, x, y = (e.left, e.right, a, b) if a.kinds & {"list", "str", "tuple"} else (e.right, e.left, b, a)
         if a.kinds | b.kinds <= NUM | {"str", "none"} and a.kinds & NUM and b.kinds & NUM:
             return self.mixed(e, "Mult", a, b)
@@ -1941,6 +2015,8 @@ class Infer:
             if any(k in a.kinds for k in ("iter", "pat", "match")):
                 raise Refused(L, "comparing iterators is not supported")
             return lambda p, q: f"({'!' if n == 'NotEq' else ''}eq({p}, {q}))"
+        if n in ("In", "NotIn") and any(k.startswith("obj:") and "__contains__" not in b.p(k).cls.methods and "__iter__" in b.p(k).cls.methods for k in b.kinds):
+            raise Again(e, "looking through the items")
         if n in ("In", "NotIn") and self.named(b) and "__contains__" in self.named(b).methods:
             if not hasattr(e, "within"):
                 e.within = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(y, "__contains__", ast.Load()), e), [x], []), e)
@@ -2278,7 +2354,10 @@ class Infer:
         t, p = self.fresh(e, "dict")
         for k, v in zip(e.keys, e.values):
             if k is None:
-                d = self.only(v, self.ev(v), {"dict"}, "** in a dict")
+                d = self.ev(v)
+                if any(k.startswith("obj:") and {"keys", "__getitem__"} <= set(d.p(k).cls.methods) for k in d.kinds):
+                    raise Again(v, "a dict from an object")
+                d = self.only(v, d, {"dict"}, "** in a dict")
                 flow(d.p("dict").k, p.k), flow(d.p("dict").v, p.v)
             else:
                 flow(self.ev(k), p.k)
@@ -2387,6 +2466,15 @@ class Infer:
             e.k = "obj"
             r = self.given({id(e.value): b}, lambda: self.ev(e.plain))
             e.cg = lambda: self.g(e.plain)
+            return r
+        if hasattr(e, "cuts") or not isinstance(e.slice, ast.Slice) and "slice_" in self.classes and b.kinds and not any(k.startswith("obj:") for k in b.kinds) and "obj:slice_" in self.ev(e.slice).kinds:
+            # x[part], where part = slice(1, 3) was made before.
+            if self.ev(e.slice).kinds != {"obj:slice_"} or not isinstance(e.slice, (ast.Name, ast.Attribute)):
+                raise Refused(L, "a slice object can only be used here when it is a variable or field that always holds one")
+            if not hasattr(e, "cuts"):
+                e.cuts = ast.copy_location(ast.Subscript(e.value, ast.copy_location(ast.Slice(*(ast.copy_location(ast.Attribute(again(e.slice), k, ast.Load()), e) for k in ("start", "stop", "step"))), e), ast.Load()), e)
+            r = self.given({id(e.value): b}, lambda: self.ev(e.cuts))
+            e.k, e.cg = "obj", lambda: self.g(e.cuts)
             return r
         if not isinstance(e.slice, ast.Slice) and any(k.startswith("obj:") for k in b.kinds):
             self.ev(e.slice)
@@ -2551,6 +2639,8 @@ class Infer:
             e.cg = lambda: f"tyname_({self.g(x)})"
             return T("str")
         b = self.ev(e.value)
+        if hasattr(e, "unwrapped"):
+            self.plain_member(e.value, b) if len(b.kinds) > 1 else None
         if b.kinds == {"cls"} and e.attr == "__name__":
             e.cg = lambda: f"({self.g(e.value)}).name"
             return T("str")
@@ -2559,6 +2649,13 @@ class Infer:
         if b.kinds == {"func"} and e.attr == "__name__":
             e.cg = lambda: f"fn_name(({self.g(e.value)}).name)"
             return T("str")
+        if e.attr in ("real", "imag") and b.kinds and b.kinds <= {"int", "bool", "float"}:
+            zero = lambda x: "0.0" if x == "float" else "Int(0)"
+            if len(b.kinds) > 1:
+                raise Refused(e.lineno, f".{e.attr} of one of several kinds of number is not supported yet")
+            k = next(iter(b.kinds))
+            e.cg = lambda: f"({{ auto n = {self.g(e.value)}; {'Int((long)n)' if k == 'bool' else 'n'}; }})" if e.attr == "real" else f"((void){self.g(e.value)}, {zero(k)})"
+            return T("float" if k == "float" else "int")
         if e.attr in ("numerator", "denominator") and b.kinds & {"frac", "int"}:
             self.only(e.value, b, {"frac", "int"}, f".{e.attr}", "AttributeError")
             e.cg = lambda: f"una<Int>({self.g(e.value)}, [](auto x) {{ return frac_(x).{e.attr[0]}; }})"
@@ -2903,6 +3000,9 @@ class Infer:
         t, p = self.fresh(e, "iter")
         e.lazy = True
         self.clauses(e, lambda: flow(self.item(e.elt), p.e))
+        if self.f is self.main and not getattr(e, "nested", False):
+            from calls import Free
+            e.owned = Free  # the variables of the module live as long as the program
 
         def cg():
             el = ctype(p.e)
@@ -2912,8 +3012,8 @@ class Infer:
                 g = e.generators[0]
                 ifs = "".join(f"if (!{self.truth(x)}) return {{}}; " for x in g.ifs)
                 it = self.itcode(g.iter)
-                return f"gen<{el}>(cur({it}, {e.lineno}), [&](auto&& x) -> std::optional<{el}> {{ {self.locals(g.target)} {self.put(g.target, g.iter.el, 'x')} {ifs}return {self.gs(e.elt, p.e)}; }})"
-            return f"push([&](auto&& sink) {{ {self.loops_code(e, f'if (!sink({self.gs(e.elt, p.e)})) return;')} }})"
+                return f"gen<{el}>(cur({it}, {e.lineno}), " + ty.kept(f"[&](auto&& x) -> std::optional<{el}> {{ {self.locals(g.target)} {self.put(g.target, g.iter.el, 'x')} {ifs}return {self.gs(e.elt, p.e)}; }}") + ")"
+            return "push(" + ty.kept(f"[&](auto&& sink) {{ {self.loops_code(e, f'if (!sink({self.gs(e.elt, p.e)})) return;')} }}") + ")"
         e.cg = cg
         return t
 
@@ -3003,12 +3103,15 @@ class Infer:
         call = fn.probe
         for x, a in zip(call.args, args):
             x.fixed = a
+            if "iter" in a.kinds:
+                from calls import Free
+                x.owned = Free  # an item of a collection
         if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id == "str" and fn.value.d is None:
             if not hasattr(fn, "probe2"):
                 fn.probe2 = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(call.args[0], fn.attr, ast.Load()), at), call.args[1:], []), at)
             call = fn.probe2
         r = self.ev(call)
-        if self.lazy(call):
+        if self.lazy(call) and not (getattr(call, "owned", False) and not self.caps(call.owned)):
             raise Refused(L, "this function returns an iterator, which is not supported here")
         fn.fcode = lambda: f"[&]({', '.join(f'const auto& p{i}' for i in range(len(args)))}) {{ return {self.gs(call, r)}; }}"
         return r
@@ -3112,6 +3215,15 @@ class Infer:
         k = next(iter(a.kinds), "")
         return len(a.kinds) == 1 and k.startswith("obj:") and name in a.p(k).cls.methods and declines(a.p(k).cls.methods[name])
 
+    def mix(self, e, why):
+        """What an operator does with two types that never go together."""
+        d = Dead(why)
+        if isinstance(e, ast.BinOp):
+            d.node, e.declined = e, True
+            sign = getattr(e, "sign", SIGN[type(e.op).__name__])
+            e.cg = lambda: self.seq([e.left, e.right], [self.g(e.left), self.g(e.right)], lambda x, y: f"bad_op(\"{sign}\", {x}, {y}, {e.lineno})")
+        return d
+
     def other_side(self, e, t, first, ask, bad, truth=False):
         """What an operator does after its first method: ask the other operand, or fail."""
         r = self.result(e)
@@ -3125,7 +3237,11 @@ class Infer:
         except Dead:
             u = second = None
         if not r.kinds:
-            raise Dead
+            e.declined = True
+            e.cg = lambda: f"ask_<None>([&] {{ (void)({self.g(first)}); return None(); }}, [&] {{ {bad()}; return None(); }})"
+            d = Dead()
+            d.node = e
+            raise d
         self.ob(e, "declined", False, "TypeError", f"{ast.unparse(e)} is supported by one of its operands")
         one, two = (lambda: self.g(first)), (lambda: self.g(second)) if second is not None else (lambda: f"({{ {bad()}; None(); }})")
         if truth:
@@ -3172,7 +3288,7 @@ class Infer:
         """Whether a default value can be computed again at each call."""
         if isinstance(d, ast.Name):
             v = self.var_of(d)
-            return v and v.owner is self.main and (getattr(v, "cls", None) or self.once(v))
+            return v and v.owner is self.main and (getattr(v, "cls", None) or getattr(v, "fun", None) or self.once(v))
         parts = [d.operand] if isinstance(d, ast.UnaryOp) else d.elts if isinstance(d, ast.Tuple) else [d.left, d.right] if isinstance(d, ast.BinOp) else None
         return all(map(self.fixed, parts)) if parts is not None else isinstance(d, (ast.Constant, ast.Lambda)) or isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and d.func.id == "native_cls"
 
@@ -3190,6 +3306,8 @@ class Infer:
         for n, g in zip(names, given):
             slots[n] = g
         if a.vararg:
+            for x in getattr(getattr(e, "tail", None), "elts", ()):
+                x.stored = True
             slots[a.vararg.arg] = e.more
         if a.kwarg:
             # The keywords that name no parameter go into a dictionary.
@@ -3215,11 +3333,15 @@ class Infer:
         for n, v in zip(names, f.params):
             x, t = slots[n]
             flow(t, v.t)
+            self.lend(v, t, x)
             if x is not None and self.lazy(x):
                 pass
         self.uses_of(f)
         for v in f.uses:
             if v.owner is self.f and v in self.st.unbound and self.final and not hasattr(v, "fun"):
+                if v.owner is self.main and not getattr(v, "cls", None) and not getattr(v, "module", None):
+                    v.unsure = v.flag = True  # looked at where it is used
+                    continue
                 raise Refused(e.lineno, f"{v.name} may not be assigned before {f.name} uses it")
         self.effects(f)
         cover = [] if f.gen else [c for cs in self.cover for c in cs]
@@ -3229,6 +3351,10 @@ class Infer:
             self.volv |= f.assigns
             mine = lambda x: getattr(x, "owned", False) and not self.caps(x.owned)
             e.owned = not any(x is not None and (self.lazy(x) or t.kinds & {"iter", "func"}) and not mine(x) for x, t in slots.values()) and f
+        elif "iter" in f.ret.kinds:
+            # What it returns holds at most the iterators that it was given.
+            from calls import Free
+            e.owned = not self.caps(f) and not any(x is not None and (self.lazy(x) or t.kinds & {"iter", "func"}) and not (getattr(x, "owned", False) and not self.caps(x.owned)) for x, t in slots.values()) and Free
         self.sites.append((self.f, f, cover))
         order = [slots[n] for n in names]
 
@@ -3255,7 +3381,9 @@ class Infer:
             try:
                 st = self.stmt(s)
             except Dead as d:
-                s.cut, s.why = True, str(d)
+                s.cut, s.why, s.says, s.at = True, str(d), getattr(d, "says", None), getattr(d, "node", None)
+                if s.why:
+                    self.ob(s, "fails", False, s.says[1] if s.says else "TypeError" if hasattr(s.at, "declined") else "RuntimeError", s.why)
                 st = None
             except Refused as d:
                 if self.final:
@@ -3631,11 +3759,11 @@ class Infer:
             self.only(s.exc, self.ev(s.exc), {"exc"}, "raise", "TypeError")
             s.exc_name = "?"
             return None
-        if not isinstance(x, ast.Name) or x.id not in self.excs or len(args) > 1:
+        if not isinstance(x, ast.Name) or x.id not in self.excs or len(args) > 1 and (x.id == "SystemExit" or any(isinstance(a, ast.Starred) for a in args)) or isinstance(s.exc, ast.Call) and s.exc.keywords:
             raise Refused(s.lineno, "this raise is not supported yet")
         for a in args:
             self.ev(a)
-        s.exc_name, s.arg = x.id, args[0] if args else None
+        s.exc_name, s.arg, s.args = x.id, args[0] if args else None, args
         return None
 
     def s_Try(self, s):

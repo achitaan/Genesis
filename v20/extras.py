@@ -131,7 +131,7 @@ class Extras:
                             if len(ks) > 1:
                                 raise Refused(n.lineno, "this isinstance test is not supported yet")
                             return self.visit(this.at(ast.Call(ast.Name("callable", ast.Load()), n.args[:1], []), n))
-                        out += [this.at(ast.Name(x, ast.Load()), n) for x in ABSTRACT[m[2]]] if m[0] in TYPING and m[2] in ABSTRACT else [k]
+                        out += [this.at(ast.Name(x, ast.Load()), n) for x in [*ABSTRACT[m[2]], *getattr(this.module, "abstract", {}).get(m[2], ())]] if m[0] in TYPING and m[2] in ABSTRACT else [k]
                     if len(out) > 1 or len(ks) > 1:
                         n.args[1] = this.at(ast.Tuple(out, ast.Load()), n)
                     elif out:
@@ -253,6 +253,7 @@ class Extras:
                                     mine[x.attr] = s
                     elif isinstance(s, (ast.Assign, ast.AnnAssign)):
                         have |= {x.id for t in (s.targets if isinstance(s, ast.Assign) else [s.target]) for x in ast.walk(t) if isinstance(x, ast.Name)}
+            mine |= {a: c for a in getattr(c, "args_late", ())}
             # The compiler asks for the ones that __init__ sets only in some branches.
             names = [a for a in mine if a not in have] + sorted({h[0][5:].split(".")[1] for h in getattr(self.module, "hints", ()) if h[0].startswith(f"late:{c.name}.")})
             # A None that the program stores would look like a missing attribute.
@@ -302,9 +303,17 @@ class Extras:
                     if h[1:] == place(n) and h[0].startswith("iterating an object"):
                         n.listed = True
                         return this.call(f"def items(x):\n" + "".join(f" if isinstance(x, {c}):\n  for y in x: yield y\n  return\n" for c in h[0].split(":")[1].split(",")) + " for y in x: yield y", n, [n])
-                if isinstance(n, ast.expr) and any(h[0] == "the value of an enumeration" and h[2:] == place(n)[1:] for h in hints) and not hasattr(n, "bare"):
+                if isinstance(n, ast.expr) and any(h[0].startswith(("the value of an enumeration", "an enumeration or something else:")) and h[2:] == place(n)[1:] for h in hints) and not hasattr(n, "bare"):
                     n.bare = True
-                    return this.at(ast.Attribute(n, "value", ast.Load()), n)
+                    for h in hints:
+                        if h[0].startswith("an enumeration or something else:") and h[2:] == place(n)[1:]:
+                            return this.call(f"def bare(x):\n return x.value if isinstance(x, ({h[0].split(':')[1]},)) else x", n, [n])
+                    out = this.at(ast.Attribute(n, "value", ast.Load()), n)
+                    out.unwrapped = True
+                    return out
+                if isinstance(n, ast.expr) and ("a dict from an object", *place(n)) in hints and not hasattr(n, "listed"):
+                    n.listed = True
+                    return this.call("def row_of(x): return {k: x[k] for k in x.keys()}", n, [n])
                 if isinstance(n, ast.Call) and ("a dict or pairs", *place(n)) in hints and not hasattr(n, "listed"):
                     n.listed = True
                     made = this.call("def pairs(x):\n if isinstance(x, dict): return dict(x)\n return dict(x)", n, n.args)
@@ -374,6 +383,8 @@ class Extras:
                             x.body, x.orelse = (this.at(ast.Call(ast.Name("list", ast.Load()), [y], []), y) for y in (x.body, x.orelse))
                 self.generic_visit(n)
                 for h in hints:
+                    if h[1:] == place(n) and h[0].startswith("written out:"):
+                        return this.call(f"def fields_of(_):\n return {h[0][12:]}", n, n.args)
                     if h[1:] == place(n) and h[0].startswith("replace by name:") and isinstance(k := n.keywords[0].value, ast.Dict) and k.keys and None not in k.keys:
                         # replace(x, **{name: value}): one call for each field that name may be.
                         method = isinstance(n.func, ast.Attribute) and n.func.attr == "_replace"
@@ -391,7 +402,7 @@ class Extras:
                     return out
                 m = d.full(n.func) or (n.func.id if isinstance(n.func, ast.Name) and n.func.id not in d.taken else "")
                 kw = {k.arg: k.value for k in n.keywords}
-                if ("a method of a value just made", *place(n)) in hints and isinstance(n.func, ast.Attribute) and None not in kw:
+                if any((f"a {k} of a value just made", *place(n)) in hints for k in ("method", "function")) and not m and isinstance(n.func, ast.Attribute) and None not in kw:
                     ps = "".join(f", {k}_" for k in kw)
                     return this.call(f"def held(it{ps}):\n return it.{n.func.attr}({', '.join(f'{k}={k}_' for k in kw)})", n, [n.func.value, *kw.values()])
                 if ("a function of a value just made", *place(n)) in hints and None not in kw:
@@ -514,7 +525,12 @@ class Extras:
         def plain(x):
             if isinstance(x, (ast.Tuple, ast.UnaryOp, ast.BinOp)):
                 return all(plain(y) for y in ast.iter_child_nodes(x) if isinstance(y, ast.expr))
-            return x is None or isinstance(x, (ast.Constant, ast.Name, ast.Attribute, ast.Lambda))
+            if isinstance(x, ast.Attribute):
+                while isinstance(x, ast.Attribute):
+                    x = x.value
+                return isinstance(x, ast.Name) and (x.id in classes or "$" in x.id)
+            return x is None or isinstance(x, (ast.Constant, ast.Name, ast.Lambda))
+        classes = {c.name for c in self.module.body if isinstance(c, ast.ClassDef)}
         body = []
         for s in self.module.body:
             for f in [s] if isinstance(s, ast.FunctionDef) else s.body if isinstance(s, ast.ClassDef) else []:

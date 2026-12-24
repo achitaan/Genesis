@@ -45,6 +45,11 @@ class Errors:
             n = self.base[n]
         return n
 
+    def builtin_only(self, n):
+        while n in self.base:
+            n = self.base[n]
+        return n
+
     def run(self):
         if not self.rich:
             return
@@ -57,9 +62,18 @@ class Errors:
         """Statements that set what BaseException.__init__ would."""
         one = len(args) == 1
         whole = args[0] if one else self.at(ast.Tuple(args, ast.Load()), old)
-        text = self.stmts(f"{me}.message_ = {'native_told_repr' if not one or self.builtin(c.name) == 'KeyError' else 'native_told'}(M)" if args else f"{me}.message_ = ''", old, M=whole)
+        if one and self.builtin(c.name) != "KeyError" and any(getattr(self.cs.by[n], "keyed", False) and c.name in self.chain(n) for n in self.names):
+            # str() of a KeyError shows the message in quotes, and some class below this one is a KeyError too.
+            text = self.stmts(f"{me}.message_ = native_told_repr(M) if {me}.keyed_() else native_told(M)", old, M=whole)
+        else:
+            text = self.stmts(f"{me}.message_ = {'native_told_repr' if not one or self.builtin(c.name) == 'KeyError' else 'native_told'}(M)" if args else f"{me}.message_ = ''", old, M=whole)
         if self.shown:
             text += self.stmts(f"{me}.shown_ = " + ("'(' + native_told_repr(M) + ')'" if one else "native_told_repr(M)" if args else "'()'"), old, M=whole)
+        up = c.name
+        while up in self.base:
+            up = self.base[up]
+        if up == "SyntaxError" and args and any(isinstance(n, ast.Attribute) and n.attr == "msg" for n in ast.walk(self.module)):
+            text += self.stmts(f"{me}.msg = M", old, M=args[0])
         if self.args:
             text += self.stmts(f"{me}.args = T", old, T=self.at(ast.Tuple(list(args), ast.Load()), old))
         return text
@@ -103,11 +117,19 @@ class Errors:
             for a in self.keep("self", [stmts(f"self.{f}", c)[0].value for f in fields], c, c):
                 d.body += stmts(f"@property\ndef {a.targets[0].attr}(self): return V", c, V=a.value)
         elif up and getattr(c, "keyed", False) and not getattr(cs.by[up], "keyed", False) and any(m in {s.name for s in cs.by[n + "$data"].body if isinstance(s, ast.FunctionDef) and not hasattr(s, "standard")} for n in self.chain(up) for m in ("__init__", "__str__")):
-            raise Refused(c.lineno, "an exception class with these bases is not supported yet")
+            pass  # the methods of the class above ask keyed_()
         elif not up or getattr(c, "keyed", False):
-            d.body += stmts("def __init__(self, message_=''): pass", c)
-            d.body[-1].body = self.keep("self", [at(ast.Name("message_", ast.Load()), c)], c, c)
+            line = {n for n in self.names if c.name in self.chain(n)}
+            if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in line and len(n.args) > 1 for n in ast.walk(self.module)):
+                told = "native_told_repr" if self.builtin(c.name) == "KeyError" else "native_told"
+                d.body += stmts(f"def __init__(self, *given_):\n self.message_ = {told}(given_[0]) if len(given_) == 1 else native_told_repr(given_) if given_ else ''"
+                                + ("\n self.shown_ = '(' + native_told_repr(given_[0]) + ')' if len(given_) == 1 else native_told_repr(given_)" if self.shown else "") + ("\n self.args = given_" if self.args else ""), c)
+            else:
+                d.body += stmts("def __init__(self, message_=''): pass", c)
+                d.body[-1].body = self.keep("self", [at(ast.Name("message_", ast.Load()), c)], c, c)
             d.body[-1].standard = True
+        if any(getattr(cs.by[n], "keyed", False) for n in self.names) and (not up or getattr(c, "keyed", False)):
+            d.body += stmts(f"def keyed_(self): return {self.builtin(c.name) == 'KeyError'}", c)
         if not up:
             class Text(ast.NodeTransformer):
                 def visit_Call(self, n):
@@ -145,6 +167,16 @@ class Errors:
         in_group = lambda n: [v for g, v in self.groups.items() if set(this.chain(n)) & set(g)]
         used = set()
 
+        def above(c):
+            """The built-in classes that a class of the program is based on."""
+            from infer import PARENT
+            out = set()
+            for b in {self.builtin(c), self.builtin_only(c)}:
+                while b is not None:
+                    out.add(b)
+                    b = PARENT.get(b)
+            return out
+
         class Sites(ast.NodeTransformer):
             objects, plain = (), ()
 
@@ -169,6 +201,20 @@ class Errors:
             def visit_Call(self, n):
                 if isinstance(n.func, ast.Name) and n.func.id == "isinstance" and len(n.args) == 2 and isinstance(n.args[0], ast.Name) and n.args[0].id in self.plain:
                     return n
+                if isinstance(n.func, ast.Name) and n.func.id == "isinstance" and len(n.args) == 2 and isinstance(n.args[0], ast.Name) and n.args[0].id in self.objects:
+                    # A class of the program stands for the built-in classes above it.
+                    from infer import PARENT
+                    ks = n.args[1].elts if isinstance(n.args[1], ast.Tuple) else [n.args[1]]
+                    if any(isinstance(k, ast.Name) and k.id in PARENT.keys() | {"BaseException"} for k in ks):
+                        out = []
+                        for k in ks:
+                            if isinstance(k, ast.Name) and k.id in PARENT.keys() | {"BaseException"}:
+                                out += [c for c in names if k.id in above(c)]
+                            else:
+                                out.append(ast.unparse(k))
+                        if not out:
+                            return at(ast.Constant(False), n)
+                        n.args[1] = stmts("(" + "".join(x + ", " for x in dict.fromkeys(out)) + ")", n)[0].value
                 self.generic_visit(n)
                 return n
 
@@ -222,6 +268,9 @@ class Errors:
                         name = h.name or d.fresh("caught")
                         h.name = None
                         self.objects, self.plain = (*self.objects, name), tuple(x for x in self.plain if x != name)
+                        for n in [n for s in h.body for n in ast.walk(s)]:
+                            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == name:
+                                n.own = True
                         h.body = stmts(f"{name} = {this.groups[mine]}", h) + part(h.body)
                     else:
                         self.objects = (*(x for x in self.objects if x != h.name), None)

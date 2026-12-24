@@ -133,6 +133,8 @@ class Resolver:
         self.funs[module] = self.main
         self.scopes = {module: Scope(self.main, None)}
         self.scan(module, self.scopes[module])
+        # A variable of the module may be assigned only inside functions.
+        self.scopes[module].bound |= {x for s in self.scopes.values() for x in s.glob}
         self.capture()
         self.scope = None
         for node, scope in list(self.scopes.items()):

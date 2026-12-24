@@ -20,6 +20,7 @@ import types_  # noqa: E402
 from infer import Infer  # noqa: E402
 from idioms import Idioms  # noqa: E402
 from library import Library, placed  # noqa: E402
+from marks import Marks, causes  # noqa: E402
 from octets import Octets  # noqa: E402
 from shims import Shims  # noqa: E402
 from shadow import unshadow  # noqa: E402
@@ -32,6 +33,23 @@ FLAGS = ["-std=c++20", "-O2", "-w", "-fno-plt"]
 class Report:
     def __init__(self, proved, handled, open_):
         self.proved, self.handled, self.open = proved, handled, open_
+
+
+def class_names(tree):
+    """How Python prints each class of the program: <class '__main__.Shape'>."""
+    found = []
+
+    def look(node, path):
+        for n in ast.iter_child_nodes(node):
+            if isinstance(n, ast.ClassDef):
+                enum = any(ast.unparse(b).split(".")[-1] in ("Enum", "IntEnum", "StrEnum", "Flag", "IntFlag") for b in n.bases)
+                found.append((n.name, f"<{'enum' if enum else 'class'} '{'' if enum else '__main__.'}{path}{n.name}'>"))
+                look(n, f"{path}{n.name}.")
+            else:
+                look(n, f"{path}{n.name}.<locals>." if isinstance(n, ast.FunctionDef) else path)
+    look(tree, "")
+    names = [n for n, _ in found]
+    tree.class_names = {n: text for n, text in found if names.count(n) == 1}
 
 
 def analyse(path, start=0, lenient=False):
@@ -53,8 +71,12 @@ def analyse(path, start=0, lenient=False):
             while True:
                 tree = ast.parse(src, str(path))
                 tree.tuple_objects, tree.hints = objects, hints
-                placed.count = 0
+                placed.count, tree.path = 0, str(path)
+                class_names(tree)
                 unshadow(tree)
+                Marks(tree).run()
+                Marks(tree).docs()
+                causes(tree)
                 Shims(tree).run()
                 notes.mark(tree)
                 Idioms(tree).run()
@@ -78,7 +100,7 @@ def analyse(path, start=0, lenient=False):
                 print(f"objects={objects} generic={generic} folding={types_.folding}: {e.line}: {e.msg}", file=sys.stderr)
             first = first or e
             endless |= "did not settle" in e.msg
-    if not lenient and first and "can never succeed with the types" in first.msg:
+    if not lenient and first and ("can never succeed with the types" in first.msg or getattr(first, "always", False)):
         # No way finds every type, so accept statements that stop the program if they are reached.
         try:
             return analyse(path, start, True)

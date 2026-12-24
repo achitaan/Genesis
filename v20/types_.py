@@ -34,6 +34,13 @@ class Again(Refused):
         self.hint = kind, *place(e)
 
 
+class Late(Refused):
+    """Like Again, for a hint that needs every type to be known."""
+    def __init__(self, e, make):
+        super().__init__(e.lineno, "this call is not supported yet")
+        self.make = make
+
+
 def place(e):
     """Where an expression stands in the source, told apart from its first part."""
     return type(e).__name__, e.lineno, e.col_offset, getattr(e, "end_col_offset", None)
@@ -520,3 +527,9 @@ def again(x):
     elif hasattr(x, "fixed"):
         y.fixed = x.fixed
     return y
+
+
+def kept(code):
+    """A C++ function that runs later than the statement around it: temporaries of that statement are copied into it."""
+    names = set(re.findall(r"\b[kq]\d+_\d+\b", code)) - set(re.findall(r"\bauto ([kq]\d+_\d+)\b", code))
+    return code.replace("[&]", f"[&, {', '.join(sorted(names))}]", 1) if names and code.startswith("[&]") else code

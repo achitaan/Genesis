@@ -34,6 +34,7 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | [Fourth set of longer programs](../study20/longer4/tasks.txt), compiler 7d53e89 | 1 of 16 | 16 | 1,088 | 0 |
 | [Fifth set of longer programs](../study20/longer5/tasks.txt), compiler b32da97 | 8 of 16 | 16 | 1,072 | 0 |
 | [Sixth set of longer programs](../study20/longer6/tasks.txt), compiler 745ae80 | 11 of 16 | 16 | 1,072 | 0 |
+| [Seventh set of longer programs](../study20/longer7/tasks.txt), compiler 46a16fa | 12 of 16 | 16 | 1,072 | 0 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 0 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
@@ -65,6 +66,10 @@ Then came the unseen test: a repeating calendar, polynomial algebra, ranked-choi
 The sixth set repeats that method. A second practice set of 48 new programs ([practice6](../study20/practice6), 16,761 lines) came first. The compiler built 15 of them unchanged, and 42 build and match CPython after general fixes. The other 6 need time zones (2), `ipaddress`, the `ast` module, iterators stored in objects, and `complex`.
 
 The unseen test is a calculator for physical units, insurance claims, rovers on a grid and split screen panes, 345 to 504 lines each and 6,528 in all. **Eleven of the 16 built at the first attempt and all 11 match CPython in 737 runs.** The version from before the practice set (d7c3138) builds 8 of the same 16, and 7 of those are correct. So the practice set accounts for 3 or 4 more, as in the round before. The first-attempt rate over the six longer sets is 0, 0, 5, 1, 8 and 11 of 16. The other 5 needed only two things: a type such as `str` or `object` as a default value (3 programs), and `min` or `max` held in a variable and called with `key=` (2). The four sessions' programs agree on all 100 inputs in [inputs.py](../study20/longer6/inputs.py), except one claims program that prints `duplicate ID` literally where the others put the actual ID.
+
+The seventh set follows a third practice set of 48 new programs ([practice7](../study20/practice7), 16,038 lines). The compiler built 20 of them unchanged, and 45 build and match CPython after general fixes. The 140 or so small probes written along the way brought in several base classes, IP addresses, time zones, URLs, `random`, `struct`, `hasattr` and `__getattr__`, `NotImplemented`, hooks for `json`, and `yield` inside `try` with `finally`.
+
+The unseen test is a knitting pattern simulator, a theatre lighting desk, sequence charts in text and an escape room solver, 361 to 487 lines each and 6,747 in all. **Twelve of the 16 built at the first attempt and all 12 match CPython in 804 runs. The version from before this round (d9ef2e4) builds the same 12, so this round's work did not help on these tasks.** The rate over the seven longer sets is 0, 0, 5, 1, 8, 11 and 12 of 16, but the last step says nothing about progress. The other 4 are all by one Opus session and needed only two things: `reconfigure` called on `sys.stdin` and `sys.stdout` in a loop, and a module constant as the default of a dataclass field when the fields come from a dictionary. The four sessions' programs agree on all 100 inputs in [inputs.py](../study20/longer7/inputs.py), except one knitting program that differs on 2 of them.
 
 New in general form after the fourth set: regular expressions chosen or put together at run time, `getattr` and `setattr` with field names, `cached_property` on dataclasses, methods taken from their class such as `frozenset.union`, and `index` and `count` on a value that may be a tuple or text.
 
@@ -113,6 +118,16 @@ The second practice set and a search after it found these, also in earlier versi
 - `math.sumprod` and `math.dist` could differ in the last digit.
 - Upper and lower case of some letters outside Latin, Greek and Cyrillic were wrong.
 
+The third practice set and the probes after it found these, again in earlier versions:
+
+- `==` between an object and one of a derived class that defines its own `__eq__` asked the wrong side first.
+- `isinstance` could be wrong for a class with several bases, for a `Protocol`, and for a member of an `IntEnum` in a variable that also holds other types.
+- Making an object of an abstract class worked instead of failing.
+- `hasattr` and `getattr` did not see attributes of the class.
+- The arguments of `table[key](…)` could run before the function was looked up.
+- A comparison method that does not return a `bool` was turned into one. This is now refused.
+- An operator that returned `NotImplemented` raised a `TypeError` instead of asking the other operand.
+
 None of the earlier comparisons had hit them. Programs in [programs](programs) guard them, and [fuzz/programs.py](fuzz/programs.py) writes random typed programs, compares them with CPython, and also checks the order in which steps run. Its last batches had no differences. More faults of this kind may remain, in combinations that neither the programs nor the random tests reach.
 
 ### Other details
@@ -149,8 +164,8 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 
 ## Limits
 
-- Not supported: files, `complex`, `random`, `argparse`, `ipaddress`, `ast`, most other modules, classes with several bases, decorators that are not known or defined in the program, and `yield` inside `try` with `finally`.
-- Supported in part: `re` (a pattern put together at run time can't look back or have a number of groups that no pattern in the program has), `datetime` (no time zones), `bytes`, `bytearray`, `hashlib` (MD5 and SHA only), `base64` and `zlib` checksums (written in Python over lists of numbers, so slow), `csv` (default quoting), `json` (no hooks, and no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), `Enum` (no aliases or flags), and `with` (`__exit__` can't use its arguments).
+- Not supported: files, `complex`, `argparse`, `logging`, `pprint`, `pathlib`, `ast`, most other modules, metaclasses, descriptors, `send` to a generator, `itertools.tee`, and decorators that are not known or defined in the program. A generator that is left early inside `try` with `finally` stops the program with a message.
+- Supported in part: `re` (a pattern put together at run time can't look back or have a number of groups that no pattern in the program has), `bytes`, `bytearray`, `hashlib` (MD5 and SHA only), `base64` and `zlib` checksums (written in Python over lists of numbers, so slow), `csv` (default quoting), `json` (no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), `Enum` (no aliases or flags), and `with` (`__exit__` can't use its arguments).
 - Printing a `defaultdict` stops the program with an error.
 - Functions passed around with keyword arguments, and dictionaries built from tuples of unknown length, are often refused.
 - Sets keep insertion order, so a program that prints an unsorted set can differ from CPython.
@@ -174,6 +189,7 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 | Annotations used to give a table of functions its types | [notes.py](notes.py) |
 | Upper and lower case and classes of all letters, `unicodedata` | [unicode.inc](unicode.inc), [unorm.hpp](unorm.hpp), both tables written by [unicode.py](unicode.py) |
 | Bytes, hashes and `datetime.time`, written in Python | [octets.py](octets.py), [clock.py](clock.py) |
+| IP addresses, URLs and random numbers, written in Python | [addresses.py](addresses.py), [urls.py](urls.py), [chance.py](chance.py) |
 | Names that hide a function of the program | [shadow.py](shadow.py) |
 | Faster search of the syntax tree | [fast.py](fast.py) |
 | Name resolution | [scope.py](scope.py) |
@@ -188,9 +204,9 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 Run `python3 v20/test.py` for the tests, and `python3 v20/fuzz/fuzz.py SEED` to compare the library functions with CPython on random inputs. `python3 v20/fuzz/programs.py SEED COUNT` compares random programs, and `python3 v20/fuzz/live.py SEED COUNT` compares random regular expressions that are only known at run time. `python3 v20/fuzz/snippets.py v20/programs/errors.txt v20/programs/wrong_types.txt` compares the text of errors. To repeat the comparisons:
 
 ```sh
-python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer,longer2,longer3,longer4,longer5,longer6}/programs/*/*.py
+python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer,longer2,longer3,longer4,longer5,longer6,longer7}/programs/*/*.py
 python3 study20/compare.py OUT
 python3 study20/bench.py OUT SUBMISSIONS    # needs the earlier trial submissions built into OUT
 ```
 
-Set `GENESIS_CXXFLAGS="-DPARANOID -fsanitize=address,undefined"` to keep every check and abort if a proved one fails. The 16 programs of the third longer set passed this way with no differences, and so do the 16 of the fourth. The fifth and sixth sets have not been run this way. 32 programs from the first two groups, all 32 of the third group and the first 32 longer programs passed in earlier rounds, apart from the set order described above.
+Set `GENESIS_CXXFLAGS="-DPARANOID -fsanitize=address,undefined"` to keep every check and abort if a proved one fails. The 16 programs of the third longer set passed this way with no differences, and so do the 16 of the fourth. The fifth to seventh sets have not been run this way. 32 programs from the first two groups, all 32 of the third group and the first 32 longer programs passed in earlier rounds, apart from the set order described above.

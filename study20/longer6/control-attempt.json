@@ -1,0 +1,154 @@
+[
+ {
+  "program": "longer6_opus1_claims",
+  "built": false,
+  "seconds": 1.71,
+  "proof": [],
+  "message": "/tmp/w/l6f7/longer6_opus1_claims.py:118: only constant default values are supported\n"
+ },
+ {
+  "program": "longer6_opus1_panes",
+  "built": true,
+  "seconds": 26.58,
+  "proof": [
+   30,
+   0,
+   28,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus1_rovers",
+  "built": true,
+  "seconds": 34.54,
+  "proof": [
+   31,
+   0,
+   85,
+   4
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus1_units",
+  "built": false,
+  "seconds": 3.34,
+  "proof": [],
+  "message": "/tmp/w/l6f7/longer6_opus1_units.py:77: powers of decimals and fractions are not supported yet\n"
+ },
+ {
+  "program": "longer6_opus2_claims",
+  "built": true,
+  "seconds": 44.06,
+  "proof": [
+   36,
+   0,
+   98,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus2_panes",
+  "built": true,
+  "seconds": 33.17,
+  "proof": [
+   28,
+   0,
+   48,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus2_rovers",
+  "built": true,
+  "seconds": 25.8,
+  "proof": [
+   39,
+   0,
+   83,
+   4
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus2_units",
+  "built": false,
+  "seconds": 3.32,
+  "proof": [],
+  "message": "/tmp/w/l6f7/longer6_opus2_units.py:227: powers of decimals and fractions are not supported yet\n"
+ },
+ {
+  "program": "longer6_sonnet1_claims",
+  "built": false,
+  "seconds": 3.6,
+  "proof": [],
+  "message": "/tmp/w/l6f7/longer6_sonnet1_claims.py:157: only constant default values are supported\n"
+ },
+ {
+  "program": "longer6_sonnet1_panes",
+  "built": false,
+  "seconds": 3.81,
+  "proof": [],
+  "message": "/tmp/w/l6f7/longer6_sonnet1_panes.py:258: places is always dict here, so .get fails\n"
+ },
+ {
+  "program": "longer6_sonnet1_rovers",
+  "built": true,
+  "seconds": 19.93,
+  "proof": [
+   24,
+   0,
+   77,
+   3
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_sonnet1_units",
+  "built": false,
+  "seconds": 2.32,
+  "proof": [],
+  "message": "/tmp/w/l6f7/longer6_sonnet1_units.py:227: wrong number of arguments for this function value\n"
+ },
+ {
+  "program": "longer6_sonnet2_claims",
+  "built": false,
+  "seconds": 1.2,
+  "proof": [],
+  "message": "/tmp/w/l6f7/longer6_sonnet2_claims.py:39: only constant default values are supported\n"
+ },
+ {
+  "program": "longer6_sonnet2_panes",
+  "built": true,
+  "seconds": 17.79,
+  "proof": [
+   36,
+   0,
+   49,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_sonnet2_rovers",
+  "built": true,
+  "seconds": 16.17,
+  "proof": [
+   23,
+   0,
+   57,
+   3
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_sonnet2_units",
+  "built": false,
+  "seconds": 3.17,
+  "proof": [],
+  "message": "/tmp/w/l6f7/longer6_sonnet2_units.py:173: powers of decimals and fractions are not supported yet\n"
+ }
+]

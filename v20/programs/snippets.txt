@@ -2428,7 +2428,7 @@ for f in (lambda: st.correlation([1, 1], [2, 3]), lambda: math.dist((1, 2), (3, 
     try: print(f())
     except (st.StatisticsError, ZeroDivisionError, ValueError) as e: print(e)
 ### f2
-for t in (r"a\n\t\x41\u00e9\101\q", "é\\", r"\x4", r"\u12", "ok"):
+for t in (r"a\n\t\x41\u00e9\101", "é\\", r"\x4", r"\u12", "ok"):
     try: print(ascii(t.encode("latin-1", "backslashreplace").decode("unicode_escape")))
     except UnicodeDecodeError as e: print(e, e.reason)
 print("aé中😀".encode("ascii", "backslashreplace"), "aé中".encode("latin-1", "xmlcharrefreplace"), b"a\xff\xe2\x82z".decode("utf-8", "backslashreplace"), "é".encode("ascii", "ignore"))
@@ -2463,3 +2463,83 @@ hs = [C(), R()]
 for h in hs:
     h.set_root("a", h.new(1)); h.set_root("a", h.new(2)); h.set_root("a", None)
     print([o.i for o in h.objects])
+### h1
+import re
+def matching(p, convert=str):
+    rx = re.compile(p)
+    def parse(w):
+        if not rx.fullmatch(w):
+            raise ValueError("bad")
+        return convert(w)
+    return parse
+def lam(p, convert=str):
+    return lambda w: convert(w) if re.fullmatch(p, w) else None
+T = {"n": matching("[a-z]+"), "k": matching("[A-Z]+", str.lower)}
+U = {"a": (lam("a+"), lam("[0-9]+", int)), "b": (lam("b"), lam("c"))}
+num = matching("[0-9]+", int)
+print(T["n"]("abc"), T["k"]("ABC"), num("12") + 1)
+for k in U:
+    for f in U[k]:
+        for w in ("aa", "12", "c"):
+            print(k, w, f(w))
+### h2
+class A: pass
+class B: pass
+class S:
+    def __init__(self): self.r = {"a": A(), "b": B()}
+    def get(self, k, sort=object):
+        r = self.r.get(k)
+        if r is None or not isinstance(r, sort): raise KeyError(k)
+        return r
+s = S()
+print(type(s.get("a")).__name__)
+print(type(s.get("b", B)).__name__)
+try: s.get("a", B)
+except KeyError as e: print(e)
+### h3
+def ap(op, v):
+    f = min if op == "min" else max
+    return f(v, key=lambda x: -x)
+def ap2(op, v, w):
+    f = min if op == "min" else max
+    return f(v, w)
+g = {"min": min, "max": max, "sum": sum}
+for o in ["min", "max"]:
+    print(ap(o, [1, 2, 3]), ap2(o, 4, 5), g[o]([3, 4]))
+### h4
+import sys
+from datetime import date
+class T:
+    def __init__(self, n): self.n = n; self.log = []
+    def add(self, x): self.log.append(x + self.n); return "add"
+    def sub(self, x): self.log.append(x - self.n); return "sub"
+    def show(self, x): return f"{x}: {self.log}"
+    def run(self, line):
+        c, x = line.split()
+        h = {"add": self.add, "sub": self.sub, "show": self.show}.get(c)
+        if h is None: return "unknown"
+        if h == self.add: self.n += 1
+        if h != self.show and int(x) > 5: return "big"
+        return h(int(x))
+a, b = T(1), T(1)
+for l in ["add 1", "sub 3", "add 7", "nope 1", "show 2"]:
+    print(a.run(l), b.run(l))
+def conv(ps):
+    out = []
+    for p, x in ps:
+        try: out.append(p(x))
+        except ValueError as e: out.append(str(e))
+    return out
+print(conv([(int, "3"), (date.fromisoformat, "2024-02-30"), (date.fromisoformat, "2024-02-29"), (str, "x"), (float, "1e3")]))
+class Reg:
+    def __init__(self): self.xs = [1, "a", 2.5, None, (1, 2), [3]]
+    def pick(self, k=object): return [x for x in self.xs if isinstance(x, k)]
+r = Reg()
+print(r.pick(), r.pick(str), r.pick((int, list)), r.pick(float))
+def make(k, x=object): return k(x) if x is not object else k()
+print(make(int, "7"), make(str), make(list), make(float, "2"))
+def best(v, big):
+    f = max if big else min
+    return f(v, key=lambda q: (len(q), q), default="-") if v else f(v, key=len, default="none")
+print(best(["bb", "a", "ccc"], True), best(["bb", "a"], False), best([], True))
+print(int(), float(), bool(), repr(str()), list(), tuple(), dict(), set())

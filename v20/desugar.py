@@ -318,6 +318,9 @@ class Desugar(ast.NodeTransformer):
         calls = lambda name: [n for n in ast.walk(self.within or module) if isinstance(n, ast.Call) and held(n.func) and (name is None or isinstance(n.func, ast.Name) and n.func.id == name or isinstance(n.func, ast.Attribute) and n.func.attr == name)]
         # A call with *arguments counts as None.
         self.arities = lambda name: {None if any(isinstance(a, ast.Starred) for a in n.args) else len(n.args) for n in calls(name)}
+        self.function = None
+        self.imported = {a.asname or a.name for n in ast.walk(module) if isinstance(n, ast.ImportFrom) for a in n.names}
+        self.named = lambda name: {tuple(k.arg for k in n.keywords) if len(n.args) == 1 else None for n in calls(name)}
         self.target = self.within = None
         self.caught = {h.name for h in ast.walk(module) if isinstance(h, ast.ExceptHandler) and h.name}
         handlers = [h for h in ast.walk(module) if isinstance(h, ast.ExceptHandler) and h.name]
@@ -639,6 +642,9 @@ def __invert__(self):
     # ----- names and calls -----
     def value(self, x, table=False):
         """A builtin stored or passed as a value becomes a lambda."""
+        if isinstance(x, ast.Name) and x.id in ("max", "min", "sorted") and x.id not in self.bound and self.target and len(ks := self.named(self.target)) == 1 and (ks := next(iter(ks))) and set(ks) <= {"key", "default", "reverse"}:
+            # Every call gives one value and the same named arguments.
+            return self.known(expr(f"lambda a, {', '.join(ks)}: {x.id}(a, {', '.join(f'{k}={k}' for k in ks)})", x), x)
         if isinstance(x, ast.Name) and x.id in ("max", "min", "print") and x.id not in self.bound:
             # How many arguments it gets depends on the calls of the variable or table that holds it.
             counts = self.arities(self.target) or self.arities(None) - {0}
@@ -649,7 +655,7 @@ def __invert__(self):
                 return self.known(out, x)
             if few and x.id != "print":
                 return self.known(self.lam(f"{x.id}(a)", x), x)
-        if isinstance(x, ast.Name) and x.id in ("int", "str", "float", "bool", "list", "tuple", "dict", "set") and x.id not in self.bound and self.class_values:
+        if isinstance(x, ast.Name) and x.id in ("int", "str", "float", "bool", "list", "tuple", "dict", "set", "object") and x.id not in self.bound and self.class_values:
             return ast.copy_location(ast.Call(name("native_cls", x), [ast.copy_location(ast.Constant(x.id), x)], []), x)
         if self.class_values and isinstance(x, (ast.Name, ast.Attribute)) and self.full(x) in ("decimal.Decimal", "fractions.Fraction"):
             return ast.copy_location(ast.Call(name("native_cls", x), [ast.copy_location(ast.Constant(self.full(x).split(".")[1]), x)], []), x)
@@ -663,6 +669,8 @@ def __invert__(self):
         if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id == "str" and "str" not in self.bound and x.attr in ("upper", "lower", "strip", "title", "capitalize", "isdigit", "isalpha", "isalnum", "isspace", "isupper", "islower"):
             return self.known(self.lam(f"a.{x.attr}()", x), x)
         m = self.full(x) if isinstance(x, (ast.Attribute, ast.Name)) else None
+        if m in ("datetime.date.fromisoformat", "datetime.date.fromordinal", "datetime.date.fromtimestamp"):
+            return self.known(self.lam(f"{ast.unparse(x)}(a)", x), x)
         if m and m.startswith("math.") and m[5:] in ("sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "log2", "log10", "floor", "ceil", "trunc", "fabs", "factorial", "isqrt", "radians", "degrees", "hypot", "gcd", "lcm", "pow", "atan2", "fmod", "comb", "copysign", "isnan", "isinf", "prod", "fsum"):
             two = m[5:] in ("hypot", "gcd", "lcm", "pow", "atan2", "fmod", "comb", "copysign")
             return self.known(self.lam(f"{ast.unparse(x)}({'a, b' if two else 'a'})", x), x)
@@ -815,9 +823,11 @@ def __invert__(self):
             return ast.copy_location(ast.Call(name(f"{e.func.id}$by_value", e), [self.visit(e.args[0])], []), e)
         if isinstance(e.func, ast.IfExp):
             # (min if low else max)(x, y)
-            old, self.arities = self.arities, lambda name, k=len(e.args): {k}
+            old = self.arities, self.named, self.target
+            self.arities, self.named = lambda name, k=len(e.args): {k}, lambda name, k=tuple(k.arg for k in e.keywords) if len(e.args) == 1 else None: {k}
+            self.target = "this call"
             e.func = self.value(e.func)
-            self.arities = old
+            self.arities, self.named, self.target = old
         if m == "isinstance" and len(e.args) == 2 and isinstance(e.args[1], ast.IfExp) and isinstance(e.args[0], ast.Name):
             k = e.args[1]
             one = lambda c: ast.copy_location(ast.Call(e.func, [copy.deepcopy(e.args[0]), c], []), e)
@@ -859,6 +869,11 @@ def __invert__(self):
                 self.within = f if self.target and any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == self.target for n in ast.walk(f)) else None
                 e.args[i] = self.value(x)
             self.target = self.within = None
+            for k in e.keywords:
+                k.value = self.value(k.value)
+        elif isinstance(e.func, ast.Name) and called in self.bound and called not in self.imported:
+            # A function held in a variable.
+            e.args = [self.value(x) for x in e.args]
             for k in e.keywords:
                 k.value = self.value(k.value)
         kw = {k.arg: k.value for k in e.keywords}
@@ -1189,8 +1204,10 @@ def __invert__(self):
         self.target = t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None
         self.generic_visit(s)
         self.target = t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None
+        if self.function is not None and isinstance(t, ast.Name) and not any(isinstance(n, (ast.Global, ast.Nonlocal)) and t.id in n.names for n in ast.walk(self.function)):
+            self.within = self.function  # a local variable: only the calls in this function count
         s.value = self.value(s.value)
-        self.target = None
+        self.target = self.within = None
         return s
 
     def visit_ListComp(self, e):
@@ -1303,10 +1320,11 @@ def __invert__(self):
     def visit_FunctionDef(self, f):
         f.returns = None
         keep, self.cls = self.cls, self.classes.get(getattr(f, "cls_name", None)) or self.cls
+        around, self.function = self.function, f
         cache = [d for d in f.decorator_list if (self.full(d.func if isinstance(d, ast.Call) else d) or "") in ("functools.cache", "functools.lru_cache")]
         f.args = self.visit(f.args)
         f.body = [x for s in f.body for x in (lambda r: r if isinstance(r, list) else [r])(self.visit(s))]
-        self.cls = keep
+        self.cls, self.function = keep, around
         if not cache:
             return f
         d = cache[0]

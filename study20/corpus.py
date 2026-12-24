@@ -10,7 +10,7 @@ GENESIS = Path(__file__).resolve().parents[1] / "v20/genesis.py"
 
 
 def name(path):
-    kit = next((p for p in path.parts if p.startswith("trials-claude-") or p in ("round2", "round3", "longer", "longer2", "longer3", "longer4", "longer5") and "study20" in path.parts), "fresh")
+    kit = next((p for p in path.parts if p.startswith("trials-claude-") or p in ("round2", "round3", "longer", "longer2", "longer3", "longer4", "longer5", "longer6") and "study20" in path.parts), "fresh")
     return f"{kit}_{path.parent.name}_{path.stem}"
 
 

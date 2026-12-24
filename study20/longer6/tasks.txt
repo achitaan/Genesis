@@ -1,0 +1,94 @@
+units:
+- Calculate with units. Input is printable ASCII, one command per line (at most 200 characters). Blank lines and lines whose first non-space character is `#` print nothing. The first space-separated word is the command; the rest of the line is split into tokens.
+- A failed command prints only `error: MESSAGE` and changes nothing. An unknown command gives `unknown command`, whatever follows it.
+- Tokens, taken longest first, spaces optional: NUMBER (digits, optionally `.` and digits; at most 12 digits), NAME (letters and `_`, at most 12), and `+ - * / ^ ( ) , =`. The words `per to into min max abs` are reserved, never a NAME.
+- Any other character, an overlong token, or a line not matching its form gives `syntax`. The whole line is checked first.
+- Grammar of an expression E:
+  - `E = term {(+|-) term}`, `term = unary {(*|/|per) unary}`, `unary = - unary | juxt`
+  - `juxt = power {power}` multiplies; every power after the first starts with a NAME or `(`.
+  - `power = atom [^ [-] N]`, N being a NUMBER without a point, at most 20.
+  - `atom = NUMBER | NAME | (E) | abs(E) | min(E,E,...) | max(E,E,...)`, with two or more arguments for min and max.
+  - Operators group to the left; `per` means `/`.
+- Values are exact fractions with a dimension (an integer power per base name). Evaluate operands left to right, all before their operator. Errors: `unknown NAME`; `dimension mismatch` for `+`, `-`, min or max; `division by zero` (also zero to a negative power); `overflow` when the result of any operator, juxtaposition or function has a reduced numerator or denominator above 60 digits. Zero keeps its dimension; `0^0` is 1.
+- NAME lookup: a defined name of any sort. Otherwise the longest defined prefix that starts NAME and leaves the name of a base or unit; the value is their product, without overflow check.
+- A value prints as the number rounded to 6 decimals, halves away from zero, without trailing zeros, trailing point or `-0`; then for each base with nonzero power, in ASCII order, a space and `m` or `m^-2`.
+- Defining commands. Before evaluation: `NAME already defined` if NAME exists (except `let` over a `let`).
+  - `base NAME` prints `base NAME`; its value is 1 of its own dimension.
+  - `unit NAME = E`, `prefix NAME = E`, `let NAME = E` print the command, NAME, `=` and the value, as in `unit km = 1000 m`. After evaluation, a prefix with a dimension gives `dimension mismatch`; a unit or prefix not above zero gives `must be positive`. Values are fixed when defined.
+- `drop NAME` prints `drop NAME`. Errors: `unknown NAME` (exact names only); `NAME is used by OTHER` if another current definition mentioned it, alone or within a prefixed name (OTHER is the first in ASCII order).
+- `show E` prints the value.
+- `tree E` prints the structure, without evaluating: `(+ A B)`, likewise `-`, `*`, `/`; `(. A B)` for juxtaposition; `(neg A)`; `(^ A -2)`; `(max A B C)`. Numbers and exponent digits appear as written.
+- `convert E to E` prints the first divided by the second rounded as above, a space, and the second's tokens joined by single spaces. Errors, after evaluation: `dimension mismatch`, `division by zero`.
+- `split E into NAME NAME...` (one or more) prints like `2 hour 46 min_ 40 s`: whole counts of each unit, the last count rounded as usual without carrying; a negative value prints `-` directly before its absolute value split. After evaluating E, check each NAME in turn: `unknown NAME`, `NAME is not a unit` (a prefix or `let`), `dimension mismatch`. Then `units must decrease` unless values strictly fall.
+- `list` prints every definition in ASCII order of names as printed when defined, or `empty`.
+
+claims:
+- Input is printable ASCII, one command per line, words separated by spaces; extra spaces are ignored. Blank lines and lines whose first word starts with `#` print nothing.
+- DATE is a real `YYYY-MM-DD`, years 2000 to 2099. MONEY is 1 to 7 digits, optionally `.` and exactly two digits; it prints with two decimals. An ID is an uppercase letter, then up to 7 uppercase letters or digits; customers, policies and claims share one ID space.
+- A failed command prints only `error: MESSAGE` and changes nothing. Checks, in order: `usage` (unknown command or wrong word count); `bad WORD` (leftmost malformed argument); `duplicate ID`; `unknown ID` (leftmost argument not naming a record of the right sort); then the command's own errors in the order listed.
+- Calculate exactly, then round once to the cent, halves up.
+- `today DATE`: prints `today DATE`. Today starts as 2020-01-01. Error: `past date` if earlier than today.
+- `customer NEW NAME`: NAME is 1 to 20 letters. Prints `customer NEW NAME`.
+- `policy NEW CUSTOMER KIND START MONTHS LIMIT EXCESS`: KIND is `car`, `home` or `travel`; MONTHS is 1 to 24 without leading zeros. Errors: `past date` if START is before today; `excess too high` if EXCESS >= LIMIT. END is START plus MONTHS, the day lowered to the month's last if needed; END is not covered.
+  - Premium = LIMIT x RATE% x MONTHS / 12. RATE is car 3, home 0.4, travel 5.
+  - Charges the premium and prints `policy NEW premium P ends END`.
+- A policy's state is `pending` (today before START), `active`, or `expired` (from END). T is the days from START to END; D the days from today, or START if later, to END.
+- `endorse POLICY LIMIT`: errors `not in force` if expired, `excess too high`, `limit below payouts` if under its approved total. X = |change of limit| x RATE% x MONTHS / 12 x D / T. A lower limit credits X, but at most the policy's premium; otherwise X is charged. The premium moves by X. Prints `endorse POLICY charge X` or `endorse POLICY credit X`.
+- `claim NEW POLICY DATE MONEY`: errors `future loss`; `not covered` if DATE is outside cover; `late` if over 90 days ago; `zero amount`. Status becomes open; prints `claim NEW open`.
+- `assess CLAIM MONEY`: errors `wrong status` unless open, `above claim` if over the claimed amount. X = MONEY less the excess, at most LIMIT less the policy's approved total. If X <= 0 the claim becomes rejected, printing `assess CLAIM rejected`; otherwise approved, printing `assess CLAIM approved X`.
+- `pay CLAIM MONEY`: errors `wrong status` unless approved, `zero amount`, `overpaid` if above what is left. Prints `pay CLAIM left X`, or `pay CLAIM settled` when nothing is left (status settled).
+- `receive CUSTOMER MONEY`: error `zero amount`. Credits it; prints `receive CUSTOMER balance B`. Balance is charges minus credits.
+- `show ID` prints one of:
+  - `customer ID NAME balance B policies N`
+  - `policy ID CUSTOMER KIND START END STATE limit L excess E premium P approved A`
+  - `claim ID POLICY DATE STATUS claimed C approved A paid P`
+- `statement CUSTOMER FROM TO`: error `bad range` if FROM is after TO. Prints `opening B` (before FROM), a line `DATE COMMAND ID AMOUNT BALANCE` per charge or credit in the range, in the order made, then `closing B`. Zero amounts are included; credits are negative (zero is `0.00`); DATE is today when made; ID is the command's first argument.
+- `claims STATUS` (`open`, `approved`, `rejected`, `settled`) lists `ID POLICY DATE CLAIMED`, by DATE, then ID, or `none`.
+- `report` prints for car, home, travel `KIND policies N premium P approved A ratio R`; R is A / P as a percentage to one decimal, halves up, with `%`, or `-` if P is zero. Then `owed X`, the sum of positive balances.
+
+rovers:
+- Input is printable ASCII, one command per line, words separated by spaces; extra spaces are ignored. Blank lines and lines whose first word starts with `#` print nothing.
+- X counts from 0 at the left, Y from 0 at the top. Numbers have no leading zeros. NAME is 1 to 8 lowercase letters.
+- Ground: `.` costs 1 to enter, `:` 2, `^` 4; `#` is rock and cannot be entered.
+- The best route between cells moves E, N (up), S or W and has the lowest cost, then the fewest steps, then the alphabetically first string of those letters. It ignores rovers unless stated.
+- A failed command prints only `error: MESSAGE` and changes nothing. Checks, in order: `usage` (unknown command or wrong word count); `bad WORD` (leftmost argument malformed or outside its stated range; X and Y may be 0 to 99); `no map` (any command but `map`); `unknown NAME`; `off map`; then the command's own errors in the order listed.
+- `map W H`: W 2 to 20, H 2 to 12. Erases everything, sets time 0, all ground `.`; prints `map W H`.
+- `row Y TEXT`: TEXT holds only ground characters. Errors: `wrong width`; `occupied` if rock would cover a rover, charger or sample. Prints `row Y`.
+- `charger X Y`: errors `rock`, `duplicate`. Prints `charger X,Y`.
+- `sample X Y VALUE`: VALUE 1 to 99, added to any sample there. Error `rock`. Prints `sample X,Y TOTAL`.
+- `rover NAME X Y CAPACITY`: CAPACITY 1 to 999; starts fully charged. Errors: `duplicate NAME`, `too many rovers` (six exist), `rock`, `occupied` (by a rover). Prints `rover NAME X,Y`. Samples there stay.
+- `goal NAME X Y`: adds to the end of the rover's goals. Errors: `rock`, `too many goals` (six exist). Prints `goal NAME COUNT`.
+- `path X Y X Y`: errors `rock` (either cell), `unreachable`. Prints `cost C steps N ROUTE`, ROUTE being `-` if empty.
+- `tour NAME`: reorders its goals for the lowest total cost of best routes from its cell through them all. Among equals, choose the lexicographically smallest list of old positions. Errors: `no goals`; `unreachable` if any goal is. Prints `tour NAME cost C` and the cells in new order, separated by spaces.
+- `run N`: N 1 to 50. Each tick adds 1 to the time T, then every rover in alphabetical order takes a turn, seeing earlier moves. Afterwards print `time T`. A turn:
+  1. Arrival check: while the first goal is the rover's own cell, drop it and print `T NAME done X,Y`.
+  2. With no goals: if on a charger, gain 5 battery, at most to capacity. The turn ends.
+  3. Find the best route to the first goal. If none, drop that goal, print `T NAME unreachable X,Y` (the goal), and end the turn.
+  4. If on a charger with battery below both the route's cost and capacity: gain 5 as above; the turn ends.
+  5. If the route's next cell holds another rover, add 1 to the wait count. If it is under 3, end the turn. Otherwise find the best route with other rovers' cells as rock; if none, end the turn.
+  6. If the battery is less than the next cell's cost, print `T NAME stuck X,Y` (its own cell) and end the turn; print this only once until it next moves or gains battery.
+  7. Move, pay the cost, and set the wait count to 0. Collect any sample there, printing `T NAME sample X,Y VALUE`. Do the arrival check again.
+- `status`: per rover, alphabetically, `NAME X,Y battery B/CAPACITY goals G value V moves M`, V being the total collected; or `none`.
+- `draw`: prints the rows of the map. A cell shows its rover's first letter in uppercase, else `$` for a sample, else `+` for a charger, else ground.
+
+panes:
+- Input is printable ASCII, one command per line, words separated by spaces; extra spaces are ignored. Blank lines and lines whose first word starts with `#` print nothing.
+- PANE is 1 to 8 lowercase letters. Numbers have no leading zeros. TEXT is one or more words, joined by single spaces.
+- A failed command prints only `error: MESSAGE` and changes nothing. Checks, in order: `usage` (unknown command or wrong word count); `bad WORD` (leftmost malformed or out-of-range argument); `unknown PANE` (leftmost); then the command's own errors in the order listed. `too small` means a pane would become under 6 wide or 3 high.
+- The screen starts 40 wide and 12 high with one focused pane `main`. A layout is a pane or a split of two layouts: `right P` gives its first layout, on the left, floor(width x P / 100) columns and the second the rest; `down P` does so with rows, first on top. Tree order visits first before second.
+- A new pane has no text, its name as title, `left` alignment, scroll 0.
+- Unless stated otherwise, success prints the command's words joined by single spaces.
+- `screen W H`: W 20 to 100, H 6 to 40; keeps the layout. Error `too small`.
+- `split PANE DIR P NEW`: DIR `right` or `down`, P 10 to 90. Errors `duplicate NEW`, `too small`. PANE is replaced by a split with PANE first and NEW second; NEW gets the focus.
+- `close PANE`: error `last pane`. Its split is replaced by the other half, whose first pane gets the focus if PANE had it. Prints `close PANE focus FOCUSED`.
+- `resize PANE P`: P 10 to 90. Errors `last pane`, `too small`. The split directly holding PANE gets number P, or 100 - P if PANE is second.
+- `swap PANE PANE`: error `same pane`. They trade places, keeping their content; the focused name stays focused.
+- `focus PANE`: focuses it.
+- `move WAY`: WAY is `left`, `right`, `up` or `down`. Of panes touching the focused pane's edge on that side, focus the one sharing most rows (or columns, at least one), then the topmost, then leftmost. Prints `focus PANE`. Error `no pane there`.
+- `title PANE TEXT`, `align PANE HOW` (`left`, `right`, `center`, `justify`), `scroll PANE N` (0 to 999).
+- `write PANE TEXT` adds a paragraph, `bullet PANE TEXT` a bullet.
+- Wrapping: the inner size is the pane less 2 each way. A paragraph wraps to the inner width, a bullet to 2 less. A longer word is first cut into full-width pieces and a remainder, treated as separate words. Lines take as many words as fit, single-spaced.
+- Alignment pads each line to its wrapping width. `center` puts the odd space on the right. `justify` widens the gaps equally, extra spaces going one each to the leftmost gaps; one-word lines and paragraph ends are left-aligned. A bullet then gets `* ` before its first line, two spaces before others.
+- With L lines and V inner rows: if L <= V, show all from the top. Otherwise hide the last min(scroll, L - V) lines and show the V before them.
+- `draw` prints the whole screen; `draw PANE` that pane alone as if filling the screen. Each pane has a border: `|` at the sides, `+` at corners. The top row is `+-`, the title cut to width - 4, then `-` up to the last `+`. The bottom row is the same with the text `FIRST-LAST/L` (numbers of the lines shown) when L > V, else empty text. The focused pane has `=` for every border `-`, not in texts.
+- `tree`: prints the layout, each level indented 2 more spaces: a split as `right P` or `down P`, then its two halves; a pane as its name, followed by ` *` if focused.

@@ -1094,8 +1094,8 @@ class Infer:
             if same is None:
                 return code
             at = getattr(e.body, "func", None)
-            if isinstance(at, ast.Attribute) and isinstance(at.value, ast.Name) and at.value.id not in [a.arg for a in e.args.args]:
-                held, same = [f"same_ptr({self.g(at.value)})"], "." + at.attr  # a method of this object
+            if isinstance(at, ast.Attribute) and isinstance(at.value, ast.Name) and at.value.id not in [a.arg for a in e.args.args] and (v := self.var_of(at.value)) and not getattr(v, "module", None) and not getattr(v, "cls", None):
+                held, same = [f"same_ptr({self.g(at.value) if hasattr(at.value, 'cg') else v.c})"], "." + at.attr  # a method of this object
         return f"ident<{ctype(t)}>(fn_id({zlib.crc32((same or f.c).encode())}, {{{', '.join(held)}}}), {code})"
 
     def join_function(self, p, f, ret):
@@ -3048,7 +3048,7 @@ class Infer:
             v = self.var_of(d)
             return v and v.owner is self.main and self.once(v)
         parts = [d.operand] if isinstance(d, ast.UnaryOp) else d.elts if isinstance(d, ast.Tuple) else [d.left, d.right] if isinstance(d, ast.BinOp) else None
-        return all(map(self.fixed, parts)) if parts is not None else isinstance(d, (ast.Constant, ast.Lambda))
+        return all(map(self.fixed, parts)) if parts is not None else isinstance(d, (ast.Constant, ast.Lambda)) or isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and d.func.id == "native_cls"
 
     def call_fun(self, e, f, given, kws, self_arg=None):
         """Direct call of a user function. given: list of (expr, type)."""

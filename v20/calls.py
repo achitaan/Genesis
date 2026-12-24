@@ -545,6 +545,9 @@ def b_repr(s, e):
 
 
 def b_float(s, e):
+    if not e.args:
+        e.cg = lambda: "0.0"
+        return T("float")
     t, = plain(s, e, 1)
     a = e.args[0]
     r = s.dunder(e, a, t, "__float__", [])
@@ -1145,6 +1148,12 @@ def class_call(s, e, t):
     for a in [*e.args, *(k.value for k in e.keywords)]:
         s.ev(a.value if isinstance(a, ast.Starred) else a)
     for n in names:
+        if n in BUILTIN_KINDS and "b_" + n in globals():
+            if n not in e.made:
+                e.made[n] = ast.copy_location(ast.Call(ast.copy_location(ast.Name(n, ast.Load()), e), again(e.args), again(e.keywords)), e)
+                e.made[n].func.d = None
+            flow(s.ev(e.made[n]), res)
+            continue
         if n not in s.classes:
             raise Refused(e.lineno, f"calling the class {n} through a variable is not supported yet")
         if any(isinstance(a, ast.Starred) for a in e.args):
@@ -1190,7 +1199,7 @@ def b_isinstance(s, e):
         found = lambda: sorted(set().union(*(v.p("cls").fs for v in ([u] if "cls" in u.kinds else []) + (u.p("tuple").items or [u.p("tuple").e] if "tuple" in u.kinds else []) if "cls" in v.kinds)))
         if "tuple" in u.kinds and any(v.kinds - {"cls"} for v in u.p("tuple").items or [u.p("tuple").e]):
             raise Refused(e.lineno, "this isinstance check is not supported yet")
-        subs = lambda: {c: {"obj:" + n for n in s.module.subs.get(c, [c])} if c in s.classes else known.get(c, {"?"}) for c in found()}
+        subs = lambda: {c: set(t.kinds) if c == "object" else {"obj:" + n for n in s.module.subs.get(c, [c])} if c in s.classes else known.get(c, {"?"}) for c in found()}
         e.isin, e.by_value = set().union(*subs().values()), True
 
         def cg():

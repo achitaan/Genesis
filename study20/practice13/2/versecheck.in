@@ -1,0 +1,61 @@
+Stray words before any poem.
+.form haiku 5 7 5
+.form limerick 8-9 8-9 5-6 5-6 8-9 / aabba
+.form ballad 8 6 8 6 / abcb *
+.form triolet 8 8 8 8 8 8 8 8 / ABaAabAB
+.form broken 5 7 / aba
+.form upside 9-8 5
+.form empty
+.poem haiku Kettle
+Steam lifts from the cup
+a small cloud above the desk
+gone before the bell
+
+.poem haiku Too long
+The computer hums quietly in the corner
+nobody listens
+rain
+
+.poem limerick The baker
+A baker who lived by the sea
+Made seventeen loaves before three
+He sang to the bread
+And patted its head
+And called it his whole family tree
+
+.say fire 1
+.rhyme gone stone
+.poem ballad The ferry
+The ferry left the silver shore
+before the break of day
+with seven sheep and one old man
+and forty bales of hay
+
+The wind was wild, the waves were white
+the lantern light was gone
+the captain steered by gull and bell
+and by the standing stone
+
+.poem triolet Winter bus
+The bus is late, the street is white
+I stamp my feet and count to ten
+A lamp puts out a yellow light
+The bus is late, the street is white
+There will be other queues tonight
+And I shall stand in them again
+The bus is late, the road is white
+I stamp my feet and count to ten
+
+.poem ballad Unfinished
+The painter climbed the ladder slow
+and dropped his favourite brush
+he looked below
+
+.poem sonnet Not known
+These lines are skipped
+because the form is missing
+
+.say hour
+.rhyme alone
+.sing loudly
+.poem haiku

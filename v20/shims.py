@@ -492,6 +492,57 @@ class Shims:
             return "os.path." + n.attr
         return None
 
+    def own_names(self):
+        """for name in vars(self): the names of the fields, where the class sets each of them when an object is made."""
+        classes = [c for c in ast.walk(self.module) if isinstance(c, ast.ClassDef)]
+        for c in classes:
+            loops = [(f, n) for f in c.body if isinstance(f, ast.FunctionDef) and f.args.args and not f.decorator_list for n in ast.walk(f) if isinstance(n, (ast.For, ast.comprehension)) and ast.unparse(n.iter) == f.args.args[0].arg + ".__dict__"]
+            if not loops or c.bases or any(ast.unparse(b) == c.name for d in classes for b in d.bases):
+                continue
+            stored = {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}
+            if any("dataclass" in ast.unparse(d) for d in c.decorator_list):
+                if any(isinstance(s, ast.AnnAssign) and ("ClassVar" in ast.unparse(s.annotation) or "InitVar" in ast.unparse(s.annotation)) for s in c.body):
+                    continue
+                names = [s.target.id for s in c.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)]
+            else:
+                first = next((f for f in c.body if isinstance(f, ast.FunctionDef) and f.name == "__init__"), None)
+                if first is None or any(isinstance(n, ast.Return) for n in ast.walk(first)):
+                    continue
+                me, names = first.args.args[0].arg, []
+                for s in first.body:
+                    for t in s.targets if isinstance(s, ast.Assign) else [s.target] if isinstance(s, ast.AnnAssign) and s.value else []:
+                        names += [x.attr for x in (t.elts if isinstance(t, ast.Tuple) else [t]) if isinstance(x, ast.Attribute) and ast.unparse(x.value) == me and x.attr not in names]
+            mine = {n.attr for f in c.body if isinstance(f, ast.FunctionDef) and f.args.args for n in ast.walk(f) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load) and ast.unparse(n.value) == f.args.args[0].arg}
+            others = {s.target.id for d in classes if d is not c for s in d.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)} | {n.attr for d in classes if d is not c for n in ast.walk(d) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}
+            if not names or not mine <= set(names) or stored - set(names) - others:
+                continue
+            for f, n in loops:
+                n.iter = placed(ast.Tuple([ast.Constant(x) for x in names], ast.Load()), n.iter)
+
+    def pattern_texts(self):
+        """WORD.pattern, where WORD = re.compile("...") at the top of the module, is that text."""
+        if not any(isinstance(n, ast.Attribute) and n.attr == "pattern" for n in ast.walk(self.module)):
+            return
+        count, texts = {}, {}
+        for n in ast.walk(self.module):
+            k = n.id if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) else n.arg if isinstance(n, ast.arg) else n.name if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else None
+            count[k] = count.get(k, 0) + 1
+
+        class Put(ast.NodeTransformer):
+            def visit_Attribute(self, n):
+                self.generic_visit(n)
+                if n.attr == "pattern" and isinstance(n.value, ast.Name) and n.value.id in texts:
+                    return ast.copy_location(ast.Constant(texts[n.value.id]), n)
+                return n
+        for s in self.module.body:
+            Put().visit(s)
+            if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and count[s.targets[0].id] == 1 and isinstance(s.value, ast.Call) and s.value.args and self.full(s.value.func) == "re.compile":
+                x = s.value.args[0]
+                if all(isinstance(n, (ast.Constant, ast.JoinedStr, ast.FormattedValue, ast.BinOp, ast.Add, ast.Load)) for n in ast.walk(x)):
+                    text = eval(compile(ast.fix_missing_locations(ast.Expression(x)), "pattern", "eval"), {"__builtins__": {}})
+                    if isinstance(text, str):
+                        texts[s.targets[0].id] = text
+
     def aliases(self):
         """D = Decimal: another name for something that a module holds."""
         count = {}
@@ -530,6 +581,7 @@ class Shims:
                 s.names = [a for a in s.names if (a.asname or a.name.split(".")[0]) in names or a.name in ("*", "this", "antigravity") or (s.module if isinstance(s, ast.ImportFrom) else a.name).split(".")[0] not in sys.stdlib_module_names]
         self.module.class_values = {t.id for c in ast.walk(self.module) if isinstance(c, ast.ClassDef) for s in c.body if isinstance(s, ast.Assign) and not isinstance(s.value, ast.Name) for t in s.targets if isinstance(t, ast.Name)}
         self.aliases()
+        self.pattern_texts()
         self.plain_bodies()
         partials(self.module)
         self.group_heads()
@@ -575,10 +627,13 @@ class Shims:
             for n in ast.walk(self.module):
                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "vars" and len(n.args) == 1:
                     n.__class__, n._fields, n.value, n.attr, n.ctx = ast.Attribute, ast.Attribute._fields, n.args[0], "__dict__", ast.Load()
+        self.own_names()
         shown = any(isinstance(n, ast.keyword) and n.arg == "default" for n in ast.walk(self.module))
         for n in ast.walk(self.module):
             # A copy will do for __dict__ where nothing can be stored through it.
             read = n.args if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("dict", "str", "repr", "len", "sorted", "list", "print") else [n.left, *n.comparators] if isinstance(n, ast.Compare) else [n.body] if isinstance(n, ast.Lambda) and shown else [n.value] if isinstance(n, ast.Return) and shown else [n.func.value] if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("items", "keys", "values", "get", "copy") else []
+            if isinstance(n, (ast.For, ast.comprehension)) and isinstance(n.iter, ast.Attribute):
+                read = [*read, n.iter]  # only the names, which stay the same
             for x in read:
                 if isinstance(x, ast.Attribute) and x.attr == "__dict__":
                     x.only_read = True

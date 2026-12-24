@@ -500,13 +500,13 @@ def spread(s, e, f, args, done, room, vararg, named, before):
     el = s.ev(star.all).p("list")
     resized(el)
     el = el.find().e
-    if not el.kinds:
-        from infer import Dead
-        raise Dead("the * argument is always empty here")
     ps = [x.arg for x in (f.node.args.posonlyargs + f.node.args.args)][-room:][done:] if room else []
     ps = ps[:next((i for i, p in enumerate(ps) if p in named), len(ps))]
     low = f.node.args.defaults[len(f.node.args.defaults) - min(len(f.node.args.defaults), len(ps)):] if len(ps) == room - done else []
     first = len(ps) - len(low)
+    if not el.kinds and first:
+        from infer import Dead
+        raise Dead("the * argument is always empty here")
     name = f"star{id(star) % 99991}"
     types = []
     for i, p in enumerate(ps):
@@ -871,7 +871,7 @@ def key_type(s, key, el, e):
     if key is None or (isinstance(key, ast.Constant) and key.value is None):
         r = el
     else:
-        if isinstance(key, (ast.Name, ast.Attribute)) and not s.impure(key) and "none" in s.ev(key).kinds:
+        if (isinstance(key, ast.Name) and (v := s.var_of(key)) is not None and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None) or isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name) and s.var_of(key.value) is not None and not s.is_module(key.value)) and not s.impure(key) and "none" in s.ev(key).kinds:
             raise Again(e, "a key that may be None")
         r = s.apply(key, [el], e, e.args[0] if len(e.args) == 1 else None)
     s.call_lt(r)
@@ -1418,7 +1418,7 @@ def b_isinstance(s, e):
     names = ["NoneType" if nothing(n) else n.id for n in (k.elts if isinstance(k, ast.Tuple) else [k]) if isinstance(n, ast.Name) or nothing(n)]
     if isinstance(k, ast.Tuple) and len(names) < len(k.elts):
         raise Refused(e.lineno, "this isinstance check is not supported yet")
-    known = BUILTIN_KINDS | {"NoneType": {"none"}}
+    known = BUILTIN_KINDS | {"NoneType": {"none"}, "frozenset": {"set"}}
     if names and all(n in s.excs for n in names) and "exc" in t.kinds:
         e.isin, e.by_value = {"exc"}, True
         e.cg = lambda: f"([](const auto& x) {{ return is_exc(x, {{{', '.join(s.excs[n] for n in names)}}}); }})({s.g(x)})"
@@ -1448,7 +1448,24 @@ def b_isinstance(s, e):
         names = ["tuple" if n == have.owner.name else n for n in names]
     if not names or any(n not in known and n not in s.classes for n in names):
         raise Refused(e.lineno, "this isinstance check is not supported yet")
-    e.isin = set().union(*(known.get(n) or {"obj:" + n} for n in names))
+    e.isin = set().union(*(known.get(n) or ({"set"} if n == "frozenset" else {"obj:" + n}) for n in names))
+    one = {"set", "frozenset"} & set(names)
+    if len(one) == 1 and "set" in t.kinds:
+        # Whether a set is frozen is part of the value, not of its type here, unless the program only makes one of the two.
+        if not hasattr(s.module, "set_kinds"):
+            s.module.set_kinds = {"frozenset" for n in ast.walk(s.module) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "frozenset"} | {"set" for n in ast.walk(s.module) if isinstance(n, (ast.Set, ast.SetComp)) or isinstance(n, ast.Name) and n.id == "set" and not isinstance(n.ctx, ast.Store) or isinstance(n, ast.Attribute) and n.attr in ("keys", "items")}
+        if s.module.set_kinds <= one:
+            pass
+        elif not s.module.set_kinds & one:
+            e.isin -= {"set"}
+        else:
+            e.by_value = True
+
+            def cg():
+                cs = [ctype(x.ty.view({q})) for q in sorted(x.ty.kinds & e.isin - {"set"})] + (["bool"] if "bool" in x.ty.kinds & e.isin else [])
+                return f"([&](const auto& q) {{ return {f'isof<{chr(44).join(cs)}>(q) || ' if cs else ''}frozen_is<{'true' if 'frozenset' in one else 'false'}>(q); }})({s.g(x)})"
+            e.cg = cg
+            return T("bool")
     e.isin |= {k for k in t.kinds if k.startswith("obj:") and getattr(t.p(k).cls.node, "plain", None) in names}
     if "tuple" in names:
         e.isin |= {k for k in t.kinds if k.startswith("obj:") and "astuple_" in t.p(k).cls.methods}
@@ -2097,9 +2114,9 @@ def construct(s, e, c):
         return t
     taken = [n for n, _ in c.order if n not in c.hide["init"]]
     if len(e.args) == 1 and isinstance(e.args[0], ast.Starred) and not e.keywords and not c.kwonly:
-        t = s.ev(e.args[0].value)
-        k = next(iter(t.kinds)) if len(t.kinds) == 1 else None
-        if (t.p(k).items if k == "tuple" else t.p(k).shape if k == "list" else None) is None:
+        given = s.ev(e.args[0].value)
+        k = next(iter(given.kinds)) if len(given.kinds) == 1 else None
+        if (given.p(k).items if k == "tuple" else given.p(k).shape if k == "list" else None) is None:
             need = [n for n, d in c.order if n in taken and d is None]
             raise Again(e, f"starred fields:{len(need)}:{len(taken)}")
     values = positional(s, e)
@@ -2200,7 +2217,7 @@ MATH = {"lgamma": (1, 'if (x <= 0 && x == std::floor(x) && !std::isinf(x)) fail(
         "fabs": (1, "std::fabs(x)"), "radians": (1, "x * (M_PI / 180.0)"), "degrees": (1, "x * (180.0 / M_PI)"),
         "logb": (2, 'if (x <= 0 || y <= 0) fail(E_Value, "math domain error", LINE); if (y == 1) fail(E_ZeroDiv, "division by zero", LINE); std::log(x) / std::log(y)'),
         "asin": (1, 'if (!(x >= -1 && x <= 1) && !std::isnan(x)) fail(E_Value, "math domain error", LINE); std::asin(x)'), "acos": (1, 'if (!(x >= -1 && x <= 1) && !std::isnan(x)) fail(E_Value, "math domain error", LINE); std::acos(x)'),
-        "copysign": (2, "std::copysign(x, y)"), "fmod": (2, 'if (y == 0 || std::isinf(x)) fail(E_Value, "math domain error", LINE); std::fmod(x, y)'), "cbrt": (1, "std::cbrt(x)"),
+        "copysign": (2, "std::copysign(x, y)"), "nextafter": (2, "std::nextafter(x, y)"), "fmod": (2, 'if (y == 0 || std::isinf(x)) fail(E_Value, "math domain error", LINE); std::fmod(x, y)'), "cbrt": (1, "std::cbrt(x)"),
         "isnan": (1, "(bool)std::isnan(x)"), "isinf": (1, "(bool)std::isinf(x)"), "isfinite": (1, "(bool)std::isfinite(x)")}
 
 
@@ -2602,6 +2619,12 @@ def group(s, e, b, args):
 
 def m_match(s, e, b, m, L):
     x = e.func.value
+    if m == "expand":
+        t, = plain(s, e, 1)
+        s.only(e.args[0], t, {"str"}, "a replacement")
+        s.ob(e, "pattern", False, "re.error", f"{ast.unparse(e.args[0])} is a valid replacement")
+        e.cg = lambda: f"rx_expand({s.g(x)}, {s.g(e.args[0])}, {L})"
+        return T("str")
     if m in ("groups", "groupdict") and [k.arg for k in e.keywords] == ["default"] and not e.args:
         e.args, e.keywords = [e.keywords[0].value], []
     if m == "groups" and not e.args and not e.keywords and len({r.groups for r in b.p("match").fs}) > 1:
@@ -2877,7 +2900,7 @@ def m_float(s, e, b, m, L):
 
 
 # ----- methods -----
-real_ = {"int": int, "str": str, "bool": bool, "float": float, "list": list, "dict": dict, "set": set, "tuple": tuple, "date": datetime.date, "dtm": datetime.datetime, "delta": datetime.timedelta}
+real_ = {"int": int, "str": str, "bool": bool, "float": float, "list": list, "dict": dict, "set": set, "tuple": tuple, "range": range, "date": datetime.date, "dtm": datetime.datetime, "delta": datetime.timedelta}
 other_ = {"func": lambda: 0, "iter": (x for x in ()), "exc": BaseException(), "match": __import__("re").match("", ""), "pat": re.compile("")}
 
 
@@ -2907,7 +2930,7 @@ def method(s, e):
                 return t
     # A method that was written out for one type before more types were known.
     mixed = any(h[0] == "a method of several types" and h[1:4] == ty.place(e)[:3] for h in s.module.hints)
-    own = {"str": STR, "list": LIST, "tuple": {"index", "count"} if len(b.kinds) > 1 or mixed else (), "deque": DEQUE, "dict": DICT, "set": SET, "pat": PAT, "match": MATCH, "dec": DEC, "date": DATE, "dtm": DATE | {"date"}, "delta": {"total_seconds"}, "int": {"bit_length", "bit_count"}, "float": {"is_integer"}}
+    own = {"str": STR, "list": LIST, "range": {"index", "count"}, "tuple": {"index", "count"} if len(b.kinds) > 1 or mixed else (), "deque": DEQUE, "dict": DICT, "set": SET, "pat": PAT, "match": MATCH, "dec": DEC, "date": DATE, "dtm": DATE | {"date"}, "delta": {"total_seconds"}, "int": {"bit_length", "bit_count"}, "float": {"is_integer"}}
     if len(b.kinds - {"none"}) > 1 and all(k.startswith("obj:") for k in b.kinds - {"none"}):
         b = s.only(fn.value, b, b.kinds - {"none"}, f".{m}()", "AttributeError")
         e.ordered = True  # each case computes its own copy of the arguments
@@ -3016,7 +3039,7 @@ def method(s, e):
 
 
 PAT = {"match", "fullmatch", "search", "findall", "finditer", "sub", "subn", "split"}
-MATCH = {"group", "groups", "start", "end", "span", "groupdict"}
+MATCH = {"group", "groups", "start", "end", "span", "groupdict", "expand"}
 DATE = {"replace", "isocalendar", "isoformat", "weekday", "isoweekday", "toordinal", "strftime"}
 DEC = {"scaleb", "is_signed", "is_finite", "is_nan", "is_infinite", "quantize", "to_integral_value", "normalize", "copy_abs", "is_zero", "sqrt", "adjusted", "compare", "copy_sign", "to_integral", "to_integral_exact"}
 STR = {"split", "rsplit", "join", "splitlines", "partition", "rpartition", "format", "isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii",
@@ -3037,6 +3060,14 @@ def m_tuple(s, e, b, m, L):
     t = s.ev(e.alias)
     e.cg = lambda: s.g(e.alias)
     return t
+
+
+def m_range(s, e, b, m, L):
+    a, = plain(s, e, 1)
+    if m == "index":
+        s.ob(e, "found", False, "ValueError", f"{ast.unparse(e.args[0])} is in {ast.unparse(e.func.value)}")
+    e.cg = lambda: f"m_{m}({s.g(e.func.value)}, {s.g(e.args[0])}, {L})"
+    return T("int")
 
 
 def m_str(s, e, b, m, L):

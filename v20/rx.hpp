@@ -342,6 +342,13 @@ struct RxText {
 inline void rx_put(std::string &o, const RxCur &c, int k) { if (c.s.g[2 * k + 1] >= 0) o.append(c.t.p + c.s.g[2 * k], c.s.g[2 * k + 1] - c.s.g[2 * k]); }
 inline void RxText::put(std::string &o, const RxCur &c) const { for (auto &[s, g] : parts) { o += s; if (g >= 0) rx_put(o, c, g); } }
 
+// m.expand(text): the text of a replacement for this match.
+inline Str rx_expand(const Ref<Mo> &m, const Str &text, int L) {
+  RxText w(m->rx, text, L); std::string o;
+  for (auto &[s, g] : w.parts) { o += s; if (g >= 0 && m->g[2 * g + 1] >= 0) o.append(m->s.p + m->g[2 * g], m->g[2 * g + 1] - m->g[2 * g]); }
+  return mkstr(o);
+}
+
 // ---------- generators ----------
 struct GenBase { std::exception_ptr ex; std::suspend_always initial_suspend() { return {}; } std::suspend_always final_suspend() noexcept { return {}; } void return_void() {} void unhandled_exception() { ex = std::current_exception(); } };
 template <class T> struct GenP : GenBase {

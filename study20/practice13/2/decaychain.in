@@ -1,0 +1,62 @@
+# Technetium generator, as used in hospitals
+nuclide Mo-99 65.94 h
+nuclide Tc-99m 6.01 h
+nuclide Tc-99 211 ky
+nuclide Ru-99 stable
+decay Mo-99 -> Tc-99m 87.5
+decay Mo-99 -> Tc-99 12.5%
+decay Tc-99m -> Tc-99
+decay Tc-99 -> Ru-99
+peak Tc-99m             # no sample yet
+sample Mo-99 40 GBq
+chain Mo-99
+table 0 h 48 h 8 h
+peak Tc-99m
+peak Mo-99
+amounts 7 d
+below 1 MBq
+below 100 TBq
+
+# Part of the radon series, with a branch left out
+clear
+nuclide Rn-222 3.8235 d
+nuclide Po-218 3.098 m
+nuclide Pb-214 26.8 m
+nuclide Bi-214 19.9 m
+nuclide Pb-210 22.2 y
+decay Rn-222 -> Po-218
+decay Po-218 -> Pb-214 99.98
+decay Pb-214 -> Bi-214
+decay Bi-214 -> Pb-210
+sample Rn-222 500 Bq
+sample Pb-210 2 Bq
+chain Rn-222
+table 0 m 4 h 60 m
+below 1 Bq
+
+# Two nuclides with the same half-life
+clear
+nuclide A 10 s
+nuclide B 10 s
+nuclide C stable
+decay A -> B
+decay B -> C
+sample A 1000 kBq
+peak B
+amounts 10 s
+
+# Mistakes
+nuclide A 5 s
+nuclide D 5 weeks
+nuclide D ten s
+decay C -> A
+decay B -> A 50
+decay Mo-99 -> Ru-99 5
+decay Xx-1 -> A
+sample C 5 Bq
+sample A 5 kg
+peak Tc-99m
+peak C
+table 0 s 100 s 1 s
+table 5 s 1 s 1 s
+explode now

@@ -304,7 +304,7 @@ template <class K, class V> std::tuple<K, V> pop_first(const Ref<Dict<K, V>> &x,
 // ---------- text helpers ----------
 // Only for lists, dicts, sets and objects: other values have no place of their own here.
 template <class T> Int id_(const T &x, int L) {
-  return visit_([L](const auto &y) -> Int { if constexpr (requires { y.p->rc; }) return Int((int64_t)(uintptr_t)y.p); else { stop("id() of this value is not supported by the experiment", L); return Int(0); } }, x);
+  return visit_([L](const auto &y) -> Int { if constexpr (std::is_same_v<std::decay_t<decltype(y)>, None>) return Int(16); else if constexpr (requires { y.r.p->rc; }) return !y.r.p || y.r.p->v.empty() ? Int(32) : Int((int64_t)(uintptr_t)y.r.p); else if constexpr (requires { y.p->rc; }) return Int((int64_t)(uintptr_t)y.p); else { stop("id() of this value is not supported by the experiment", L); return Int(0); } }, x);
 }
 inline Str m_swapcase(const Str &s, int) {
   std::string o; for (size_t i = 0; i < s.n;) { size_t j = i; uint32_t c = u8get(s.p, i); if (is_capital(c)) put_small(o, s, j, i, c); else if (!is_small(c)) o.append(s.p + j, i - j); else if (c < 128) o += (char)toupper(c); else put_mapped(o, map_upper, c, s.p + j, i - j); }
@@ -717,4 +717,17 @@ template <class A> Str percent_(const Str &t, const A &v, int L) {
     if constexpr (is_dict<A>) return pct_run(t, args, [&](const Str &k) -> PctArg {
       if constexpr (requires { v->find(k); }) { auto j = v->find(k); if (j >= 0) return pct_arg(v->e[j].v, L); fail(E_Key, str_(repr_(k)), L); } else stop("this mapping in a % format is not supported by the experiment", L); }, true, L);
     else return pct_run(t, args, {}, seq_of<A>::ok, L); }
+}
+template <class U> Int m_count(RangeCur r, const U &y, int) {
+  if constexpr (std::is_same_v<U, Int>) { bool up = r.c.v > 0; return Int((int64_t)((up ? cmp(y, r.a) >= 0 && cmp(y, r.b) < 0 : cmp(y, r.a) <= 0 && cmp(y, r.b) > 0) && cmp(mod(sub(y, r.a), r.c, 0), Int(0)) == 0)); }
+  else { int64_t n = 0; while (r.next()) n += eq(r.get(), y); return Int(n); }
+}
+template <class U> Int m_index(RangeCur r, const U &y, int L) {
+  if constexpr (std::is_same_v<U, Int>) { if (m_count(r, y, L).v) return floordiv(sub(y, r.a), r.c, L); }
+  else for (int64_t i = 0; r.next(); ++i) if (eq(r.get(), y)) return Int(i);
+  fail(E_Value, not_in(y, " is not in range"), L);
+}
+// Whether x is a set of this kind: frozen or not.
+template <bool F, class T> bool frozen_is(const T &x) {
+  return visit_([](const auto &y) -> bool { if constexpr (requires { y->mode; y->e[0].v; }) { if constexpr (std::is_same_v<D<decltype(y->e[0].v)>, Unit>) return (y->mode == 4) == F; } return false; }, x);
 }

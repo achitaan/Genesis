@@ -1,0 +1,54 @@
+# Basic sets
+let A = {1, 2, 3, 5}
+let B = 3..7
+print A | B
+print A & B
+print A - B
+print size(A * B)
+print {}
+print power({1, 'a})
+print {'red, 2, (1, 'x), {3}, {}, 'blue}
+
+# Comprehensions and quantifiers
+print {x * x for x in 1..6 if x mod 2 = 0}
+let primes = {n for n in 2..50 if not any d in 2..(n - 1) : n mod d = 0}
+print primes
+print {(p, q) for p in primes for q in primes if p + 2 = q}
+print {(a, b) for a in 1..12 for b in a..12 if a * a + b * b = 100}
+assert all x in A : x < 6 and x in 1..5
+assert A subset B or {1} subset A
+
+# Relations
+let parent = {('ann, 'bob), ('ann, 'cat), ('bob, 'dan), ('dan, 'eve)}
+print parent ; parent
+let ancestor = closure(parent)
+print ancestor[{'bob}]
+print inv(ancestor)[{'eve}]
+print dom(parent) - ran(parent)
+print ancestor = parent | parent ; ancestor
+print (1, 2) in A * A
+
+# Arithmetic
+print sum(primes) - min(primes) * max(A)
+print -7 div 2 + 1
+print max(B) <= 7 and not false
+print true = 1
+
+# Mistakes
+print C
+print 1 + {2}
+print closure(A)
+print 5 mod 0
+print max({})
+print {1, 2
+print power(1..20)
+print 1..9999
+let size = 3
+let in = 3
+assert A = B
+assert 5
+print 3 $ 4
+print 1 2
+show A
+print true and 3
+print {1, true}

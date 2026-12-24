@@ -1,0 +1,544 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+In all four tasks input lines are numbered from 1, counting every line, and words are separated by one or more spaces. Spaces at the start and the end of a line have no meaning. Blank lines and lines whose first non-space character is # are ignored everywhere, also inside blocks. A "number" is one or more of the digits 0-9 (no sign); leading zeros are allowed and are not printed again, except where a message repeats a field or token as typed. Lines are at most 500 characters long. An error never stops the program: it is printed at its place in the output as "line N: MESSAGE", with N the number of the line at fault, and a command that fails changes nothing and prints nothing else. Where several errors apply to one command, only the first one in the stated order is printed. Output lines have no trailing spaces, and there are no blank lines in the output. The input is plain ASCII without tabs. Words such as "rows" and "cells" do not change for the number 1. The examples below are indented by four extra spaces, which belong neither to the input nor to the output.
+
+Some lines are cut into tokens. This is done from left to right, always taking the longest possible token; spaces between tokens are optional and ignored. Where no token starts, the error is "column C: unexpected character X". Then the tokens are parsed: "column C: unexpected TOKEN" at the first token that cannot continue a valid line, with the token as typed, or "column C: unexpected end of line" if the tokens end too early. C is the position in the input line, counted from 1, of the character or of the first character of the token; for the end of the line it is the position just after the last character that is not a space.
+
+knit:
+Check, draw and rewrite knitting patterns. These are the stitches:
+
+  word   takes  makes  front   back
+  k      1      1      |       -
+  p      1      1      -       |
+  sl     1      1      s       s
+  yo     0      1      o       o
+  m1     0      1      +       +
+  k2tog  2      1      /       \
+  ssk    2      1      \       /
+  sk2p   3      1      A       A
+  kfb    1      2      |-      -|
+  bo     1      0      =       =
+  c4f    4      4      <<<<    <<<<
+  c4b    4      4      >>>>    >>>>
+  c6f    6      6      <<<<<<  <<<<<<
+  c6b    6      6      >>>>>>  >>>>>>
+
+The stitches of the last row are on the needle. In a new row every stitch worked takes so many of them and makes so many new ones; the new ones are on the needle in the next row.
+
+What to do in a row is written as ITEMS: one or more ITEMs with commas between them. An ITEM is a WORD or a group ( ITEMS ), and after it there may be an AMOUNT. A WORD is a stitch or the name of a motif, which stands for the group of its ITEMS. An AMOUNT is one of
+  NUMBER            the item is done NUMBER times
+  to end            the item is done again and again until no stitches of the last row are left
+  to last NUMBER    the same, until exactly NUMBER stitches are left
+Without an AMOUNT the item is done once. With "to", it is looked at before each time how many stitches are left; if there are already as few as wanted, the item is not done (again). The tokens are words (a letter a-z, then letters a-z and digits), numbers, and the signs ( ) and the comma. The words to, end and last are never a WORD. After the syntax these errors are looked for from left to right: "column C: unknown stitch WORD", and "column C: NUMBER is out of range" for a NUMBER that is not from 1 to 999.
+
+A motif is defined on one line, a pattern in a block:
+
+  motif NAME = ITEMS
+
+  pattern NAME KIND
+  cast N              N stitches are on the needle before row 1
+  row ITEMS           one more row
+  again R T           the last R rows are knitted T more times
+  end
+
+A NAME is a letter a-z, then letters a-z and digits. For a motif the errors are, in this order: "wrong number of fields" if the line does not start with the three fields motif, NAME and = (with spaces around the =; the NAME may be any word here); "bad name NAME" if it is not a NAME, or is a stitch or one of the words to, end and last; "motif NAME already exists"; then the errors of ITEMS, which may use only motifs defined earlier.
+
+KIND is flat or round. A block always takes all lines up to a line "end" or, without one, up to the end of the input. Errors with the number of the block's first line, in this order: "bad header" (anything but a NAME and a KIND after pattern); "missing end"; "pattern NAME already exists". Then the lines are checked from the top. The first wrong one gives an error with its own line number, and the whole pattern is dropped. Errors in a line, in this order:
+  - "malformed line": the first word is none of cast, row and again, or cast has not exactly one field after it, or again not exactly two
+  - "cast comes first and only once": the first line is no cast, or a later one is
+  - for row: the errors of ITEMS
+  - "bad number FIELD" for the first field after cast or again that is no number or out of range; N is from 1 to 200, R and T are from 1 to 999
+  - for again: "only K rows so far" if R is more than that; "R rows end on the wrong side" if the KIND is flat and R is odd
+  - for row and again: "more than 500 rows" if the pattern gets so long
+At last, with the number of the first line again: "pattern NAME has no rows" (also if the block is empty).
+
+To knit a pattern means to work all its rows, starting with row 1. This may fail; the first failure is printed as "row R: MESSAGE" with the number of the command's line in front, as always. In every row, in this order:
+  - "the needle is empty" at the start of the row
+  - for every stitch in turn: "WORD needs T, L left" if fewer than it takes are left; "more than 200 stitches" if the new ones of this row are now more than that
+  - "cannot stop with N left" for an AMOUNT with "to" (N is 0 for the end), if fewer than N stitches are left when the number is looked at, or if the item was done once and the number of stitches left is the same as before
+  - "L stitches not worked" at the end of the row, if L stitches are left
+
+Rows are drawn as they look from the front. In a round pattern every row is worked on the front, from right to left. In a flat pattern the odd rows are worked on the front from right to left, the even ones on the back from left to right. Every stitch gives the characters in its column "front" or "back" of the table, for the side on which it is worked. The characters of a row, in the order in which it is worked, form its picture; if it is worked from right to left, the whole picture is then turned round, so that the character of the first stitch is at the right end.
+
+Commands on single lines:
+
+  list               prints "NAME: KIND, cast N, R rows" for every pattern, in the order of definition; or "no patterns"
+  knit NAME          prints "NAME: R rows, S stitches worked, E on the needle, widest after row K with W", with S the number of stitches worked (a kfb or c4f is one), E the number on the needle at the end, W the greatest number on the needle after any row and K the first row with it
+  chart NAME         prints all rows, the last one first: the number of the row, right-aligned to the width of the greatest one, a space, and the picture
+  count NAME         prints how often each stitch is worked, such as "k 12, p 3", in the order of the table, without those never used
+  write NAME R       prints "row R: ITEMS", see below; R is from 1 to 500
+  compare NAME NAME  see below
+  fits NAME          prints "NAME fits LIST": all the numbers from 1 to 200 with which the pattern could be knitted without failure if they stood after cast. Two or more numbers in a row are written as "8-12", the parts of the LIST have ", " between them. If there are none: "NAME fits nothing"
+
+Errors in this order: "unknown command WORD" (also for the words end, cast, row and again outside a block); "wrong number of fields"; "bad number FIELD" for R; "unknown pattern NAME" for the first such one; then, for all but list and fits, the failure when the pattern is knitted, which is always done completely (for compare first the first one, then the other); for write "only K rows" if there is no row R, and "row R is too long" if more than 60 stitches are worked in it.
+
+write gives the shortest text of ITEMS that works exactly the same stitches in the same order, among equally short ones the one that comes first in ASCII order. Only stitches (no motifs), groups and AMOUNTs of the form NUMBER are used, and it is written with ", " between items, one space before an AMOUNT, and one space after ( and before ), such as "k 2, ( p, k2tog ) 3, yo".
+
+compare looks at the pictures. It prints "same cloth" if all are the same. Otherwise it takes the first row, counted from 1, that both have and that differs: "row R is W and V wide" if the lengths of the pictures differ, else "row R differs at C: X and Y" with C the first position from the left, counted from 1, and the characters there. If all rows that both have are the same, it prints "R and Q rows".
+
+Example input:
+
+    motif rib = k 2, p 2
+    pattern scarf flat
+      cast 10
+      row rib to last 2, k 2
+      row p 2, ( k 2, p 2 ) to end
+      again 2 1
+      row k2tog, k to last 2, ssk
+    end
+    pattern bad round
+      cast 8
+      row k 4, ( yo, k2tog ) 2
+      row k 3, p 4 to
+    end
+    pattern tube round
+      cast 8
+      row ( k2tog, yo ) to end
+      row rib 2, k
+    end
+    pattern edge flat
+      cast 9
+      row sl 4, k to last 3, ( p, k2tog )
+      row k to last 2, ( yo, k ) 2
+    end
+    knit scarf
+    chart scarf
+    write scarf 1
+    count scarf
+    fits edge
+    knit tube
+    fits tube
+    compare scarf scarf
+
+Output:
+
+    line 12: column 16: unexpected to
+    scarf: 5 rows, 48 stitches worked, 8 on the needle, widest after row 1 with 10
+    5 \||||||/
+    4 ||--||--||
+    3 ||--||--||
+    2 ||--||--||
+    1 ||--||--||
+    row 1: ( k 2, p 2 ) 2, k 2
+    k 26, p 20, k2tog 1, ssk 1
+    edge fits 7-199
+    line 29: row 2: k needs 1, 0 left
+    tube fits nothing
+    same cloth
+
+dice:
+Work out exact chances for throws of dice. Commands, one per line:
+
+  define NAME = EXPR TAIL       the result of EXPR gets this NAME; prints nothing
+  show EXPR TAIL                all possible values with their chances
+  stats EXPR TAIL
+  chance COND TAIL
+  versus EXPR , EXPR TAIL       compares two results
+  target NUMBER EXPR TAIL       NUMBER is from 1 to 100
+
+If the first word is none of these: "unknown command WORD". The rest of the line is cut into tokens:
+  - a word: one or more letters a-z. The words d, reroll, explode, keep, high, low, count, max, min, if, then, else, and, or, not, given and with are keywords and not names.
+  - a number
+  - a sign: + - * / ( ) [ ] { } , = <> < <= > >=
+So 3d6 has three tokens, and so has 3 d 6.
+
+TAIL may be empty. Otherwise it is "given COND", or "with NAME = EXPR , NAME = EXPR ..." (one or more), or both in this order.
+
+An EXPR is "if COND then EXPR else EXPR", where the last EXPR reaches as far as possible, or a sum: products with + and - between them. A product is one or more factors with * and / between them; all four operators group to the left. A factor is a - and another factor, or one of
+  NUMBER
+  NAME
+  ( EXPR )
+  max ( EXPR , EXPR ... )    the greatest of two or more results; also min, the least
+  POOL
+  POOL keep high N           only the N highest dice of the pool are added; also keep low N
+  count ( POOL CMP NUMBER )  the number of dice in the pool whose result compares so with NUMBER
+and a POOL is
+  COUNT d SIDES EXTRAS       COUNT dice with the faces 1 to SIDES
+  COUNT d { NUMBER , NUMBER ... } EXTRAS     dice with these faces, one for each NUMBER, all equally likely
+where COUNT can be missing and is 1 then. EXTRAS are "reroll NUMBER", or "explode", or both in this order, or nothing.
+
+A COND is one or more parts with "or" between them; each part is one or more smaller parts with "and" between them; each of these is "not" and another smaller part, or [ COND ], or EXPR CMP EXPR. CMP is one of < <= = <> >= > (<> means not equal). Here an EXPR that starts with if must stand in ( ).
+
+Once a line is parsed, these errors are looked for, and the one furthest to the left in the line is printed:
+  - "column C: NUMBER is out of range", with C the column of the NUMBER: COUNT must be from 1 to 12, SIDES from 2 to 20, a face from 0 to 99, the N of keep from 1 to COUNT, the NUMBER of target from 1 to 100, any other from 0 to 9999. (If COUNT is out of range itself, its error is further to the left anyway.)
+  - "column C: a die has 2 to 10 faces", with C the column of the {
+  - "column C: unknown name NAME"
+  - "column C: NAME is given twice" for a NAME to the left of an = after with that is already used so in this TAIL
+
+Meaning. All dice are thrown independently, and dice are thrown anew wherever they are written: d6 - d6 is not 0. A name made with define stands for new throws in the same way each time it is written: it only remembers which values are possible with which chances. (It may be defined anew; names that were worked out from the old one do not change.) The names after with are different: each of these results is thrown once, before all else, and has the same value wherever the name is written in this command. The EXPR of such a name may use names given before it in the same TAIL; if it uses others, or itself, then the defined ones are meant. In the rest of the command names given after with hide defined ones.
+
+A NUMBER compared, added and so on is just itself. / is division rounded down to the next lower or equal whole number, so -7 / 2 is -4; division by 0 gives 0. "reroll N": a die that shows N or less is thrown a second time, and the second throw counts, whatever it is. "explode": if a die shows its highest face (after the reroll, if there is one), one more throw is added to it, and if this shows the highest face too, one more, but never more than these two; each added throw can be rerolled in the same way. With keep and count, the result of a die is this whole sum. A POOL without keep or count is the sum of the results of its dice.
+
+With "given COND", only the cases in which this COND holds are looked at, and all chances are those among these cases. If it can never hold: "the condition never holds".
+
+"too many values" is printed (before the error just named) if the result of any part of the command, or of the command as a whole, has more than 2000 different values with a chance above 0, or if there are more than 5000 different combinations of values with a chance above 0 for the names after with. Parts are every EXPR, product, factor and POOL in the line, also those of an "if" that may never be needed; a + b + c has the part a + b, a * b / c has the part a * b, and max (a, b, c) has the part max (a, b). For each combination of values of the names after with, the parts are looked at separately; only the whole result (under "given", if there is one) is taken over all combinations.
+
+Output. A chance is written as "PERCENT FRACTION": the percentage with exactly two digits after the point, rounded to the nearest, a half upwards, then % and a space, and then the exact chance as a reduced fraction P/Q, or 0 or 1. Such as "16.67% 1/6".
+  - show prints a line "VALUE: CHANCE" for each value with a chance above 0, from the lowest up. Here VALUE is right-aligned to the width of the longest one, and the percentage without its % is right-aligned to 6 characters.
+  - stats prints "from A to B, mean M, variance V, median D, most likely L": the lowest and the highest value; the mean and the variance (the mean square of the distance from the mean) as reduced fractions or whole numbers, with a - in front if negative; the lowest value X for which the chance of a result of at most X is at least 1/2; and the values with the greatest chance, from the lowest up, with single spaces between them.
+  - chance prints the chance that COND holds.
+  - versus prints "first CHANCE, second CHANCE, equal CHANCE": the chances that the first result is greater, the second one is greater, and both are equal.
+  - target prints "X or more: CHANCE" with the greatest value X for which the chance of a result of at least X is NUMBER percent or more, among the values with a chance above 0, and this chance.
+
+Example input:
+
+    show 2d4
+    define attack = d20 + 3
+    chance attack >= 15
+    stats 4d6 keep high 3
+    chance x = 6 given x + y >= 9 with x = d6, y = d6
+    versus d8 explode, 2d6 reroll 1
+    target 50 3d{0, 1, 1, 5} - 2
+    show count (3d6 > 4) * 10
+    chance [ d6 > 6 or not d6 < 2 ] and d2 = 1
+    stats x - x + 1 with x = d20
+    show 13d6 + foo
+    show d6 +
+    show 2d6 keep high 3
+    show d6 given 1 > 2
+    chance attack > 3d & 2
+
+Output:
+
+    2:   6.25% 1/16
+    3:  12.50% 1/8
+    4:  18.75% 3/16
+    5:  25.00% 1/4
+    6:  18.75% 3/16
+    7:  12.50% 1/8
+    8:   6.25% 1/16
+    45.00% 9/20
+    from 3 to 18, mean 15869/1296, variance 13612487/1679616, median 12, most likely 13
+    40.00% 2/5
+    first 17.44% 3617/20736, second 76.56% 10583/13824, equal 6.00% 2489/41472
+    4 or more: 53.13% 17/32
+     0:  29.63% 8/27
+    10:  44.44% 4/9
+    20:  22.22% 2/9
+    30:   3.70% 1/27
+    41.67% 5/12
+    from 1 to 1, mean 1, variance 0, median 1, most likely 1
+    line 11: column 6: 13 is out of range
+    line 12: column 10: unexpected end of line
+    line 13: column 20: 3 is out of range
+    line 14: the condition never holds
+    line 15: column 20: unexpected character &
+beams:
+Follow light on an optical bench. The bench is given in a block:
+
+  bench
+  rows of characters
+  end
+
+Each row is one word with one character for each cell:
+  .        nothing; light goes on
+  X        a wall, which stops light
+  / \      a mirror: / sends light that travels north to the east, east to the north, south to the west and west to the south; \ sends north to the west, west to the north, south to the east and east to the south
+  % &      a half mirror: the light goes straight on, and also goes where a mirror / (for %) or \ (for &) would send it
+  r g b    a filter: only red (r), green (g) or blue (b) light goes on, all other light stops
+  P        a prism: green light goes straight on, red light turns to its left, blue light to its right (as seen when travelling with the light)
+  1 to 9   the end of a fibre: light that arrives here goes on from the other end of the fibre, the cell with the same digit, in the direction in which it was travelling
+  ^ > v <  a lamp, which sends out red, green and blue light to the north, east, south or west; light that arrives here stops
+  o        a target, which takes up all light that arrives, from any side, and stops it
+
+Light that leaves the bench is lost. North is up. Light of the three colours never influences light of another colour. A mixture of colours is written as one letter: R red, G green, B blue, Y red and green, M red and blue, C green and blue, W all three; and - for no light at all.
+
+A block always takes all lines up to a line "end" or, without one, up to the end of the input. Errors, with the number of the line "bench", in this order: "wrong number of fields" (something follows the word bench); "missing end"; "bad bench" (it needs 1 to 60 rows of the same length, 1 to 60, with the characters above only); "fibre D needs two ends" for the lowest digit D that is there, but not exactly twice. A valid bench replaces the current one and forgets what undo could bring back. Every target of a new bench wants W.
+
+Single-line commands; R and C are a row and a column from 1 to 60, counted from 1 at the top left:
+
+  put PIECE R C       PIECE is any of the characters above but the digits
+  turn R C            turns a piece: / becomes \, \ becomes /, % becomes &, & becomes %; a lamp turns clockwise by a quarter
+  want R C COLOUR     the target wants this mixture; COLOUR is R, G, B, Y, M, C, W or -
+  undo                takes back the last put, turn or want that is not yet taken back
+  show                prints the bench as it is
+  light               prints the bench, with the letter of the mixture in each cell . that light passes through
+  cells
+  targets
+  follow R C HUE      HUE is R, G or B
+  solve N             N is from 0 to 3
+
+Errors in this order: "unknown command WORD"; "wrong number of fields"; "bad field FIELD" for the first field from the left, as typed, that has a wrong form or is out of its range; "no bench"; "R,C is outside the bench"; then the errors named below. Cells are printed as "R,C".
+
+put replaces what is in the cell; "R,C is a fibre" if it is one. If the cell is a target afterwards, it wants W, even if it was a target before. turn: "R,C cannot be turned" for all other pieces. want: "R,C is not a target". undo: "nothing to undo". These four print nothing; undo brings back also what a target wanted.
+
+  - cells prints "N lit, M dark, K crossed", counting only the cells with . : those that light passes through, the others, and those through which light passes both in the direction north or south and in the direction east or west (of whatever colours).
+  - targets prints for each target, in reading order (rows from the top, each from the left), "R,C: gets X, wants Y" with two mixtures, followed by " - ok" if they are the same; then "K of T ok". Without any targets it prints only "0 of 0 ok".
+  - follow follows the light of one colour from the lamp in the cell; "R,C is not a lamp". The way is divided into runs. A run starts in a cell (at first the lamp) and leaves it in a direction. It passes through cells with . and through filters that let the colour go on, until it comes to any other piece, a filter that stops it, or the end of the bench. It is printed as "R,C DIRECTION: N cells, END" with the cell where it starts, the direction as north, east, south or west, the number N of cells passed through, and END either "out" or "NAME at R,C" with NAME one of wall, mirror, half mirror, filter, prism, fibre, lamp and target. If the light goes on from there, new runs begin: at a mirror, a half mirror (first the one straight on, then the other one) and a prism in this cell, at a fibre in the cell of its other end. New runs are put at the end of a list of waiting runs, and the first one of the list is always the next to be followed and printed. A run with the same cell and direction as one that is already printed, being printed or waiting is not put into the list again.
+  - solve looks for mirrors and half mirrors that must be turned, each at most once, so that every target gets what it wants. It finds the least number of them, and prints "turn R,C R,C ..." with the cells in reading order. Among several ways with this number it takes the one whose first cell comes first in reading order, then the one whose second cell does, and so on. It prints "nothing to turn" if all targets are ok already, and "no way with N turns" if more than N would be needed or there is no way at all. The bench itself is not changed.
+
+Example input:
+
+    bench
+    >..%..P.o
+    ...1.....
+    ...1..\.r
+    o..\..X^.
+    end
+    show
+    light
+    targets
+    cells
+    follow 1 1 B
+    want 1 9 G
+    solve 1
+    solve 2
+    want 4 1 -
+    turn 1 4
+    light
+    targets
+    undo
+    put X 1 5
+    put o 2 4
+    follow 4 8 G
+    turn 1 5
+    follow 3 7 R
+    want 3 9 G
+    want 9 9 Q
+    solve 4
+
+Output:
+
+    >..%..P.o
+    ...1.....
+    ...1..\.r
+    o..\..X^.
+    >WW%WWPWo
+    ...1..BW.
+    ...1..\Wr
+    o..\..X^.
+    1,9: gets G, wants W
+    4,1: gets -, wants W
+    0 of 2 ok
+    8 lit, 16 dark, 2 crossed
+    1,1 east: 2 cells, half mirror at 1,4
+    1,4 east: 2 cells, prism at 1,7
+    1,4 north: 0 cells, out
+    1,7 south: 1 cells, mirror at 3,7
+    3,7 east: 1 cells, filter at 3,9
+    no way with 1 turns
+    turn 1,4 4,4
+    >WW&WWPWo
+    ...1..BW.
+    ...1..\Wr
+    o..\WWX^.
+    1,9: gets G, wants G - ok
+    4,1: gets -, wants - - ok
+    2 of 2 ok
+    line 21: 2,4 is a fibre
+    4,8 north: 3 cells, out
+    line 23: 1,5 cannot be turned
+    line 24: 3,7 is not a lamp
+    line 25: 3,9 is not a target
+    line 26: bad field Q
+    line 27: bad field 4
+arena:
+Let teams of fighters fight each other. Nothing is left to chance. A fighter is described in a block:
+
+  fighter NAME
+  health N                                     N from 1 to 999
+  speed N                                      N from 0 to 99
+  guard N                                      N from 0 to 99
+  skill NAME TARGET wait W : EFFECTS           W from 0 to 20
+  trait EVENT TARGET : EFFECTS
+  end
+
+The lines between the first and the last one can come in any order. health and speed are needed, guard is 0 if it is not given, and there can be any number of skills and traits, but at least one skill. EFFECTS are one or more EFFECTs with commas between them, each one of
+
+  hit N      leech N      heal N      cure      stun for T
+  poison N for T     shield N for T     might N for T     weak N for T
+  haste N for T      slow N for T       armour N for T
+
+with N from 1 to 99 and T from 1 to 20. A colon or comma is always a word of its own, with or without spaces around it. A NAME is one or more letters a-z, but not vs. EVENT is start, hurt, fall or kill. TARGET is one of front, back, weakest, all, self, hurt, team and, only in a trait, cause.
+
+A block always takes all lines up to a line "end" or, without one, up to the end of the input. Errors with the number of the block's first line, in this order: "bad header" (anything but one NAME after fighter); "missing end"; "fighter NAME already exists". Then the lines are checked from the top. The first wrong one gives an error with its own line number, and the whole fighter is dropped. Errors in a line, in this order: "malformed line" (it has none of the forms above; numbers out of range are still good here); "WORD is given twice" for health, speed and guard; "skill NAME already exists" in this fighter; "bad number NUMBER" for the first number out of its range. At last, with the number of the first line again: "health is missing", "speed is missing", "NAME has no skills".
+
+Commands on single lines:
+
+  battle TEAM vs TEAM     prints the end of the fight
+  watch TEAM vs TEAM      prints the whole fight
+  totals TEAM vs TEAM     prints what each fighter did
+  best N vs TEAM          finds the best team of N against TEAM; N from 1 to 3
+  change NAME STAT N      gives a new health, speed or guard to a fighter; prints nothing
+  show NAME               prints the description
+
+A TEAM is 1 to 5 NAMEs of fighters, and the same one can be in it more than once. Errors in this order: "unknown command WORD"; "malformed command" (it does not have the form above; numbers out of range are still good here); "bad number NUMBER" (for change the ranges of the STAT); "unknown fighter NAME" for the first one from the left; for best "too few fighters" if fewer than N are described.
+
+The fight. The first TEAM is the left side, the other the right side. A fighter in a fight is written with its side, its position in the team and its name: "L1 ogre", "R3 elf". The order of all fighters is L1, L2 ... R1, R2 ... . At the start everybody has full health. A fighter whose health gets to 0 has fallen, and stays so to the end.
+
+First the start traits fire (see below), for all fighters in order. Then there are up to 50 rounds. In each round every living fighter has one turn: the next turn always goes to the fighter with the greatest speed, as it is at this moment, among the living ones that have not had a turn in this round; if equal, to the first in order. A turn has four steps:
+  1. If the fighter has poison N, it loses N health.
+  2. If it has stun, step 3 is left out.
+  3. It uses the first of its skills, in the order of the description, that is ready and has at least one target; if there is none, it rests. After a skill with "wait W" was used, it is not ready in the next W turns of this fighter, counting also turns with a stun.
+  4. The number of turns left (T at first) goes down by 1 for each state the fighter has now, also for those got in this turn; states with 0 left are gone.
+A fighter that has fallen (after the traits of step 1 or 3, see below) does not go on with the other steps. The fight ends as soon as one side, or both, has no living fighter. This is looked at only after the start traits of all fighters, after step 1 with all traits it sets off, and after step 3 with all traits it sets off.
+
+Targets are living fighters only. front is the enemy with the lowest position, back the one with the highest, weakest the one with the least health, all all enemies. self is the fighter itself, team its whole side with itself, hurt the one of its own side, itself included, whose health is furthest below its full health; there is no target if all have full health. Equal ones: the first in order. The targets are found once, before the first effect of the skill or trait. Then the effects are applied one after the other, each to all targets in order, leaving out those who have fallen in the meantime.
+
+A state is one of poison, shield, might, weak, haste, slow, armour and stun. A fighter has each state at most once; a new one takes the place of an old one of the same kind, whatever its numbers. haste N adds N to the speed, slow N takes N away (it can go below 0).
+
+"The actor" is the fighter whose skill or trait it is. The effects:
+  - hit N: the damage is N, plus the might and minus the weak of the actor, minus the guard and the armour of the target, but at least 1. A shield N of the target blocks as much of it as it can: N goes down by the amount blocked, and with 0 left the state is gone. The target loses the rest, but never more health than it has.
+  - leech N: like hit N, and then the actor, if it is alive, gains as much health as the target has just lost.
+  - heal N: the target gains N health.
+  - cure: the states poison, weak, slow and stun of the target are gone.
+  - all others give the target this state.
+Health never goes above the full health; "gains" always means the amount really gained, which can be 0.
+
+Traits. Steps 1 and 3 can cause events, which are put into a list in the order in which they occur:
+  - hurt: a fighter lost at least 1 health by poison, hit or leech and has not fallen. The cause is the actor; for poison there is none.
+  - fall: a fighter has fallen. The cause is as for hurt.
+  - kill: right after each fall by hit or leech, for the actor. There is no cause.
+When the poison of step 1 has been applied, or all effects of the skill in step 3, the list is worked off in order: all traits of the fighter for this EVENT fire, in the order of its description. A trait of a fighter who has fallen does not fire, except for the event fall. A trait without a target does not fire. The effects of traits themselves never cause events. The TARGET cause is the cause, if there is one and it lives. For start traits there is none.
+
+What watch prints: first the start traits, if any fire, then for each round a line "round K" and what happens in it, and at last the end of the fight. The lines, with F, G for fighters written as above:
+  - "F suffers from poison", then the loss as below; "F is stunned"; "F rests"; "F uses SKILL"; "F reacts to EVENT" for a trait that fires, also for start
+  - after these, for each effect and target, with two spaces in front: "G loses H, L left" with L the health now, or "G loses H, falls"; if something was blocked, "G blocks B, loses H, L left" and so on (H may be 0); "G gains H, L left"; "G is cured"; "G gets STATE N for T", "G gets stun for T". leech prints two lines, for the target and then, if it is alive, for the actor.
+The states that end are not told. The end of the fight is
+  - "left wins in round K: F H, F H" with all living fighters of the side and their health, in order; also "right wins ..."
+  - "draw in round K" if nobody lives
+  - "draw after 50 rounds" if both sides still live then
+where K is 0 if the fight ends with the start traits.
+
+battle prints only the end of the fight. totals prints first a line for each fighter, in order, "F: dealt D, taken T, healed H, turns N": the health that others and itself lost by its hit and leech effects, also in traits; all the health it lost; all the health it gained; and the number of its turns, counting each one that was begun. Then comes the end of the fight.
+
+best lets all teams of N different fighters, in every order, fight as left side against the TEAM. A team is better if it wins rather than having a draw, or has a draw rather than losing; then, if the sum of the health of its living fighters at the end is greater; then, if that of the other side is less; then, if its first fighter was described earlier, then its second one and so on. It prints "best: NAME NAME" and the end of this fight.
+
+show prints "fighter NAME", then "  health N", "  speed N" and "  guard N", then all skills in their order, then all traits, as "  skill bash front wait 0: hit 5, stun for 1" and "  trait hurt cause: hit 2", and then "end".
+
+Example input:
+
+    fighter ogre
+      health 40
+      speed 3
+      guard 2
+      skill smash front wait 1: hit 14, stun for 1
+      skill club front wait 0: hit 8
+      trait hurt self: might 2 for 2
+    end
+    fighter elf
+      health 22
+      speed 9
+      skill mend hurt wait 2: heal 6
+      skill arrow weakest wait 0: hit 7, poison 2 for 2
+      trait fall cause: hit 5
+      trait start team: shield 3 for 1
+    end
+    fighter imp
+      health 9
+      speed 12
+      skill bite back wait 0: leech 4
+      skill none all wait 21: cure
+    end
+    show elf
+    battle ogre vs elf
+    watch ogre vs elf elf
+    totals ogre elf vs ogre ogre
+    change ogre speed 100
+    change ogre guard 0
+    best 2 vs ogre ogre
+    battle ogre vs imp
+    battle ogre vs
+
+Output:
+
+    line 21: bad number 21
+    fighter elf
+      health 22
+      speed 9
+      guard 0
+      skill mend hurt wait 2: heal 6
+      skill arrow weakest wait 0: hit 7, poison 2 for 2
+      trait fall cause: hit 5
+      trait start team: shield 3 for 1
+    end
+    left wins in round 2: L1 ogre 28
+    R1 elf reacts to start
+      R1 elf gets shield 3 for 1
+      R2 elf gets shield 3 for 1
+    R2 elf reacts to start
+      R1 elf gets shield 3 for 1
+      R2 elf gets shield 3 for 1
+    round 1
+    R1 elf uses arrow
+      L1 ogre loses 5, 35 left
+      L1 ogre gets poison 2 for 2
+    L1 ogre reacts to hurt
+      L1 ogre gets might 2 for 2
+    R2 elf uses arrow
+      L1 ogre loses 5, 30 left
+      L1 ogre gets poison 2 for 2
+    L1 ogre reacts to hurt
+      L1 ogre gets might 2 for 2
+    L1 ogre suffers from poison
+      L1 ogre loses 2, 28 left
+    L1 ogre reacts to hurt
+      L1 ogre gets might 2 for 2
+    L1 ogre uses smash
+      R1 elf loses 16, 6 left
+      R1 elf gets stun for 1
+    round 2
+    R1 elf is stunned
+    R2 elf uses mend
+      R1 elf gains 6, 12 left
+    L1 ogre suffers from poison
+      L1 ogre loses 2, 26 left
+    L1 ogre reacts to hurt
+      L1 ogre gets might 2 for 2
+    L1 ogre uses club
+      R1 elf loses 10, 2 left
+    round 3
+    R1 elf uses mend
+      R1 elf gains 6, 8 left
+    R2 elf uses arrow
+      L1 ogre loses 5, 21 left
+      L1 ogre gets poison 2 for 2
+    L1 ogre reacts to hurt
+      L1 ogre gets might 2 for 2
+    L1 ogre suffers from poison
+      L1 ogre loses 2, 19 left
+    L1 ogre reacts to hurt
+      L1 ogre gets might 2 for 2
+    L1 ogre uses smash
+      R1 elf loses 8, falls
+    R1 elf reacts to fall
+      L1 ogre loses 3, 16 left
+    round 4
+    R2 elf uses arrow
+      L1 ogre loses 5, 11 left
+      L1 ogre gets poison 2 for 2
+    L1 ogre reacts to hurt
+      L1 ogre gets might 2 for 2
+    L1 ogre suffers from poison
+      L1 ogre loses 2, 9 left
+    L1 ogre reacts to hurt
+      L1 ogre gets might 2 for 2
+    L1 ogre uses club
+      R2 elf loses 10, 12 left
+    round 5
+    R2 elf uses mend
+      R2 elf gains 6, 18 left
+    L1 ogre suffers from poison
+      L1 ogre loses 2, 7 left
+    L1 ogre reacts to hurt
+      L1 ogre gets might 2 for 2
+    L1 ogre uses smash
+      R2 elf loses 16, 2 left
+      R2 elf gets stun for 1
+    round 6
+    R2 elf is stunned
+    L1 ogre uses club
+      R2 elf loses 2, falls
+    R2 elf reacts to fall
+      L1 ogre loses 3, 4 left
+    left wins in round 6: L1 ogre 4
+    L1 ogre: dealt 12, taken 46, healed 6, turns 3
+    L2 elf: dealt 18, taken 22, healed 0, turns 4
+    R1 ogre: dealt 38, taken 35, healed 0, turns 4
+    R2 ogre: dealt 30, taken 3, healed 0, turns 4
+    right wins in round 4: R1 ogre 5, R2 ogre 37
+    line 27: bad number 100
+    best: elf ogre
+    right wins in round 6: R2 ogre 14
+    line 30: unknown fighter imp
+    line 31: malformed command

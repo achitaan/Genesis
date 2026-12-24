@@ -1,0 +1,82 @@
+[
+ {
+  "program": "longer11_opus1_arena",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer11_opus1_beams",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer11_opus1_dice",
+  "built": false,
+  "message": "/tmp/w/l11n/longer11_opus1_dice.py:0: internal error: the generated C++ does not compile"
+ },
+ {
+  "program": "longer11_opus1_knit",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer11_opus2_arena",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer11_opus2_beams",
+  "built": false,
+  "message": "/tmp/w/l11n/longer11_opus2_beams.py:271: len is not supported as a value yet"
+ },
+ {
+  "program": "longer11_opus2_dice",
+  "built": false,
+  "message": "/tmp/w/l11n/longer11_opus2_dice.py:0: internal error: the generated C++ does not compile"
+ },
+ {
+  "program": "longer11_opus2_knit",
+  "built": false,
+  "message": "/tmp/w/l11n/longer11_opus2_knit.py:351: this cached function is not supported yet"
+ },
+ {
+  "program": "longer11_sonnet1_arena",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer11_sonnet1_beams",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer11_sonnet1_dice",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer11_sonnet1_knit",
+  "built": false,
+  "message": "/tmp/w/l11n/longer11_sonnet1_knit.py:204: yielding an iterator is not supported yet"
+ },
+ {
+  "program": "longer11_sonnet2_arena",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer11_sonnet2_beams",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer11_sonnet2_dice",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer11_sonnet2_knit",
+  "built": true,
+  "message": ""
+ }
+]

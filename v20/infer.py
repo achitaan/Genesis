@@ -1500,6 +1500,8 @@ class Infer:
         p = self.f.ret.p("iter")
         t = self.ev(e.value) if e.value is not None else T("none")
         if e.value is not None and self.lazy(e.value) or "iter" in t.kinds:
+            if not any(h[0] == "send() on any generator" for h in getattr(self.module, "hints", ())):
+                raise Again(e, "send() on any generator")
             raise Refused(e.lineno, "yielding an iterator is not supported yet")
         flow(t, p.e)
         # Other code runs before the generator continues.
@@ -1769,6 +1771,11 @@ class Infer:
         for x in a.kinds:
             for y in b.kinds:
                 ex = EXACT & {x, y}
+                if op != "Pow" and ("dec" in (x, y) and "float" in (x, y) or len(ex) > 1):
+                    # These never go together.
+                    if len(a.kinds) > 1 or len(b.kinds) > 1:
+                        return self.pairs(e, op, a, b)
+                    raise self.mix(e, f"{ast.unparse(e)} mixes {x} and {y}")
                 if ex and ("float" in (x, y) and "dec" in (x, y) or len(ex) > 1 or op == "Pow" and y not in ("int", "bool")):
                     raise Refused(L, f"{ast.unparse(e)} mixes {x} and {y}" if op != "Pow" else "powers of decimals and fractions are not supported yet")
                 if {x, y} == {"frac", "float"}:

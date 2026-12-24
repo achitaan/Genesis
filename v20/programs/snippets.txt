@@ -11843,3 +11843,324 @@ class Seg(NamedTuple):
 def pts(n): return [P(i, i) for i in range(n)]
 def f(a, b): return a + b
 print(Seg(*pts(2)), f(*pts(2)), Seg(*pts(2)).a + P(1, 1))
+### r23_t1
+def cases():
+    yield 1, (2,)
+    yield 3, (4,)
+def f():
+    for c, (r,) in cases(): print(c, r)
+    out = [r + c for c, (r,) in cases()]
+    d = {r: c for c, (r,) in cases()}
+    return out, d
+print(f())
+### r23_yg
+class I:
+    def __init__(self, k, kids=()): self.k = k; self.kids = kids
+class W:
+    def __init__(self): self.log = []
+    def run(self, items):
+        stack = [self._seq(items)]
+        while stack:
+            child = next(stack[-1], None)
+            if child is None: stack.pop()
+            else: stack.append(child)
+    def _seq(self, items):
+        for i in items:
+            if i.k: yield self._item(i)
+    def _item(self, i):
+        if i.k == 1:
+            for _ in range(2): yield self._once(i)
+            return
+        while len(self.log) < 9: yield self._once(i)
+    def _once(self, i):
+        if i.kids: yield self._seq(i.kids)
+        else: self.log.append(i.k)
+w = W(); w.run([I(1), I(0), I(1, [I(1), I(2)]), I(2)]); print(w.log)
+### r24_ca
+from functools import lru_cache
+def short(words):
+    def order(t): return len(t), t
+    @lru_cache(maxsize=None)
+    def one(a, b):
+        if b - a == 1: return words[a]
+        c = [f"({items(a, a + p)}){(b - a) // p}" for p in range(1, (b - a) // 2 + 1) if (b - a) % p == 0 and words[a + p:b] == words[a:b - p]]
+        return min(c, key=order, default=None)
+    @lru_cache(maxsize=None)
+    def items(a, b):
+        c = []
+        for m in range(a + 1, b + 1):
+            f = one(a, m)
+            if f is None: continue
+            if m < b: f += "," + items(m, b)
+            c.append(f)
+        return min(c, key=order)
+    return items(0, len(words))
+print(short(list("abababcc")), short(list("xyz")))
+### r24_cb
+from functools import lru_cache, cache
+def f(ws):
+    @cache
+    def g(i): return 0 if i >= len(ws) else ws[i] + g(i + 1)
+    return g(0)
+print(f([1, 2, 3]), f([4]))
+### r24_cc
+from functools import cache
+def f(ws):
+    @cache
+    def even(i): return True if i == 0 else odd(i - 1)
+    @cache
+    def odd(i): return False if i == 0 else even(i - 1)
+    return even(ws)
+print(f(10), f(7))
+### r25_ev
+class Node:
+    def __init__(self, *kids):
+        self.kids = kids
+    def ev(self, vs):
+        return self.comp(*(k.ev(vs) for k in self.kids))
+    def comp(self, *rs): raise NotImplementedError
+class Num(Node):
+    def __init__(self, v):
+        super().__init__()
+        self.v = v
+    def comp(self): return self.v
+class Var(Node):
+    def __init__(self, n):
+        super().__init__()
+        self.n = n
+    def ev(self, vs): return vs[self.n]
+class Add(Node):
+    def comp(self, a, b): return a + b
+class Neg(Node):
+    def comp(self, a): return -a
+class If(Node):
+    def comp(self, a, b, c): return b if a else c
+print(If(Neg(Num(0)), Num(1), Add(Num(2), Var("x"))).ev({"x": 5}), Num(3).ev({}))
+### r25_ev2
+class Node:
+    def __init__(self, *kids):
+        self.kids = kids
+        self.names = frozenset().union(*(k.names for k in kids))
+        self.memo = {}
+    def ev(self, vs):
+        if len(self.names) == len(vs): return self._ev(vs)
+        key = tuple(vs[n] for n in self.names)
+        if key not in self.memo: self.memo[key] = self._ev(vs)
+        return self.memo[key]
+    def _ev(self, vs): return self.comp(*(k.ev(vs) for k in self.kids))
+    def comp(self, *rs): raise NotImplementedError
+class Num(Node):
+    def __init__(self, v):
+        super().__init__()
+        self.v = v
+    def comp(self): return self.v
+class Var(Node):
+    def __init__(self, n):
+        super().__init__()
+        self.n = n
+        self.names = frozenset([n])
+    def _ev(self, vs): return vs[self.n]
+class Add(Node):
+    def comp(self, a, b): return a + b
+class Q:
+    def __init__(self, subs, givens): self.subs = subs; self.givens = givens
+    def cases(self):
+        for vs in self._comb():
+            rs = [s.ev(vs) for s in self.subs]
+            yield 1, rs
+    def _comb(self):
+        out = [{}]
+        for n, x in self.givens:
+            ext = []
+            for vs in out:
+                v = x.ev(vs)
+                ext.append({**vs, n: v}); ext.append({**vs, n: v + 1})
+            out = ext
+        return out
+    def all(self): return [(c, r) for c, (r,) in self.cases()]
+print(Q([Add(Num(2), Var("x"))], [("x", Num(3)), ("y", Var("x"))]).all())
+### r26_yg2
+class Gen:
+    def __init__(self, it): self.it = it
+    def __iter__(self): return self
+    def __next__(self): return next(self.it)
+class I:
+    def __init__(self, k, kids=()): self.k = k; self.kids = kids
+class W:
+    def __init__(self): self.log = []
+    def run(self, items):
+        stack = [Gen(self._seq(items))]
+        while stack:
+            child = next(stack[-1], None)
+            if child is None: stack.pop()
+            else: stack.append(child)
+    def _seq(self, items):
+        for i in items:
+            if i.k: yield Gen(self._item(i))
+    def _item(self, i):
+        if i.k == 1:
+            for _ in range(2): yield Gen(self._once(i))
+            return
+        while len(self.log) < 9: yield Gen(self._once(i))
+    def _once(self, i):
+        if i.kids: yield Gen(self._seq(i.kids))
+        else: self.log.append(i.k)
+w = W(); w.run([I(1), I(0), I(1, [I(1), I(2)]), I(2)]); print(w.log)
+### r27_cnt
+class D:
+    def __init__(self, fs): self.fs = fs
+    def t(self): return {f: self.fs.count(f) for f in self.fs}
+print(D([1, 1, 2]).t(), D(range(1, 4)).t())
+### r27_idu
+class S:
+    def __init__(self, k): self.k = k
+class It:
+    def __init__(self, body, n): self.body = body; self.n = n
+def go(b, seen, d=0):
+    if isinstance(b, S): return b.k
+    st = (id(b), d)
+    if st in seen: return 0
+    seen.add(st)
+    return sum(go(i.body, seen) * i.n for i in b)
+x = [It(S(2), 3)]
+print(go([It(x, 2), It(x, 5), It(S(1), 1)], set()))
+### r27_idt
+class S:
+    def __init__(self, k): self.k = k
+def f(b, seen):
+    k = id(b)
+    if k in seen: return "again"
+    seen.add(k)
+    return len(b) if b is not None else "none"
+seen = set()
+t = tuple([S(1), S(2)]); u = tuple([S(1)]); n = tuple([])
+for b in (t, u, None, n, t, None, tuple([]), u): print(f(b, seen))
+### r27_rng
+r = range(3, 20, 4)
+print(r.count(7), r.count(8), r.index(11), r.start, r.stop, r.step)
+try: r.index(8)
+except ValueError as e: print(e)
+def f(x): return x.count(7), x.index(7)
+print(f([1, 7, 7]), f(range(9)), f((7,)), f(r))
+### r28_stc
+from dataclasses import dataclass
+@dataclass
+class D:
+    t: str
+    c: str
+    @classmethod
+    def parse(cls, w):
+        return cls(*pt(w))
+def pt(s):
+    a, _, b = s.partition(".")
+    return a, b
+d = D.parse("a.b")
+print(d, d.t, D(*pt("x.y")))
+### r28_std
+from dataclasses import dataclass
+class Op:
+    @classmethod
+    def parse(cls, w): raise NotImplementedError
+@dataclass
+class A(Op):
+    t: str
+    c: str
+    @classmethod
+    def parse(cls, w):
+        (x,) = w
+        return cls(*pt(x))
+@dataclass
+class B(Op):
+    t: str
+    @classmethod
+    def parse(cls, w):
+        (x,) = w
+        return cls(x)
+def pt(s):
+    a, _, b = s.partition(".")
+    if not b: raise ValueError(s)
+    return a, b
+OPS = {"a": A, "b": B}
+for w in ("a", "b"):
+    o = OPS[w].parse(["p.q"]); print(o, o.t)
+### r28_pat
+import re
+A = re.compile(r"(\d*)d(\d+|%)((?:r\d+|!)*)(?![A-Za-z_])")
+B = re.compile(rf"\s*(?:(?P<dice>{A.pattern})|(?P<num>\d+)(?![A-Za-z_])" r"|(?P<name>[a-z]\w*))")
+for t in ("2d6r1", " 55", "abc"):
+    m = B.match(t); print(m.lastgroup, m.groups(), m["dice"])
+print(A.pattern)
+### r29_fs1
+x = frozenset([1, 2])
+y = {1, 2}
+print(isinstance(x, set), isinstance(y, set), x, y)
+### r29_fs2
+def f(v):
+    if isinstance(v, bool): return "b"
+    if isinstance(v, set): return "s"
+    return "o"
+print(f(True), f({1}), f(frozenset([2])), f("x"))
+### r29_fs3
+def f(v):
+    if not isinstance(v, frozenset): return "no"
+    return len(v)
+print(f(True), f(frozenset([2, 3])), f("x"))
+### r29_fs4
+def f(v):
+    if not isinstance(v, (set, frozenset)): return "no"
+    return len(v)
+print(f(True), f(frozenset([2, 3])), f("x"), f({1}))
+### r29_fs5
+def f(v):
+    match v:
+        case frozenset(): return "fs"
+        case int(): return "i"
+        case _: return "x"
+print(f(True), f(frozenset([2, 3])), f("x"))
+### r29_fs6
+print(type(frozenset([1])).__name__, type({1}).__name__, type(frozenset()) is frozenset)
+### r30_exp
+import re
+P = [(re.compile(r"([aeiou]+)gh$"), r"\1-f"), (re.compile(r"(?P<v>[aeiou])(x)?\w$"), r"<\g<v>|\2>")]
+for w in ("tough", "bat", "oxe"):
+    for p, t in P:
+        m = p.search(w)
+        if m:
+            print(w, m.expand(t)); break
+try: print(re.match("(a)", "a").expand(r"\2"))
+except re.error as e: print(e)
+### r30_nxt
+import math
+print(math.nextafter(1.0, 0.0), math.nextafter(0, 1), math.nextafter(5.5, math.inf))
+### r30_mixd
+from decimal import Decimal
+def avg(ls):
+    n = sum(1 for _ in ls)
+    if not n: return None
+    return sum(l for l in ls) * 100 / n
+a = avg([Decimal("1.5"), Decimal(2)])
+print(a * Decimal("1.25"), a + 1, a - Decimal(1), Decimal(1) / a, a % Decimal(7), f"{a:.1f}")
+def g(x): return x * Decimal(2)
+for x in (1, Decimal(3), 2.5):
+    try: print(g(x))
+    except TypeError as e: print(e)
+### r31_va
+from dataclasses import dataclass, fields
+@dataclass
+class S:
+    a: int = 0
+    b: int = 0
+    c: float = 0.5
+    def add(self, o):
+        for n in vars(self): setattr(self, n, getattr(self, n) + getattr(o, n))
+    def show(self): return ", ".join(f"{n}={getattr(self, n)}" for n in vars(self))
+s = S(1, 2); s.add(S(3, 4, 1.5)); print(s, s.show())
+### r31_vb
+class S:
+    def __init__(self, a, b):
+        self.a, self.b = a, b
+        self.t = "x"
+    def show(self): return ", ".join(f"{n}={getattr(self, n)}" for n in vars(self))
+    def zero(self):
+        for n in self.__dict__: setattr(self, n, None)
+s = S(1, 2.5); print(s.show()); s.zero(); print(s.show())

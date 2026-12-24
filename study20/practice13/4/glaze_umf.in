@@ -1,0 +1,43 @@
+# studio test tiles
+material nepsyen SiO2=60.7 Al2O3=23.3 Na2O=9.8 K2O=4.6 CaO=0.7 loi=0.7
+material mystery Unobtanium=50
+material overfull SiO2=80 CaO=40
+material lazy SiO2
+silica 20
+recipe liner-clear 6
+feldspar 30
+frit3134 20
+silica 25
+kaolin 15
+whiting 10
+batch 2000
+end
+recipe temmoku 10
+feldspar 45
+silica 27
+whiting 18
+kaolin 10
+red_iron 10
+end
+recipe magnesia-matte 6
+nepsyen 45
+talc 18
+dolomite 12
+kaolin 25
+zinc_oxide 2
+unobtainium 5
+talc -3
+batch zero
+end
+recipe lowfire 04
+frit3134 85
+kaolin 15
+end
+recipe dry 9
+silica 60
+kaolin 40
+end
+recipe nothing 6
+end
+recipe unfinished 6
+silica 10

@@ -1561,7 +1561,7 @@ def __invert__(self):
             known = {"int", "str", "float", "bool", "list", "dict", "set", "tuple", "frozenset"} - self.bound | set(self.classes)
             t, k, op = n.left, n.comparators[0], type(n.ops[0])
             ks = k.elts if isinstance(k, (ast.Tuple, ast.Set, ast.List)) and op in (ast.In, ast.NotIn) else [k] if op not in (ast.In, ast.NotIn) else []
-            if kind(t) and ks and all(isinstance(x, ast.Name) and x.id in known - {"frozenset"} for x in ks):
+            if kind(t) and ks and all(isinstance(x, ast.Name) and x.id in known for x in ks):
                 # Exactly these classes, which also says what the value is afterwards.
                 self.generic_visit(t)
                 test = ast.copy_location(ast.Call(name("isinstance", n), [t.args[0], ast.copy_location(ast.Tuple(ks, ast.Load()), n)], []), n)
@@ -1610,7 +1610,7 @@ def __invert__(self):
         d = cache[0]
         size = (d.args + [k.value for k in d.keywords]) if isinstance(d, ast.Call) else []
         ps = [a.arg for a in f.args.args]
-        if len(f.decorator_list) != 1 or len(ps) != len(f.args.args + f.args.kwonlyargs + f.args.posonlyargs) or not all(isinstance(d, ast.Constant) for d in f.args.defaults) or keep is not None or not ps or any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == f.name for n in ast.walk(self.module)):
+        if len(f.decorator_list) != 1 or len(ps) != len(f.args.args + f.args.kwonlyargs + f.args.posonlyargs) or not all(isinstance(d, ast.Constant) for d in f.args.defaults) or keep is not None or not ps or any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == f.name and n.attr in ("cache_info", "cache_clear", "cache_parameters", "__wrapped__", "__name__") for n in ast.walk(self.module)):
             raise Refused(f.lineno, "this cached function is not supported yet")
         # A bounded cache only changes how often the function runs, unless running it has effects.
         memo, raw = f.name + "$memo", f.name + "$raw"
@@ -1764,7 +1764,7 @@ def __invert__(self):
         elif isinstance(p, T.MatchClass):
             c = ast.unparse(p.cls)
             tests.append(self.visit(expr("isinstance(x, y)", p, x=x, y=p.cls)))
-            if c in ("int", "str", "float", "bool", "list", "tuple", "dict", "set"):
+            if c in ("int", "str", "float", "bool", "list", "tuple", "dict", "set", "frozenset"):
                 if len(p.patterns) == 1:
                     self.pattern(p.patterns[0], x, tests, binds)
                 elif p.patterns:

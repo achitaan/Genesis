@@ -467,11 +467,13 @@ class Rewrites:
 
     def held_views(self):
         """orders = levels[p].values(): keep the dictionary, and take the view again at each use."""
+        # A method of the program with such a name may do anything, so its call stays where it is.
+        own = {m.name for c in ast.walk(self.module) if isinstance(c, ast.ClassDef) for m in ast.walk(c) if isinstance(m, ast.FunctionDef)} | {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)}
         for f in [n for n in ast.walk(self.module) if isinstance(n, ast.FunctionDef)]:
             names = [n for n in ast.walk(f) if isinstance(n, ast.Name)]
             args = {a.arg for a in ast.walk(f) if isinstance(a, ast.arg)}
             for s in list(inside(f.body)):
-                if not (isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Call) and isinstance(s.value.func, ast.Attribute) and s.value.func.attr in ("values", "keys", "items") and not s.value.args and not s.value.keywords):
+                if not (isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Call) and isinstance(s.value.func, ast.Attribute) and s.value.func.attr in {"values", "keys", "items"} - own and not s.value.args and not s.value.keywords):
                     continue
                 k = s.targets[0].id
                 if k in args or sum(n.id == k and not isinstance(n.ctx, ast.Load) for n in names) != 1 or any(isinstance(c, ast.ClassDef) for c in ast.walk(f)):

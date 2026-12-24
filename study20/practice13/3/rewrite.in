@@ -1,0 +1,37 @@
+# factorial with a guard-free base case
+rule fact0: fact(0) => 1
+rule factn: fact(?n) => mul(?n, fact(sub(?n, 1))) if lt(0, ?n)
+eval fact(5)
+eval fact(-1)
+trace fact(2)
+# lists
+rule len0: len(nil) => 0
+rule len1: len(cons(?h, ?t)) => add(1, len(?t))
+rule app0: append(nil, ?ys) => ?ys
+rule app1: append(cons(?h, ?t), ?ys) => cons(?h, append(?t, ?ys))
+rule rev0: reverse(nil) => nil
+rule rev1: reverse(cons(?h, ?t)) => append(reverse(?t), cons(?h, nil))
+eval len(cons(a, cons(b, cons(c, nil))))
+eval reverse(cons(1, cons(2, cons(3, nil))))
+# non-linear pattern
+rule same: same(?x, ?x) => yes
+rule differ: same(?x, ?y) => no
+eval same(f(a), f(a))
+eval same(1, one)
+rule gcd0: gcd(?a, 0) => ?a
+rule gcd1: gcd(?a, ?b) => gcd(?b, mod(?a, ?b))
+trace gcd(48, 18)
+rule loop: spin(?x) => spin(s(?x))
+eval spin(z)
+rule bad: f(?x) => g(?y)
+rule add: add(?x, 0) => ?x
+rule fact0: fact(1) => 1
+rule v: ?x => 1
+eval div(4, 0)
+eval fact(?n)
+eval len(cons(a, nil)
+eval 3 $ 4
+prove fact(1)
+rule unused: ghost(?x) => ?x
+eval add(x, mul(2, 3))
+rules

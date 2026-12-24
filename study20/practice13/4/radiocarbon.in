@@ -1,0 +1,32 @@
+# coarse illustrative curve
+curve 2000 2040 20
+curve 2150 2130 22
+curve 2300 2240 25
+curve 2350 2340 25
+curve 2500 2460 30
+curve 2700 2480 30
+curve 2750 2600 28
+curve 3000 2870 25
+curve 3250 3050 20
+curve 3500 3270 20
+curve 3400 3200 -5
+offset shell 400 50
+sample OxA-101 pit 2455 30
+sample OxA-102 pit 2430 35
+sample OxA-103 floor 2905 28
+fmc    OxA-104 floor 0.6940 0.0025
+sample OxA-105 hearth 2150 40
+sample OxA-106 shell 3150 45
+sample OxA-107 wall 8000 60
+sample OxA-108 ditch 2500 30
+sample OxA-109 ditch 3100 30
+sample OxA-101 pit 2000 20
+sample OxA-110 pit 2400 0
+fmc OxA-111 pit 1.9 0.01
+sample OxA-112 pit old 30
+trench 4 north
+order floor pit
+order pit hearth
+order hearth floor
+order floor posthole
+order pit pit

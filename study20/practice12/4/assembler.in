@@ -1,0 +1,62 @@
+; print a greeting, then count down
+.equ COUNT, 5
+.equ MASK, (0xF0 + 0b11) * 1
+
+.macro print reg, ch
+    ldi \reg, \ch
+    out \reg
+.endm
+.macro delay n
+    ldi r7, \n
+wait\@:
+    addi r7, -1
+    jnz wait\@
+.endm
+.macro twice ch
+    print r1, \ch
+    print r1, \ch
+.endm
+
+start:  print r0, 'H'
+        print r0, ';'       ; a quoted semicolon
+        twice ','
+        ldi r2, COUNT
+loop:   delay COUNT*2
+        addi r2, -1
+        jnz loop
+        call sub
+        store r2, result
+        load r3, result + 1
+        jmp done
+sub:    push r0
+        mov r0, r2
+        and r0, r1
+        pop r0
+        ret
+done:   halt
+.org 0x80
+result: .word 0, start, MASK
+msg:    .ascii "Hi; there,\n\0"
+        .byte 1, -1, 'A' + 1
+; errors follow
+        ldi r9, 1
+        ldi r1, 300
+        jmp nowhere
+        frob r1
+        add r1
+loop:   nop
+        print r1
+        .byte 1/0
+        .byte 2 ** 3
+        .ascii oops
+.equ r1, 4
+.macro nop
+.endm
+.macro forever
+    forever
+.endm
+        forever
+.endm
+.org 0x80
+        halt
+.org 70000

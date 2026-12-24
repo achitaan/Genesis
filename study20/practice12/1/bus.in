@@ -1,0 +1,53 @@
+# network
+stop CEN Central Station | change 5
+stop MKT Market Square
+stop UNI University | change 2
+stop HOS Hospital
+stop AIR Airport | change 10
+stop ZOO Zoo
+stop CEN Again
+stop x lower case
+line 1 daily: CEN +6 MKT +5 UNI +9 HOS
+line 1R daily: HOS +9 UNI +5 MKT +6 CEN
+line X weekday: UNI +20 AIR
+line Z weekend: MKT +12 ZOO
+line N: CEN +15 HOS +25 AIR
+line 1 daily: CEN +1 MKT
+line Q sometimes: CEN +1 MKT
+line Q: CEN +1
+line Q: CEN 4 MKT
+line Q: CEN +0 MKT
+line Q: CEN +3 XXX
+line Q: CEN +3 MKT +3 CEN
+run 1 07:00 every 20 until 09:00
+run 1 07:20
+run 1R 07:10 every 30 until 09:10
+run X 07:30
+run X 08:15
+run X 09:00
+run N 23:50
+run N 29:50
+run 7 10:00
+run 1 25:99
+run 1 31:00
+run 1 07:00 every 0 until 08:00
+table 1
+table N
+table Z
+run Z 10:00 every 60 until 12:00
+cancel X 08:15
+cancel X 08:16
+board UNI mon 08:00 4
+board UNI sun 08:00
+board ZOO sat 08:00
+board UNI someday 08:00
+plan CEN AIR mon 07:00
+plan CEN AIR sat 07:00
+plan CEN AIR tue by 09:30
+plan HOS ZOO sat 07:00
+plan HOS ZOO mon 07:00
+plan CEN AIR mon by 06:00
+plan CEN CEN mon 07:00
+plan CEN
+teleport CEN AIR
+stats

@@ -361,6 +361,10 @@ class Rewrites:
                 c.bases, c.decorator_list = [], [stmts("dataclass(frozen=True, order=True)", c)[0].value]
                 if "__iter__" in have or "__len__" in have or not names:
                     raise Refused(c.lineno, "this named tuple is not supported yet")
+                orders = {"__lt__": "<", "__gt__": ">", "__le__": "<=", "__ge__": ">="}
+                if have & {*orders}:
+                    # The others still compare the fields, as they do for a tuple.
+                    c.body += [f for m, op in orders.items() if m not in have for f in stmts(f"def {m}(self, o): return self.astuple_() {op} o.astuple_()", c)]
                 c.body += stmts(f"def astuple_(self): return ({''.join(f'self.{n}, ' for n in names)})\ndef __iter__(self):\n" + "".join(f" yield self.{n}\n" for n in names) + f"def __len__(self): return {len(names)}" + (f"\ndef _asdict(self): return {{{', '.join(f'{n!r}: self.{n}' for n in names)}}}\n_fields = ({''.join(f'{n!r}, ' for n in names)})" if asked & {"_asdict", "_fields"} else ""), c)
 
     def forwarded(self):
@@ -1392,18 +1396,22 @@ class Rewrites:
             f.called, f.unbound = f"{n.value.id}.{n.attr}", True
             return f
         special = {(c.name, m.name) for c in self.classes for m in c.body if isinstance(m, ast.FunctionDef) and m.name.startswith("__") and m.name != "__init__" and len(m.args.args) == 2 and not m.args.defaults}
-        called = set()
+        shown = {(c.name, m.name) for c in self.classes for m in c.body if isinstance(m, ast.FunctionDef) and m.name in ("__str__", "__repr__", "__len__")}
+        called, heads = set(), set()
         # In a class body, a method is named without its class.
         for c in self.classes:
             for s in c.body:
                 if isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value is not None and (not isinstance(s.value, ast.Name) or isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Subscript)):
                     for n in ast.walk(s.value):
-                        if isinstance(n, ast.Name) and (c.name, n.id) in ms:
+                        if isinstance(n, ast.Name) and (c.name, n.id) in ms and ms[c.name, n.id].lineno <= s.lineno:
                             n.__class__, n.value, n.attr, n.ctx = ast.Attribute, at(ast.Name(c.name, ast.Load()), n), n.id, ast.Load()
 
         class Do(ast.NodeTransformer):
             def visit_Call(self, n):
                 f = n.func
+                heads.add(id(f))
+                if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and (f.value.id, f.attr) in special and len(n.args) == 2 and not n.keywords and not any(isinstance(x, ast.Starred) for x in n.args):
+                    f.value = n.args.pop(0)
                 called.update(map(id, [f, *n.args, *(k.value for k in n.keywords)]))
                 if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and (f.value.id, f.attr) in ms and n.args and not isinstance(n.args[0], ast.Starred):
                     f.value = n.args.pop(0)
@@ -1414,8 +1422,10 @@ class Rewrites:
                 self.generic_visit(n)
                 if isinstance(n.value, ast.Name) and n.value.id == "str" and n.attr in ("upper", "lower", "strip", "title", "capitalize", "swapcase", "isdigit", "isalpha", "isupper", "islower") and id(n) not in called:
                     return known(stmts(f"lambda s_: s_.{n.attr}()", n)[0].value, n)
-                if isinstance(n.value, ast.Name) and (n.value.id, n.attr) in special and id(n) not in called and isinstance(n.ctx, ast.Load):
+                if isinstance(n.value, ast.Name) and (n.value.id, n.attr) in special and id(n) not in heads and isinstance(n.ctx, ast.Load):
                     return known(stmts(f"lambda a_, b_: a_.{n.attr}(b_)", n)[0].value, n)
+                if isinstance(n.value, ast.Name) and (n.value.id, n.attr) in shown and id(n) not in heads and isinstance(n.ctx, ast.Load):
+                    return at(ast.Name(n.attr.strip("_"), ast.Load()), n)
                 if not (isinstance(n.value, ast.Name) and (n.value.id, n.attr) in ms and isinstance(n.ctx, ast.Load)):
                     return n
                 a = ms[n.value.id, n.attr].args

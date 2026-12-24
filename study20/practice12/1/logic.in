@@ -1,0 +1,40 @@
+# definitions
+let both = a & b
+let guard = !(door | window) -> alarm
+let 9x = a
+let nothing
+simplify a & b | a & !b
+simplify both | a
+simplify guard
+simplify a | !a
+simplify a & !a
+simplify a ^ b ^ c
+simplify (a -> b) & (b -> c) & (c -> a)
+simplify a & b | !a & c | b & c
+simplify !a & !b & !c | !a & b & c | a & !b & c | a & b
+simplify 1 & (x | 0)
+steps !(a -> b) | a & 0
+steps a & (a | b) & !!a
+steps x <-> x
+nnf !(a & (b | !c)) ^ d
+table a -> b
+table both <-> c
+table 1
+table a&b&c&d&e&f
+equal !(a & b) == !a | !b
+equal a -> b == b -> a
+equal a -> b
+solve (a | b) & !(a & b) & (c -> a)
+solve a & !a
+solve 1
+eval guard with door=0 window=0 alarm=0
+eval guard with door=1
+eval a with a=2
+simplify a & (b | c
+simplify a &
+simplify a b
+simplify a & ) b
+simplify a + b
+simplify
+simplify v1|v2|v3|v4|v5|v6|v7|v8|v9|v10|v11
+prove a

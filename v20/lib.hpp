@@ -489,9 +489,14 @@ template <class T, class H> void json_put(std::string &o, const T &x, const Json
 }
 template <class T, class H = NoHook> Str json_dumps(const T &x, const JsonOut &j, int L, const H &h = {}) { std::string o; json_put(o, x, j, 0, L, h); return mkstr(o); }
 
+// The keys of the dictionaries in R: text, unless the program puts other keys into them too.
+template <class R, class U> struct dict_key_of { using type = Str; };
+template <class R, class A, class... B> struct dict_key_of<R, Un<A, B...>> : dict_key_of<R, Un<B...>> {};
+template <class R> struct dict_key_of<R, Un<>> { using type = Str; };
+template <class R, class K, class... B> struct dict_key_of<R, Un<Ref<Dict<K, R>>, B...>> { using type = K; };
 template <class R> struct JsonIn {
   const Str &s; int L; size_t i = 0; int depth = 0;
-  using A = Ref<List<R>>; using O = Ref<Dict<Str, R>>;
+  using A = Ref<List<R>>; using K = typename dict_key_of<R, typename un_of<R>::type>::type; using O = Ref<Dict<K, R>>;
   [[noreturn]] void bad(const char *m, size_t at) { int64_t line = 1, col = 1, ch = 0; for (size_t k = 0; k < at && k < s.n;) { ++ch; if (s.p[k] == '\n') { ++line; col = 1; } else ++col; k += u8len(s.p[k]); } fail(E_Json, concat(mkstr(m, strlen(m)), T_(": line "), Int(line), T_(" column "), Int(col), T_(" (char "), Int(ch), T_(")")), L); }
   void ws() { while (i < s.n && (s.p[i] == ' ' || s.p[i] == '\t' || s.p[i] == '\n' || s.p[i] == '\r')) ++i; }
   bool word(const char *w) { size_t n = strlen(w); if (i + n > s.n || memcmp(s.p + i, w, n)) return false; i += n; return true; }
@@ -520,9 +525,9 @@ template <class R> struct JsonIn {
       while (true) { r->v.push_back(value()); ws(); if (i < s.n && s.p[i] == ']') { ++i; return R(r); } if (i >= s.n || s.p[i] != ',') bad("Expecting ',' delimiter", i); size_t comma = i++; ws(); if (i < s.n && s.p[i] == ']') bad("Illegal trailing comma before end of array", comma); }
     }
     if (c == '{') {
-      auto r = mk<Dict<Str, R>>(); ++i; ws(); if (i < s.n && s.p[i] == '}') { ++i; return R(r); }
+      auto r = mk<Dict<K, R>>(); ++i; ws(); if (i < s.n && s.p[i] == '}') { ++i; return R(r); }
       while (true) {
-        if (i >= s.n || s.p[i] != '"') bad("Expecting property name enclosed in double quotes", i); Str k = text(); ws(); if (i >= s.n || s.p[i] != ':') bad("Expecting ':' delimiter", i); ++i; ws(); R v = value(); r->set(k, std::move(v)); ws();
+        if (i >= s.n || s.p[i] != '"') bad("Expecting property name enclosed in double quotes", i); Str k = text(); ws(); if (i >= s.n || s.p[i] != ':') bad("Expecting ':' delimiter", i); ++i; ws(); R v = value(); r->set(K(k), std::move(v)); ws();
         if (i < s.n && s.p[i] == '}') { ++i; return R(r); } if (i >= s.n || s.p[i] != ',') bad("Expecting ',' delimiter", i); size_t comma = i++; ws(); if (i < s.n && s.p[i] == '}') bad("Illegal trailing comma before end of object", comma);
       }
     }

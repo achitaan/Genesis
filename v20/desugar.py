@@ -583,6 +583,7 @@ class Desugar(ast.NodeTransformer):
         """A static or class method becomes a function of the module."""
         g = f"{c.name}${f.name}"
         self.static[c.name, f.name] = g
+        self.freed = {**getattr(self, "freed", {}), g: f}
         f.name, f.decorator_list, f.cls_name, f.has_class = g, [], c.name, has_class
         if has_class:
             first = f.args.args.pop(0).arg
@@ -1235,7 +1236,9 @@ def __invert__(self):
             if isinstance(f, ast.Lambda) and kw.keys() - {x.arg for x in f.args.args} and isinstance(f.body, ast.Call) and isinstance(f.body.func, ast.Attribute) and [ast.unparse(x) for x in f.body.args] == [x.arg for x in f.args.args]:
                 f = f.body.func  # a method that has been written as a lambda, which only shows its positional parameters
             g, skip = None, 0
-            if isinstance(f, ast.Name) and f.id in self.functions:
+            if isinstance(f, ast.Name) and f.id in getattr(self, "freed", {}):
+                g = self.freed[f.id]
+            elif isinstance(f, ast.Name) and f.id in self.functions:
                 g = next(g for g in ast.walk(self.module) if isinstance(g, ast.FunctionDef) and g.name == f.id)
             elif isinstance(f, ast.Name) and f.id in self.classes:
                 g = next((g for g in self.classes[f.id].body if isinstance(g, ast.FunctionDef) and g.name == "__init__"), None)
@@ -1279,7 +1282,10 @@ def __invert__(self):
                         held[0] = ("g_f", f.value)
                     call = {ast.Attribute: f"g_f.{getattr(f, 'attr', '')}", ast.Lambda: "g_f"}.get(type(f)) or f.id
                     text = f"lambda {', '.join('p_' + r for r in rest + many)}: {call}({', '.join([f'g_{i}' for i in range(len(given))] + ['p_' + r for r in rest] + ['*p_' + r for r in many] + [f'{k}=k_{k}' for k in kw])})"
-                    lam = expr(text, e)
+                    lam = expr(text.replace(call, "g_static") if "$" in call else text, e)
+                    for n in ast.walk(lam):
+                        if isinstance(n, ast.Name) and n.id == "g_static":
+                            n.id = call
                     lam.optional, lam.rest, lam.called = [copy.deepcopy(opt[r]) for r in rest if r in opt], bool(many), f.id if isinstance(f, ast.Name) else ast.unparse(f)[:30]
                     if all(isinstance(x, ast.Constant) for _, x in held):
                         d = dict(held)

@@ -1,0 +1,43 @@
+# sliding puzzles
+show
+board easy 3x3 1 2 3 4 5 6 . 7 8
+move L
+undo
+undo
+redo
+history
+hint
+tap 8
+tap 7
+tap 8
+move LX
+move UUUU
+solve
+undo 2
+move D
+redo
+reset
+board odd 3x3 1 2 3 4 5 6 8 7 .
+solve
+hint
+board wide 2x4 1 2 3 4 5 6 7 .
+hint
+shuffle 7 25
+solve
+undo 100
+history
+board hard 4x4 . 15 14 13 12 11 10 9 8 7 6 5 4 3 2 1
+solve 500
+board bad 3x3 1 2 3
+board bad 3by3 1 2 3
+board bad 9x9 1
+board bad 2x2 1 2 x .
+board bad
+use easy
+use nowhere
+undo zero
+shuffle 3
+shuffle 3 0
+fly
+status
+show

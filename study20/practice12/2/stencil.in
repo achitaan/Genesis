@@ -1,0 +1,72 @@
+A comment before the first section is ignored.
+@data
+shop.name = Corner Books
+shop.open = true
+shop.city = "Leiden"
+books = [{"title": "Tides and Harbours", "price": 1250.5, "tags": ["sea", "maps"]}, {"title": "A Long History of Small Bridges", "price": 8, "tags": []}]
+stock = {"pens": 12, "ink": 0}
+shop.name.short = CB
+broken = [1, 2
+no equals sign
+@template base
+{# the page skeleton #}
+{% block head %}
+== {{ shop.name | upper }} ==
+{% endblock %}
+{% block body %}
+Nothing to show.
+{% endblock %}
+-- {{ shop.city }}, {{ shop.phone | default:"no phone" }} --
+@template list
+{% extends "base" %}
+{% block head %}
+{{ super | trim }} ({{ books | length }} books)
+{% endblock %}
+{% block body %}
+{% for book in books | sort:"title" %}
+{{ loop.index }}. {{ book.title }}: {{ book.price | fixed }}
+{% if book.tags %}
+   tags: {{ book.tags | sort }}{% if loop.first %} (first){% elif loop.last %} (last){% endif %}
+{% else %}
+   no tags
+{% endif %}
+{% endfor %}
+{% for entry in stock %}
+{{ entry.key | title }}: {% if entry.value > 10 and shop.open %}plenty{% elif not entry.value == 0 %}few{% else %}none{% endif %}
+{% endfor %}
+{% for x in missing %}{{ x }}{% endfor %}
+{{ books.1.title }}, {{ "sea" in books.0.tags }}, {{ false or 2.50 | fixed:1 == "2.5" }}
+{% endblock %}
+@template special
+{% extends "list" %}
+{% block body %}
+Special offer!
+{% endblock %}
+@render base
+@render list
+@render special
+@render nowhere
+@template bad1
+first line
+{% if shop.open %}
+never closed
+@template bad2
+{{ shop.name | shout }}
+@template bad3
+{% frobnicate %}
+@template bad4
+{{ 3 + 4 }}
+@template bad5
+ok
+{{ shop.name | fixed:1 }}
+@template bad6
+{% for c in shop.name %}{{ c }}{% endfor %}
+@template loop
+{% extends "loop" %}
+@template bad7
+{{ shop.name < 3 }}
+@render bad5
+@render bad6
+@render bad7
+@render loop
+@paint wall

@@ -1,0 +1,49 @@
+:width 40
+(defun factorial (n) "Product of 1..n" (if (<= n 1) 1 (* n (factorial (- n 1)))))
+(define limit 100)
+:format
+; a commented block
+(let ((alpha 1) (beta 2.5)) ; bindings
+  (when (> alpha beta) (print "alpha wins" alpha beta) (newline))
+  (list 'quoted `(tmpl ,alpha ,@beta) [vec -3 .5 +7.])
+  ; trailing note
+  )
+:format
+:style block
+:indent 4
+(compute-something-long first-argument second-argument (nested third fourth) "a string with (parens)")
+((curried function) with-arguments and-more-arguments-here to-force-a-break)
+(1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22)
+:format
+:special with-lock 1
+:style align
+:width 30
+(with-lock (mutex shared) (update counter) (notify-all waiting-threads))
+(cond ((null? xs) 0) (else (+ 1 (length (cdr xs)))))
+:format
+(define (greet who) ; say hi
+  (print "hi" who 2))
+:stats
+(a (b (c "d" 4)) () ; e
+)
+:flat
+(first) (second [third])
+:check
+:width 5
+:indent two
+:style fancy
+:bogus
+:
+(unclosed (list
+:check
+(mismatch ]
+:format
+)
+:check
+(say "no end)
+:check
+(quote ')
+:check
+(left over)
+:reset
+(final form printed at end of input without a directive)

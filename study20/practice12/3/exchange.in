@@ -1,0 +1,63 @@
+rates
+base EUR
+currency USD 2
+currency GBP 2
+currency JPY 0
+currency CHF 2
+rate USD 0.92 2%
+rate GBP 1.17 3%
+rate JPY 0.0061
+rates
+fee 1.5% 2
+float EUR 5000
+float USD 3000
+float GBP 1000
+float JPY 200000
+customer c1 Maria Santos
+customer c2 Jun Ito
+limit 2000
+quote EUR USD 100
+quote USD GBP 250.50
+exchange c1 EUR USD 500
+exchange c2 USD JPY 300
+buy c1 EUR GBP 200
+buy c2 GBP JPY 10000
+drawer
+exchange c1 EUR USD 1500
+reverse 1
+reverse 1
+exchange c1 EUR USD 1500
+history c1
+profit
+day
+exchange c1 EUR JPY 800
+history
+reverse 2
+reverse 5
+reverse 5
+profit
+drawer
+# errors
+base USD
+currency usd 2
+currency USD 2
+currency BTC 8
+rate EUR 1
+rate AUD 0.6
+quote EUR CHF 10
+quote EUR EUR 10
+quote EUR USD 1
+quote EUR USD -5
+quote EUR USD ten
+quote EUR JPY 1.001
+exchange c9 EUR USD 10
+exchange c2 EUR CHF 10
+rate CHF 1.05
+exchange c2 EUR CHF 10
+exchange c2 USD GBP 2500
+customer c1 Again
+reverse 99
+reverse x
+history c9
+teleport
+fee

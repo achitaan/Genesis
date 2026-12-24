@@ -1,0 +1,53 @@
+# one cache per policy
+cache l lru 3
+cache f fifo 3
+cache u lfu 3
+cache c clock 3
+cache r random 3
+cache m mru 3
+trace a b c a d a b e a
+show l
+show f
+show u
+show c
+show r
+show m
+stats
+compare
+reset
+# sizes, pinning and deletion
+put l big 2
+pin l big
+put l x
+put l y
+show l
+put l huge 3
+put l huge 2
+unpin l big
+put l huge 3
+show l
+get c a
+get c zz
+del c zz
+show c
+pin u a
+trace p q r s
+stats u
+put c e 2
+cache t lru 1
+put t k
+pin t k
+trace v w
+# errors
+del l nothing
+pin l nothing
+unpin u q
+cache l lru 4
+cache z belady 4
+cache z lru zero
+put l k -1
+get nobody a
+frobnicate
+get l
+show
+compare

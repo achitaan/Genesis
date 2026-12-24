@@ -1,0 +1,55 @@
+# a small allotment
+map
+garden 12 7
+path 1 4 12 1
+shade 9 1 4 3
+legend
+plant tomato 2 2
+plant basil 3 2
+plant tomato 3 3
+plant tomato 10 2
+plant fern 10 2
+plant fern 2 6
+plant basil 9 2
+plant carrot 5 4
+plant tomato 2 2
+plant lettuce 3 1
+plant kale 1 1
+plant carrot 20 1
+suggest onion
+fill carrot 5 1 3 3
+suggest onion
+plant onion 6 7
+fill onion 4 1 1 3
+fill lettuce 1 5 12 3
+map
+report
+harvest
+species mint m any 2 40
+species chive m any 1 50
+species moss # shade 1 10
+species ivy i dim 1 10
+species dill d full 0 10
+friends mint tomato
+foes mint onion
+friends mint kale
+suggest mint
+plant mint 1 1
+remove 1 1
+remove 1 1
+undo
+map
+path 2 2 1 1
+path 11 6 5 5
+shade 1 1 0 2
+garden 100 2
+garden two 3
+plant tomato 1
+undo now
+water all
+report
+suggest fern
+garden 2 1
+harvest
+undo
+report

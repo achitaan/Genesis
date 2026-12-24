@@ -1,0 +1,47 @@
+# catalogue
+product PEN 1.25 office Ballpoint pen
+product PAD 3.99 office Writing pad
+product NOV 12.50 books Paperback novel
+product ATL 45.00 books World atlas
+product MUG 7.35 kitchen Tea mug
+product BAD twelve books Bad price
+product BAD
+customer alice vip member
+customer bob
+customer carol staff
+customer
+# rules
+rule staff priority 100 exclusive when tag:staff then 30% off all
+rule books3 priority 50 when category:books >= 3 then buy 2 get 1 free category:books
+rule pens priority 40 when always then buy 3 get 1 free sku:PEN
+rule vip priority 20 limit 10 when tag:vip and not code:NOVIP then 15% off all
+rule spring priority 10 when code:SPRING and (total > 20 or items >= 5) then 5 off all
+rule never when total < 0 then 1 off all
+rule mugs when sku:MUG = 2 or sku:MUG != 0 and total <= 10 then 2.50 off sku:MUG
+rule broken when total >> 5 then 5 off all
+rule broken when (total > 5 then 5 off all
+rule broken when total > then 5 off all
+rule broken when total > 5 total then 5 off all
+rule broken when colour:red > 1 then 5 off all
+rule broken when always then 120% off all
+rule broken when always then 5 off everything
+rule broken when always then a free lunch
+rule broken then 5 off all
+rules
+basket alice : NOV*2 ATL PEN*5
+basket alice code NOVIP : NOV*2 ATL PEN*5
+basket bob code SPRING : PAD*3 PEN*9 MUG
+basket bob code SPRING : MUG
+basket bob : MUG MUG PAD
+basket carol : ATL*2 NOV*3
+basket dave : PEN
+basket bob : PEN*0
+basket bob : PEN*x
+basket bob : HAT
+basket bob :
+basket bob coupon X : PEN
+drop pens
+drop pens
+basket bob : PEN*8
+refund bob
+summary

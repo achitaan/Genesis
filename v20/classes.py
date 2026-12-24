@@ -182,7 +182,16 @@ class Classes:
             if last:
                 Gone().visit(m)
         fields, rest = [], []
+        data = lambda k: any("dataclass" in ast.unparse(x) for x in k.decorator_list)
+        again = {s.target.id: s for s in c.body if isinstance(s, ast.AnnAssign) and "ClassVar" not in ast.unparse(s.annotation)} if data(b) and data(c) else {}
         for s in b.body:
+            if isinstance(s, ast.AnnAssign) and "ClassVar" not in ast.unparse(s.annotation) and s.target.id in again:
+                # A field that the subclass declares again keeps its first place.
+                fields.append(again.pop(s.target.id))
+                c.body = [x for x in c.body if x is not fields[-1]]
+                continue
+            if isinstance(s, ast.AnnAssign) and data(b) and "ClassVar" not in ast.unparse(s.annotation) and s.target.id in mine and s.target.id not in methods and "__init__" not in own:
+                raise Refused(c.lineno, f"{s.target.id} is a field of {b.name} and set in the body of {c.name}, which is not supported yet")
             if isinstance(s, ast.FunctionDef):
                 if s.name in used:
                     f = copy.deepcopy(s)
@@ -457,7 +466,7 @@ class Classes:
         names = {n.id for s in lift + late for n in ast.walk(s) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} - shared
         target = next(s for s in out if isinstance(s, ast.FunctionDef) and s.name == f.name)
         ps = [a.arg for a in f.args.posonlyargs + f.args.args + f.args.kwonlyargs]
-        raw = f.name
+        raw = title = f.name
         new = []
         if inner:
             g = inner[0]
@@ -514,6 +523,11 @@ class Classes:
             g.body = [Args().visit(s) for s in g.body]
             if va or kw:
                 g.args = copy.deepcopy(f.args)
+            heads = {id(n.func) for n in calls}
+            stored = any(isinstance(n, ast.Name) and n.id == f.name and isinstance(n.ctx, ast.Load) and id(n) not in heads for s in [*self.module.body, *lift, *late] for n in ast.walk(s))
+            if va and not f.args.vararg and stored and any(isinstance(h, ast.ExceptHandler) and (h.type is None or {k.id for k in ast.walk(h.type) if isinstance(k, ast.Name)} & {"TypeError", "Exception", "BaseException"}) for h in ast.walk(g)):
+                # A call with a wrong number of arguments fails inside the wrapper, which handles it.
+                raise Refused(x.lineno, "a decorator that handles calls with a wrong number of arguments is not supported yet")
             changed = {v for n in ast.walk(g) if isinstance(n, ast.Nonlocal) for v in n.names}
             g.body = [s for s in g.body if not isinstance(s, ast.Nonlocal)]
             if changed:
@@ -529,7 +543,7 @@ class Classes:
                 if isinstance(n, ast.Name):
                     n.id = raw if n.id == p else n.id + tag if n.id in names else n.id
                 elif isinstance(n, ast.Attribute) and n.attr == "__name__" and isinstance(n.value, ast.Name) and n.value.id in (p, raw):
-                    n.__class__, n.value, n.kind = ast.Constant, f.name, None
+                    n.__class__, n.value, n.kind = ast.Constant, title, None
                     n._fields = ast.Constant._fields
                 elif isinstance(n, ast.Global):
                     n.names = [v + tag if v in names else v for v in n.names]

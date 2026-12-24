@@ -1,0 +1,46 @@
+# definitions
+schema tag {"type": "string", "minLength": 2, "maxLength": 8, "pattern": "^[a-z]+$"}
+schema user {"type": "object", "required": ["id", "name"], "additionalProperties": false, "properties": {"id": {"type": "integer", "minimum": 1, "maximum": 9999}, "name": {"type": "string", "minLength": 1}, "role": {"enum": ["admin", "dev"]}, "tags": {"type": "array", "items": {"$ref": "#tag"}, "uniqueItems": true, "minItems": 1, "maxItems": 3}}}
+schema price {"type": "number", "multipleOf": 0.25, "not": {"const": 0}}
+schema id {"anyOf": [{"type": "integer"}, {"type": "string", "pattern": "^U-"}]}
+schema both {"allOf": [{"type": "integer"}, {"minimum": 10}]}
+schema open {"type": "object", "additionalProperties": {"type": "boolean"}}
+schema tree {"type": "object", "properties": {"kids": {"type": "array", "items": {"$ref": "#tree"}}, "v": {"type": ["integer", "null"]}}}
+list
+data ann {"id": 7, "name": "Ann", "role": "admin", "tags": ["ops", "db"]}
+data bob {"id": 0, "role": "boss", "tags": ["x", "ok", "ok", "TOOLONGTAG"], "age": 3}
+validate user ann
+validate user bob
+check price 2.75
+check price 2.8
+check price 0
+check id "U-42"
+check id true
+check both 12
+check both 3.5
+check open {"a": true, "b": 1}
+check tree {"v": 1, "kids": [{"v": null}, {"v": "x", "kids": [5]}]}
+check tag "ab"
+show price
+# error cases
+check missing 1
+validate user nobody
+validate user
+check tag {broken
+schema bad [1, 2]
+schema weird {"colour": 1}
+check weird 1
+schema dangling {"$ref": "#nowhere"}
+check dangling 1
+schema loop {"$ref": "#loop"}
+check loop 1
+schema regex {"pattern": "("}
+check regex "a"
+schema typ {"type": "float"}
+check typ 1.0
+schema badarg {"minimum": "ten"}
+check badarg 5
+frobnicate now
+drop weird
+drop weird
+list

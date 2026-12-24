@@ -1,0 +1,54 @@
+# morning shift
+doctor Okafor
+doctor Lind cardiac
+doctor Vega ortho
+arrive p1 34 sprain pain=5
+arrive p2 80 fever temp=38.9
+arrive p3 55 chest-pain hr=110 sbp=140
+arrive p4 25 rash
+arrive p5 1 cough spo2=90
+wait 5
+queue
+call Lind
+call Okafor
+status
+wait 20
+arrive p6 67 cardiac-arrest hr=0 spo2=60
+call Vega
+vitals p1 pain=8
+vitals p4 temp=40.5 hr=135
+escalate p2 2
+queue
+done Lind admit
+call Lind
+done Okafor
+done Vega admit
+call Vega
+wait 40
+leave p1
+call Okafor
+queue
+done Lind
+done Okafor home
+done Vega
+call Lind
+report
+# errors
+arrive p1 20 rash
+arrive p7 200 rash
+arrive p8 30 hiccups
+arrive p9 30 rash hr=fast
+arrive p9 30 rash bp=1
+vitals nobody hr=80
+vitals p3 hr=80
+escalate p4 9
+call House
+done Lind
+done Lind transfer
+doctor Lind
+doctor Kim dental
+leave p3
+wait soon
+sing "unterminated
+dance
+status

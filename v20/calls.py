@@ -842,7 +842,7 @@ def b_divmod(s, e):
     if (a.kinds | b.kinds) - {"int", "bool"}:
         x, y = e.args
         if s.impure(x) or s.impure(y):
-            raise Refused(e.lineno, "divmod() of calls is only supported on integers")
+            raise Again(e, "divmod of values just made")
         if not hasattr(e, "alias"):
             e.alias = ast.Tuple([ast.BinOp(x, op, y) for op in (ast.FloorDiv(), ast.Mod())], ast.Load())
             e.alias.elts[0].sign = e.alias.elts[1].sign = "divmod()"
@@ -871,6 +871,8 @@ def key_type(s, key, el, e):
     if key is None or (isinstance(key, ast.Constant) and key.value is None):
         r = el
     else:
+        if isinstance(key, (ast.Name, ast.Attribute)) and not s.impure(key) and "none" in s.ev(key).kinds:
+            raise Again(e, "a key that may be None")
         r = s.apply(key, [el], e, e.args[0] if len(e.args) == 1 else None)
     s.call_lt(r)
     s.ob(e, "order", s.orderable(r, r), "TypeError", f"the items of {ast.unparse(e)[:60]} can be ordered")
@@ -2094,6 +2096,12 @@ def construct(s, e, c):
         e.cg = lambda: f"mk<O_{c.name}>()"
         return t
     taken = [n for n, _ in c.order if n not in c.hide["init"]]
+    if len(e.args) == 1 and isinstance(e.args[0], ast.Starred) and not e.keywords and not c.kwonly:
+        t = s.ev(e.args[0].value)
+        k = next(iter(t.kinds)) if len(t.kinds) == 1 else None
+        if (t.p(k).items if k == "tuple" else t.p(k).shape if k == "list" else None) is None:
+            need = [n for n, d in c.order if n in taken and d is None]
+            raise Again(e, f"starred fields:{len(need)}:{len(taken)}")
     values = positional(s, e)
     taken = [n for n in taken if n not in c.kwonly]
     if len(values) > len(taken):
@@ -2709,6 +2717,11 @@ def m_dec(s, e, b, m, L):
         es = [x] + ([q] if q is not None else []) + ([r] if r is not None else [])
         e.cg = lambda: s.seq(es, [s.g(y) for y in es], lambda *v: f"{'quantize_' if q is not None else 'to_integral'}({', '.join(v)}{'' if r is not None else ', CTXR'}, {L})")
         return T("dec")
+    if m == "scaleb" and len(e.args) == 1 and not e.keywords:
+        s.only(e.args[0], ts[0], {"int", "bool"}, m)
+        s.ob(e, "quantize", False, "InvalidOperation", f"{ast.unparse(e)[:60]} is in range")
+        e.cg = lambda: s.seq([x, e.args[0]], [s.g(x), f"num({s.g(e.args[0])})"], lambda p, q: f"({{ Dec a = {p}; Int b = {q}; if (cmp(b, Int(-900000)) < 0 || cmp(b, Int(900000)) > 0) stop(\"scaleb with such a large argument is not supported by the experiment\", {L}); o_mul(a, Dec{{Int(1), b.i()}}, {L}); }})")
+        return T("dec")
     if e.args or e.keywords:
         raise Refused(L, f"these arguments of {m} are not supported yet")
     if m in ("is_finite", "is_nan", "is_infinite"):
@@ -3005,7 +3018,7 @@ def method(s, e):
 PAT = {"match", "fullmatch", "search", "findall", "finditer", "sub", "subn", "split"}
 MATCH = {"group", "groups", "start", "end", "span", "groupdict"}
 DATE = {"replace", "isocalendar", "isoformat", "weekday", "isoweekday", "toordinal", "strftime"}
-DEC = {"is_signed", "is_finite", "is_nan", "is_infinite", "quantize", "to_integral_value", "normalize", "copy_abs", "is_zero", "sqrt", "adjusted", "compare", "copy_sign", "to_integral", "to_integral_exact"}
+DEC = {"scaleb", "is_signed", "is_finite", "is_nan", "is_infinite", "quantize", "to_integral_value", "normalize", "copy_abs", "is_zero", "sqrt", "adjusted", "compare", "copy_sign", "to_integral", "to_integral_exact"}
 STR = {"split", "rsplit", "join", "splitlines", "partition", "rpartition", "format", "isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii",
        "isupper", "islower", "startswith", "endswith", "strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix",
        "removesuffix", "ljust", "rjust", "center", "zfill", "find", "rfind", "index", "rindex", "count", "swapcase", "casefold", "expandtabs", "isidentifier", "translate"}

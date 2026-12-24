@@ -11500,3 +11500,346 @@ d = {1: 2, 3: 4}
 print(d.keys().isdisjoint([5, 6]), d.keys().isdisjoint({1}), d.keys().isdisjoint({3: 1}.keys()), d.items().isdisjoint([(1, 2)]))
 def f(a, b): return a.keys().isdisjoint(b)
 print(f(d, {9: 1}), f(d, d.keys()), f({}, d), (d.keys() | {7}).isdisjoint(x for x in [7]))
+### r12r16_fd
+from dataclasses import dataclass, field
+@dataclass
+class Form:
+    name: str
+    fields: dict[str, int] = field(default_factory=dict)
+    checks: list[int] = field(default_factory=list)
+    def field(self, n): return self.fields[n]
+f = Form("a"); f.fields["x"] = 3; f.checks.append(2)
+print(f, f.field("x"), Form("b"))
+### r12r16_pt
+from functools import partial
+F = {"up": lambda v: v.upper(), "pad": lambda v, n: v.rjust(int(n), "*")}
+class P:
+    def __init__(self, w): self.w = w
+    def op(self):
+        return lambda c: c.get(self.w, "")
+    def build(self, names):
+        v = self.op()
+        for n in names:
+            v = partial(self._run, F[n], v, [lambda c: "7"] if n == "pad" else [])
+        return v
+    @staticmethod
+    def _run(f, v, args, c):
+        return f(v(c), *(a(c) for a in args))
+print(P("x").build(["up", "pad"])({"x": "abc"}), P("y").build([])({"x": "abc"}))
+### r12r16_dm
+class B:
+    def __init__(self, cells, cols): self.cells = cells; self.cols = cols
+    @property
+    def gap(self): return self.cells.index(0)
+    def slide(self, a, b):
+        r, c = divmod(self.gap, self.cols)
+        return r + a, c + b
+print(B((1, 2, 0, 3), 2).slide(1, 0))
+def f(x): print("f"); return x
+print(divmod(f(7.5), f(2)), divmod(f(9), f(2)))
+from fractions import Fraction
+print(divmod(f(Fraction(9, 2)), f(2)))
+### r12r16_nt
+from typing import NamedTuple
+from fractions import Fraction
+class P(NamedTuple):
+    x: Fraction
+    y: Fraction
+    def __add__(self, o): return P(self.x + o.x, self.y + o.y)
+    def __sub__(self, o): return P(self.x - o.x, self.y - o.y)
+    def __mul__(self, k): return P(self.x * k, self.y * k)
+    def __neg__(self): return P(-self.x, -self.y)
+    def dot(self, o): return self.x * o.x + self.y * o.y
+    @property
+    def n2(self): return self.dot(self)
+    def __str__(self): return f"({self.x}, {self.y})"
+a, b = P(Fraction(1, 2), Fraction(3)), P(Fraction(1), Fraction(2))
+x, y = a
+print(a + b, a - b, a * 3, -a, repr(a), a == b, a < b, {a: 1}[a], x, a[1], (a - b).n2, sorted([b, a]), len(a), *a)
+### r12r16_nt2
+from typing import NamedTuple
+class V(NamedTuple):
+    r: int
+    c: int
+    def __add__(self, o): return V(self.r + o.r, self.c + o.c)
+    def __neg__(self): return V(-self.r, -self.c)
+    def __lt__(self, o): return self.c < o.c
+D = [V(0, 1), V(1, 0)]
+s = {V(0, 0)}
+for d in D:
+    for p in list(s): s.add(p + d)
+print(len(s), V(1, 2) + V(3, 4), min(V(1, 5), V(2, 3)), V(1, 2) > V(0, 9), V(1, 2) == (1, 2))
+r, c = V(5, 6) + D[0]
+print(r, c, sum(V(1, 2)), tuple(V(1, 2)), V(1, 2)._replace(r=4))
+### r12r16_hk
+from abc import ABC, abstractmethod
+from typing import ClassVar
+class Pool(ABC):
+    registry: ClassVar[dict[str, type["Pool"]]] = {}
+    method: ClassVar[str]
+    def __init_subclass__(cls, *, method: str) -> None:
+        cls.method = method
+        Pool.registry[method] = cls
+    def __init__(self): self.q = 0
+    @abstractmethod
+    def take(self): ...
+class Fifo(Pool, method="fifo"):
+    def take(self): return "first"
+class Lifo(Pool, method="lifo"):
+    def take(self): return "last"
+for n, k in Pool.registry.items():
+    p = k(); print(n, p.method, p.take(), k.method)
+### r12r16_kw
+from dataclasses import dataclass
+@dataclass(frozen=True, kw_only=True)
+class E:
+    day: int
+    memo: str = ""
+    rev: int | None = None
+@dataclass(frozen=True, kw_only=True)
+class A(E):
+    n: str
+    memo: str = ""
+@dataclass(frozen=True, kw_only=True)
+class B(E):
+    k: int
+def f(x, d):
+    common = {"day": d, "rev": x, "memo": f"of {x}"}
+    if x > 2: o = A(n="q", **common)
+    else: o = B(k=3, **common)
+    return o
+print(f(1, 2), f(3, 4))
+def show(a, b=2, *, c=3): return a, b, c
+def g(n):
+    out = []
+    for i in range(n):
+        opts = dict(b=i, c=[i])
+        out.append(show(9, **opts)); out.append(show(8, **opts))
+        opts2 = {"c": "x"}
+        if i: out.append(show(7, **opts2))
+    return out
+print(g(2))
+### r12r16_pf
+class R:
+    def __init__(self): self.n = "a"
+    @property
+    def metric(self): return M[self.n]
+    def go(self, x, y): return self.metric(x, y)
+def add(x, y): return x + y
+def mul(x, y): return x * y
+M = {"a": add, "b": mul}
+r = R(); print(r.go(2, 5), r.metric(3, 4)); r.n = "b"; print(r.go(2, 5), r.metric(3, 4))
+### r12r16_sb
+from decimal import Decimal, ROUND_HALF_UP
+for d in (0, 2, 3): print(Decimal(1).scaleb(-d), Decimal("12.345").quantize(Decimal(1).scaleb(-d), ROUND_HALF_UP), Decimal("-1.50").scaleb(4), Decimal(0).scaleb(d))
+### r12r16_rd
+from functools import reduce
+class S:
+    def __init__(self, n): self.n = n
+    def __add__(self, o): return S(self.n + o.n)
+    def __mul__(self, k): return S(self.n * k)
+print(reduce(S.__add__, (S(i) for i in range(5))).n, reduce(S.__add__, [S(1), S(4)], S(10)).n, S.__mul__(S(3), 4).n)
+### r12r17_rd
+from functools import reduce
+class S:
+    def __init__(self, n): self.n = n
+    def __add__(self, o): return S(self.n + o.n)
+    def __mul__(self, k): return S(self.n * k)
+print(reduce(S.__add__, (S(i) for i in range(5))).n, reduce(S.__add__, [S(1), S(4)], S(10)).n)
+### r12r17_rd2
+class S:
+    def __init__(self, n): self.n = n
+    def __mul__(self, k): return S(self.n * k)
+    def __eq__(self, o): return self.n == o.n
+    def __str__(self): return "S" + str(self.n)
+print(S.__mul__(S(3), 4).n, S(2).__mul__(3).n, S(1).__eq__(S(1)), S(3).__str__(), list(map(S.__str__, [S(1), S(2)])))
+### r12r18_ov
+from dataclasses import dataclass, field, astuple
+@dataclass(order=True)
+class A:
+    x: int
+    y: str = "y"
+    z: float = 1.5
+@dataclass(order=True)
+class B(A):
+    w: int = 4
+    y: str = "why"
+    x: int = 7
+@dataclass
+class C(B):
+    v: int = 0
+    z: float = 9.0
+print(B(), B(1, "a", 2.0, 3), C(1, "b"), astuple(C()), B(1, "a") < B(1, "b"))
+### r12r18_ov2
+from dataclasses import dataclass
+@dataclass(frozen=True)
+class E:
+    name: str
+    kind: str = "e"
+    size: int = 0
+@dataclass(frozen=True)
+class F(E):
+    kind: str = "f"
+print(F("a"), F("a", "b", 3), E("a"), hash(F("a")) == hash(F("a")))
+match F("q", size=3):
+    case F(name, kind, size): print(name, kind, size)
+### r12r19_dd
+from collections import defaultdict, Counter, deque
+d = defaultdict[str, list[int]](list); d["a"].append(1)
+c = Counter[str]("aab"); q = deque[int](maxlen=2); q.extend([1, 2, 3])
+s = set[int](); s.add(1); m = dict[str, int](a=1)
+print(dict(d), c, q, s, m, list[int]((1, 2)))
+### r12r19_cf
+class K:
+    def do_a(self, x, y): return x + y
+    def do_b(self, x, *ys): return x + "".join(ys)
+    def do_c(self): return "c"
+    def run(self, line):
+        v, *args = line.split()
+        h = getattr(self, f"do_{v}", None)
+        if h is None: return "?"
+        code = h.__code__
+        n = code.co_argcount - 1
+        star = bool(code.co_flags & 0x04)
+        if len(args) < n or (len(args) > n and not star): return f"{v} needs {'at least ' if star else ''}{n}"
+        return h(*args)
+k = K()
+for l in ["a 1 2", "a 1", "b 1 2 3", "b", "c", "c 1", "z"]: print(k.run(l))
+### r12r19_js
+import json
+def find(d, k): return d[k] if k in d else None
+x = json.loads('{"a": [1, {"b": null}], "c": "t"}')
+y = {1: x, "z": [x["a"]]}
+def walk(v, n=0):
+    if isinstance(v, dict):
+        for k, w in v.items(): print(n, k); walk(w, n + 1)
+    elif isinstance(v, list):
+        for w in v: walk(w, n + 1)
+    else: print(n, v)
+walk(y); walk(x)
+print(json.dumps(x))
+### r12r20_dc
+from functools import wraps
+F = {}
+def filt(function):
+    @wraps(function)
+    def guarded(value, *args):
+        try: return function(value, *args)
+        except TypeError: return "bad"
+    F[function.__name__] = guarded
+    return guarded
+F["up"] = lambda value: value.upper()
+@filt
+def rep(value, n=2): return value * n
+@filt
+def cut(value, a, b): return value[a:b]
+for n, a in [("up", []), ("rep", []), ("rep", [3]), ("cut", [1, 2]), ("cut", [1])]:
+    try: print(n, F[n]("abc", *a))
+    except TypeError: print("te")
+print(sorted(F), "rep" in F)
+### r12r20_dc2
+F = {}
+def reg(f):
+    def g(x): return f(x) + 1
+    F[f.__name__] = g
+    print("reg", f.__name__)
+    return g
+@reg
+def a(x): return x * 2
+@reg
+def b(x): return x * 3
+print(sorted(F), F["a"](5))
+### r12r20_dc3
+L = []
+def reg(f):
+    L.append(f)
+    print("reg")
+    return f
+@reg
+def a(x): return x * 2
+print(len(L))
+### r12r20_dc4
+N = 0
+def count(f):
+    global N
+    N += 1
+    def g(*args): return f(*args)
+    return g
+@count
+def a(x): return x * 2
+@count
+def unused(x): return x
+print(N, a(3))
+### r12r21_s1
+def sort(value, key=None):
+    return sorted(value, key=(lambda item: item.get(key, "")) if key else None)
+print(sort(["b", "a"]), sort([{"x": 2}, {"x": 1}], "x"))
+### r12r21_s2
+F = {}
+def filt(function):
+    def guarded(*args):
+        try: return function(*args)
+        except (TypeError, ValueError, AttributeError) as e: return f"bad {e}"
+    F[function.__name__] = guarded
+    return guarded
+@filt
+def sort(value, key: str | None = None):
+    return sorted(value, key=(lambda item: item.get(key, "")) if key else None)
+@filt
+def size(value): return len(value)
+print(F["sort"](["b", "a"]), F["sort"]([{"x": 2}, {"x": 1}], "x"), F["size"]("abc"), F["size"]("a", "b"))
+### r12r21_s3
+def sort(value, key=None):
+    return sorted(value, key=(lambda item: item.get(key, "")) if key else None)
+data = {"a": ["b", "a"], "b": [{"x": 2}, {"x": 1}], "c": 5}
+print(sort(data["a"]), sort(data["b"], "x"))
+try: sort(data["c"])
+except TypeError as e: print(e)
+### r12r21_s4
+def top(xs, key=None, rev=False):
+    return sorted(xs, key=key, reverse=rev), max(xs, key=key), min(xs, key=key)
+print(top([3, 1, 2]), top(["bb", "a", "ccc"], len, True), top([1, -2], key=lambda v: -v))
+xs = [3, 1]
+k = None
+xs.sort(key=k); print(xs)
+### r12r21_s5
+import heapq
+def f(xs, up):
+    k = None if up else (lambda v: -v)
+    return sorted(xs, key=k), heapq.nlargest(2, xs, key=k)
+print(f([1, 3, 2], True), f([1, 3, 2], False))
+### r12r22_st1
+from dataclasses import dataclass
+from typing import NamedTuple
+@dataclass
+class S:
+    a: int
+    b: int
+    def __post_init__(self): self.a += 0
+@dataclass
+class L:
+    a: int
+    b: int = 7
+class N(NamedTuple):
+    a: int
+    b: int
+def pts(n): return [i for i in range(n)]
+class K:
+    def go(self, n): return S(*self.p(n)), L(*self.p(n)), N(*self.p(n))
+    def p(self, n): return [i for i in range(n)]
+print(K().go(2), S(*pts(2)), L(*pts(1)), N(*map(int, "12")), S(*(int(x) for x in "45")))
+for n in (1, 3):
+    try: print(S(*pts(n)))
+    except TypeError as e: print("no")
+### r12r22_st2
+from typing import NamedTuple
+class P(NamedTuple):
+    x: int
+    y: int
+    def __add__(self, o): return P(self.x + o.x, self.y + o.y)
+class Seg(NamedTuple):
+    a: P
+    b: P
+def pts(n): return [P(i, i) for i in range(n)]
+def f(a, b): return a + b
+print(Seg(*pts(2)), f(*pts(2)), Seg(*pts(2)).a + P(1, 1))

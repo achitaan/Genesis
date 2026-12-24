@@ -1,0 +1,73 @@
+Lost words before any node
+@var coins 5
+@var trust 0
+@var name "stranger"
+@var lit no
+@var odd 3 $ 4
+// the ferry landing
+== landing
+<> weather
+Ferryman: Evening, {name}. The crossing costs {3 + 0 - trust} coins.
+? visits(landing) > 1 and not lit | Ferryman: Back again? Your lamp is still dark.
+? lit | The lamp throws a long yellow stripe over the water and the far bank seems close enough to touch.
+* Tell him your name -> named
++ [coins >= 3 - trust] Pay {3 - trust} coins -> cross
+* Pick up the old lamp -> lamp
++ [visits(lamp) > 0 and lit == no] Light the lamp -> light
++ Throw a coin in the river -> throw
++ Ask about the total -> broken
++ Count your name -> rope
++ Walk in circles -> circle
+== weather
+? visits(weather) % 2 == 1 | Fog lies on the river.
+? visits(weather) % 2 == 0 | The fog lifts a little.
+== named
+~ name = "Ada Reed"
+~ trust += 1
+Ferryman: {name}! I knew your mother.
+-> landing
+== lamp
+You pick up the lamp.
+-> landing
+== light
+~ lit = yes
+-> landing
+== throw
+~ coins -= 1
+Plop. {coins} left.
+-> END if coins < 1
+-> landing
+== broken
+Ferryman: That makes {coins / (trust - trust)}.
+-> landing
+== rope
+~ coins += name
+-> landing
+== circle
+-> circle
+== cross
+~ coins -= 3 - trust
+You step aboard with {coins} coins and {(coins + 1) * 2} worries.
+? visits(lamp) or coins > 3 | Ferryman: Hold on tight.
+== lamp
+~ mystery = 4
+* a choice without a target
+? broken line
+@play
+undo
+9
+1
+5
+4
+6
+the lamp
+2
+2
+2
+undo
+1
+look
+1
+restart
+6
+quit

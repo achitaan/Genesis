@@ -1,0 +1,59 @@
+%width 58
+%links notes
+%toc on
+%width 5
+%links sideways
+%colour red
+# Harbour *field* guide
+
+This guide explains how the **north harbour** is run. It covers
+_tides_, `moorings` and the [tide table](https://example.org/tides).
+A hard break follows here.  
+This line starts fresh, with \*literal stars\* in it.
+
+## Arrivals
+
+1. Radio the [harbour office][office] on channel 12 and wait for the reply before you enter.
+2. Moor at a free berth
+  - use the *outer* wall for boats
+    longer than twelve metres
+  - keep the steps clear
+    - always
+1. Pay the fee
+
+### Checklist
+
+- [x] fenders out
+- [ ] lines ready
+- do not sound the horn
+
+## Fees
+
+| Length | Fee | Notes |
+|:-------|----:|:-----:|
+| under 8 m | 12.50 | per night |
+| 8 to 12 m | 20.00 | **weekly** rate |
+| over 12 m | 41.75 |
+| a \| b | 1 | escaped |
+
+> Boats left for more than *thirty* days are moved to the inner basin.
+>
+> - ask first
+> > nested advice from [the office][]
+
+---
+
+![map of the harbour](map.png) and ![](plan.png), then a [missing][nowhere] link,
+an [empty]() one and the [tide table again](https://example.org/tides).
+
+[office]: https://example.org/office
+[the office]: https://example.org/office
+[office]: https://example.org/other
+
+#### Deep heading
+
+```python
+def fee(length):
+    return 12.5 if length < 8 else 20  # **not bold**
+
+%width 99

@@ -496,6 +496,16 @@ def noted_{a}_(f):
                 if any((f"a {k} of a value just made", *place(n)) in hints for k in ("method", "function")) and not m and isinstance(n.func, ast.Attribute) and None not in kw:
                     ps = "".join(f", {k}_" for k in kw)
                     return this.call(f"def held(it{ps}):\n return it.{n.func.attr}({', '.join(f'{k}={k}_' for k in kw)})", n, [n.func.value, *kw.values()])
+                if ("a key that may be None", *place(n)) in hints and any(k.arg == "key" for k in n.keywords):
+                    key = next(k.value for k in n.keywords if k.arg == "key")
+                    bare = this.at(ast.Call(n.func, n.args, [k for k in n.keywords if k.arg != "key"]), n)
+                    return this.at(ast.IfExp(this.at(ast.Compare(copy.deepcopy(key), [ast.IsNot()], [ast.Constant(None)]), n), n, copy.deepcopy(bare)), n)
+                if (h := next((h for h in hints if h[0].startswith("starred fields:") and h[1:] == place(n)), None)) and len(n.args) == 1 and isinstance(n.args[0], ast.Starred):
+                    low, high = map(int, h[0].split(":")[1:])
+                    rows = "".join(f" if len(xs_) == {i}: return {ast.unparse(n.func)}({', '.join(f'xs_[{j}]' for j in range(i))})\n" for i in range(high, low - 1, -1))
+                    return this.call(f"def filled(ys_):\n xs_ = list(ys_)\n{rows} native_stop('a wrong number of values for the fields of {ast.unparse(n.func)} is not supported by the experiment')", n, [n.args[0].value])
+                if ("divmod of values just made", *place(n)) in hints:
+                    return this.call("def divided(a_, b_):\n return divmod(a_, b_)", n, n.args)
                 if ("a function of a value just made", *place(n)) in hints and None not in kw:
                     ps = "".join(f", {k}_" for k in kw)
                     return this.call(f"def held(it{ps}):\n return F(it{''.join(f', {k}={k}_' for k in kw)})", n, [*n.args, *kw.values()], F=n.func)

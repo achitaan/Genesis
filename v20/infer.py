@@ -4,6 +4,7 @@ Each visit of an expression records e.ty (its type) and e.cg (a function that re
 Walks repeat until no type changes. The last walk decides the proof obligations.
 """
 import ast
+import re
 
 import types_ as ty
 from facts import INF, State, Terms, const_int, join
@@ -1217,7 +1218,7 @@ class Infer:
         def cg():
             if hasattr(f.node, "wraps") and self.with_name(t, "", "") != "":
                 return f"wraps_<{ctype(t)}>({self.g(f.node.wraps)}, {self.identity(t, e, f, code())})"
-            return self.with_name(t, getattr(f.node, "bound", None) or f.name.split("$")[-1] if not f.name.split("$")[-1].isdigit() else f.name.split("$")[0], self.identity(t, e, f, code()))
+            return self.with_name(t, getattr(f.node, "bound", None) or self.shown_name(f.name), self.identity(t, e, f, code()))
 
         def code():
             box, get = self.boxed(e, f)
@@ -1227,11 +1228,17 @@ class Infer:
         e.cg = cg
         return t
 
+    @staticmethod
+    def shown_name(n):
+        """The __name__ of a function that may have been renamed: C$f, f$2, f$plain and f$raw3 are all f."""
+        parts = re.sub(r"[$](plain|raw[0-9]*)(?=[$]|$)", "", n).split("$")
+        return parts[-1] if not parts[-1].isdigit() else parts[0]
+
     def with_name(self, t, n, code):
         """A function value knows its name only in programs that ask for one."""
         if not hasattr(self, "asks_name"):
             self.asks_name = any(isinstance(n, ast.Attribute) and n.attr in ("__name__", "__qualname__") for n in ast.walk(self.module))
-        return f"named<{ctype(t)}>({cstr(n.removesuffix('$plain'))}, {code})" if self.asks_name else code
+        return f"named<{ctype(t)}>({cstr(n)}, {code})" if self.asks_name else code
 
     def identity(self, t, e, f, code):
         """The same function gives equal values each time it is named, in programs that compare functions."""
@@ -1302,7 +1309,7 @@ class Infer:
             get += f'if (args.size() < {low}{"" if rest else f" || args.size() > {n}"}) stop("a wrong number of arguments here is not supported by the experiment", L); '
         held = f'if (args.size() > {n}) stop("giving a value for this default of a lambda is not supported by the experiment", L); ' if getattr(f.node, "held", False) and not rest else ""
         missing = "std::initializer_list<const char*>{" + ", ".join(cstr(x) for x in names) + "}"
-        return f"{box}(const Vec<{ctype(p.e)}>& args, int L) -> {ctype(p.ret)} {{ {get}{held}if (args.size() < {low}{'' if rest else f' || args.size() > {n}'}) arity_fail({cstr(own or ('<lambda>' if isinstance(f.node, ast.Lambda) else f.name))}, {missing}, {n}, {int(own is not None and not getattr(f.node, "unbound", False))}, args.size(), L); {args} return co<{ctype(p.ret)}>({call}); }}"
+        return f"{box}(const Vec<{ctype(p.e)}>& args, int L) -> {ctype(p.ret)} {{ {get}{held}if (args.size() < {low}{'' if rest else f' || args.size() > {n}'}) arity_fail({cstr(own or ('<lambda>' if isinstance(f.node, ast.Lambda) else self.shown_name(f.name)))}, {missing}, {n}, {int(own is not None and not getattr(f.node, "unbound", False))}, args.size(), L); {args} return co<{ctype(p.ret)}>({call}); }}"
 
     def uses_of(self, g, value=False, mark=True):
         """Calling g from here reads and writes the outer names that g uses. A function value holds its own locals."""

@@ -1,0 +1,63 @@
+# schema
+rule server.host str required
+rule server.port port required default=8080
+rule server.workers int min=1 max=64
+rule server.debug bool default=false
+rule server.timeout duration max=3600
+rule log.level str choices=debug,info,warn,error
+rule log.sinks list min=1 max=3
+rule db.*.url str required
+rule db.*.ratio float min=0 max=1
+rule auth.realm str required
+file good.ini
+[server]
+host = example.org
+port = 9000
+timeout = 1m30s
+[log]
+level = info
+[auth]
+realm = ${server.host}
+end
+file bad.ini
+orphan = 1
+[server]
+Host: localhost   
+port = 70000
+workers = 0
+debug = false
+timeout = 2 hours
+wrokers = 4
+[log]
+level = loud
+sinks = a,,b
+level = info
+[db.main]
+ratio = 1.5
+password = hunter2
+[db.replica]
+url = ${db.main.nothing}
+[loop]
+a = ${loop.b}
+b = ${loop.a}
+[empty]
+[server]
+	port = 8080
+what is this
+end
+disable W003
+disable W006
+file quiet.ini
+[auth]
+realm : x
+token = abc
+end
+enable W003
+summary
+rule broken int
+rule a.b complex
+rule a.b int step=2
+disable Z999
+launch
+file unfinished.ini
+[server]

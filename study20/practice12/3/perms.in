@@ -1,0 +1,60 @@
+# roles
+role viewer
+role editor extends viewer
+role admin extends editor
+role auditor
+role finance
+grant viewer read docs/**
+grant editor write docs/*/drafts
+grant editor publish docs/** when mfa=yes
+grant admin * **
+deny viewer read docs/secret/**
+deny editor write docs/legal/drafts
+grant auditor read logs/**
+grant finance approve invoices/*
+user ana admin
+user ben editor
+user cat viewer auditor
+user dan
+assign dan finance
+exclusive finance auditor
+check ben read docs/guides/intro
+check ben read docs/secret/plan
+check ana read docs/secret/plan
+explain ana read docs/secret/plan
+check ben write docs/guides/drafts
+explain ben write docs/legal/drafts
+check ben publish docs/guides/intro
+explain ben publish docs/guides/intro mfa=yes
+explain dan read docs
+show role admin
+show user ana
+who read logs/app
+who read docs/guides/intro
+inherit auditor viewer
+revoke viewer read docs/secret/**
+check ben read docs/secret/plan
+unassign dan finance
+check dan approve invoices/7
+assign cat finance
+drop auditor
+show user cat
+# errors
+role viewer
+role x extends ghost
+inherit viewer admin
+inherit editor viewer
+assign cat finance
+assign cat viewer
+assign nobody viewer
+drop viewer
+grant viewer read a//b
+grant viewer read x when mfa
+grant editor write docs/*/drafts
+revoke viewer delete x
+user ana
+unassign ben admin
+exclusive editor viewer
+exclusive admin admin
+check ben read docs/x junk
+promote ben

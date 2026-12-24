@@ -1,0 +1,60 @@
+# accounts
+open A1 "Mira Holt"
+open A2 "Jon Vale" limit 100
+open A3 "Mira Holt"
+open A1 Someone
+open B1
+deposit A1 1500 salary
+deposit A2 20.50
+deposit A1 -5
+deposit A1 1.005
+deposit A1 lots
+withdraw A1 200 "rent share"
+withdraw A2 120.50
+withdraw A2 0.01
+withdraw Z9 10
+transfer A1 A3 300.25 savings
+transfer A1 A1 5
+transfer A1 Z9 5
+day 2
+day 1
+day soon
+freeze A3
+freeze A3
+deposit A3 10
+transfer A1 A3 10
+unfreeze A3
+deposit A3 4.50 bonus
+show balances
+undo 8
+undo 8
+undo 1
+undo 99
+statement A3
+begin
+begin
+day 5
+withdraw A1 900 car
+open TMP Nobody
+show balances
+rollback
+rollback
+begin
+transfer A1 A2 150 loan
+commit
+undo 6
+close A1
+withdraw A3 4.50
+close A3
+deposit A3 1
+unfreeze A3
+balance A1
+balance A1 at 4
+balance A3 at 1
+balance A1 on 4
+statement A1
+show events
+show audit
+show weather
+dance A1
+deposit A1 5 "unclosed

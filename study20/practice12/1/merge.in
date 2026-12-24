@@ -1,0 +1,70 @@
+# a recipe edited by two people
+text base
+Pancakes
+200 g flour
+2 eggs
+300 ml milk
+Mix well.
+Rest ten minutes.
+Fry in butter.
+end
+text ann
+Pancakes
+250 g flour
+2 eggs
+300 ml milk
+Mix very well.
+Rest ten minutes.
+Fry in butter.
+Serve hot.
+end
+text bob
+Pancakes
+200 g flour
+3 eggs
+300 ml milk
+Mix gently.
+Rest ten minutes.
+Fry in oil.
+end
+diff base ann
+diff base bob 0
+diff base base
+words base ann
+stat base bob
+merge base ann bob AS both
+show both
+merge base ann bob AS mine prefer ours
+show mine
+merge base base bob AS same
+diff same bob
+patch bob AS bob2
+@@ -5,2 +5,3 @@
+ Rest ten minutes.
++Heat the pan.
+ Fry in oil.
+end
+show bob2
+patch base AS broken
+@@ -1,1 +1,1 @@
+-Waffles
++Crepes
+end
+patch base AS broken
+@@ -1,2 +1,2 @@
+ Pancakes
+end
+patch base AS broken
+nonsense
+end
+copy ann ann2
+text empty
+\end
+end
+diff empty base 1
+diff nobody base
+diff base ann many
+frobnicate
+list
+text unfinished
+never closed

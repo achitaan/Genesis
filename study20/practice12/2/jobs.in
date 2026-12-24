@@ -1,0 +1,49 @@
+# a nightly build
+report
+pool main 2
+pool db 1
+pool db zero
+job fetch 3 retries=2 backoff=double:2
+job compile 5 after=fetch priority=2
+job lint 2 after=fetch priority=1
+job migrate 4 pool=db after=fetch timeout=6 retries=1 \
+    backoff=linear:3
+job seed 2 pool=db after=migrate
+job test 6 after=compile,seed
+job package 2 after=test,lint
+job notify 1 after=package needs=always
+job audit 3 at=10 pool=db
+job flaky 2 retries=1 backoff=fixed:4
+job publish 2 after=flaky
+job mirror 9 priority=0
+job lint 1
+job bad! 1
+job extra 0
+job extra 2 pool=gpu
+job extra 2 retries=-1
+job extra 2 backoff=random:3
+job extra 2 needs=maybe
+job extra 2 colour=red
+job extra 2 at=1 at=2
+plan
+fail fetch 2
+fail flaky always
+slow migrate 1 9
+cancel mirror 7
+cancel nobody 3
+fail nobody 1
+run until=11
+report
+run
+report
+run until=soon
+job loop1 1 after=loop2
+plan
+job loop2 1 after=loop1
+run
+launch now
+reset
+plan
+job only 4 after=
+run
+report

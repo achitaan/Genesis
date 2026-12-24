@@ -1,0 +1,61 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Okafor;Ada;;;
+FN:Ada Okafor
+ORG:Harbour Labs;Research
+TITLE:Chemist
+EMAIL;TYPE=work,pref:ada@Harbour.Example
+TEL;TYPE=cell:+44 (0)20 7946 0018
+ADR;TYPE=home:;;12 Quay Street;Bristol;;BS1 4DJ;UK
+BDAY:1984-02-29
+CATEGORIES:science,rowing
+NOTE:Met at the conference\, likes tea.\nAsk about the long
+  folded note.
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+FN:Ada N. Okafor
+item1.EMAIL;PREF=2:ada.okafor@mail.example
+EMAIL;TYPE=home:ADA@harbour.example
+BDAY:--0301
+CATEGORIES:rowing,friends
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Berg;Lars
+TEL;HOME:0047 22 85 50 50
+TEL;TYPE="work,voice":tel:+47-22-85-60-60
+URL:https://berg.example/a:b
+BDAY:19830229
+EMAIL:lars(at)berg.example
+ADR:12 Fjord Road;Oslo
+END:VCARD
+BEGIN:VCARD
+VERSION:2.1
+FN:Old Format
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+EMAIL:nameless@example.org
+END:VCARD
+TEL:12345
+BEGIN:VCARD
+FN:Zoe Adams
+FN:Zoe Second
+this line is broken
+PHOTOGRAPH:none
+X-MOOD:sunny
+TEL:12
+TEL:555-0199
+CATEGORIES:friends
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+FN:Never Ended
+BEGIN:VCARD
+VERSION:4.0
+FN:Lars B.
+TEL;PREF=1:+47 22 85 60 60
+TITLE:Skipper
+NOTE;LANGUAGE="en:7 times "quoted":text
+END:VCARD

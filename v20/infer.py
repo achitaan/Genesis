@@ -1268,7 +1268,7 @@ class Infer:
             loose(p)
             for d, v in zip(optional, f.params[low:]):
                 if not self.fixed(d):
-                    raise Refused(d.lineno, "only constant default values are supported")
+                    raise Again(d, "a computed default")
                 flow(self.ev(d), v.t)
         if p.ret is None:
             p.ret = T()
@@ -3473,7 +3473,7 @@ class Infer:
                     raise Refused(e.lineno, f"{f.name} needs an argument for {n}")
                 d = defaults[n]
                 if not self.fixed(d):
-                    raise Refused(d.lineno, "only constant default values are supported")
+                    raise Again(d, "a computed default")
                 slots[n] = (d, self.ev(d))
         f.live = True
         for n, v in zip(names, f.params):
@@ -3648,8 +3648,12 @@ class Infer:
         both = k & val.kinds  # What the left side may be besides a container that changes in place.
         if op == "Add" and "list" in k and both & {"str", "tuple"} or op == "BitOr" and both >= {"set", "dict"} or k & {"set", "dict"} and both & NUM and op in ("BitOr", "BitAnd", "Sub", "BitXor"):
             raise Refused(s.lineno, f"{ast.unparse(t)} may be {' or '.join(sorted(k))} here, and {ast.unparse(s)} works differently for each")
-        if op == "Add" and "list" in k and not k & NUM and not (isinstance(t, ast.Attribute) and k != {"list"}):
+        if op == "Add" and "list" in k and not k & NUM and (not isinstance(t, ast.Attribute) or k == {"list"} or val.kinds == {"list"} and k <= {"list", "none", "str"}):
             b = self.only(src, cur, {"list"}, "+=")
+            if "str" in k and getattr(src, "nar", None) is not None:
+                if "none" in k:
+                    raise Refused(s.lineno, f"{ast.unparse(t)} may be {' or '.join(sorted(k))} here, and {ast.unparse(s)} works differently for each")
+                src.nar_msg = 'can only concatenate str (not \\"list\\") to str'
             p = resized(b.p("list"))
             el = self.elem(s.value, val)
             self.same_or_flow(el, p.e, s.value)

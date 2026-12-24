@@ -1,0 +1,52 @@
+stray header line
+BEGIN:VCARD
+VERSION:4.0
+FN:Ada Lovelace
+N:Lovelace;Ada;;;
+TEL;TYPE=cell:+44 20 7946 0958
+EMAIL;TYPE=work:ada@analytical.example
+ORG:Analytical Engines;Research
+BDAY:1815-12-10
+CATEGORIES:math,friends
+NOTE:Likes long lines that\, when folded\, continue
+  onto the next one.\nSecond paragraph.
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Ada  King
+item1.EMAIL:ADA@analytical.example
+TEL;HOME:0044 (20) 7946-1111
+TITLE:Countess
+ORG:Other Org
+X-SPOUSE:William
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+FN:Grace Hopper
+TEL:555-01
+TEL;TYPE=work,voice:tel:+1-202-555-0142
+EMAIL:grace at navy
+BDAY:--1209
+ADR:;;1 Harbor Rd;Arlington;VA;22201;USA
+CATEGORIES:navy,math
+PHOTO:abc
+END:VCARD
+BEGIN:VCARD
+VERSION:2.1
+FN:Old Format
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+TEL:12345678
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+FN:Alan Turing
+BDAY:1900-02-29
+this line has no colon
+FN:Alan M. Turing
+END:VCARD
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+FN:Never Closed

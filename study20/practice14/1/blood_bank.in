@@ -1,0 +1,53 @@
+# a few weeks at the blood bank
+donate U0 A+ red            # no day yet
+day 2024-02-26
+minimum red O- 1
+minimum red O- none
+donate U1 O- red
+donate U2 A+ red
+donate U3 A- red
+donate U4 O+ red
+donate U5 B+ red
+donate U5 B- red
+donate U6 C+ red
+donate P1 A+ platelets
+donate P2 O+ platelets
+donate F1 AB- plasma
+donate F2 O+ plasma
+donate F3 A+ serum
+stock
+request R1 Ada A+ red 2
+request R2 Bill B+ red 2
+request R3 Ada O+ red 1
+request R4 Unknown1 ? red 1
+request R4 Unknown1 ? red 1 urgent
+request R5 Cleo A- plasma 1
+request R6 Dan AB+ platelets 1
+request R7 Eve O- platelets 2
+reject U2 R1
+reject U9 R1
+reject U1 R1
+day 2024-03-01
+transfuse R1
+donate U7 O- red
+transfuse R1
+transfuse R1
+day 2024-02-01
+day 2024-03-02
+stock
+day 2024-03-03
+donate P3 AB+ platelets
+donate U8 B- red
+donate U9 AB+ red
+discard U8 leaking bag
+discard U8 again
+discard U9
+cancel R5
+cancel R5
+transfuse R99
+day 2024-02-30
+request R8 Finn AB+ red 1 quickly
+request R8 Finn AB+ red 0
+request R8 Finn AB+ red 1
+day 2024-04-09
+stock

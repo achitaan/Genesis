@@ -170,6 +170,8 @@ class Resolver:
                 inner = self.scopes[node]
                 for d in node.args.defaults + [k for k in node.args.kw_defaults if k]:
                     names(d, scope, comp, lazy)
+                for d in getattr(node, "optional", ()):  # filled in by code elsewhere
+                    names(d, scope, comp, True)
                 for s in node.body if isinstance(node.body, list) else [node.body]:
                     names(s, inner, comp, lazy)
                 return
@@ -419,7 +421,7 @@ class Resolver:
             self.store(e.target, e.target.id, env)
             self.comps = comps
         elif isinstance(e, ast.Lambda):
-            for d in e.args.defaults + [k for k in e.args.kw_defaults if k]:
+            for d in [*e.args.defaults, *[k for k in e.args.kw_defaults if k], *getattr(e, "optional", ())]:
                 self.expr(d, env)
             self.scopes[e].comps = [dict(c) for c in self.comps]
         elif isinstance(e, ast.BoolOp):

@@ -1,0 +1,32 @@
+# three dams on one river plus a side tributary
+reservoir upper 1000 100 700 40 -> middle
+reservoir side 300 30 120 10 -> middle
+reservoir middle 1500 200 900 60 -> lower
+reservoir lower 800 100 500 50
+reservoir upper 500 0 100 5
+reservoir tiny 10 20 5 1
+reservoir orphan 200 10 50 5 -> nowhere
+reservoir loopa 100 10 50 5 -> loopb
+reservoir loopb 100 10 50 5 -> loopa
+demand upper 8
+demand middle 35
+demand lower 25
+demand side 6
+demand ghost 4
+minflow upper 5
+minflow middle 12
+minflow lower 20
+minflow loopa 2
+rule middle 1 0.4 0.75
+rule middle 2 0.5 0.8
+rule middle 3 0.45 0.7
+rule lower 2 0.9 0.2
+rule lower 13 0.1 0.2
+weather days=150 seed=2024
+inflow 1 upper 250
+inflow 2 upper 400
+inflow 3 side 500
+inflow 90 middle 0
+inflow 4 lower lots
+inflow 0 lower 3
+pipeline upper lower

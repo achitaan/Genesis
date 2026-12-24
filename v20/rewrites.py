@@ -766,8 +766,14 @@ class Rewrites:
 
             def visit_Expr(self, s):
                 n = s.value
-                if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "setattr" and len(n.args) == 3 and isinstance(n.args[0], ast.Name)):
+                if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "setattr" and len(n.args) == 3):
                     return s
+                if not isinstance(n.args[0], ast.Name):
+                    o = this.d.fresh("object")
+                    first = at(ast.Assign([ast.Name(o, ast.Store())], n.args[0]), s)
+                    n.args[0] = at(ast.Name(o, ast.Load()), n)
+                    rest = self.visit_Expr(s)
+                    return [first, *(rest if isinstance(rest, list) else [rest])]
                 x, key, value = n.args
                 if isinstance(key, ast.Constant):
                     return at(ast.Assign([ast.Attribute(x, key.value, ast.Store())], value), s)

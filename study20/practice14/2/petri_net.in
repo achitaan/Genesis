@@ -1,0 +1,81 @@
+# Two workers share a tool; finished parts go through a small buffer.
+place idle 2
+place busy
+place tool 1
+place buffer cap 2
+place shipped cap 3
+place alarm
+trans start
+trans finish
+trans ship
+trans halt prio 5
+arc idle -> start
+arc tool -> start
+arc start -> busy
+arc busy -> finish
+arc finish -> idle
+arc finish -> tool
+arc finish -> buffer
+arc buffer -> ship 2
+arc ship -> shipped
+arc alarm -> halt
+arc halt -> shipped
+inhibit alarm -o start
+
+# mistakes while building
+place idle 4
+place vat 5 cap 3
+place vat many
+trans start
+arc idle -> busy
+arc idle -> nowhere
+arc idle => start
+arc idle -> start 0
+inhibit idle -o ghost
+explode
+
+marking
+enabled
+fire start finish
+fire start start
+fire ship
+marking
+run 5
+enabled
+path shipped=2 buffer=1
+path shipped=4
+path nothing=1
+run 40
+explore
+reset
+explore 6
+explore
+invariants
+fire
+
+# Classic mutual exclusion in the same net, kept separate by its places.
+place wantA 1
+place wantB 1
+place lock 1
+place critA
+place critB
+trans enterA
+trans enterB prio 1
+trans leaveA
+trans leaveB
+arc wantA -> enterA
+arc lock -> enterA
+arc enterA -> critA
+arc wantB -> enterB
+arc lock -> enterB
+arc enterB -> critB
+arc critA -> leaveA
+arc leaveA -> lock
+arc leaveA -> wantA
+arc critB -> leaveB
+arc leaveB -> lock
+arc leaveB -> wantB
+fire enterA
+run 6
+path critA=1 critB=1
+invariants

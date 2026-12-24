@@ -1,0 +1,59 @@
+malt pale 300 6 1.20
+malt crystal 270 150 1.80
+malt roast 250 1200 2.10
+hop fuggle 4.5 0.03
+hop cascade 6.5 0.04
+yeast ale 75 10 4.50
+yeast lager 80 28 5.00
+yeast bad 120 3 1
+malt pale 300 6 1
+fermenter FV1 120
+fermenter FV2 250
+fermenter FV1 50
+buy pale 120
+buy crystal 10
+buy roast 5
+buy fuggle 500
+buy cascade 300
+buy ale 6
+buy lager 2
+buy unicorn 3
+buy pale lots
+recipe bitter 100
+ grain pale 18
+ grain crystal 1.5
+ boil fuggle 140 60
+ boil fuggle 50 10
+ boil pale 10 5
+ pitch ale
+end
+recipe stout 100
+ grain pale 20
+ grain roast 2
+ efficiency 68
+ boil fuggle 180 60
+ pitch ale
+end
+recipe pils 200
+ grain pale 40
+ boil cascade 150 60
+ pitch lager
+end
+recipe water 10
+end
+card bitter
+card stout
+card porter
+brew bitter 100 day 1
+brew stout 100 day 1
+brew bitter 120 day 3
+brew pils 200 day 2
+brew pils 400 day 2
+brew stout 200 day 5
+brew bitter 50 day twelve
+pantry
+buy pale 100
+brew stout 100 day 2
+sing
+recipe half 50
+ grain pale 9

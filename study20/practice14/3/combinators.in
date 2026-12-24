@@ -1,0 +1,49 @@
+# warm-up
+eval S K K a
+trace S K K a
+eval K a (S I I (S I I))
+def swap x y = y x
+eval swap a b
+def true = K
+def false = K I
+def not p = p false true
+def and p q = p q false
+equal not true == false
+equal and true false == true
+# Church numerals
+def zero = K I
+def succ n f x = f (n f x)
+def one = succ zero
+def two = succ one
+def add m n f x = m f (n f x)
+def mul m n f = m (n f)
+church add two two
+church mul (add two one) (add two two)
+church two two
+church K
+def pair a b s = s a b
+def first p = p true
+def second p = p false
+eval first (pair left right)
+eval second (pair left right)
+trace W K z
+def omega = S I I (S I I)
+limit 50
+eval omega
+eval W W W
+def grow x = x x x
+eval grow grow
+limit 5000
+def Y f = (W S (B W B)) f
+def two = one
+def S x = x
+def loop = loop x
+def bad x x = x
+eval (a b
+eval a ) b
+eval a $ b
+equal a b
+frobnicate x
+limit zero
+equal B f g x == f (g x)
+equal C f x y == f y x

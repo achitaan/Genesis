@@ -1,0 +1,69 @@
+# gases
+gas ean32 32
+gas ean50 50
+gas tx1845 18 45
+gas oxygen 100
+gas ean50 51
+gas broken 60 50
+gas odd lots
+limits air
+limits ean32
+limits tx1845
+limits neon
+
+ndl 18
+ndl 30
+ndl 30 ean32
+ndl 9
+ndl 45 ean32
+
+stay 5
+gradient 85 40
+dive reef
+descend 18
+stay 30
+gradient 50 80
+descend 12
+ascend 9
+stay 5
+ascend 0
+surface
+
+interval 60
+ndl 18
+
+gradient 40 85
+dive wreck
+switch ean32
+descend 32
+stay 35
+switch ean50
+switch air
+stay -3
+surface
+interval 180
+
+dive deep
+switch tx1845
+descend 60
+stay 20
+switch ean50
+switch oxygen
+switch tx1845
+interval 10
+ascend 40
+surface
+interval 30
+ndl 18
+
+# a badly planned dive
+gradient 100 100
+dive reckless
+descend 55 30
+stay 25
+ascend 3 18
+surface
+fly 3
+descend 10 20 30
+dive unfinished
+descend 5

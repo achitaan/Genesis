@@ -513,7 +513,7 @@ def spread(s, e, f, args, done, room, vararg, named, before):
         if i >= first:
             d = low[i - first]
             if not s.fixed(d):
-                raise Refused(d.lineno, "only constant default values are supported")
+                raise Again(d, "a computed default")
             t = star.__dict__.setdefault(f"t{i}", T())
             flow(el, t), flow(s.ev(d), t)
             types.append(t)
@@ -2057,7 +2057,7 @@ def construct(s, e, c):
         for n, d in c.order:
             if n not in given and d is not None:
                 if not s.fixed(d):
-                    raise Refused(d.lineno, "only constant default values are supported")
+                    raise Again(d, "a computed default")
                 given[n] = d, s.ev(d)
         if len(e.args) > len(c.order) or set(given) != {n for n, _ in c.order}:
             raise Refused(e.lineno, f"{c.name} needs a value for each field")

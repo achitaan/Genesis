@@ -1,0 +1,31 @@
+An orphan line before any document.
+=option min_words 4
+=option top 8
+=option ignore_case yes
+=option colour blue
+=option top zero
+=stopphrase as soon as possible
+=stopphrase
+=include other
+=doc minutes
+The committee agreed that the river path should be resurfaced before winter.
+Volunteers will meet at the old boathouse on Saturday morning.
+Please reply as soon as possible so we can order gravel.
+=doc newsletter
+Good news for walkers: the river path should be resurfaced before winter,
+and volunteers will meet at the old boathouse on Saturday morning to help.
+Bring gloves. Bring boots. Bring a friend.
+=doc flyer
+VOLUNTEERS WILL MEET AT THE OLD BOATHOUSE ON SATURDAY MORNING.
+Bring gloves. Bring boots. Tea is provided.
+Please reply as soon as possible.
+=doc refrain
+row row row your boat row row row your boat
+gently down the stream
+=doc empty
+=doc
+=doc flyer
+Tea is provided by the rowing club.
+=doc recipe
+Mix flour and water, then rest the dough for an hour.
+Tea is provided by the rowing club.

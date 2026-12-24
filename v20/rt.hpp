@@ -1215,7 +1215,7 @@ template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
     if (grp && !tn.empty() && !strchr("defgEG%F", tn[0]) && !(grp == '_' && strchr("boxX", tn[0]))) fail(E_Value, mkstr("Cannot specify '" + std::string(1, grp) + "' with '" + tn + "'."), L);
     char uni_x[16] = ""; if (tl > 1) { size_t j = i - tl; snprintf(uni_x, 16, "\\x%x", (unsigned)u8get(sp0.data(), j)); }
     auto unknown = [&]() { fail(E_Value, concat(T_("Unknown format code '"), tl > 1 ? mkstr(std::string(uni_x)) : mkstr(tn), T_("' for object of type '"), tyname_(x0), T_("'")), L); };
-    if (nz) stop("the format option z is not supported by the experiment", L);
+    if (nz && !(std::is_same_v<T, double> && ty && ty != 'n')) stop("the format option z is not supported by the experiment", L);
     std::string body, sg; bool number = false;
     if constexpr (is_num<T> || is_ex<T>) {
       number = true;
@@ -1239,6 +1239,7 @@ template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
           else unknown();
         }
       }
+      if (nz && body.substr(0, body.find_first_of("eE")).find_first_of("123456789") == std::string::npos && !body.empty() && isdigit(body[0])) sg.clear();
       if (sg.empty() || sg[0] != '-') { if (sign != '-') sg = sign + sg; }
       size_t ip = 0; while (ip < body.size() && isxdigit(body[ip])) ++ip; int g = ty == 'x' || ty == 'X' || ty == 'b' || ty == 'o' ? 4 : 3;
       if (grp) {

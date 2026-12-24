@@ -1,0 +1,44 @@
+# collection
+item|P1|Harbour at Dawn|painting|400000
+item|P2|Winter Field|painting|250000
+item|D1|Sketch of Hands|paper|80000
+item|T1|Guild Banner|textile|60000
+item|S1|River God|stone|900000
+item|M1|Bronze Ewer|metal|30000
+item|X1|Odd Thing|plastic|5
+item|P1|Copy|painting|1
+item|Z1|Cheap|metal|lots
+venue|Northgate|180|700000|yes
+venue|Priory|45|500000|yes
+venue|Yard|900|2000000|no
+venue|Annex|40|100000|maybe
+lend|P1|Northgate|2027-01-10|2027-04-30
+lend|P2|Northgate|2027-03-01|2027-05-01
+lend|P2|Northgate|2027-05-01|2027-06-30
+lend|D1|Northgate|2027-01-01|2027-02-01
+lend|D1|Priory|2027-01-01|2027-03-01
+lend|D1|Priory|2027-06-01|2027-07-15
+lend|D1|Priory|2027-06-01|2027-06-30
+lend|S1|Yard|2027-02-01|2027-12-31
+lend|T1|Yard|2027-02-01|2027-03-01
+lend|M1|Priory|2027-01-05|2027-01-20
+lend|M1|Priory|2027-02-30|2027-03-01
+lend|M1|Priory|2027-05-01|2027-04-01
+lend|Q9|Priory|2027-01-01|2027-01-02
+lend|M1|Nowhere|2027-01-01|2027-01-02
+where|P1|2027-02-14
+where|M1|2027-06-01
+extend|L1|2027-05-15
+extend|L1|2027-02-28
+extend|L2|2027-09-01
+extend|L9|2027-09-01
+return|L3|2027-03-04
+return|L3|2027-03-05
+return|L1|2027-01-01
+extend|L3|2027-04-01
+cancel|L4
+cancel|L5
+history|D1
+history|T1
+shred|P1
+where|P1

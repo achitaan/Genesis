@@ -493,6 +493,24 @@ class Shims:
             return "os.path." + n.attr
         return None
 
+    def computed_defaults(self):
+        """def f(rate=str(RATE)): the value is computed once, where the def or its class stands."""
+        hints = {h[2:4] for h in getattr(self.module, "hints", ()) if h[0] == "a computed default"}
+        if not hints:
+            return
+        body = []
+        for s in self.module.body:
+            attributes = {t.id for t in ast.walk(s) if isinstance(t, ast.Name) and not isinstance(t.ctx, ast.Load)} | {f.name for f in s.body if isinstance(f, (ast.FunctionDef, ast.ClassDef))} if isinstance(s, ast.ClassDef) else set()
+            for f in [s] if isinstance(s, ast.FunctionDef) else [f for f in s.body if isinstance(f, ast.FunctionDef)] if isinstance(s, ast.ClassDef) else []:
+                for ds in (f.args.defaults, f.args.kw_defaults):
+                    for i, d in enumerate(ds):
+                        if d is not None and any((getattr(n, "lineno", 0), getattr(n, "col_offset", 0)) in hints for n in ast.walk(d)) and not any(isinstance(n, ast.Name) and n.id in attributes for n in ast.walk(d)):
+                            k = f"default_{d.lineno}_{d.col_offset}_"
+                            body.append(ast.copy_location(ast.Assign([ast.copy_location(ast.Name(k, ast.Store()), d)], d), d))
+                            ds[i] = ast.copy_location(ast.Name(k, ast.Load()), d)
+            body.append(s)
+        self.module.body = body
+
     def inner_defaults(self):
         """def move(x, side=step[0]) inside a function that only calls it: the default is computed where the def stands and given at each call."""
         fixed = lambda v: isinstance(v, (ast.Constant, ast.Lambda)) or isinstance(v, ast.Name) and v.id not in mine or isinstance(v, (ast.Tuple, ast.UnaryOp, ast.USub, ast.Load)) and all(fixed(y) for y in ast.iter_child_nodes(v))
@@ -760,6 +778,7 @@ class Shims:
             for n in ast.walk(self.module):
                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "vars" and len(n.args) == 1:
                     n.__class__, n._fields, n.value, n.attr, n.ctx = ast.Attribute, ast.Attribute._fields, n.args[0], "__dict__", ast.Load()
+        self.computed_defaults()
         self.inner_defaults()
         self.field_tables()
         self.own_names()

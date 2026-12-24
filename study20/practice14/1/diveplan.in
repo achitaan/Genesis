@@ -1,0 +1,37 @@
+# settings
+gf 30 85
+gf 90 40
+sac 18
+sac fast
+gas air 21
+gas ean32 32
+gas ean50 50
+gas rocket 3
+tank air 24 210
+tank ean50 7 200
+tank helium 10 200
+
+level 10 10 air
+dive Reef
+level 18 40 ean32
+dive Impatient
+level 12 10
+surface 90
+
+dive Deep wreck
+level 45 25 air
+level 9 5            # ceiling forbids it
+level 40 5 ean50     # poisonous
+surface 60
+
+dive Shallow
+level 38 6 ean32
+level 6 60
+surface 120
+
+dive Nothing
+surface 10
+jump 3
+dive Last
+level 200 5 air
+level 40 30 air

@@ -1,0 +1,38 @@
+# team
+diver sam 16 30
+diver ria 20 18
+diver sam 15 20
+diver max 5 30
+gas ean32 32
+gas ean36 36
+gas hot 60
+cylinder s1 12 220
+cylinder r1 15 200
+cylinder pony 3 200
+check sam s1 air 30 18
+check ria r1 air 30 18
+check sam s1 ean36 33 10
+dive sam s1 air 24 20
+dive ria r1 ean32 18 40
+dive ria pony air 18 30
+surface 45
+dive sam s1 ean32 20 40
+fill s1 220
+dive sam s1 ean32 20 40
+dive sam s1 ean32 20 25
+surface 90
+fill r1 100
+fill r1 210
+dive ria r1 air 16 45
+dive ria r1 air 70 5
+dive ria r1 air 16 0
+dive bob r1 air 10 10
+dive ria x1 air 10 10
+dive ria r1 heliox 10 10
+check ria r1 air 55 5
+check ria r1 air deep 5
+surface -5
+surface 600
+dive ria r1 air 9 50
+dive sam s1
+ascend now

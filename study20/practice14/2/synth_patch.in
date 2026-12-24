@@ -1,0 +1,69 @@
+kinds
+rate 2000
+rate fast
+rate 5
+
+# a plucked note with an echo
+module osc saw freq=50
+module wobble sine freq=5 level=0.5
+module keys gate
+module env adsr attack=20 decay=60 sustain=0.4 release=80
+module amp vca
+module osc pulse
+module horn trumpet
+module bad sine freq=0
+module bad sine pitch=3
+module bad sine freq
+notes keys 0+150 300+50
+notes osc 0+10
+notes keys 5
+patch osc -> amp.in
+patch env -> amp.gain
+patch keys -> env.gate
+patch osc -> amp.in
+patch osc -> amp.volume
+patch ghost -> amp.in
+order
+measure osc 200
+scope env 500
+scope amp 500 70
+
+# feedback echo
+module mix mixer b=0.5
+module echo delay time=120
+patch amp -> mix.a
+patch mix -> echo.in
+patch echo -> mix.b
+order
+measure mix 900
+scope mix 900 70
+
+# feedback without a delay is refused
+module tone lowpass cutoff=80 octaves=2
+module squash clip drive=3 limit=0.5
+patch tone -> squash.in
+patch squash -> tone.in
+patch squash -> tone.mod
+unpatch squash.in
+unpatch squash.in
+patch mix -> tone.in
+patch env -> tone.mod
+patch tone -> squash.in
+measure tone 400
+scope squash 100 50
+
+# modulation and other sources
+patch wobble -> osc.fm
+set osc depth=20
+measure osc 1000
+module hiss noise seed=77 level=0.3
+measure hiss 1000
+module beep pulse freq=4 width=0.25
+scope beep 500 40
+set beep width=2
+set beep
+scope beep 0
+measure beep 9999999
+measure nothing 10
+scope beep 100 0
+twiddle osc

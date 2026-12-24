@@ -1963,7 +1963,18 @@ def library(s, e, m):
             e.cg = lambda: f"int_({s.g(e.args[0])}, {L})"
             return T("int")
         if ts[0].kinds & EXACT:
-            if (n not in ("floor", "ceil") or len(ts[0].kinds) > 1) and all(t.kinds <= NUM for t in ts) and n not in ("gcd", "lcm", "factorial", "comb", "perm", "isqrt", "trunc", "prod", "fsum"):
+            if n == "trunc" and ts[0].kinds <= NUM:
+                e.whole_part = getattr(e, "whole_part", None) or ast.copy_location(ast.Call(ast.copy_location(Native("int", ast.Load()), e), e.args, []), e)
+                t = s.ev(e.whole_part)
+                e.cg = lambda: s.g(e.whole_part)
+                return t
+            if n in ("floor", "ceil") and ts[0].kinds & NUM and len(ts[0].kinds) > 1:
+                if ts[0].kinds - NUM:
+                    s.only(e.args[0], ts[0], ts[0].kinds & NUM, f"math.{n}()", "TypeError")
+                s.ob(e, "math", False, "ValueError", f"{ast.unparse(e.args[0])} is in range for {n}")
+                e.cg = lambda: f"una<Int>({s.g(e.args[0])}, [&](auto y) {{ if constexpr (std::is_same_v<decltype(y), Dec> || std::is_same_v<decltype(y), Frac>) return m_{n}(y, {L}); else if constexpr (std::is_same_v<decltype(y), double>) return int_(std::{n}(y), {L}); else return num(y); }})"
+                return T("int")
+            if n not in ("floor", "ceil") and all(t.kinds <= NUM for t in ts) and n not in ("gcd", "lcm", "factorial", "comb", "perm", "isqrt", "trunc", "prod", "fsum"):
                 # These work on the nearest float.
                 e.floats = getattr(e, "floats", None) or ast.copy_location(ast.Call(e.func, [ast.copy_location(ast.Call(ast.copy_location(Native("float", ast.Load()), e), [a], []), e) for a in e.args], []), e)
                 t = s.ev(e.floats)
@@ -2002,6 +2013,17 @@ def akin(c, d):
 def guarded(f):
     """Whether the __eq__ method f tests the class of the other object."""
     return any(isinstance(n, ast.Name) and n.id in ("isinstance", "type") or isinstance(n, ast.Attribute) and n.attr == "__class__" for n in ast.walk(f.node))
+
+
+def blank(s, e):
+    """C.__new__(C): an object whose fields are all missing until something sets them."""
+    t = s.ev(e.args[0])
+    names = t.p("cls").fs if t.kinds == {"cls"} else ()
+    c = s.classes.get(next(iter(names))) if len(names) == 1 else None
+    if c is None or c.named or c.data or not getattr(c.node, "blank", False) or ast.unparse(e.func.value) != ast.unparse(e.args[0]):
+        raise Refused(e.lineno, "this use of __new__ is not supported yet")
+    e.blank = True
+    return construct(s, e, c)
 
 
 def construct(s, e, c):
@@ -2059,7 +2081,7 @@ def construct(s, e, c):
                     if d is not c and g and getattr(g, "made", None) is not None and mine & getattr(d.node, "family", {d.name}):
                         flow(t, g.params[1].t), flow(g.made, f.params[1].t)
             s.uses_of(f, mark=False)
-    init = c.methods.get("__init__")
+    init = c.methods.get("__init__") if not getattr(e, "blank", False) else None
     s.used_classes = getattr(s, "used_classes", set()) | {c.name}
     if init:
         s.call_fun(e, init, [(None, t)] + positional(s, e, init, 1), e.keywords, lambda: "self")
@@ -2067,7 +2089,7 @@ def construct(s, e, c):
         e.cg = lambda: f"({{ auto self = mk<O_{c.name}>(); {inner()}; self; }})"
         return t
     if not c.data:
-        if e.args or e.keywords:
+        if (e.args or e.keywords) and not getattr(e, "blank", False):
             raise Refused(e.lineno, f"{c.name} takes no arguments")
         e.cg = lambda: f"mk<O_{c.name}>()"
         return t
@@ -2446,17 +2468,17 @@ def m_pat(s, e, b, m, L):
         res = s.result(e)
         flow(T("none"), res), flow(match_type(s, e, p), res)
         tail = "" if m == "search" else ", true" if m == "fullmatch" else ", false"
-        e.cg = lambda: two(lambda q, t, n=None: f"rx_{'search' if m == 'search' else 'match'}({q}, {t}, {f'OI({n})' if n else 'OI()'}{tail})")
+        e.cg = lambda: two(lambda q, t, n=None: f"rx_{'search' if m == 'search' else 'match'}({q}, {t}, {f'OI(num({n}))' if n else 'OI()'}{tail})")
         return res
     if m == "finditer":
-        e.cg = lambda: two(lambda q, t, n=None: f"rx_iter({q}, {t}{f', OI({n})' if n else ''})")
+        e.cg = lambda: two(lambda q, t, n=None: f"rx_iter({q}, {t}{f', OI(num({n}))' if n else ''})")
         return lazy(e, s, match_type(s, e, p))
     if m == "findall":
         t, q = s.fresh(e, "list")
         q = resized(q)
         flow(T("str") if r.groups < 2 else tup(s, e, [T("str")] * r.groups), q.e)
         plain = "Str" if r.groups < 2 else f"Tup<{', '.join(['Str'] * r.groups)}>"
-        more = lambda n: f", OI({n})" if n else ""
+        more = lambda n: f", OI(num({n}))" if n else ""
         e.cg = lambda: two(lambda a, b, n=None: f"rx_all<{plain}>({a}, {b}{more(n)})" if ctype(q.e) == plain else f"list_<{ctype(q.e)}>(rx_all<{plain}>({a}, {b}{more(n)}), {L})")
         return t
     if m == "split":
@@ -2464,7 +2486,7 @@ def m_pat(s, e, b, m, L):
         q = resized(q)
         flow(T("str") if len(sure) == r.groups else T("str", "none"), q.e)
         plain = ctype(T("str") if len(sure) == r.groups else T("str", "none"))
-        e.cg = lambda: two(lambda a, b, n="Int(0)": f"rx_split<{plain}>({a}, {b}, {n})" if ctype(q.e) == plain else f"list_<{ctype(q.e)}>(rx_split<{plain}>({a}, {b}, {n}), {L})")
+        e.cg = lambda: two(lambda a, b, n="Int(0)": f"rx_split<{plain}>({a}, {b}, num({n}))" if ctype(q.e) == plain else f"list_<{ctype(q.e)}>(rx_split<{plain}>({a}, {b}, num({n})), {L})")
         return t
     done = T("str")
     if m == "subn":
@@ -2849,6 +2871,8 @@ other_ = {"func": lambda: 0, "iter": (x for x in ()), "exc": BaseException(), "m
 def method(s, e):
     fn = e.func
     b, m, L = s.ev(fn.value), fn.attr, e.lineno
+    if m == "__new__" and b.kinds == {"cls"} and len(e.args) == 1 and not e.keywords:
+        return blank(s, e)
     if m == "__getitem__" and len(e.args) == 1 and not any(k.startswith("obj:") for k in b.kinds):
         if not hasattr(e, "alias"):
             e.alias = ast.copy_location(ast.Subscript(fn.value, e.args[0], ast.Load()), e)

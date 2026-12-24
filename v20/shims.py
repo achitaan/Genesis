@@ -538,6 +538,7 @@ class Shims:
         self.optional_parameters()
         self.keyword_tables()
         self.keyword_handlers()
+        self.split_choices()
         self.class_helpers()
         self.code_objects()
         consoles(self)
@@ -719,6 +720,38 @@ class Shims:
         for n in mine:
             by = {k.arg: k.value for k in n.keywords}
             n.args, n.keywords = [by[k] for k in names] + n.args, []
+
+    def split_choices(self):
+        """x = a if c else map(f, b): as a statement each part can keep its own type."""
+        hints = {h[1:] for h in getattr(self.module, "hints", ()) if h[0] == "a conditional iterator"}
+        if not hints:
+            return
+        asked = lambda x: isinstance(x, ast.IfExp) and (place(x) in hints or asked(x.body) or asked(x.orelse))
+
+        def split(x, make):
+            if not asked(x):
+                return make(x)
+            return ast.copy_location(ast.If(x.test, [split(x.body, make)], [split(x.orelse, make)]), x)
+
+        class Do(ast.NodeTransformer):
+            def visit_Assign(self, s):
+                return split(s.value, lambda x: ast.copy_location(ast.Assign(copy.deepcopy(s.targets), x), s))
+
+            def visit_AnnAssign(self, s):
+                return split(s.value, lambda x: ast.copy_location(ast.AnnAssign(copy.deepcopy(s.target), s.annotation, x, s.simple), s)) if asked(s.value) else s
+
+            def visit_Return(self, s):
+                return split(s.value, lambda x: ast.copy_location(ast.Return(x), s))
+
+            def visit_For(self, s):
+                self.generic_visit(s)
+                if not asked(s.iter):
+                    return s
+                name = f"chosen_{s.lineno}_"
+                first = split(s.iter, lambda x: ast.copy_location(ast.Assign([ast.copy_location(ast.Name(name, ast.Store()), x)], x), x))
+                s.iter = ast.copy_location(ast.Name(name, ast.Load()), s.iter)
+                return [first, s]
+        Do().visit(self.module)
 
     def keyword_handlers(self):
         """h = getattr(self, f"on_{word}", None), then h(*args, **options): a method that asks for each name in turn."""
@@ -1896,6 +1929,10 @@ def {name}(f_, {'lead_, ' * lead}row_):
                 return n
 
             def visit_Call(self, n):
+                if isinstance(n.func, ast.Attribute) and n.func.attr == "__new__" and ast.unparse(n.func.value) == "object" and len(n.args) == 1 and not n.keywords and isinstance(n.args[0], ast.Name):
+                    n.func.value = ast.copy_location(ast.Name(n.args[0].id, ast.Load()), n)
+                if isinstance(n.func, ast.Attribute) and n.func.attr == "isdisjoint" and isinstance(v := n.func.value, ast.Call) and isinstance(v.func, ast.Attribute) and v.func.attr in ("keys", "items") and not v.args and not v.keywords:
+                    n.func.value = ast.copy_location(ast.Call(ast.copy_location(ast.Name("set", ast.Load()), v), [v], []), v)
                 if ("names of parameters", *place(n)) in getattr(me.module, "hints", ()):
                     self.generic_visit(n)
                     return me.by_keyword(n)
@@ -1912,6 +1949,11 @@ def {name}(f_, {'lead_, ' * lead}row_):
                     n.args[1] = ast.copy_location(ast.Tuple([me.kind(x) for x in ks], ast.Load()), k) if len(ks) != 1 or isinstance(k, ast.Tuple) else me.kind(ks[0])
                 if f == "functools.cmp_to_key" and len(n.args) == 1 and id(n) not in keyed and isinstance(n.args[0], ast.Name):
                     k = n.args[0].id
+                    if not any(isinstance(s, ast.FunctionDef) and s.name == k for s in me.module.body):
+                        # A function inside a function, or one that a variable holds: the key keeps it.
+                        c = placed(ast.parse(CMP.replace("Key_", f"Key_{k}").replace("F_(", "self.by(").replace("self, obj): ", "self, by, obj): self.by = by; ")).body[0], n)
+                        me.holders.setdefault(c.name, c)
+                        return expr(f"lambda x: Key_{k}({k}, x)", n)
                     me.late.append(placed(ast.parse(CMP.replace("Key_", f"Key_{k}").replace("F_(", f"{k}(")).body[0], n))
                     return expr(f"lambda x: Key_{k}(x)", n)
                 if f and f.startswith("struct.") and f[7:] in KINDS:
@@ -1969,8 +2011,10 @@ def {name}(f_, {'lead_, ' * lead}row_):
                     x.value = expr("{" + ", ".join(f"{y!r}: {y}" for y in me.names_of(n, me.prefix(n.args[0]))) + "}", n)
                 self.generic_visit(n)
                 return n
-        self.late = []
+        self.late, self.holders = [], {}
         Do().visit(self.module)
+        i = next((i for i, s in enumerate(self.module.body) if isinstance(s, (ast.FunctionDef, ast.ClassDef))), 0)
+        self.module.body[i:i] = self.holders.values()
         for c in self.late:
             f = c.name[4:]
             at = next((i for i, s in enumerate(self.module.body) if isinstance(s, ast.FunctionDef) and s.name == f), None)

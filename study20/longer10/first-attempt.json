@@ -1,0 +1,82 @@
+[
+ {
+  "program": "longer10_opus1_editor",
+  "built": false,
+  "message": "longer10_opus1_editor.py:783: a conditional iterator is not supported here"
+ },
+ {
+  "program": "longer10_opus1_hotel",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer10_opus1_land",
+  "built": false,
+  "message": "longer10_opus1_land.py:58: math.floor is not supported on decimals and fractions yet"
+ },
+ {
+  "program": "longer10_opus1_twist",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer10_opus2_editor",
+  "built": false,
+  "message": "longer10_opus2_editor.py:589: a tuple has no attribute command"
+ },
+ {
+  "program": "longer10_opus2_hotel",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer10_opus2_land",
+  "built": false,
+  "message": "longer10_opus2_land.py:191: cls has no supported method __new__"
+ },
+ {
+  "program": "longer10_opus2_twist",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer10_sonnet1_editor",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer10_sonnet1_hotel",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer10_sonnet1_land",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer10_sonnet1_twist",
+  "built": false,
+  "message": "longer10_sonnet1_twist.py:202: a conditional iterator is not supported here"
+ },
+ {
+  "program": "longer10_sonnet2_editor",
+  "built": false,
+  "message": "/tmp/tmpmivpjekk/program.cpp:828:8: error: deduced type \u2018void\u2019 for \u2018r45_\u2019 is incomplete"
+ },
+ {
+  "program": "longer10_sonnet2_hotel",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer10_sonnet2_land",
+  "built": false,
+  "message": "longer10_sonnet2_land.py:99: this use of cmp_to_key is not supported yet"
+ },
+ {
+  "program": "longer10_sonnet2_twist",
+  "built": true,
+  "message": ""
+ }
+]

@@ -11189,3 +11189,314 @@ log = []
 print(list(a(log)), log)
 for x in a(log): print(x)
 g = a(log); print(log, next(g, "end"), log)
+### r11r12_a1
+def f(X, c, out):
+    p = X if c else (y for y in reversed(X))
+    out.extend((q, c) for q in p)
+o = []
+f((1, 2), True, o); f((3, 4), False, o); print(o)
+### r11r12_a2
+def f(X, c, out):
+    p = X if c else reversed(X)
+    out.extend((q, c) for q in p)
+o = []
+f((1, 2), True, o); f((3, 4), False, o); print(o)
+### r11r12_a3
+def f(X, c):
+    for y in X if c else reversed(X): print(y)
+    for y in X if c else map(str, X): print(y)
+    a, b = map(int, X) if c else (3, 4)
+    print(a, b)
+f((1, 2), True); f((3, 4), False)
+### r11r12_a4
+def f(X, c):
+    p = map(int, X) if c else reversed(X)
+    for q in p: print(q)
+    return p
+print(list(f(("1", "2"), True))); f([4, 5], False)
+### r11r12_a5
+def f(X, c):
+    a, b = map(int, X) if c else (3, "x")
+    print(a, b)
+f(("1", "2"), True); f((3, 4), False)
+try: f(("1", "2", "4"), True)
+except ValueError as e: print(e)
+try: f("1u", True)
+except ValueError as e: print(e)
+### r11r12_b1
+from math import floor, ceil
+from fractions import Fraction
+def g(a, b): return floor(min(a, b)), ceil(max(a, b))
+print(g(Fraction(1, 2), 3), g(-1, Fraction(-7, 2)), g(2, 5))
+### r11r12_c1
+class S:
+    def __init__(self, e): self.e = e; self.k = min(e)
+    def n(self): return len(self.e)
+E = S.__new__(S)
+E.e = []
+print(E.n(), S([3, 2]).k)
+try: print(E.k)
+except AttributeError as x: print(x)
+### r11r12_c2
+class S:
+    __slots__ = ("e",)
+    def __init__(self, e): self.e = e
+    @classmethod
+    def raw(cls, e):
+        o = cls.__new__(cls); o.e = e; return o
+    @staticmethod
+    def raw2(e):
+        o = object.__new__(S); o.e = e; return o
+print(S.raw([1]).e, S.raw2([2]).e)
+### r11r12_d1
+import functools
+def by(p):
+    def side(x): return (x > p) - (x < p)
+    def compare(a, b):
+        if side(a[1]) != side(b[1]): return side(b[1]) - side(a[1])
+        return a[0] - b[0]
+    return functools.cmp_to_key(compare)
+print(sorted([(3, 1), (1, 5), (0, 5), (2, 3)], key=by(3)), min([(3, 1), (1, 5)], key=by(2)))
+xs = [(3, 1), (1, 5), (0, 5)]
+xs.sort(key=by(4), reverse=True); print(xs)
+### r11r12_e1
+import re
+class K(Exception): pass
+class E:
+    def __init__(s, t): s.text = t; s.c = 2
+    def before(s, p):
+        ms = list(p.finditer(s.text, 0, s.c)); return reversed(ms)
+    def go(s, op, cl):
+        p = re.compile(f"[{re.escape(op + cl)}]")
+        def un(ms, w):
+            d = 0
+            for m in ms:
+                if m.group() != w: d += 1
+                elif d: d -= 1
+                else: return m.start()
+            raise K("none")
+        a = un(s.before(p), op)
+        b = un(p.finditer(s.text, s.c), cl)
+        return a, b
+print(E("(a(b)c)").go("(", ")"))
+try: print(E("[(b)c)").go("(", ")"))
+except K as k: print(k)
+### r11r12_f1
+from typing import NamedTuple
+class C(NamedTuple):
+    command: str
+    count: int = 1
+    motion: "M | None" = None
+class M(NamedTuple):
+    command: str
+    count: int = 1
+    argument: str = ""
+class R:
+    def __init__(s): s.h = {"a": s.x, "b": s.y}; s.last = None; s.log = []
+    def x(s, k): s.log.append(("x", k.count))
+    def y(s, k): s.log.append(("y", k.motion.command)); s.last = k
+    def step(s, k): s.h[k.command](k)
+r = R(); r.step(C("a", 3)); r.step(C("b", 1, M("w", 2))); r.step(r.last); print(r.log)
+### r11r12_d3
+from functools import cmp_to_key
+class T:
+    def __init__(self, w): self.w = w
+    def cmp(self, a, b): return self.w.index(a) - self.w.index(b)
+    def go(self, xs):
+        k = cmp_to_key(self.cmp)
+        return sorted(xs, key=cmp_to_key(self.cmp)), max(xs, key=k)
+print(T("zyx").go("xyz"))
+k = cmp_to_key(lambda a, b: b - a)
+print(max([1, 2, 3], key=k), min([1, 2, 3], key=k), k(1) < k(2), k(2) == k(2))
+### r11r12_g1
+from collections import namedtuple
+M = namedtuple("M", "a b c"); L = namedtuple("L", "n"); K = namedtuple("K", "cmd target")
+class Nav:
+    def end(self, m):
+        a, b, c = m
+        if a == "x": return b
+        return len(c)
+    def go(self, k):
+        if k.cmd == "m": return self.end(k.target)
+        if isinstance(k.target, L): return k.target.n
+        return -1
+last = None
+for k in [K("m", M("x", 3, None)), K("m", M("y", None, "abc")), K("d", L(4)), K("e", None)]:
+    print(Nav().go(k))
+    if isinstance(k.target, M): last = k.target
+print(last._replace(b=9))
+### r11r12_h1
+from math import floor, ceil, trunc
+from fractions import Fraction
+from decimal import Decimal
+def g(a): return floor(a), ceil(a)
+xs = [Fraction(10**30 + 1, 3), 3, 2.5, True, Fraction(-7, 2), Decimal("-2.5"), 10**30 + 1]
+for x in xs: print(g(x))
+### r11r12_h2
+import math
+from fractions import Fraction as F
+from decimal import Decimal as D
+xs = [F(10**30 + 1, 3), 3, 2.5, True, F(-7, 2), 10**30 + 1, F(5, 1)]
+for x in xs:
+    print(int(x), round(x), abs(x), -x, x // 2, x % 2, divmod(x, 3), math.trunc(x), x * 2, x > 2, max(x, 3), min(3, x), float(x), str(x), bool(x))
+print(sum(xs[:2]), sorted(xs), math.sqrt(xs[-1]))
+### r11r12_h3
+from math import floor
+from fractions import Fraction as F
+def f(x): return floor(x)
+for v in [F(7, 2), 3, None]:
+    try: print(f(v))
+    except TypeError as e: print("no")
+### r11r13_a2
+def f(X, c, out):
+    if c: p = X
+    else: p = reversed(X)
+    out.extend((q, c) for q in p)
+o = []
+f((1, 2), True, o); f((3, 4), False, o); print(o)
+### r11r13_a4
+def f(X, c):
+    if c: p = map(int, X)
+    else: p = reversed(X)
+    for q in p: print(q)
+    if c: p = X
+    else: p = map(str, X)
+    for q in p: print(q)
+f([1, 2], True); f([4, 5], False)
+### r11r13_a5
+def g(X):
+    for x in X: yield x
+def f(X, c):
+    if c: p = X
+    else: p = g(X)
+    for q in p: print(q)
+f([1, 2], True); f([4, 5], False)
+### r11r14_a
+def by(p):
+    def side(x): return (x > p) - (x < p)
+    def compare(a, b): return side(b) - side(a)
+    return lambda x: compare(x, p + 1)
+f = by(3); g = by(5)
+print([f(i) for i in range(6)], [g(i) for i in range(6)])
+### r11r14_b
+class K:
+    def __init__(self, by, o): self.by = by; self.o = o
+    def __lt__(self, other): return self.by(self.o, other.o) < 0
+def by(p):
+    def compare(a, b): return (a > p) - (b > p)
+    return lambda x: K(compare, x)
+print(sorted([5, 1, 4, 2], key=by(3)))
+### r11r14_c
+class K:
+    def __init__(self, by, o): self.by = by; self.o = o
+    def __lt__(self, other): return self.by(self.o, other.o) < 0
+def by(p):
+    def side(x): return (x > p) - (x < p)
+    def compare(a, b): return side(b) - side(a)
+    return lambda x: K(compare, x)
+print(sorted([5, 1, 4, 2], key=by(3)))
+### r11r14_d
+def by(p):
+    def side(x): return (x > p) - (x < p)
+    def compare(a, b): return side(b) - side(a)
+    return compare
+f = by(3); g = by(5)
+print([f(i, 2) for i in range(6)], [g(i, 3) for i in range(6)])
+### r11r14_e
+def by(p):
+    def side(x): return (x > p) - (x < p)
+    def compare(a, b): return side(b) - side(a)
+    return [compare, side]
+f, h = by(3); g, k = by(5)
+print([f(i, 2) for i in range(6)], [g(i, 3) for i in range(6)])
+### r11r14_f
+class K:
+    def __init__(self, by, o): self.by = by; self.o = o
+    def __lt__(self, other): return self.by(self.o, other.o) < 0
+def by(p):
+    q = [p]
+    def side(x): return (x > q[0]) - (x < p)
+    def compare(a, b):
+        f = side
+        return f(b) - f(a)
+    def other(): return K(compare, 7)
+    return lambda x: K(compare, x), other
+a, b = by(3); c, d = by(100)
+print(sorted([5, 1, 4, 2], key=a), b().by(1, 5), c(1).by(1, 5))
+### r11r14_g
+def by(p):
+    def compare(a, b): return a * p - b
+    def deep(x):
+        return lambda y: (compare, [compare])[1][0](x, y)
+    return deep
+a = by(3); b = by(4)(2)
+print(a(1)(2), b(5), by(9)(1)(1))
+### r11r15_i1
+import re
+class K(Exception): pass
+class E:
+    def __init__(s, t): s.text = t; s.c = 0
+    def go(s, op, cl, w):
+        p = re.compile(f"[{re.escape(op + cl)}]")
+        def un(ms, w):
+            d = 0
+            for m in ms:
+                if m.group() != w: d += 1
+                elif d: d -= 1
+                else: return m.start()
+            raise K("none")
+        b = un(p.finditer(s.text, s.c), cl)
+        if w: return b, b + 1
+        return b + 1, b
+print(E("(b))").go("(", ")", True))
+### r11r15_i2
+class K(Exception): pass
+def un(ms):
+    for m in ms:
+        if m > 3: return m
+    raise K("none")
+def g(x):
+    yield x
+    yield 5
+print(un(x * 2 for x in [1, 2]), un(g(1)))
+### r11r15_i3
+import re
+class K(Exception): pass
+def before(p, t, pos):
+    for m in reversed(list(p.finditer(t, 0, pos))): yield m
+class E:
+    def __init__(s, t): s.text = t; s.c = 3
+    def go(s, op, cl, w):
+        p = re.compile(f"[{re.escape(op + cl)}]")
+        def un(ms, w):
+            d = 0
+            for m in ms:
+                if m.group() != w: d += 1
+                elif d: d -= 1
+                else: return m.start()
+            raise K("none")
+        a = un(before(p, s.text, s.c), op)
+        b = un(p.finditer(s.text, s.c), cl)
+        if w: return a, b + 1
+        return a + 1, b
+print(E("((b))").go("(", ")", True))
+### r11r15_i4
+class K(Exception): pass
+def un(ms, k):
+    for m in ms:
+        if m > k: return m
+    raise K("none")
+def g(x):
+    yield x
+    yield 5
+print(un([1, 7], 3), un(g(1), 3))
+### r11r15_j1
+import re
+p = re.compile("[a-c]")
+def f(t, i): return [m.start() for m in p.finditer(t, i)], p.search(t, i), p.findall(t, i), p.sub("-", t, i), p.split(t, i), p.match(t, i) is None
+print(f("abcab", 2)); print(f("abcab", True))
+### r11r15_j2
+d = {1: 2, 3: 4}
+print(d.keys().isdisjoint([5, 6]), d.keys().isdisjoint({1}), d.keys().isdisjoint({3: 1}.keys()), d.items().isdisjoint([(1, 2)]))
+def f(a, b): return a.keys().isdisjoint(b)
+print(f(d, {9: 1}), f(d, d.keys()), f({}, d), (d.keys() | {7}).isdisjoint(x for x in [7]))

@@ -249,8 +249,11 @@ class Extras:
         family = {n: {x.name for c in self.r.classes for x in up(c) if n in {y.name for y in up(c)}} for n in by}
         # x.__dict__.pop("name", None) forgets a cached property and nothing else.
         plain = {id(n.func.value) for n in ast.walk(self.module) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "pop" and len(n.args) == 2 and isinstance(n.args[0], ast.Constant)}
+        made = [n for n in ast.walk(self.module) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "__new__"]
         for c in self.r.classes:
             data = any("dataclass" in ast.unparse(d) for d in c.decorator_list)
+            # An object that C.__new__(C) makes has no fields yet.
+            c.blank = any(ast.unparse(n.func.value) in family[c.name] or any(n is x for x in ast.walk(c)) for n in made)
             if any(not isinstance(b, ast.Name) or b.id not in by for b in c.bases if ast.unparse(b) not in ("ABC", "abc.ABC", "object")):
                 continue
             have, mine = set(), {}
@@ -261,7 +264,7 @@ class Extras:
                         this = s.args.args[0].arg if s.args.args else None
                         for x in ast.walk(s):
                             if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id == this and isinstance(x.ctx, ast.Store):
-                                if s.name == "__init__":
+                                if s.name == "__init__" and not c.blank:
                                     have.add(x.attr)
                                 elif n == c.name and not any(ast.unparse(d) in ("classmethod", "staticmethod") for d in s.decorator_list):
                                     mine[x.attr] = s

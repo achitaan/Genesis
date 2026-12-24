@@ -764,6 +764,15 @@ class Infer:
         kinds = src.kinds
         good = kinds & {"tuple", "list", "str", "iter", "deque", "set", "dict", "range"}
         whole = next(iter(kinds)) if len(kinds) == 1 else ""
+        t.fit = None
+        if not good and len(kinds) > 1 and not star:
+            # One of several named tuples: only one of them has this many fields.
+            size = lambda k: len(src.p(k).cls.methods["astuple_"].node.body[-1].value.elts) if k.startswith("obj:") and "astuple_" in src.p(k).cls.methods else -1
+            fits = [k for k in kinds if size(k) == len(t.elts)]
+            if len(fits) == 1:
+                whole = fits[0]
+                t.fit = src = src.view({whole})
+                self.ob(t, "unpack", False, "ValueError", f"unpacking needs exactly {len(t.elts)} values")
         if whole.startswith("obj:") and "astuple_" in src.p(whole).cls.methods:
             # A named tuple that is kept as an object.
             if not hasattr(t, "whole"):
@@ -777,6 +786,8 @@ class Infer:
         if e is not None and (star and kinds == {"range"} or not good and whole.startswith("obj:") and "__iter__" in src.p(whole).cls.methods):
             raise Again(e, "unpacking an object")
         if not good:
+            if any(k.startswith("obj:") and {"__iter__", "__getitem__"} & {*src.p(k).cls.methods} for k in kinds):
+                raise Refused(t.lineno, "unpacking one of several objects is not supported yet")
             raise Dead(f"a value of type {'/'.join(sorted(kinds))} cannot be unpacked")
         if len(good) != 1:
             self.unpacking = e
@@ -885,6 +896,9 @@ class Infer:
             return f"{self.g(t.value)}->m_{t.attr} = co<{ctype(t.fld)}>({code});"
         if getattr(t, "whole", None):
             (slot, call), t.whole = t.whole, None
+            if t.fit is not None:
+                fit = ctype(t.fit)
+                code = f"std::visit([&](auto&& c) -> {fit} {{ if constexpr (std::is_same_v<D<decltype(c)>, {fit}>) return c; else {{ stop(str_(S_(\"unpacking this value here is not supported by the experiment\")), {t.lineno}); __builtin_trap(); }} }}, ({code}).v)"
             return f"{{ auto {slot.id} = {code}; {self.put(t, call.ty, call.cg())} }}"
         self.n += 1
         q = f"u{self.n}"
@@ -3053,7 +3067,8 @@ class Infer:
             names = [n for n in ast.walk(e.body) if isinstance(n, ast.Name) and getattr(n, "d", None) is not None]
             inside = {n.d.find().var for n in names if not isinstance(n.ctx, ast.Load)} | set(f.params) | {v for x in ast.walk(e.body) if isinstance(x, ast.Lambda) for v in self.r.funs[x].params}
             vs = {n.d.find().var for n in names} - inside
-            for g in f.direct:
+            # An inner function that is called here, or used as a value, needs its own variables too.
+            for g in [*f.direct, *(v.fun for v in vs if getattr(v, "fun", None) is not None)]:
                 vs |= {v for v in g.uses if v.owner is not g and v.captured}
         else:
             vs = {v for v in f.uses if v.owner is not f and v.captured}

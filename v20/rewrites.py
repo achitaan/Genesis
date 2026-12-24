@@ -2,7 +2,7 @@
 import ast
 import copy
 
-from classes import at, me, stmts
+from classes import at, is_super, me, stmts
 from types_ import place, Refused
 
 LEAVING = (ast.Return, ast.Break, ast.Continue)
@@ -98,6 +98,8 @@ class Rewrites:
         self.classes = [s for s in self.module.body if isinstance(s, ast.ClassDef)]
 
     def run(self):
+        self.keyword_only()
+        self.several_bases()
         self.stars()
         from extras import Extras
         self.d.extras = Extras(self)
@@ -105,10 +107,16 @@ class Rewrites:
         self.guards()
         self.named_tuples()
         self.typed_dicts()
-        self.managers = {f.name: f for f in self.module.body if isinstance(f, ast.FunctionDef) and any(self.d.full(x) == "contextlib.contextmanager" for x in f.decorator_list)}
+        found = [f for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef) and any(self.d.full(x) == "contextlib.contextmanager" for x in f.decorator_list)]
+        named = [f.name for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef)]
+        methods = {id(f) for c in ast.walk(self.module) if isinstance(c, ast.ClassDef) for f in c.body}
+        self.managers = {f.name: f for f in found if named.count(f.name) == 1 and len(f.decorator_list) == 1}
+        self.on_object = {f.name for f in self.managers.values() if id(f) in methods}
         if any(isinstance(n, ast.With) for n in ast.walk(self.module)):
             self.withs()
-        self.module.body = [s for s in self.module.body if getattr(s, "name", None) not in self.managers]
+        for x in ast.walk(self.module) if self.managers else ():
+            if isinstance(getattr(x, "body", None), list):
+                x.body = [s for s in x.body if not (isinstance(s, ast.FunctionDef) and s.name in self.managers)] or [ast.copy_location(ast.Pass(), x.body[0])] * (x is not self.module)
         for c in self.classes:
             self.iterator(c)
             self.cached(c)
@@ -133,6 +141,78 @@ class Rewrites:
         self.small_calls()
         self.either_iterator()
         self.bytes_of()
+
+    def keyword_only(self):
+        """Dataclass fields that can only be given by name: after _: KW_ONLY, with field(kw_only=True), or all of them."""
+        for c in self.classes:
+            deco = next((x for x in c.decorator_list if ast.unparse(x).split("(")[0].split(".")[-1] == "dataclass"), None)
+            if deco is None:
+                continue
+            on = isinstance(deco, ast.Call) and any(k.arg == "kw_only" and getattr(k.value, "value", False) for k in deco.keywords)
+            if isinstance(deco, ast.Call):
+                deco.keywords = [k for k in deco.keywords if k.arg != "kw_only"]
+            for s in list(c.body):
+                if not isinstance(s, ast.AnnAssign):
+                    continue
+                if self.d.full(s.annotation) == "dataclasses.KW_ONLY":
+                    on = True
+                    c.body.remove(s)
+                    continue
+                s.kwonly = on
+                if isinstance(s.value, ast.Call) and ast.unparse(s.value.func).split(".")[-1] == "field":
+                    for k in [k for k in s.value.keywords if k.arg == "kw_only"]:
+                        s.kwonly = bool(getattr(k.value, "value", True))
+                        s.value.keywords.remove(k)
+                    if not s.value.keywords and not s.value.args:
+                        s.value = None
+
+    def several_bases(self):
+        """class C(A, B): where Python looks through A and B in an order that single inheritance does not give, or a method of A goes
+        on to B with super(), C gets copies of the classes above it, each based on the next."""
+        from classes import DROP, at, is_super, stmts
+        by = {}
+        for c in list(self.classes):
+            users = [b.id for b in c.bases if isinstance(b, ast.Name) and b.id in by]
+            plain = all(isinstance(b, ast.Name) and b.id in by or (self.d.full(b.value if isinstance(b, ast.Subscript) else b) or ast.unparse(b)) in DROP for b in c.bases)
+            if plain:
+                by[c.name] = c
+            if not plain or len(users) < 2:
+                continue
+            up = lambda k: getattr(by[k], "users", None) or [b.id for b in by[k].bases if isinstance(b, ast.Name) and b.id in by]
+
+            def order(k, bases):
+                lists, out = [order(b, up(b)) for b in bases] + [list(bases)], [k]
+                while lists := [x for x in lists if x]:
+                    first = next((x[0] for x in lists if not any(x[0] in y[1:] for y in lists)), None)
+                    if first is None:
+                        raise Refused(c.lineno, "these base classes have no common order")
+                    out.append(first)
+                    lists = [[y for y in x if y != first] for x in lists]
+                return out
+            line, parts = order(c.name, users)[1:], [order(u, up(u)) for u in users]
+            shared = any(set(p) & set(q) for i, p in enumerate(parts) for q in parts[:i])
+            if not shared and not any(isinstance(n, ast.Attribute) and is_super(n.value) for p in parts[:-1] for k in p for n in ast.walk(by[k])):
+                continue
+            below, new = None, []
+            for k in reversed(line):
+                x = copy.deepcopy(by[k])
+                x.name, x.bases = f"{k}${c.name}", [at(ast.Name(below, ast.Load()), c)] if below else []
+                data = any("dataclass" in ast.unparse(d) for d in x.decorator_list)
+                for i, s in enumerate(x.body):
+                    t = s.targets[0] if isinstance(s, ast.Assign) else s.target if isinstance(s, ast.AnnAssign) and s.value is not None and (not data or "ClassVar" in ast.unparse(s.annotation)) else None
+                    if isinstance(t, ast.Name) and t.id != "__slots__":
+                        x.body[i] = stmts(f"{t.id} = {k}.{t.id}", s)[0]
+                        x.body[i].shares = k
+                x.body = [s for s in x.body if getattr(s, "name", "") != "__init_subclass__"] or [at(ast.Pass(), c)]
+                x.keywords = []
+                new.append(x)
+                below = x.name
+            c.abc = any((self.d.full(b) or "").split(".")[-1] == "ABC" for k in [c.name, *line] for b in by[k].bases)
+            c.users, c.line, c.bases = users, line, [at(ast.Name(below, ast.Load()), c)]
+            i = self.module.body.index(c)
+            self.module.body[i:i] = new
+            i = self.classes.index(c)
+            self.classes[i:i] = new
 
     def stars(self):
         import importlib
@@ -261,6 +341,9 @@ class Rewrites:
                 continue
             k = f.args.kwarg.arg
             passed = [(n, w) for n in ast.walk(f) if isinstance(n, ast.Call) for w in n.keywords if w.arg is None and isinstance(w.value, ast.Name) and w.value.id == k]
+            if f.name == "__init__" and c in self.classes and not any(isinstance(n, ast.Name) and n.id == k for n in ast.walk(f)) and not self.other_names():
+                f.args.kwarg = None  # ignored, and nothing is ever given
+                continue
             if not passed or sum(isinstance(n, ast.Name) and n.id == k for n in ast.walk(f)) != len(passed):
                 continue
             if f.name == "__init__":
@@ -306,10 +389,22 @@ class Rewrites:
             i = body.index(f)
             body[i:i + 1] = new or [f]
 
+    def other_names(self):
+        """Whether a class is called with a keyword that names no parameter or field of any class, or with **."""
+        known = {a.arg for c in self.classes for m in c.body if isinstance(m, ast.FunctionDef) and m.name == "__init__" for a in m.args.args + m.args.kwonlyargs}
+        known |= {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)}
+        names = {c.name for c in self.classes} | {"cls"}
+        return any(k.arg not in known for n in ast.walk(self.module) if isinstance(n, ast.Call) and (isinstance(n.func, ast.Name) and n.func.id in names or isinstance(n.func, ast.Call) and ast.unparse(n.func.func) == "type") for k in n.keywords)
+
     def passed_up(self, c, f, passed):
         """def __init__(self, x, **more): super().__init__(x, **more) takes the parameters of the base class by name."""
-        from classes import is_super
+        from classes import DROP, is_super
         by = {k.name: k for k in self.classes}
+        if len(passed) == 1 and c in self.classes and all((self.d.full(b.value if isinstance(b, ast.Subscript) else b) or ast.unparse(b)) in DROP for b in c.bases) and isinstance(passed[0][0].func, ast.Attribute) and is_super(passed[0][0].func.value) and not self.other_names():
+            # Passed on to object, which takes nothing.
+            f.args.kwarg = None
+            passed[0][0].keywords.remove(passed[0][1])
+            return
         if len(passed) != 1 or not c.bases or not isinstance(c.bases[0], ast.Name) or c.bases[0].id not in by or not isinstance(passed[0][0].func, ast.Attribute) or not is_super(passed[0][0].func.value):
             return
         b, init = by[c.bases[0].id], None
@@ -324,7 +419,7 @@ class Rewrites:
             ps, low = init.args.args[1:], init.args.defaults
             params = [*zip([p.arg for p in ps], [None] * (len(ps) - len(low)) + low), *zip([p.arg for p in init.args.kwonlyargs], init.args.kw_defaults)]
         else:
-            params = [(s.target.id, s.value) for s in b.body if isinstance(s, ast.AnnAssign)]
+            params = [(s.target.id, s.value) for s in b.body if isinstance(s, ast.AnnAssign) and "ClassVar" not in ast.unparse(s.annotation)]
         call, w = passed[0]
         mine = {a.arg for a in f.args.args + f.args.kwonlyargs}
         params = [(p, d) for i, (p, d) in enumerate(params) if i >= len(call.args) and p not in {y.arg for y in call.keywords} and p not in mine]
@@ -460,7 +555,7 @@ class Rewrites:
             init = [s for s in c.body if isinstance(s, ast.FunctionDef) and s.name == "__init__"]
             if init and plain(init[0]):
                 counts[c.name] = len(init[0].args.args) - 1
-            elif not init and c.decorator_list and all(b in empty for b in map(ast.unparse, c.bases)) and all(s.value is None for s in c.body if isinstance(s, ast.AnnAssign)):
+            elif not init and c.decorator_list and all(b in empty for b in map(ast.unparse, c.bases)) and all(s.value is None or "ClassVar" in ast.unparse(s.annotation) for s in c.body if isinstance(s, ast.AnnAssign)):
                 counts[c.name] = sum(isinstance(s, ast.AnnAssign) for s in c.body)
 
         class Do(ast.NodeTransformer):
@@ -553,6 +648,9 @@ class Rewrites:
                     names = sorted({key.body.value, key.orelse.value})
                     k = this.d.fresh("name")
                     before, key = [at(ast.Assign([ast.Name(k, ast.Store())], key), s)], at(ast.Name(k, ast.Load()), s)
+                elif not isinstance(key, ast.Name):
+                    k = this.d.fresh("name")
+                    before, key = [at(ast.Assign([ast.Name(k, ast.Store())], key), s)], at(ast.Name(k, ast.Load()), s)
                 if not names or not isinstance(key, ast.Name):
                     raise Refused(s.lineno, "setattr with this name is not supported yet")
                 v = this.d.fresh("value")
@@ -608,13 +706,28 @@ class Rewrites:
                     s.items = s.items[:1]
                 self.generic_visit(s)
                 f = this.d.full(x.func) if isinstance(x, ast.Call) else None
+                if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr in this.on_object:
+                    return this.manager(s, at(ast.Call(ast.Name(x.func.attr, ast.Load()), [x.func.value, *x.args], x.keywords), x), t)
                 if f == "contextlib.suppress":
                     kind = x.args[0] if len(x.args) == 1 else at(ast.Tuple(x.args, ast.Load()), x)
                     return at(ast.Try(s.body, [ast.ExceptHandler(kind, None, [ast.Pass()])], [], []), s)
+                if f == "contextlib.redirect_stdout" and len(x.args) == 1 and not x.keywords:
+                    if isinstance(x.args[0], ast.Name) and any(isinstance(n, ast.Name) and n.id == x.args[0].id for b in s.body for n in ast.walk(b)):
+                        raise Refused(s.lineno, "reading the target of redirect_stdout inside the block is not supported yet")
+                    to = this.d.fresh("target")
+                    out = [at(ast.Assign([ast.Name(to, ast.Store())], x.args[0]), s)]
+                    if t is not None:
+                        out.append(at(ast.Assign([t], ast.Name(to, ast.Load())), s))
+                    new = stmts(f"native_capture()\ntry:\n pass\nfinally:\n {to}.write(native_captured())", s)
+                    new[1].body = s.body
+                    return out + new
                 if f == "decimal.localcontext" or f and f != "contextlib.nullcontext":
                     raise Refused(s.lineno, f"with {f} is not supported yet")
                 if isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id in this.managers:
                     return this.manager(s, x, t)
+                from desugar import own
+                for n in own(s.body):
+                    n.watched = isinstance(n, ast.Yield)
                 cm = this.d.fresh("with")
                 out = [at(ast.Assign([ast.Name(cm, ast.Store())], x), s)]
                 out += [at(ast.Assign([t], stmts(f"{cm}.__enter__()", s)[0].value), s)] if t is not None else stmts(f"{cm}.__enter__()", s)
@@ -1176,6 +1289,18 @@ class Rewrites:
             i = body.index(f)
             body[i:i + 1] = new
 
+    def dispatchers(self, up):
+        """A method such as visit(), which looks up self.visit_x by a computed name: a copy for each derived class, which has other methods."""
+        for c in self.classes:
+            for f in [f for f in c.body if isinstance(f, ast.FunctionDef) and f.args.args and not f.decorator_list]:
+                this = f.args.args[0].arg
+                if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "getattr" and len(n.args) > 1 and ast.unparse(n.args[0]) == this and not isinstance(n.args[1], ast.Constant) for n in ast.walk(f)) and not any(is_super(n) for n in ast.walk(f)):
+                    for d in self.classes:
+                        # The nearest class that has the method is the one it comes from.
+                        near = next((x for x in up(d) if any(isinstance(m, ast.FunctionDef) and m.name == f.name for m in x.body)), None)
+                        if d is not c and near is c:
+                            d.body.append(copy.deepcopy(f))
+
     def getattrs(self):
         """getattr(x, name) with a name computed by the program: a method of the class of x, or a field that some text in the program names."""
         plain = {n.attr for c in self.classes for n in ast.walk(c) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)} | {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)}
@@ -1185,6 +1310,7 @@ class Rewrites:
         this = self
         by = {c.name: c for c in self.classes}
         up = lambda c: [c] + [y for b in c.bases if isinstance(b, ast.Name) and b.id in by for y in up(by[b.id])]
+        self.dispatchers(up)
         made = {}
         for n in ast.walk(self.module):
             for t in n.targets if isinstance(n, ast.Assign) else ():
@@ -1195,6 +1321,14 @@ class Rewrites:
 
         class Do(ast.NodeTransformer):
             cls = None
+
+            fn = None
+
+            def visit_FunctionDef(self, f):
+                outer, self.fn = self.fn, self.fn or f
+                self.generic_visit(f)
+                self.fn = outer
+                return f
 
             def visit_ClassDef(self, c):
                 self.cls = c
@@ -1209,6 +1343,14 @@ class Rewrites:
                 x, key = n.args[:2]
                 if isinstance(key, ast.Constant) and n.func.id == "getattr" and len(n.args) == 2:
                     return at(ast.Attribute(x, key.value, ast.Load()), n)
+                if isinstance(key, ast.Constant) and isinstance(key.value, str) and any(isinstance(m, ast.FunctionDef) and m.name == "__getattr__" for c in this.classes for m in c.body):
+                    # The class may answer for any name, so the only way to know is to ask it.
+                    has = n.func.id == "hasattr"
+                    f = f"{'has' if has else 'get'}_attr_{key.value}_"
+                    if not any(isinstance(s, ast.FunctionDef) and s.name == f for s in this.d.extra):
+                        this.d.extra += stmts(f"def {f}(x_{'' if has else ', other_'}):\n try:\n  value_ = x_.{key.value}\n except AttributeError:\n  return {'False' if has else 'other_'}\n return {'True' if has else 'value_'}", n)
+                    n.func, n.args = at(ast.Name(f, ast.Load()), n), [x, *n.args[2:]]
+                    return n
                 if isinstance(key, ast.Constant) or not isinstance(x, (ast.Name, ast.Attribute)):
                     return n
                 head = key.values[0].value if isinstance(key, ast.JoinedStr) and isinstance(key.values[0], ast.Constant) else key.left.value if isinstance(key, ast.BinOp) and isinstance(key.left, ast.Constant) else ""
@@ -1238,7 +1380,8 @@ class Rewrites:
                 if len(cs) != 1 or cs[0] is None:
                     raise Refused(n.lineno, "getattr with this name is not supported yet")
                 family = up(cs[0])
-                if any(cs[0] in up(c) and any(fits(m) and m.name not in {y.name for z in family for y in z.body if isinstance(y, ast.FunctionDef)} for m in c.body) for c in this.classes):
+                own = lambda c: next((m for m in c.body if isinstance(m, ast.FunctionDef) and self.fn is not None and m.name == self.fn.name), None)
+                if any(cs[0] in up(c) and (own(c) is None or any(is_super(y) for y in ast.walk(own(c)))) and any(fits(m) and m.name not in {y.name for z in family for y in z.body if isinstance(y, ast.FunctionDef)} for m in c.body) for c in this.classes):
                     raise Refused(n.lineno, "getattr for a method that only a subclass has is not supported yet")
                 ms = {}
                 for c in family:
@@ -1378,8 +1521,9 @@ class Rewrites:
             if init is not None and init.args.defaults and not init.args.vararg and not init.args.kwonlyargs:
                 some[c.name] = len(init.args.args) - 1 - len(init.args.defaults), len(init.args.args) - 1
             elif c.name in partial:
-                fields = [s for s in c.body if isinstance(s, ast.AnnAssign)]
-                some[c.name] = sum(not s.value for s in fields), len(fields)
+                fields = [s for s in c.body if isinstance(s, ast.AnnAssign) and "ClassVar" not in ast.unparse(s.annotation)]
+                if any(s.value for s in fields):
+                    some[c.name] = sum(not s.value for s in fields), len(fields)
         this = self
         late = []  # they name classes, whose methods are still to be moved
         by_name = {}  # what can be called with **options: its parameters and their default values
@@ -1394,20 +1538,25 @@ class Rewrites:
                     if not f.args.kwonlyargs:
                         by_name[f.name if home is self.module else home.name if f.name == "__init__" else f"{home.name}.{f.name}"] = ps, opt
 
+        fresh = set()  # dataclasses, whose default values are made again for each object
+
         def value_of(v):
             """The default value of a dataclass field, when it is simple."""
             if isinstance(v, ast.Call) and ast.unparse(v.func).split(".")[-1] == "field":
                 kw = {k.arg: k.value for k in v.keywords}
                 if set(kw) == {"default_factory"} and isinstance(kw["default_factory"], ast.Name):
                     return ast.Call(kw["default_factory"], [], [])
+                if set(kw) == {"default_factory"} and isinstance(kw["default_factory"], ast.Lambda):
+                    return kw["default_factory"].body
                 return kw["default"] if set(kw) == {"default"} else None
             return v
         for c in self.classes:
             if c.name not in by_name and not c.bases and [ast.unparse(x).split("(")[0].split(".")[-1] for x in c.decorator_list] == ["dataclass"] and "kw_only" not in ast.unparse(c.decorator_list[0]):
                 rows = [(s.target.id, s.value) for s in c.body if isinstance(s, ast.AnnAssign) and "ClassVar" not in ast.unparse(s.annotation)]
                 opt = {k: value_of(v) for k, v in rows if v is not None}
-                if None not in opt.values() and all(isinstance(v, (ast.Constant, ast.Call)) for v in opt.values()):
+                if None not in opt.values() and all(isinstance(v, (ast.Constant, ast.Call, ast.List, ast.Dict, ast.Tuple, ast.Set)) for v in opt.values()):
                     by_name[c.name] = [k for k, _ in rows], opt
+                    fresh.add(c.name)
 
         class Do(ast.NodeTransformer):
             def visit_Call(self, n):
@@ -1432,7 +1581,7 @@ class Rewrites:
                     # f(1, a=2, **options), where some parameters have default values
                     ps, given = m[0][len(n.args):], {k.arg for k in n.keywords if k.arg}
                     free = [p for p in ps if p not in given]
-                    if given <= set(ps) and all(isinstance(m[1].get(p, ast.Constant(0)), ast.Constant) or isinstance(m[1][p], ast.Call) and not m[1][p].args for p in free):
+                    if given <= set(ps) and all(isinstance(m[1].get(p, ast.Constant(0)), ast.Constant) or isinstance(m[1][p], ast.Call) and not m[1][p].args or ast.unparse(n.func) in fresh for p in free):
                         f = this.d.fresh("spread")
                         lead = [f"x{i}" for i in range(len(n.args))]
                         text = f"def {f}({', '.join(lead + [k + '_' for k in given] + ['row_'])}):\n for k_ in row_:\n  if k_ not in {tuple(free)!r}: raise TypeError(f\"{ast.unparse(n.func)}() got an unexpected keyword argument '{{k_}}'\")\n"

@@ -9,6 +9,7 @@ import calendar
 import copy
 import string
 
+import chance
 from classes import Classes
 from templates import BUFFER, MORE
 from types_ import Refused, place
@@ -43,6 +44,21 @@ def accumulate_initial(xs, f, initial):
     for x in xs:
         total = f(total, x)
         yield total
+
+def product_of(xs, total):
+    for x in xs:
+        total = total * x
+    return total
+
+def dict_of_pairs(xs):
+    out = {}
+    i = 0
+    for x in xs:
+        if len(x) != 2:
+            raise ValueError(f'dictionary update sequence element #{i} has length {len(x)}; 2 is required')
+        out[x[0]] = x[1]
+        i += 1
+    return out
 
 def sum_from(xs, total):
     for x in xs:
@@ -175,6 +191,51 @@ def groupby(xs, f):
         group.append(x)
     if group:
         yield (key, group)
+
+def itemgetter_n(ks):
+    ks = tuple(ks)
+    if not ks:
+        raise TypeError('itemgetter expected 1 argument, got 0')
+    def get(x):
+        return x[ks[0]] if len(ks) == 1 else tuple([x[k] for k in ks])
+    return get
+
+def product_pools(xss, n):
+    ps = [list(xs) for xs in xss] * n
+    at = [0] * len(ps)
+    if any([not p for p in ps]):
+        return
+    while True:
+        yield tuple([p[i] for p, i in zip(ps, at)])
+        k = len(ps) - 1
+        while k >= 0 and at[k] == len(ps[k]) - 1:
+            at[k] = 0
+            k -= 1
+        if k < 0:
+            return
+        at[k] += 1
+
+def zip_longest_n(xss, fill):
+    ls = [list(xs) for xs in xss]
+    for i in range(max([len(l) for l in ls], default=0)):
+        yield tuple([l[i] if i < len(l) else fill for l in ls])
+
+def product_n(xs, n):
+    if n < 0:
+        raise ValueError('repeat argument cannot be negative')
+    p = list(xs)
+    if n and not p:
+        return
+    at = [0] * n
+    while True:
+        yield tuple([p[i] for i in at])
+        k = n - 1
+        while k >= 0 and at[k] == len(p) - 1:
+            at[k] = 0
+            k -= 1
+        if k < 0:
+            return
+        at[k] += 1
 
 def zip_longest_2(xs, ys, fill):
     a, b = list(xs), list(ys)
@@ -692,8 +753,8 @@ def __invert__(self):
             a = init.args if init is not None else None
             if a is None and c is not None and all(not isinstance(s, ast.AnnAssign) for s in c.body):
                 a = ast.arguments([], [ast.arg("self")], None, [], [], None, [])
-            elif a is None and c is not None and all(s.value is None or isinstance(s.value, ast.Constant) for s in c.body if isinstance(s, ast.AnnAssign)):
-                fs = [s for s in c.body if isinstance(s, ast.AnnAssign)]
+            elif a is None and c is not None and all(s.value is None or isinstance(s.value, ast.Constant) for s in c.body if isinstance(s, ast.AnnAssign) and "ClassVar" not in ast.unparse(s.annotation)):
+                fs = [s for s in c.body if isinstance(s, ast.AnnAssign) and "ClassVar" not in ast.unparse(s.annotation)]
                 a = ast.arguments([], [ast.arg("self"), *(ast.arg(s.target.id) for s in fs)], None, [], [], None, [s.value for s in fs if s.value])
             if a is None or a.kwarg or a.kwonlyargs and any(d is None for d in a.kw_defaults) or x.id in self.enums:
                 out.append(x)
@@ -786,6 +847,12 @@ def __invert__(self):
             a.defaults = [Local(self, self.cls).visit(d) for d in a.defaults]
         a.kw_defaults = [d and self.visit(d) for d in a.kw_defaults]
         return a
+
+    def methods_named(self):
+        """The names of all functions and methods of the program."""
+        if not hasattr(self, "all_names"):
+            self.all_names = {f.name for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef)}
+        return self.all_names
 
     def template(self, key, e, args, keywords=()):
         """Call a private copy of a library function written in Python."""
@@ -880,6 +947,8 @@ def __invert__(self):
         a = e.args
         if m.startswith("operator."):
             f = m.split(".")[1]
+            if f == "itemgetter" and len(a) == 1 and isinstance(a[0], ast.Starred):
+                return self.template("itemgetter_n", e, [a[0].value])
             if f == "itemgetter" and a:
                 get = [expr("x[i]", e, i=i) for i in a]
             elif f == "attrgetter" and a and all(isinstance(i, ast.Constant) for i in a):
@@ -895,6 +964,10 @@ def __invert__(self):
             if None not in names and len(names) > len(ks):
                 a[1] = ast.copy_location(ast.Tuple([name(n, e) for n in dict.fromkeys(names)], ast.Load()), e)
             return e
+        if m == "math.prod" and len(a) == 1 and (("a product of any numbers", *place(e)) in getattr(self.module, "hints", ()) or kw):
+            return self.template("product_of", e, [a[0], kw.get("start") or ast.copy_location(ast.Constant(1), e)])
+        if m == "dict" and len(a) == 1 and ("pairs of any length", *place(e)) in getattr(self.module, "hints", ()):
+            return self.template("dict_of_pairs", e, a)
         if m == "sum" and ("sum of members", *place(e)) in getattr(self.module, "hints", ()):
             return ast.copy_location(ast.Call(e.func, [expr("(m_.value for m_ in xs_)", e, xs_=a[0]), *a[1:]], e.keywords), e)
         if m == "sum" and ("sum of objects", *place(e)) in getattr(self.module, "hints", ()):
@@ -924,6 +997,10 @@ def __invert__(self):
             return self.template(ast.parse(text).body[0], e, a) if a else e
         if f == "product":
             rep = kw.get("repeat")
+            if set(kw) == {"repeat"} and not (isinstance(rep, ast.Constant) and isinstance(rep.value, int) and 0 < rep.value < 9) and len(a) == 1 and not isinstance(a[0], ast.Starred):
+                return self.template("product_n", e, [a[0], rep])
+            if set(kw) <= {"repeat"} and (any(isinstance(x, ast.Starred) for x in a) or rep and not isinstance(rep, ast.Constant)):
+                return self.template("product_pools", e, [a[0].value if len(a) == 1 and isinstance(a[0], ast.Starred) else ast.copy_location(ast.List([x if isinstance(x, ast.Starred) else ast.copy_location(ast.Call(name("list", e), [x], []), e) for x in a], ast.Load()), e), rep or ast.copy_location(ast.Constant(1), e)])
             if set(kw) - {"repeat"} or rep and not isinstance(rep, ast.Constant) or not a or any(isinstance(x, ast.Starred) for x in a):
                 raise Refused(e.lineno, "this use of product is not supported yet")
             ps = [f"xs{i}" for i in range(len(a))]
@@ -948,6 +1025,8 @@ def __invert__(self):
                 return self.template(ast.parse(f"def starmap(xs):\n for t in xs:\n  yield {a[0].id}(" + ", ".join(f"t[{i}]" for i in range(n)) + ")").body[0], e, a[1:])
             if n:
                 return self.template(ast.parse("def starmap(f, xs):\n for " + ", ".join("abcdefgh"[:n]) + ("," if n == 1 else "") + " in xs:\n  yield f(" + ", ".join("abcdefgh"[:n]) + ")").body[0], e, a)
+        if f == "zip_longest" and len(a) == 1 and isinstance(a[0], ast.Starred):
+            return self.template("zip_longest_n", e, [a[0].value, kw.get("fillvalue") or ast.copy_location(ast.Constant(None), e)])
         if f == "zip_longest" and len(a) in (3, 4) and not any(isinstance(x, ast.Starred) for x in a):
             q = range(len(a))
             text = f"def zip_longest({', '.join(f'x{i}' for i in q)}, fill):\n" + "".join(f" l{i} = list(x{i})\n" for i in q) + f" for i in range(max({', '.join(f'len(l{i})' for i in q)})):\n  yield ({', '.join(f'l{i}[i] if i < len(l{i}) else fill' for i in q)})"
@@ -983,6 +1062,12 @@ def __invert__(self):
         if m == "math.isclose" and len(a) == 2:
             o = opts("rel_tol abs_tol", 1e-9, 0.0)
             return self.template("isclose", e, [*a, *o])
+        if getattr(self.module, "has_random", False) and isinstance(e.func, ast.Attribute) and e.func.attr in chance.TYPED and e.func.attr not in self.methods_named():
+            return chance.call(self, e, a, kw)
+        if m == "heapq.merge" and a and set(kw) - {"key"} == {"reverse"} and isinstance(kw["reverse"], ast.Constant):
+            down = kw.pop("reverse").value
+            if down and not any(isinstance(x, ast.Starred) for x in a):
+                return self.template("heap_merge_down", e, [ast.copy_location(ast.List(a, ast.Load()), e), kw.get("key") or expr("lambda x: x", e)])
         if m == "heapq.merge" and a and not set(kw) - {"key"}:
             xs = a[0].value if len(a) == 1 and isinstance(a[0], ast.Starred) else ast.copy_location(ast.List(a, ast.Load()), e)
             return self.template("heap_merge", e, [xs, kw.get("key") or expr("lambda x: x", e)]) if not any(isinstance(x, ast.Starred) for x in a) or len(a) == 1 else None
@@ -1099,14 +1184,14 @@ def __invert__(self):
             return native("native_loadsdec", a[0])
         if m in ("unicodedata.normalize", "unicodedata.combining", "unicodedata.category") and not kw and len(a) == 1 + (m[12] == "n"):
             return native("native_" + m[12:], *a)
-        if m in ("json.dumps", "json.dump") and not set(kw) - {"sort_keys", "indent", "separators", "ensure_ascii"} and len(a) == (1 if m == "json.dumps" else 2):
+        if m in ("json.dumps", "json.dump") and not set(kw) - {"sort_keys", "indent", "separators", "ensure_ascii", "default"} and len(a) == (1 if m == "json.dumps" else 2):
             sep = kw.get("separators")
-            if sep is not None and not (isinstance(sep, ast.Tuple) and all(isinstance(x, ast.Constant) for x in sep.elts)) or any(not isinstance(v, ast.Constant) for k, v in kw.items() if k != "separators"):
+            if sep is not None and not (isinstance(sep, ast.Tuple) and all(isinstance(x, ast.Constant) for x in sep.elts)) or any(not isinstance(v, ast.Constant) for k, v in kw.items() if k not in ("separators", "default")):
                 raise Refused(e.lineno, "json options need constant values")
             ind = kw["indent"].value if "indent" in kw else None
             item, key = [x.value for x in sep.elts] if sep is not None else (", " if ind is None else ",", ": ")
             pad = " " * ind if isinstance(ind, int) else ind
-            out = native("native_dumps", a[0], const(item), const(key), const(pad), const(bool("sort_keys" in kw and kw["sort_keys"].value)), const("ensure_ascii" not in kw or bool(kw["ensure_ascii"].value)))
+            out = native("native_dumps", a[0], const(item), const(key), const(pad), const(bool("sort_keys" in kw and kw["sort_keys"].value)), const("ensure_ascii" not in kw or bool(kw["ensure_ascii"].value)), *([ast.copy_location(ast.Lambda(ast.arguments([], [ast.copy_location(ast.arg("value_"), e)], None, [], [], None, []), kw["default"]), e)] if "default" in kw else []))
             return out if m == "json.dumps" else ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(a[1], "write", ast.Load()), e), [out], []), e)
         if m in ("time.time", "time.perf_counter", "time.monotonic", "time.process_time") and not a:
             return native("native_now" if m == "time.time" else "native_clock")
@@ -1137,14 +1222,15 @@ def __invert__(self):
         if ast.unparse(f) == "sys.stdout.writelines" and len(a) == 1:
             return expr("sys_write(''.join(x))", e, sys_write=ast.copy_location(ast.Attribute(f.value, "write", ast.Load()), e), x=a[0])
         if f.attr in ("union", "intersection") and not kw and not any(isinstance(g, ast.FunctionDef) and g.name == f.attr for c in self.classes.values() for g in c.body):
-            if isinstance(f.value, ast.Name) and f.value.id == "set" and "set" not in self.bound:
+            if isinstance(f.value, ast.Name) and f.value.id in ("set", "frozenset") and f.value.id not in self.bound:
                 xs = a[0].value if len(a) == 1 and isinstance(a[0], ast.Starred) else ast.copy_location(ast.List(a, ast.Load()), e) if not any(isinstance(x, ast.Starred) for x in a) else None
                 if xs is not None:
-                    return self.template("intersection", e, [xs]) if f.attr == "intersection" else self.template("union", e, [ast.copy_location(ast.List([], ast.Load()), e), xs])
+                    made = self.template("intersection", e, [xs]) if f.attr == "intersection" else self.template("union", e, [ast.copy_location(ast.List([], ast.Load()), e), xs])
+                    return ast.copy_location(ast.Call(f.value, [made], []), e) if f.value.id == "frozenset" else made
             elif f.attr == "union" and (len(a) > 1 or a and isinstance(a[0], ast.Starred)):
                 xs = a[0].value if len(a) == 1 else ast.copy_location(ast.List(a, ast.Load()), e) if not any(isinstance(x, ast.Starred) for x in a) else None
                 if xs is not None:
-                    return self.template("union", e, [f.value, xs])
+                    return self.template("union_like", e, [f.value, xs])
         if (f.attr, len(a)) in (("elements", 0), ("subtract", 1)) and not kw and not any(f.attr in [x.name for x in c.body if isinstance(x, ast.FunctionDef)] for c in self.classes.values()):
             return self.template(f.attr, e, [f.value, *a])
         w = self.writers.get(f.value.id) if isinstance(f.value, ast.Name) else None
@@ -1351,8 +1437,8 @@ def __invert__(self):
             return s
         last, s.finalbody = s.finalbody, []
         from rewrites import contain, leaves
-        if any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in own(s.body + s.orelse + [x for h in s.handlers for x in h.body])):
-            raise Refused(s.lineno, "yield inside a try block that has finally is not supported yet")
+        for n in own(s.body + s.orelse + [x for h in s.handlers for x in h.body]):
+            n.watched = isinstance(n, ast.Yield)
         if leaves(last):
             raise Refused(s.lineno, "leaving a finally block is not supported yet")
         inner, after = contain([s] if s.handlers else s.body, self.fresh, s)

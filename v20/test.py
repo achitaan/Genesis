@@ -69,7 +69,7 @@ PROOFS = {
     "swapped names": ("a, b = 5, 0\na, b = b, a\nprint(10 // a if b else 0)\n", 1),
 }
 REFUSED = {
-    "import": "import socket\n",
+    "import": "import socket\nprint(socket.AF_INET)\n",
     "type mix": "print('a' + 1)\n",
 }
 
@@ -106,7 +106,7 @@ def count(src):
 
 def falls_back():
     """--fallback runs a program that can't be compiled with CPython, says so, and leaves the others native."""
-    unusual = "from __future__ import annotations\nimport sys, ipaddress\nfrom dataclasses import dataclass\n@dataclass\nclass P:\n    x: int\nprint(P(3), __name__, sys.argv[1:], '\u00e9', ipaddress.ip_address('10.0.0.1'))\nsys.exit(3)\n"
+    unusual = "from __future__ import annotations\nimport sys, symtable\nfrom dataclasses import dataclass\n@dataclass\nclass P:\n    x: int\nprint(P(3), __name__, sys.argv[1:], '\u00e9', len(list(symtable.symtable('x = 1', 'f', 'exec').get_symbols())))\nsys.exit(3)\n"
     with tempfile.TemporaryDirectory() as tmp:
         for name, text, native in (("a", unusual, False), ("b", "print(1)\n", True)):
             src, out = Path(tmp) / f"{name}.py", Path(tmp) / name

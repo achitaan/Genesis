@@ -1,0 +1,63 @@
+-- basics
+1 + 2 * 3
+\x -> x
+let compose f g x = f (g x)
+let twice f = compose f f
+twice (\n -> n + 1) 5
+(1, "two", [true, false], ())
+let pair x = (x, x)
+let flip f x y = f y x
+flip pair
+flip (\a b -> a :: b)
+
+-- let is generalised, lambda is not
+let id = \x -> x in (id 1, id "s")
+(\id -> (id 1, id "s")) (\x -> x)
+fun x -> let y = x in (y, y)
+
+-- recursion over lists
+let rec map f xs =
+    if null xs then []
+    else f (head xs) :: map f (tail xs)
+let rec fold f acc xs =
+    if null xs then acc else fold f (f acc (head xs)) (tail xs)
+let sum = fold (\a b -> a + b) 0
+map (\n -> n < 10 && n == 3) [1, 2, 3]
+map fst [(1, "a"), (2, "b")]
+1 :: 2 :: [3]
+sum (map snd [("a", 1)]) - 4 / 2 <= 7
+
+-- longer expressions
+let rec insert x xs =
+    if null xs then [x]
+    else if x <= head xs then x :: xs else head xs :: insert x (tail xs)
+let sort = fold (flip insert) []
+let swap p = (snd p, fst p)
+map swap [(1, "a")]
+let choose b = if b then fst else snd
+compose sort (map (\s -> 1))
+[[], [[]]]
+
+-- annotations
+check map : ('a -> 'b) -> ['a] -> ['b]
+check map : (int -> bool) -> [int] -> [bool]
+check pair : 'a -> ('a, 'b)
+check sort : [int] -> [int]
+check sum : [string] -> int
+check \x -> x : ('a -> 'a) -> 'a -> 'a
+check 3 : Integer
+
+-- mistakes
+1 + true
+\f -> f f
+if 1 then 2 else 3
+[1, "x"]
+undefined 3
+head 5
+let rec loop x = (loop, x)
+let = 4
+(1, 2
+1 < 2 < 3
+3 $ 4
+check 3 int
+\x y z -> x z (y z)

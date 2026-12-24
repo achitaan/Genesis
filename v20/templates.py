@@ -1,6 +1,8 @@
 """Library functions written in Python. Each use in a program gets its own copy, compiled like user code."""
 
-MORE = r'''
+from chance import TEMPLATES as RANDOM
+
+MORE = RANDOM + r'''
 def heap_merge(xss, f):
     pools = [list(xs) for xs in xss]
     at = [0] * len(pools)
@@ -8,6 +10,19 @@ def heap_merge(xss, f):
         best = -1
         for i in range(len(pools)):
             if at[i] < len(pools[i]) and (best < 0 or f(pools[i][at[i]]) < f(pools[best][at[best]])):
+                best = i
+        if best < 0:
+            break
+        yield pools[best][at[best]]
+        at[best] += 1
+
+def heap_merge_down(xss, f):
+    pools = [list(xs) for xs in xss]
+    at = [0] * len(pools)
+    while True:
+        best = -1
+        for i in range(len(pools)):
+            if at[i] < len(pools[i]) and (best < 0 or f(pools[i][at[i]]) > f(pools[best][at[best]])):
                 best = i
         if best < 0:
             break
@@ -175,6 +190,12 @@ def union(xs, xss):
     for ys in xss:
         out.update(ys)
     return out
+
+def union_like(xs, xss):
+    out = set(xs)
+    for ys in xss:
+        out.update(ys)
+    return native_like(out, xs)
 
 def intersection(xss):
     out = None
@@ -418,4 +439,11 @@ class C:
         return len(s)
     def getvalue(self):
         return ''.join(self.parts)
+    def writelines(self, xs):
+        for x in xs:
+            self.parts.append(x)
+    def flush(self):
+        pass
+    def close(self):
+        pass
 '''

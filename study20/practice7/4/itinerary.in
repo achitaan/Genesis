@@ -1,0 +1,38 @@
+# autumn conference trip
+home EUR
+rate GBP 1.17
+rate JPY 0.0062
+rate CHF 1.04
+budget 2500
+place LHR London +01:00
+place STP London +01:00
+place PAR Paris +02:00
+place NRT Tokyo +09:00
+place HND Tokyo +09:00
+place KIX Osaka +09:00
+place KYO Kyoto +09:00
+place ZRH Zurich +02:00
+place BAD Nowhere 1:00
+place BAD Nowhere +19:00
+train ES9012 STP 2026-10-03T08:01 PAR 2026-10-03T11:20 89 GBP
+flight AF276 PAR 2026-10-03T13:30 NRT 2026-10-04T09:10 640 EUR
+train NOZOMI21 NRT 2026-10-04T09:25 KYO 2026-10-04T13:00 14200 JPY
+bus K5 KYO 2026-10-07T09:00 KIX 2026-10-07T10:30 2600 JPY
+flight NH16 HND 2026-10-08T11:00 ZRH 2026-10-08T18:40 910 CHF
+train EC9 ZRH 2026-10-09T07:33 PAR 2026-10-09T11:40 75 CHF
+ferry P&O1 PAR 2026-10-09T11:00 LHR 2026-10-09T13:00 40 GBP
+flight XX1 LHR 2026-10-10T10:00 PAR 2026-10-10T09:00 50 GBP
+flight XX2 LHR 2026-10-10T10:00 MOON 2026-10-10T12:00 50 GBP
+flight XX3 LHR 2026-10-10T10:00 PAR 2026-10-10T12:00 50 USD
+hotel Kyoto 2026-10-04 2026-10-07 "Ryokan Sakura" 18000 JPY
+hotel Osaka 2026-10-07 2026-10-08 "Airport Inn" 9500 JPY
+hotel Kyoto 2026-10-06 2026-10-07 "Hostel Gion" 4000 JPY
+hotel Zurich 2026-10-08 2026-10-08 "Zero Nights" 100 CHF
+event STP 2026-10-03T07:15 Coffee with Dana
+event NRT 2026-10-04T08:00 Call the office
+event KYO 2026-10-05T09:30 Conference opening
+event KYO 2026-10-05T19:00 "Speakers' dinner"
+event ZRH 2026-10-09T12:00 Lunch with Urs
+event PAR 2026-10-09T15:00 Museum visit
+event KYO 2026-13-01T10:00 Impossible date
+taxi home please

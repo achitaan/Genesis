@@ -312,6 +312,12 @@ class Extras:
                         return made
                     n.args = [made]  # d.update(x)
                     return n
+                for h in hints if isinstance(n, ast.BinOp) and not hasattr(n, "listed") else ():
+                    if h[1:] == place(n) and h[0].startswith("a tuple for %:"):
+                        k = int(h[0].split(":")[1])
+                        made = this.call(f"def filled(t):\n if not isinstance(t, tuple): raise TypeError('not enough arguments for format string')\n return {ast.unparse(n.left)} % ({', '.join(f't[{i}]' for i in range(k))},)", n, [n.right])
+                        made.listed = True
+                        return made
                 if isinstance(n, ast.expr) and ("unpacking an object", *place(n)) in hints and not hasattr(n, "listed"):
                     n.listed = True
                     return this.at(ast.Call(ast.Name("list", ast.Load()), [n], []), n)
@@ -353,9 +359,9 @@ class Extras:
             def visit_UnaryOp(self, n):
                 self.generic_visit(n)
                 if isinstance(n.op, ast.UAdd) and ("the positive counts", *place(n)) in hints:
-                    return this.call("def positive(c):\n out = Counter({k: c[k] for k in c if c[k] > 0})\n return out", n, [n.operand])
+                    return this.call("def positive(c):\n if c is None: raise TypeError(\"bad operand type for unary +: 'NoneType'\")\n out = Counter({k: c[k] for k in c if c[k] > 0})\n return out", n, [n.operand])
                 if isinstance(n.op, ast.USub) and ("the negative counts", *place(n)) in hints:
-                    return this.call("def negative(c):\n out = Counter({k: -c[k] for k in c if c[k] < 0})\n return out", n, [n.operand])
+                    return this.call("def negative(c):\n if c is None: raise TypeError(\"bad operand type for unary -: 'NoneType'\")\n out = Counter({k: -c[k] for k in c if c[k] < 0})\n return out", n, [n.operand])
                 return n
 
             def visit_Call(self, n):

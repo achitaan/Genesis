@@ -58,6 +58,7 @@ def analyse(path, start=0, lenient=False):
                 Shims(tree).run()
                 notes.mark(tree)
                 Idioms(tree).run()
+                Library(tree, generic).modules(early=True)
                 Octets(tree).run()
                 Clock(tree).run()
                 Library(tree, generic).run()

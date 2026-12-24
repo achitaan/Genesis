@@ -37,7 +37,7 @@ inline Delta delta_(Int d, Int s, Int us, Int ms, Int m, Int h, Int w, int L) {
 }
 inline Date date_at(int64_t n, int L) { if (n < 1 || n > MAXDAY) fail(E_Overflow, "date value out of range", L); return {n}; }
 inline Date t_add(const Date &a, const Delta &b, int L) { return date_at(a.d + b.d, L); }
-inline Dtm t_add(const Dtm &a, const Delta &b, int L) { int64_t u = a.us + b.us; return {date_at(a.d + b.d + u / DAYUS, L).d, u % DAYUS}; }
+inline Dtm t_add(const Dtm &a, const Delta &b, int L) { int64_t u = a.us + b.us; return {date_at(a.d + b.d + u / DAYUS, L).d, u % DAYUS, a.z}; }
 inline Delta t_add(const Delta &a, const Delta &b, int L) { return delta_z(usz(a) + usz(b), L); }
 template <class T> T t_add(const Delta &a, const T &b, int L) requires(!std::is_same_v<T, Delta>) { return t_add(b, a, L); }
 inline Delta neg(const Delta &a) { return delta_z(-usz(a), 0); }
@@ -47,11 +47,27 @@ inline Date t_sub(const Date &a, const Delta &b, int L) { return date_at(a.d - b
 inline Dtm t_sub(const Dtm &a, const Delta &b, int L) { return t_add(a, neg(b), L); }
 inline Delta t_sub(const Delta &a, const Delta &b, int L) { return delta_z(usz(a) - usz(b), L); }
 inline Delta t_sub(const Date &a, const Date &b, int) { return {a.d - b.d, 0}; }
-inline Delta t_sub(const Dtm &a, const Dtm &b, int L) { return delta_z(mpz_class(a.d - b.d) * DAYUS + (a.us - b.us), L); }
+inline Delta t_sub(const Dtm &a, const Dtm &b, int L) {
+  if (!a.z != !b.z) fail(E_Type, "can't subtract offset-naive and offset-aware datetimes", L);
+  if (a.z == b.z) return delta_z(mpz_class(a.d - b.d) * DAYUS + (a.us - b.us), L);
+  auto x = tkey(a), y = tkey(b); return delta_z(mpz_class(x.first - y.first) * DAYUS + (x.second - y.second), L);
+}
 inline Delta t_mul(const Delta &a, Int b, int L) { return delta_z(usz(a) * b.z(), L); }
 inline Delta t_mul(Int a, const Delta &b, int L) { return t_mul(b, a, L); }
 inline Delta t_fdiv(const Delta &a, Int b, int L) { return delta_z(floordiv(norm(usz(a)), b, L).z(), L); }
 inline Int t_fdiv(const Delta &a, const Delta &b, int L) { return floordiv(norm(usz(a)), norm(usz(b)), L); }
+inline mpq_class ratio_(double b, int L) {
+  if (std::isnan(b)) fail(E_Value, "cannot convert NaN to integer ratio", L);
+  if (std::isinf(b)) fail(E_Overflow, "cannot convert Infinity to integer ratio", L);
+  return mpq_class(b);
+}
+inline Delta t_mul(const Delta &a, double b, int L) { return delta_z(half_even(ratio_(b, L) * mpq_class(usz(a))).z(), L); }
+inline Delta t_mul(double b, const Delta &a, int L) { return t_mul(a, b, L); }
+inline Delta t_div(const Delta &a, double b, int L) {
+  mpq_class q = ratio_(b, L);
+  if (q == 0) fail(E_ZeroDiv, "integer division or modulo by zero", L);
+  return delta_z(half_even(mpq_class(usz(a)) / q).z(), L);
+}
 inline Delta t_mod(const Delta &a, const Delta &b, int L) { return delta_z(mod(norm(usz(a)), norm(usz(b)), L).z(), L); }
 inline double t_div(const Delta &a, const Delta &b, int L) { return truediv(norm(usz(a)), norm(usz(b)), L); }
 inline Delta t_div(const Delta &a, Int b, int L) { if (!b.v) fail(E_ZeroDiv, "integer division or modulo by zero", L); mpq_class q(usz(a), b.z()); q.canonicalize(); return delta_z(half_even(q).z(), L); }
@@ -62,19 +78,56 @@ inline Int weekday_(int64_t d) { return Int((d + 6) % 7); }
 static const char *const MONTHS[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
 static const char *const DAYS[] = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
 template <class T> int64_t us_of(const T &x) { if constexpr (std::is_same_v<T, Dtm>) return x.us; else return 0; }
+// Time zones: +05:30, with seconds and microseconds only where there are any.
+inline void put_offset(std::string &o, int64_t off, const char *colon) {
+  char b[60]; int64_t a = off < 0 ? -off : off, s = a / 1000000; snprintf(b, 60, "%c%02ld%s%02ld", off < 0 ? '-' : '+', (long)(s / 3600), colon, (long)(s / 60 % 60)); o += b;
+  if (a % 60000000) { snprintf(b, 60, "%s%02ld", colon, (long)(s % 60)); o += b; if (a % 1000000) { snprintf(b, 60, ".%06ld", (long)(a % 1000000)); o += b; } }
+}
+inline std::string zone_name(const Zone &z) { if (z.named) return z.name; std::string o = "UTC"; if (z.off) put_offset(o, z.off, ":"); return o; }
+inline Dtm zoned(Dtm x, Int off, bool named, const Str &name) { x.z = zone_(off.i(), named, name.s()); return x; }
+inline Dtm unzoned(Dtm x) { x.z = 0; return x; }
+inline Dtm in_zone(const Dtm &x, Int off, bool named, const Str &name, int L) {
+  if (!x.z) stop("the local time zone is not supported by the experiment", L);
+  auto k = tkey(x); int64_t u = k.second + off.i(), d = k.first; if (u < 0) { u += DAYUS; --d; } else if (u >= DAYUS) { u -= DAYUS; ++d; }
+  return {date_at(d, L).d, u, zone_(off.i(), named, name.s())};
+}
+template <class T> Dtm of_stamp(const T &t, int L) {  // seconds since 1970, in UTC
+  int64_t s, u = 0;
+  if constexpr (std::is_same_v<T, double>) {
+    if (std::isnan(t)) fail(E_Value, "Invalid value NaN (not a number)", L);
+    if (!(std::fabs(t) < 1e15)) stop("this timestamp is not supported by the experiment", L);
+    double w, f = std::modf(t, &w); u = (int64_t)std::nearbyint(f * 1e6); s = (int64_t)w; if (u >= 1000000) { u -= 1000000; ++s; } else if (u < 0) { u += 1000000; --s; }
+  } else { Int n = num(t); if (cmp(n, Int(1000000000000000L)) > 0 || cmp(n, Int(-1000000000000000L)) < 0) stop("this timestamp is not supported by the experiment", L); s = n.i(); }
+  int64_t d = s / 86400, r = s % 86400; if (r < 0) { r += 86400; --d; } d += 719163;
+  if (d < 1 || d > MAXDAY) fail(E_Value, concat(S_("year "), Int(ymd(d % 146097 + 146097).y + (d / 146097 - 1) * 400), S_(" is out of range")), L);
+  return {d, r * 1000000 + u, zone_(0, false, "")};
+}
+template <class T> const Zone *zone_at(const T &x) { if constexpr (std::is_same_v<T, Dtm>) return x.z ? &ZONES[x.z - 1] : nullptr; else return nullptr; }
+inline int64_t iso_week(int64_t d, int64_t &year) { int64_t th = d - (d + 6) % 7 + 3; year = ymd(th).y; return (th - days_from(year, 1, 1)) / 7 + 1; }
 template <class T> Str strftime_(const T &x, const Str &f, int L) {
-  std::string o; Ymd c = ymd(x.d); int64_t s = us_of(x) / 1000000; char b[40];
+  std::string o; Ymd c = ymd(x.d); int64_t s = us_of(x) / 1000000, y; char b[40]; const int64_t wd = (x.d + 6) % 7, yd = x.d - days_from(c.y, 1, 1);
   auto n = [&](const char *p, int64_t v) { snprintf(b, 40, p, (long)v); o += b; };
-  for (size_t i = 0; i < f.n; ++i) {
-    if (f.p[i] != '%' || i + 1 == f.n) { o += f.p[i]; continue; }
-    switch (f.p[++i]) {
-      case 'Y': n("%ld", c.y); break; case 'm': n("%02ld", c.m); break; case 'd': n("%02ld", c.d); break; case 'y': n("%02ld", c.y % 100); break;
-      case 'H': n("%02ld", s / 3600); break; case 'I': n("%02ld", (s / 3600 + 11) % 12 + 1); break; case 'M': n("%02ld", s / 60 % 60); break; case 'S': n("%02ld", s % 60); break; case 'f': n("%06ld", us_of(x) % 1000000); break; case 'p': o += s < 43200 ? "AM" : "PM"; break;
-      case 'A': o += DAYS[(x.d + 6) % 7]; break; case 'a': o.append(DAYS[(x.d + 6) % 7], 3); break; case 'B': o += MONTHS[c.m - 1]; break; case 'b': o.append(MONTHS[c.m - 1], 3); break;
-      case 'j': n("%03ld", x.d - days_from(c.y, 1, 1) + 1); break; case 'F': n("%ld", c.y); n("-%02ld", c.m); n("-%02ld", c.d); break; case 'T': n("%02ld", s / 3600); n(":%02ld", s / 60 % 60); n(":%02ld", s % 60); break; case '%': o += '%'; break;
-      default: stop("this strftime code is not supported by the experiment", L);
+  auto one = [&](auto &&one, const char *p) -> void {
+    for (; *p; ++p) {
+      if (*p != '%') { o += *p; continue; }
+      bool bare = p[1] == '-', colon = p[1] == ':'; if (bare || colon) ++p;
+      const char *two = bare ? "%ld" : "%02ld", *three = bare ? "%ld" : "%03ld";
+      if ((bare && !strchr("mdyHIMSjUWVe", p[1])) || (colon && p[1] != 'z')) stop("this strftime code is not supported by the experiment", L);
+      switch (*++p) {
+        case 'Y': n("%ld", c.y); break; case 'm': n(two, c.m); break; case 'd': n(two, c.d); break; case 'y': n(two, c.y % 100); break; case 'e': n(bare ? "%ld" : "%2ld", c.d); break; case 'C': n("%02ld", c.y / 100); break;
+        case 'H': n(two, s / 3600); break; case 'I': n(two, (s / 3600 + 11) % 12 + 1); break; case 'M': n(two, s / 60 % 60); break; case 'S': n(two, s % 60); break; case 'f': n("%06ld", us_of(x) % 1000000); break; case 'p': o += s < 43200 ? "AM" : "PM"; break;
+        case 'A': o += DAYS[wd]; break; case 'a': o.append(DAYS[wd], 3); break; case 'B': o += MONTHS[c.m - 1]; break; case 'b': case 'h': o.append(MONTHS[c.m - 1], 3); break;
+        case 'j': n(three, yd + 1); break; case 'w': n("%ld", (wd + 1) % 7); break; case 'u': n("%ld", wd + 1); break; case 'U': n(two, (yd + 7 - (wd + 1) % 7) / 7); break; case 'W': n(two, (yd + 7 - wd) / 7); break;
+        case 'V': n(two, iso_week(x.d, y)); break; case 'G': iso_week(x.d, y); n("%ld", y); break;
+        case 'F': one(one, "%Y-%m-%d"); break; case 'T': case 'X': one(one, "%H:%M:%S"); break; case 'R': one(one, "%H:%M"); break; case 'D': case 'x': one(one, "%m/%d/%y"); break; case 'r': one(one, "%I:%M:%S %p"); break; case 'c': one(one, "%a %b %e %H:%M:%S %Y"); break;
+        case 'z': if (auto z = zone_at(x)) put_offset(o, z->off, colon ? ":" : ""); break; case 'Z': if (auto z = zone_at(x)) o += zone_name(*z); break;
+        case 'n': o += '\n'; break; case 't': o += '\t'; break; case '%': o += '%'; break;
+        default: stop("this strftime code is not supported by the experiment", L);
+      }
     }
-  }
+  };
+  std::string form = f.s(); if (form.find('\0') != form.npos) stop("this strftime text is not supported by the experiment", L);
+  one(one, form.c_str());
   return mkstr(o);
 }
 template <class T> void put_time(std::string &o, const T &x, char sep) {
@@ -84,7 +137,7 @@ template <class T> void put_time(std::string &o, const T &x, char sep) {
     snprintf(b, 60, "%ld:%02ld:%02ld", (long)(s / 3600), (long)(s / 60 % 60), (long)(s % 60)); o += b; if (u) { snprintf(b, 60, ".%06ld", (long)u); o += b; }
   } else {
     Ymd c = ymd(x.d); snprintf(b, 60, "%04ld-%02d-%02d", (long)c.y, c.m, c.d); o += b;
-    if constexpr (std::is_same_v<T, Dtm>) { int64_t s = x.us / 1000000, u = x.us % 1000000; snprintf(b, 60, "%c%02ld:%02ld:%02ld", sep, (long)(s / 3600), (long)(s / 60 % 60), (long)(s % 60)); o += b; if (u) { snprintf(b, 60, ".%06ld", (long)u); o += b; } }
+    if constexpr (std::is_same_v<T, Dtm>) { int64_t s = x.us / 1000000, u = x.us % 1000000; snprintf(b, 60, "%c%02ld:%02ld:%02ld", sep, (long)(s / 3600), (long)(s / 60 % 60), (long)(s % 60)); o += b; if (u) { snprintf(b, 60, ".%06ld", (long)u); o += b; } if (auto z = zone_at(x)) put_offset(o, z->off, ":"); }
   }
 }
 template <class T> void repr_time(std::string &o, const T &x) {
@@ -95,10 +148,24 @@ template <class T> void repr_time(std::string &o, const T &x) {
   } else {
     Ymd c = ymd(x.d); if constexpr (std::is_same_v<T, Date>) { o += "datetime.date("; list({c.y, c.m, c.d}); }
     else { int64_t s = x.us / 1000000, u = x.us % 1000000; o += "datetime.datetime("; if (u) list({c.y, c.m, c.d, s / 3600, s / 60 % 60, s % 60, u}); else if (s % 60) list({c.y, c.m, c.d, s / 3600, s / 60 % 60, s % 60}); else list({c.y, c.m, c.d, s / 3600, s / 60 % 60}); }
+    if (auto z = zone_at(x)) {
+      if (!z->off && !z->named) o += ", tzinfo=datetime.timezone.utc";
+      else { o += ", tzinfo=datetime.timezone("; int64_t d = z->off < 0 ? -1 : 0; repr_time(o, Delta{d, z->off - d * DAYUS}); if (z->named) { o += ", "; o += repr_(mkstr(z->name)).s(); } o += ')'; }
+    }
     o += ')';
   }
 }
 template <class T> Str isoformat_(const T &x) { std::string o; put_time(o, x, 'T'); return mkstr(o); }
+inline Str isoformat_(const Dtm &x, const Str &sep, const Str &spec, int L) {
+  if (sep.n < 1 || (sep.n > 1 && (sep.p[0] & 0x80) == 0)) fail(E_Type, "isoformat() argument 1 must be a unicode character, not str", L);
+  std::string o, k = spec.s(); char b[60]; Ymd c = ymd(x.d); snprintf(b, 60, "%04ld-%02d-%02d", (long)c.y, c.m, c.d); o += b; o += sep.s(); int64_t s = x.us / 1000000, u = x.us % 1000000;
+  if (k == "auto") k = u ? "microseconds" : "seconds";
+  int n = k == "hours" ? 1 : k == "minutes" ? 2 : k == "seconds" ? 3 : k == "milliseconds" ? 4 : k == "microseconds" ? 5 : 0;
+  if (!n) fail(E_Value, "Unknown timespec value", L);
+  snprintf(b, 60, "%02ld", (long)(s / 3600)); o += b; if (n > 1) { snprintf(b, 60, ":%02ld", (long)(s / 60 % 60)); o += b; } if (n > 2) { snprintf(b, 60, ":%02ld", (long)(s % 60)); o += b; }
+  if (n == 4) { snprintf(b, 60, ".%03ld", (long)(u / 1000)); o += b; } if (n == 5) { snprintf(b, 60, ".%06ld", (long)u); o += b; }
+  if (auto z = zone_at(x)) put_offset(o, z->off, ":"); return mkstr(o);
+}
 [[noreturn]] COLD inline void iso_fail(const Str &s, int L) { fail(E_Value, cat(S_("Invalid isoformat string: "), repr_(s)), L); }
 inline bool take(const Str &s, size_t &i, int n, int64_t &v) { v = 0; if (i + n > s.n) return false; for (int k = 0; k < n; ++k, ++i) { if (!dig(s.p[i])) return false; v = v * 10 + s.p[i] - '0'; } return true; }
 inline Date iso_date(const Str &s, size_t &i, int L) {
@@ -117,7 +184,7 @@ inline Date date_iso(const Str &s, int L) { if (s.n != 7 && s.n != 8 && s.n != 1
 inline Date from_ordinal(Int n, int L) { if (cmp(n, Int(1)) < 0) fail(E_Value, "ordinal must be >= 1", L); if (cmp(n, Int(MAXDAY)) > 0) fail(E_Value, "year is out of range", L); return {n.i()}; }
 
 // strptime for the numeric and month-name codes.
-struct Tm { int64_t y = 1900, m = 1, d = 1, H = 0, M = 0, S = 0, f = 0, pm = -1; bool h12 = false; };
+struct Tm { int64_t y = 1900, m = 1, d = 1, H = 0, M = 0, S = 0, f = 0, pm = -1; bool h12 = false; int64_t off = 0; bool aware = false; std::string zone; bool named = false; size_t za = 0, zb = 0; int64_t yday = 0; bool y4 = false; };
 inline const char *const WDAYS[] = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
 inline bool scan(const Str &s, size_t i, const Str &f, size_t j, Tm t, Tm &out, size_t &end) {
   while (j < f.n) {
@@ -132,12 +199,24 @@ inline bool scan(const Str &s, size_t i, const Str &f, size_t j, Tm t, Tm &out, 
       for (int k = 0; k < 7; ++k) { size_t n = c == 'a' ? 3 : strlen(WDAYS[k]); if (i + n <= s.n && !strncasecmp(s.p + i, WDAYS[k], n)) return scan(s, i + n, f, j, t, out, end); } return false;
     }
     if (c == 'p') { if (i + 2 > s.n || (strncasecmp(s.p + i, "am", 2) && strncasecmp(s.p + i, "pm", 2))) return false; t.pm = (s.p[i] | 32) == 'p'; i += 2; continue; }
-    if (!strchr("YmdyHMSfI", c) || !c) stop("this date format is not supported by the experiment", 0);
-    int hi = c == 'Y' ? 4 : c == 'f' ? 6 : 2, lo = c == 'Y' ? 4 : c == 'y' ? 2 : 1;
-    int64_t a = c == 'm' || c == 'd' || c == 'I' ? 1 : 0, b = c == 'm' ? 12 : c == 'd' ? 31 : c == 'H' ? 23 : c == 'I' ? 12 : c == 'M' ? 59 : c == 'S' ? 61 : 999999;
+    if (c == 'Z') {  // the names CPython knows where the machine is set to UTC
+      if (i + 3 > s.n || (strncasecmp(s.p + i, "utc", 3) && strncasecmp(s.p + i, "gmt", 3))) return false; t.zone.assign(s.p + i, 3); t.named = true; i += 3; continue;
+    }
+    if (c == 'z') {
+      if (i < s.n && s.p[i] == 'Z') { t.aware = true; t.off = 0; ++i; continue; }
+      if (i >= s.n || (s.p[i] != '+' && s.p[i] != '-')) return false;
+      bool neg = s.p[i] == '-'; size_t k = i + 1; int64_t h, m, q = 0, u = 0; if (!take(s, k, 2, h)) return false; bool colon = k < s.n && s.p[k] == ':'; k += colon; if (!take(s, k, 2, m) || m > 59) return false;
+      size_t whole = k; auto done = [&](size_t end_) { Tm v = t; v.aware = true; v.off = ((h * 60 + m) * 60 + q) * 1000000 + u; if (neg) v.off = -v.off; return scan(s, end_, f, j, v, out, end); };
+      size_t w = k + (k < s.n && s.p[k] == ':');
+      if (take(s, w, 2, q) && q < 60) { if (colon != (s.p[whole] == ':')) stop("this form of a time zone is not supported by the experiment", 0); if (w < s.n && s.p[w] == '.') stop("this form of a time zone is not supported by the experiment", 0); if (done(w)) return true; }
+      q = 0; return done(whole);
+    }
+    if (!strchr("YmdyHMSfIj", c) || !c) stop("this date format is not supported by the experiment", 0);
+    int hi = c == 'Y' ? 4 : c == 'f' ? 6 : c == 'j' ? 3 : 2, lo = c == 'Y' ? 4 : c == 'y' ? 2 : 1;
+    int64_t a = c == 'm' || c == 'd' || c == 'I' || c == 'j' ? 1 : 0, b = c == 'j' ? 366 : c == 'm' ? 12 : c == 'd' ? 31 : c == 'H' ? 23 : c == 'I' ? 12 : c == 'M' ? 59 : c == 'S' ? 61 : 999999;
     for (int n = hi; n >= lo; --n) {
       size_t k = i; int64_t v; if (!take(s, k, n, v) || v < a || v > b) continue; Tm u = t;
-      if (c == 'Y') u.y = v; else if (c == 'y') u.y = v < 69 ? 2000 + v : 1900 + v; else if (c == 'm') u.m = v; else if (c == 'd') u.d = v; else if (c == 'H') u.H = v; else if (c == 'I') { u.H = v; u.h12 = true; } else if (c == 'M') u.M = v; else if (c == 'S') u.S = v; else { for (int q = n; q < 6; ++q) v *= 10; u.f = v; }
+      if (c == 'Y') u.y = v; else if (c == 'y') u.y = v < 69 ? 2000 + v : 1900 + v; else if (c == 'm') u.m = v; else if (c == 'd') u.d = v; else if (c == 'H') u.H = v; else if (c == 'I') { u.H = v; u.h12 = true; } else if (c == 'M') u.M = v; else if (c == 'S') u.S = v; else if (c == 'j') u.yday = v; else { for (int q = n; q < 6; ++q) v *= 10; u.f = v; }
       if (scan(s, k, f, j, u, out, end)) return true;
     }
     return false;
@@ -149,7 +228,13 @@ inline Dtm strptime_(const Str &s, const Str &f, int L) {
   if (!scan(s, 0, f, 0, Tm(), t, e)) fail(E_Value, concat(S_("time data "), repr_(s), S_(" does not match format "), repr_(f)), L);
   if (t.h12) { if (t.pm == 1) { if (t.H != 12) t.H += 12; } else if (t.H == 12) t.H = 0; }
   if (e != s.n) fail(E_Value, cat(S_("unconverted data remains: "), s.sub(e, s.n - e)), L);
-  return dtm_(Int(t.y), Int(t.m), Int(t.d), Int(t.H), Int(t.M), Int(t.S), Int(t.f), L);
+  if (t.yday && t.m == 1 && t.d == 1) { Ymd c = ymd(days_from(t.y, 1, 1) + t.yday - 1); if (c.y != t.y) stop("this day of the year is not supported by the experiment", L); t.m = c.m; t.d = c.d; }
+  Dtm r = dtm_(Int(t.y), Int(t.m), Int(t.d), Int(t.H), Int(t.M), Int(t.S), Int(t.f), L);
+  if (t.aware) {
+    if (t.off <= -DAYUS || t.off >= DAYUS) { std::string o = "offset must be a timedelta strictly between -timedelta(hours=24) and timedelta(hours=24), not "; repr_time(o, delta_z(mpz_class(t.off), L)); fail(E_Value, mkstr(o + "."), L); }
+    r.z = zone_(t.off, t.named, t.zone);
+  }
+  return r;
 }
 
 // ---------- csv ----------
@@ -346,33 +431,39 @@ inline void json_str(std::string &o, const Str &s, bool ascii) {
   o += '"';
 }
 struct JsonOut { Str item, key; int64_t indent; Str pad; bool sort, ascii; };
-template <class T> void json_put(std::string &o, const T &x, const JsonOut &j, int d, int L);
+// What json.dumps is given as default=, with one case for each type that needs it.
+struct NoHook {};
+template <class... F> struct Hooks : F... { using F::operator()...; };
+template <class... F> Hooks(F...) -> Hooks<F...>;
+template <class T, class H> void json_put(std::string &o, const T &x, const JsonOut &j, int d, int L, const H &h);
 inline void json_line(std::string &o, const JsonOut &j, int d) { if (j.indent < 0) return; o += '\n'; for (int i = 0; i < d; ++i) o.append(j.pad.p, j.pad.n); }
-template <class C> void json_seq(std::string &o, const C &c, const JsonOut &j, int d, int L) { if (c.empty()) { o += "[]"; return; } o += '['; bool f = true; for (auto &x : c) { if (!f) o.append(j.item.p, j.item.n); f = false; json_line(o, j, d + 1); json_put(o, x, j, d + 1, L); } json_line(o, j, d); o += ']'; }
+template <class C, class H> void json_seq(std::string &o, const C &c, const JsonOut &j, int d, int L, const H &h) { if (c.empty()) { o += "[]"; return; } o += '['; bool f = true; for (auto &x : c) { if (!f) o.append(j.item.p, j.item.n); f = false; json_line(o, j, d + 1); json_put(o, x, j, d + 1, L, h); } json_line(o, j, d); o += ']'; }
 template <class T> std::string json_key(const T &k, int L) {
   if constexpr (is_un<T>::value) return std::visit([&](auto &&y) { return json_key(y, L); }, k.v);
   else if constexpr (std::is_same_v<T, Str>) return k.s(); else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) return (bool)k ? "true" : "false"; else if constexpr (std::is_same_v<T, None>) return "null";
   else if constexpr (is_num<T>) { std::string s; put(s, k); return s; } else fail(E_Type, concat(T_("keys must be str, int, float, bool or None, not "), tyname_(k)), L);
 }
-template <class T> void json_put(std::string &o, const T &x, const JsonOut &j, int d, int L) {
-  if constexpr (wrapped<T>) json_put(o, plain(x), j, d, L);
-  else if constexpr (is_un<T>::value) std::visit([&](auto &&y) { json_put(o, y, j, d, L); }, x.v);
+template <class T, class H> void json_put(std::string &o, const T &x, const JsonOut &j, int d, int L, const H &h) {
+  if constexpr (requires { h(x); }) json_put(o, h(x), j, d, L, h);
+  else if constexpr (wrapped<T>) json_put(o, plain(x), j, d, L, h);
+  else if constexpr (is_un<T>::value) std::visit([&](auto &&y) { json_put(o, y, j, d, L, h); }, x.v);
   else if constexpr (std::is_same_v<T, None>) o += "null"; else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) o += (bool)x ? "true" : "false";
   else if constexpr (std::is_same_v<T, Str>) json_str(o, x, j.ascii);
   else if constexpr (std::is_same_v<T, double>) { if (std::isnan(x)) o += "NaN"; else if (std::isinf(x)) o += x > 0 ? "Infinity" : "-Infinity"; else put(o, x); }
   else if constexpr (std::is_same_v<T, Int>) put(o, x);
-  else if constexpr (is_tup<T>::value) { if constexpr (std::tuple_size_v<T> == 0) o += "[]"; else { o += '['; bool f = true; std::apply([&](auto &&...a) { ((f ? void() : void(o.append(j.item.p, j.item.n)), f = false, json_line(o, j, d + 1), json_put(o, a, j, d + 1, L)), ...); }, x); json_line(o, j, d); o += ']'; } }
-  else if constexpr (is_vt<T>::value) json_seq(o, x.r->v, j, d, L);
-  else if constexpr (is_list<T>::value) json_seq(o, x->v, j, d, L);
-  else if constexpr (tup_of<T>::ok) json_put(o, tup_of<T>::get(x), j, d, L);
+  else if constexpr (is_tup<T>::value) { if constexpr (std::tuple_size_v<T> == 0) o += "[]"; else { o += '['; bool f = true; std::apply([&](auto &&...a) { ((f ? void() : void(o.append(j.item.p, j.item.n)), f = false, json_line(o, j, d + 1), json_put(o, a, j, d + 1, L, h)), ...); }, x); json_line(o, j, d); o += ']'; } }
+  else if constexpr (is_vt<T>::value) json_seq(o, x.r->v, j, d, L, h);
+  else if constexpr (is_list<T>::value) json_seq(o, x->v, j, d, L, h);
+  else if constexpr (tup_of<T>::ok) json_put(o, tup_of<T>::get(x), j, d, L, h);
+  else if constexpr (!is_table<T>::value) fail(E_Type, concat(T_("Object of type "), tyname_(x), T_(" is not JSON serializable")), L);
   else if constexpr (is_table<T>::value && !std::is_same_v<D<decltype(x->e[0].v)>, Unit>) {
     if (!x->live) { o += "{}"; return; } using E = D<decltype(x->e[0])>; std::vector<const E *> es; for (auto &e : x->e) if (e.on) es.push_back(&e);
     if (j.sort) std::stable_sort(es.begin(), es.end(), [&](auto *a, auto *b) { return lt(a->k, b->k, L); });
-    o += '{'; bool f = true; for (auto *e : es) { if (!f) o.append(j.item.p, j.item.n); f = false; json_line(o, j, d + 1); json_str(o, mkstr(json_key(e->k, L)), j.ascii); o.append(j.key.p, j.key.n); json_put(o, e->v, j, d + 1, L); } json_line(o, j, d); o += '}';
+    o += '{'; bool f = true; for (auto *e : es) { if (!f) o.append(j.item.p, j.item.n); f = false; json_line(o, j, d + 1); json_str(o, mkstr(json_key(e->k, L)), j.ascii); o.append(j.key.p, j.key.n); json_put(o, e->v, j, d + 1, L, h); } json_line(o, j, d); o += '}';
   }
   else fail(E_Type, concat(T_("Object of type "), tyname_(x), T_(" is not JSON serializable")), L);
 }
-template <class T> Str json_dumps(const T &x, const JsonOut &j, int L) { std::string o; json_put(o, x, j, 0, L); return mkstr(o); }
+template <class T, class H = NoHook> Str json_dumps(const T &x, const JsonOut &j, int L, const H &h = {}) { std::string o; json_put(o, x, j, 0, L, h); return mkstr(o); }
 
 template <class R> struct JsonIn {
   const Str &s; int L; size_t i = 0; int depth = 0;
@@ -423,6 +514,10 @@ template <class R> R json_loads(const Str &s, int L) { JsonIn<R> j{s, L}; j.ws()
 inline double clock_() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 inline double now_() { timespec t; clock_gettime(CLOCK_REALTIME, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 template <class T> T replace_(const T &x, OI y, OI m, OI d, int L) { Ymd c = ymd(x.d); T r = x; r.d = date_(y ? *y : Int(c.y), m ? *m : Int(c.m), d ? *d : Int(c.d), L).d; return r; }
+inline Dtm replace_(const Dtm &x, OI y, OI m, OI d, OI H, OI M, OI S, OI U, int L) {
+  Ymd c = ymd(x.d); int64_t s = x.us / 1000000; auto or_ = [](const OI &a, int64_t b) { return a ? *a : Int(b); };
+  Dtm r = dtm_(or_(y, c.y), or_(m, c.m), or_(d, c.d), or_(H, s / 3600), or_(M, s / 60 % 60), or_(S, s % 60), or_(U, x.us % 1000000), L); r.z = x.z; return r;
+}
 inline std::tuple<Int, Int, Int> isocal(int64_t d) { int64_t wd = (d + 6) % 7, th = d - wd + 3, y = ymd(th).y; return {Int(y), Int((th - days_from(y, 1, 1)) / 7 + 1), Int(wd + 1)}; }
 // Iterate over a value that may be one of several collections.
 template <class E> struct AnyCur { std::function<bool(E *)> f; E v; bool next() { return f(&v); } E &get() { return v; } };
@@ -512,6 +607,7 @@ template <class T> Str named_repr(const T &t, const char *name, std::initializer
 }
 [[noreturn]] void slice_fail(int64_t have, int64_t want, int L) { fail(E_Value, concat(T_("attempt to assign sequence of size "), Int(have), T_(" to extended slice of size "), Int(want)), L); }
 inline Str exc_arg(const PyErr &e, int L) {
+  untold(e.msg);
   if (e.kind != E_Key) return e.msg;
   const Str &m = e.msg; if (m.n >= 2 && (m.p[0] == '\'' || m.p[0] == '"') && !memchr(m.p, '\\', m.n)) return m.sub(1, m.n - 2);
   stop("args of this KeyError is not supported by the experiment", L);

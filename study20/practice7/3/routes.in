@@ -1,0 +1,47 @@
+# Friday round, map units are kilometres
+depot 50 50
+depot 10 10          # second depot is refused
+speed 45
+service 6
+start 07:30
+
+van Sprinter 60 140
+van Transit  45 120
+van Vito     58 140
+van Kangoo   20 90
+van Caddy    20 160
+van Caddy    25 100   # duplicate name
+van Bike     0 10     # zero capacity
+
+stop Ashby      62 71 9
+stop Birch      70 66 12  08:00-09:00
+stop Cotton     41 78 7
+stop Dunmore    33 69 10  08:30-10:00
+stop Elsley     22 52 8
+stop Firth      18 41 11
+stop Garton     29 30 6   07:45-08:20
+stop Hythe      47 24 13
+stop Ingham     58 18 5
+stop Jarrow     74 33 9   10:00-12:00
+stop Kelby      83 41 8
+stop Lorton     79 55 4
+stop Marsh      55 60 3
+stop Norton     90 72 6   07:30-08:15
+stop Oakham     36 44 10
+stop Penrose    61 39 7
+
+stop Quarry     52 52 75        # heavier than any van
+stop Tarrant    90 90 4  07:30-07:45
+stop Remote     190 10 4        # further than any van can go
+stop Ashby      1 1 1
+stop Seaton     12 x 4
+stop Thorpe     12 14 -3
+stop Upton      30 40 5 09:00
+stop Velden     30 40 5 11:00-10:00
+stop Wells      30 40 5 25:00-26:00
+stop Yarm       30 40
+speed -5
+start noon
+truck Big 100 100
+van Long nan nan
+van Far 10 inf

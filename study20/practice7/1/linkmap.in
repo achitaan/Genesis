@@ -1,0 +1,75 @@
+base text 0x1000
+base data 0x12000      # far enough away to make hi16 interesting
+entry start
+
+module crt0
+  export start
+  bytes e8
+  ref rel32 main       # call main
+  bytes f4 90
+  section data
+  weak version
+  bytes 30 2e 30 00
+end
+
+module app
+  export main
+  bytes b8
+  ref abs32 greeting
+  bytes e8
+  ref rel32 puts
+  bytes a1
+  ref abs32 counter+4
+  local again
+  bytes eb
+  ref rel32 again
+  ref hi16 greeting
+  bytes c3
+  section data
+  align 8
+  export version
+  bytes 31 2e 32 00
+  export greeting
+  bytes 48 65 6c 6c 6f 21 00
+  section bss
+  align 4
+  export counter
+  skip 12
+end
+
+library libc
+module puts.o
+  export puts
+  align 4
+  ref rel32 strlen
+  ref abs32 buffer-1
+  bytes c3
+  section bss
+  local buffer
+  skip 64
+end
+module strlen.o
+  export strlen
+  bytes 31 c0 c3
+end
+module printf.o
+  export printf
+  ref rel32 puts
+end
+endlibrary
+
+module broken
+  export main
+  bytes 0g
+  align 3
+  section rodata
+  ref abs16 greeting
+  ref abs32 nowhere
+  ref abs8 main
+  jump main
+  section bss
+  bytes 01
+end
+link everything
+module last
+  bytes 00

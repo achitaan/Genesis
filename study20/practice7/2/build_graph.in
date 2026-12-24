@@ -1,0 +1,48 @@
+source main.c int main() { run(); }
+source net.c void run() {} // entry
+source util.c int add(int a, int b);
+source util.h #define MAX 10
+source proto.def msg Ping
+source README hello
+
+rule proto.c proto.h : proto.def | 2
+rule main.o : main.c util.h | 3
+rule net.o : net.c util.h proto.h | 5
+rule util.o : util.c util.h | 2
+rule proto.o : proto.c | 4
+rule libcore.a : util.o proto.o | 1
+rule app : main.o net.o libcore.a | 3
+rule docs : README | 6
+rule app : main.o
+rule util.c : README
+rule bad.o main.o
+rule slow : README | fast
+source app oops
+default app docs
+deps app
+build -j3
+build
+edit net.c void run() {}    // entry point, reformatted
+why app
+build -j2 app
+edit util.h #define MAX 20
+why app
+build -j2
+edit proto.def msg Ping Pong
+build -j8 app
+rule x : y
+rule y : x
+build x
+deps x
+rule tool : missing.c
+build tool
+deps tool
+remove util.c
+build app
+remove nothing
+edit ghost text
+build -j0 app
+clean
+source util.c int add(int a, int b); // restored
+build -j2 libcore.a
+publish app

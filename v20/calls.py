@@ -47,7 +47,7 @@ def held_stars(e):
 def in_order(s, e):
     """Library calls place arguments where the C++ needs them. Compute them first when their order can matter."""
     fn, inner = e.func, e.cg
-    receiver = [fn.value] if isinstance(fn, ast.Attribute) and not s.is_module(fn.value) and getattr(fn.value, "cg", None) else []
+    receiver = [fn.value] if isinstance(fn, ast.Attribute) and not s.is_module(fn.value) and getattr(fn.value, "cg", None) else [fn] if isinstance(fn, (ast.Subscript, ast.Call)) else []
     parts = receiver + e.args + [k.value for k in e.keywords]
     e.cg = lambda: s.hoist(parts, inner)
 
@@ -168,11 +168,49 @@ def loose_call(s, e, p, args, star):
     return p.ret
 
 
+def json_default(s, e, t, how):
+    """json.dumps(x, default=how): what how makes of each type in x that JSON does not have."""
+    from infer import Dead, Slot
+    if not hasattr(e, "arm"):
+        e.arm = {}
+    todo, seen = [t], set()
+    while todo:
+        t = todo.pop()
+        for k in sorted(t.kinds):
+            if k in ("list", "tuple", "dict"):
+                p = t.p(k)
+                if id(p) not in seen:
+                    seen.add(id(p))
+                    todo += [p.vals] if k == "dict" else list(p.items or []) + list(p.shape or []) + [p.e] * (p.e is not None)
+            elif k not in ("none", "bool", "int", "float", "str") and not (k.startswith("obj:") and (getattr(t.p(k).cls.node, "plain", None) or "astuple_" in t.p(k).cls.methods)):
+                key = k if k.startswith("obj:") else (k, id(t.p(k)) if t.ks.get(k) is not None else 0)
+                if key in seen:
+                    continue
+                seen.add(key)
+                if key not in e.arm:
+                    slot = ast.copy_location(Slot(f"o{id(e) % 9999991}_{len(e.arm)}", ast.Load()), e)
+                    e.arm[key] = slot, ast.copy_location(ast.Call(again(how), [slot], []), e)
+                slot, node = e.arm[key]
+                slot.fixed = t.view({k})
+                node.dead = node.runs = False
+                try:
+                    made = s.ev_open(node)
+                except Dead as d:
+                    node.dead = True
+                    s.stops(node, d)
+                    continue
+                if s.lazy(node):
+                    raise Refused(e.lineno, "default= that returns an iterator is not supported yet")
+                todo.append(made)
+    live = [(slot, node) for key, (slot, node) in e.arm.items() if key in seen]
+    return lambda: ", Hooks{" + ", ".join(f"[&](const std::same_as<{ctype(slot.fixed)}> auto &{slot.id}) {{ return {s.g(node)}; }}" for slot, node in live) + "}" if live else ""
+
+
 def native(s, e, n):
     """Functions that the rewriting stage calls."""
     L, a = e.lineno, e.args
-    ts = [s.ev(x) for x in a]
-    e.pure = n not in ("now", "clock")
+    ts = [s.ev(x) for x in (a[:6] if n == "dumps" else a)]
+    e.pure = n not in ("now", "clock", "capture", "captured")
     text = lambda *xs: [s.only(x, x.ty, {"str"}, "text functions") for x in xs]
     if n == "stop":
         e.cg = lambda: f"(stop(S_({cstr_(a[0].value)}), {L}), None())"
@@ -183,6 +221,40 @@ def native(s, e, n):
         s.ob(e, "text", False, "TypeError" if n != "normalize" else "ValueError", f"{ast.unparse(e)[:50]} has valid arguments")
         e.cg = lambda: s.seq(a, [s.g(x) for x in a], lambda *q: f"un_{n}({', '.join(q)}, {L})")
         return T("int" if n == "combining" else "str")
+    if n in ("told", "told_repr"):
+        s.printable(ts[0], L, top=True)
+        e.cg = lambda: f"told_([&] {{ return {'str_' if n == 'told' else 'repr_'}({s.bare(a[0]) if n == 'told' else s.g(a[0])}); }})"
+        return T("str")
+    if n in ("zoned", "inzone"):
+        # A datetime, the offset in microseconds, whether the zone has a name of its own, the name.
+        for x, k in zip(a, ("dtm", "int", "bool", "str")):
+            s.only(x, x.ty, {k}, "time zones")
+        if n == "inzone":
+            s.ob(e, "range", False, "OverflowError", f"{ast.unparse(e)[:50]} is in the calendar")
+        e.cg = lambda: s.seq(a, [s.g(x) for x in a], lambda *q: f"{'zoned' if n == 'zoned' else 'in_zone'}({', '.join(q)}{'' if n == 'zoned' else f', {L}'})")
+        return T("dtm")
+    if n in ("unzoned", "haszone", "zoneus", "zonenamed", "zonename"):
+        s.only(a[0], ts[0], {"dtm"}, "time zones", "AttributeError")
+        code = {"unzoned": "unzoned(x)", "haszone": "x.z != 0", "zoneus": "Int(ZONES[x.z - 1].off)", "zonenamed": "ZONES[x.z - 1].named", "zonename": "mkstr(ZONES[x.z - 1].name)"}[n]
+        e.cg = lambda: f"([](const Dtm &x) {{ return {code}; }}({s.g(a[0])}))"
+        return T({"unzoned": "dtm", "zoneus": "int", "zonename": "str"}.get(n, "bool"))
+    if n == "declined":
+        e.cg = lambda: "declined()"
+        return T("bool")
+    if n == "stamp":
+        s.only(a[0], ts[0], {"int", "float", "bool"}, "fromtimestamp")
+        s.ob(e, "date", False, "ValueError", f"{ast.unparse(a[0])} is a time in the calendar")
+        e.cg = lambda: f"visit_([&](const auto &x) {{ if constexpr (is_num<D<decltype(x)>>) return of_stamp(x, {L}); else return dead<Dtm>({L}); }}, {s.g(a[0])})"
+        return T("dtm")
+    if n == "like":
+        e.cg = lambda: f"set_like({s.g(a[0])}, {s.g(a[1])})"
+        return ts[0]
+    if n in ("getprec", "setprec", "getround", "setround"):
+        if a:
+            s.only(a[0], ts[0], {"int"} if n == "setprec" else {"str"}, "the decimal context")
+        e.pure = False
+        e.cg = lambda: {"getprec": "Int(PREC)", "getround": "rnd_name()"}.get(n) or f"set_{n[3:].replace('round', 'rnd')}({s.g(a[0])}, {L})"
+        return T("int" if n == "getprec" else "str" if n == "getround" else "none")
     if n in ("vnorm", "sumprod"):
         for t in ts:
             if "list" in t.kinds:
@@ -220,9 +292,10 @@ def native(s, e, n):
     if n == "dumps":
         if s.lazy(a[0]):
             raise Refused(L, "json.dumps of an iterator is not supported")
-        item, key, pad, sort, ascii_ = (x.value for x in a[1:])
+        item, key, pad, sort, ascii_ = (x.value for x in a[1:6])
+        more = json_default(s, e, a[0].ty, a[6].body) if len(a) > 6 else lambda: ""
         s.ob(e, "json", False, "TypeError", f"{ast.unparse(a[0])} can be written as JSON")
-        e.cg = lambda: f"json_dumps({s.g(a[0])}, JsonOut{{S_({cstr_(item)}), S_({cstr_(key)}), {-1 if pad is None else 1}, S_({cstr_(pad or '')}), {'true' if sort else 'false'}, {'true' if ascii_ else 'false'}}}, {L})"
+        e.cg = lambda: f"json_dumps({s.g(a[0])}, JsonOut{{S_({cstr_(item)}), S_({cstr_(key)}), {-1 if pad is None else 1}, S_({cstr_(pad or '')}), {'true' if sort else 'false'}, {'true' if ascii_ else 'false'}}}, {L}{more()})"
         return T("str")
     if n == "excarg":
         s.only(a[0], ts[0], {"exc"}, "args")
@@ -253,6 +326,9 @@ def native(s, e, n):
     if n == "cls":
         e.cg = lambda: f"Cls{{S_({cstr_(a[0].value)})}}"
         return s.class_value(e, [a[0].value])
+    if n in ("capture", "captured"):
+        e.cg = lambda: f"{n}_()"
+        return T("none" if n == "capture" else "str")
     if n in ("now", "clock"):
         e.cg = lambda: f"{n}_()"
         return T("float")
@@ -471,12 +547,12 @@ def b_print(s, e):
             if late:
                 # Python evaluates every argument before printing any.
                 names = [f"g{s.n}_{i}" for i in range(len(e.args))]
-                cs = [s.itcode(a.value) if isinstance(a, ast.Starred) else s.g(a) for a in e.args]
+                cs = [s.itcode(a.value) if isinstance(a, ast.Starred) else s.bare(a) for a in e.args]
                 cs = [f"list_<{ctype(a.value.elp)}>({c}, {e.lineno})" if isinstance(a, ast.Starred) else c for a, c in zip(e.args, cs)]
                 out += " ".join(f"auto {q} = {c};" for q, c in zip(names, cs))
                 out += " ".join(f"{o}.{'all' if isinstance(a, ast.Starred) else 'one'}({q}{', ' + str(e.lineno) if isinstance(a, ast.Starred) else ''});" for a, q in zip(e.args, names))
             else:
-                out += " ".join(f"{o}.all({s.itcode(a.value)}, {e.lineno});" if isinstance(a, ast.Starred) else f"{o}.one({s.g(a)});" for a in e.args)
+                out += " ".join(f"{o}.all({s.itcode(a.value)}, {e.lineno});" if isinstance(a, ast.Starred) else f"{o}.one({s.bare(a)});" for a in e.args)
             return out + f" put(out_buf, {end}); None(); }})"
         return s.seq(e.args, [s.bare(a) for a in e.args], lambda *q: f"print_({', '.join([sep, end, 'true' if err else 'false', *q])})")
     e.cg = cg
@@ -1026,6 +1102,8 @@ def pairs(s, e, a, k, v):
     el = s.elem(a, a.ty)
     if not el.kinds:
         return
+    if isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and not e.keywords and el.kinds <= {"tuple", "list", "str"} and (el.kinds != {"tuple"} or el.p("tuple").items is None):
+        raise Again(e, "pairs of any length")
     if len(el.kinds) != 1 or not el.kinds <= {"tuple", "list"}:
         if "dict" in a.ty.kinds and len(a.ty.kinds) > 1 and isinstance(e, ast.Call) and len(e.args) == 1 and not e.keywords:
             raise Again(e, "a dict or pairs")
@@ -1134,7 +1212,9 @@ def accepts(c, e):
         more, anything = a.vararg is not None, a.kwarg is not None
     else:
         ps = [n for n, _ in c.order if n not in c.hide["init"]]
-        low, only, more, anything = sum(d is not None for n, d in c.order if n in ps), {}, False, False
+        only, more, anything = {n: d for n, d in c.order if n in c.kwonly}, False, False
+        ps = [n for n in ps if n not in only]
+        low = sum(d is not None for n, d in c.order if n in ps)
     given = ps[:len(e.args)] + [k.arg for k in e.keywords]
     return (more or len(e.args) <= len(ps)) and len(set(given)) == len(given) and (anything or set(given) <= {*ps, *only}) and set(ps[:len(ps) - low]) <= set(given) and all(d is not None or p in given for p, d in only.items())
 
@@ -1181,6 +1261,34 @@ def class_call(s, e, t):
     return res
 
 
+def has_attribute(s, e):
+    """hasattr(x, "name") with a constant name: the class of x gives the answer."""
+    x, key = e.args[:2]
+    t = s.ev(x)
+    if not isinstance(key, ast.Constant) or not isinstance(key.value, str):
+        raise Refused(e.lineno, "hasattr with a name that the program computes is not supported yet")
+    if any(not k.startswith("obj:") and k not in PLAIN_TYPES for k in t.kinds):
+        raise Refused(e.lineno, "hasattr of this value is not supported yet")
+
+    def has(k):
+        if not k.startswith("obj:"):
+            return hasattr(PLAIN_TYPES[k], key.value)
+        c = t.p(k).cls
+        if key.value in getattr(c.node, "late", ()) or "__getattr__" in c.methods or key.value.startswith("__"):
+            raise Refused(e.lineno, "hasattr is not supported here yet")
+        return key.value in {*c.sure, *c.fields, *c.methods, *c.props, *s.module.class_attributes.get(c.name.split("$")[0], ())}
+    return s.arms(e, x, t, lambda slot: ast.Constant(has(s.arm_kind)))
+
+
+PLAIN_TYPES = {"int": int, "bool": bool, "float": float, "str": str, "list": list, "dict": dict, "set": set, "none": type(None)}
+
+
+def b_hasattr(s, e):
+    if len(e.args) != 2 or e.keywords:
+        raise Refused(e.lineno, "hasattr() takes a value and a name")
+    return has_attribute(s, e)
+
+
 def b_isinstance(s, e):
     x = e.args[0]
     t = s.ev(x)
@@ -1188,8 +1296,6 @@ def b_isinstance(s, e):
     names = [n.id for n in (k.elts if isinstance(k, ast.Tuple) else [k]) if isinstance(n, ast.Name)]
     known = BUILTIN_KINDS
     if names and all(n in s.excs for n in names) and "exc" in t.kinds:
-        if t.kinds - {"exc", "none"}:
-            raise Refused(e.lineno, "isinstance with exceptions among other values is not supported yet")
         e.isin, e.by_value = {"exc"}, True
         e.cg = lambda: f"([](const auto& x) {{ return is_exc(x, {{{', '.join(s.excs[n] for n in names)}}}); }})({s.g(x)})"
         return T("bool")
@@ -1219,6 +1325,7 @@ def b_isinstance(s, e):
     if not names or any(n not in known and n not in s.classes for n in names):
         raise Refused(e.lineno, "this isinstance check is not supported yet")
     e.isin = set().union(*(known.get(n) or {"obj:" + n} for n in names))
+    e.isin |= {k for k in t.kinds if k.startswith("obj:") and getattr(t.p(k).cls.node, "plain", None) in names}
     if "tuple" in names:
         e.isin |= {k for k in t.kinds if k.startswith("obj:") and "astuple_" in t.p(k).cls.methods}
     if getattr(e, "exact", False) and "bool" not in names:
@@ -1271,6 +1378,8 @@ def b_getattr(s, e):
         raise Refused(e.lineno, "getattr() on these types is not supported yet")
     if any(name in getattr(t.p(k).cls.node, "late", ()) for k in has):
         raise Refused(e.lineno, "getattr() for an attribute that may be missing is not supported yet")
+    if any(k.startswith("obj:") and name in s.module.class_attributes.get(k[4:].split("$")[0], ()) for k in t.kinds - has):
+        raise Refused(e.lineno, "getattr() for an attribute of the class is not supported yet")
     kinds = (sorted(has), len(has) == len(t.kinds))
     if getattr(e, "which", None) != kinds:
         e.which = kinds
@@ -1281,6 +1390,13 @@ def b_getattr(s, e):
             e.alias = read(x)
         elif t.kinds == has | {"none"} and not s.impure(x) and not s.impure(d) and not s.fails(d):
             test = ast.copy_location(ast.Compare(x, [ast.IsNot()], [ast.copy_location(ast.Constant(None), e)]), e)
+            e.alias = ast.copy_location(ast.IfExp(test, read(again(x)), d), e)
+        elif isinstance(x, ast.Name) and not s.impure(d):
+            names = [k[4:] for k in sorted(has)]
+            who = ast.copy_location(ast.Tuple([ast.copy_location(ast.Name(n, ast.Load()), e) for n in names], ast.Load()), e)
+            for n in who.elts:
+                n.d = None
+            test = ast.copy_location(ast.Call(ast.copy_location(Native("isinstance", ast.Load()), e), [again(x), who], []), e)
             e.alias = ast.copy_location(ast.IfExp(test, read(again(x)), d), e)
         else:
             e.alias = None
@@ -1403,7 +1519,7 @@ def library(s, e, m):
             names = [n for n, _ in c.order]
             f = ast.Name(c.name, ast.Load())
             f.d = None
-            e.alias = ast.Call(f, [], [ast.keyword(n, y) for n, y in kw.items()] + [ast.keyword(n, get(n)) for n in names if n not in kw]) if m.endswith("replace") else ast.Dict([ast.Constant(n) for n in names], [inner(n) for n in names]) if m.endswith("asdict") else ast.Tuple([inner(n) for n in names], ast.Load())
+            e.alias = ast.Call(f, [], [ast.keyword(n, y) for n, y in kw.items()] + [ast.keyword(n, get(n)) for n in names if n not in kw and n not in c.hide["init"]]) if m.endswith("replace") else ast.Dict([ast.Constant(n) for n in names], [inner(n) for n in names]) if m.endswith("asdict") else ast.Tuple([inner(n) for n in names], ast.Load())
             for q in ast.walk(e.alias):
                 if not hasattr(q, "lineno"):
                     q.lineno, q.col_offset = L, 0
@@ -1603,7 +1719,10 @@ def library(s, e, m):
         a = e.args[0]
         el = s.elem(a, plain(s, e, 1)[0])
         if el.kinds and el.kinds - {"int", "bool"}:
-            raise Refused(L, "math.prod is only supported on integers")
+            raise Again(e, "a product of any numbers")
+        if not el.kinds:
+            e.cg = lambda: "Int(1)"
+            return T("int")
         e.cg = lambda: f"({{ Int p(1); each({s.itcode(a)}, {L}, [&](auto&& x) {{ p = mul(p, num(x)); return true; }}); p; }})"
         return T("int")
     if mod == "math":
@@ -1636,6 +1755,12 @@ def library(s, e, m):
             e.cg = lambda: f"int_({s.g(e.args[0])}, {L})"
             return T("int")
         if ts[0].kinds & EXACT:
+            if (n not in ("floor", "ceil") or len(ts[0].kinds) > 1) and all(t.kinds <= NUM for t in ts) and n not in ("gcd", "lcm", "factorial", "comb", "perm", "isqrt", "trunc", "prod", "fsum"):
+                # These work on the nearest float.
+                e.floats = getattr(e, "floats", None) or ast.copy_location(ast.Call(e.func, [ast.copy_location(ast.Call(ast.copy_location(Native("float", ast.Load()), e), [a], []), e) for a in e.args], []), e)
+                t = s.ev(e.floats)
+                e.cg = lambda: s.g(e.floats)
+                return t
             if n not in ("floor", "ceil") or len(ts[0].kinds) > 1:
                 raise Refused(L, f"{m} is not supported on decimals and fractions yet")
             e.cg = lambda: f"m_{n}({s.g(e.args[0])}, {L})"
@@ -1659,6 +1784,11 @@ def asks_for(f, d):
     """Whether the __eq__ method f names class d, and so expects its objects."""
     names = {n.id for n in ast.walk(f.node) if isinstance(n, ast.Name)}
     return bool(names & getattr(d.node, "family", {d.name}) | names & {d.name})
+
+
+def akin(c, d):
+    """Whether one of the classes is derived from the other."""
+    return c.name in getattr(d.node, "family", ()) or d.name in getattr(c.node, "family", ())
 
 
 def guarded(f):
@@ -1735,6 +1865,7 @@ def construct(s, e, c):
         return t
     taken = [n for n, _ in c.order if n not in c.hide["init"]]
     values = positional(s, e)
+    taken = [n for n in taken if n not in c.kwonly]
     if len(values) > len(taken):
         raise Refused(e.lineno, f"{c.name} takes {len(taken)} values but {len(values)} were given")
     given = dict(zip(taken, values))
@@ -1798,6 +1929,8 @@ def default(s, e, n, d):
         d = kw.get("default") or {"list": ast.List([], ast.Load()), "dict": ast.Dict([], []), "set": ast.Call(ast.Name("set", ast.Load()), [], []), "tuple": ast.Tuple([], ast.Load()), "int": ast.Constant(0), "str": ast.Constant(""), "float": ast.Constant(0.0), "bool": ast.Constant(False)}.get(name) or getattr(f, "body", None)
         if d is None and f is not None and s.modname(f if isinstance(f, ast.Name) else f.value) == ("collections." + f.id if isinstance(f, ast.Name) else "collections"):
             d = ast.Call(f, [], [])
+        if d is None and isinstance(f, ast.Name) and getattr(f, "d", None) is not None:
+            d = ast.copy_location(ast.Call(f, [], []), f)  # a class or function of the program
     if d is None or any(isinstance(x, ast.Name) and getattr(x, "d", None) is not None and x.d.find().var.owner is not s.main for x in ast.walk(d)):
         raise Refused(e.lineno, f"the default value of {n} is not supported yet")
     # Each call needs its own copy, since every object gets a new list or dict.
@@ -1866,7 +1999,7 @@ def statistic(s, e, n):
         if n != "median":
             r = el
         elif len(k) > 1:
-            raise Refused(L, "the median of mixed values is not supported yet")
+            r = T(*k)
         e.cg = lambda: f"st_median<{ctype(r)}>({x()}, {dict(median=0, median_low=-1, median_high=1)[n]}, {L})"
         return r
     if n == "mean":
@@ -2202,12 +2335,18 @@ def m_match(s, e, b, m, L):
         t = tup(s, e, [T("int"), T("int")])
         e.cg = lambda: f"({{ auto m = {s.g(x)}; Tup<Int, Int>(rx_off(m, {2 * i}), rx_off(m, {2 * i + 1})); }})"
         return t
-    if e.args:
+    other = e.args[0] if e.args else None
+    if other is not None and not (m == "groups" and isinstance(other, ast.Constant) and isinstance(other.value, str)):
         raise Refused(L, "a default for missing groups is not supported yet")
     ts = [T("str") if i in sure else T("none", "str") for i in range(1, r.groups + 1)]
     if m == "groups":
         if not ts:
             raise Refused(L, "groups() on a pattern without groups is not supported yet")
+        if other is not None:
+            t = tup(s, e, [T("str")] * r.groups)
+            maybe = ctype(T("none", "str"))
+            e.cg = lambda: f"({{ auto m = {s.g(x)}; {ctype(t)}({', '.join(f'({{ auto g = rx_grp<{maybe}>(m, {i + 1}); isk<{maybe}, None>(g) ? S_({cstr_(other.value)}) : want<Str>(g, {L}); }})' for i in range(r.groups))}); }})"
+            return t
         t = tup(s, e, ts)
         e.cg = lambda: f"({{ auto m = {s.g(x)}; {ctype(t)}({', '.join(f'rx_grp<{ctype(q)}>(m, {i + 1})' for i, q in enumerate(ts))}); }})"
         return t
@@ -2249,6 +2388,15 @@ def rx_attr(s, e, b):
 
 def m_dec(s, e, b, m, L):
     x, ts = e.func.value, plain(s, e, 0, 2, ("rounding",))
+    if m in ("copy_sign", "compare", "max", "min") and len(e.args) == 1 and not e.keywords:
+        y = e.args[0]
+        s.only(y, ts[0], {"dec"} if m == "copy_sign" else {"dec", "int"}, m)
+        code = {"copy_sign": "a.neg = b.neg; a", "compare": "int c = cmp_dec(a, b); Dec{Int(c ? 1 : 0), 0, c < 0}"}.get(m)
+        if code is None:
+            raise Refused(L, f"Decimal.{m} is not supported yet")
+        e.cg = lambda: s.seq([x, y], [s.g(x), f"dec_({s.g(y)})"], lambda p, q: f"({{ Dec a = {p}; Dec b = {q}; {code}; }})")
+        return T("dec")
+    m = "to_integral_value" if m in ("to_integral", "to_integral_exact") else m
     if m in ("quantize", "to_integral_value"):
         q = e.args[0] if m == "quantize" and e.args else None
         r = kwargs(e).get("rounding") or (e.args[1] if len(e.args) > 1 else None)
@@ -2261,16 +2409,23 @@ def m_dec(s, e, b, m, L):
                 raise Refused(L, "quantize needs a Decimal")
             s.ob(e, "quantize", False, "InvalidOperation", f"{ast.unparse(e)[:60]} fits in 28 digits")
         es = [x] + ([q] if q is not None else []) + ([r] if r is not None else [])
-        e.cg = lambda: s.seq(es, [s.g(y) for y in es], lambda *v: f"{'quantize_' if q is not None else 'to_integral'}({', '.join(v)}{'' if r is not None else ', S_(' + chr(34) + 'ROUND_HALF_EVEN' + chr(34) + ')'}, {L})")
+        e.cg = lambda: s.seq(es, [s.g(y) for y in es], lambda *v: f"{'quantize_' if q is not None else 'to_integral'}({', '.join(v)}{'' if r is not None else ', CTXR'}, {L})")
         return T("dec")
     if e.args or e.keywords:
         raise Refused(L, f"these arguments of {m} are not supported yet")
     if m in ("is_finite", "is_nan", "is_infinite"):
-        e.cg = lambda: f"((void){s.g(x)}, {'true' if m == 'is_finite' else 'false'})"  # the others can't be made here
+        e.cg = lambda: f"(({s.g(x)}).e {dict(is_finite='< INF_E', is_nan='== NAN_E', is_infinite='== INF_E')[m]})"
         return T("bool")
     if m == "is_signed":
         e.cg = lambda: f"([](const Dec& d) {{ return d.neg || cmp(d.c, Int(0)) < 0; }}({s.g(x)}))"
         return T("bool")
+    if m == "sqrt":
+        s.ob(e, "sqrt", False, "InvalidOperation", f"{ast.unparse(x)} is not negative")
+        e.cg = lambda: f"d_sqrt({s.g(x)}, {L})"
+        return T("dec")
+    if m == "adjusted":
+        e.cg = lambda: f"([](const Dec& d) {{ fin(d, 0); return d.c.v ? Int(d.e + digits_(d.c) - 1) : Int(d.e); }}({s.g(x)}))"
+        return T("int")
     if m == "is_zero":
         e.cg = lambda: f"(!truth({s.g(x)}))"
         return T("bool")
@@ -2319,7 +2474,7 @@ def time_call(s, e, n):
             s.ob(e, "date", False, "ValueError", f"{ast.unparse(e.args[0])} matches the format")
             e.cg = lambda: s.seq(e.args, [s.g(e.args[0]), s.g(e.args[1])], lambda x, y: f"strptime_({x}, {y}, {L})")
             return T("dtm")
-        if not isinstance(f, str) or set(re.findall("%(.?)", f)) - set("YmdyHMSfbBaAIp%"):
+        if not isinstance(f, str) or set(re.findall("%(.?)", f)) - set("YmdyHMSfbBaAIpjzZ%"):
             raise Refused(L, "this date format is not supported yet")
         s.ob(e, "date", False, "ValueError", f"{ast.unparse(e.args[0])} matches {f!r}")
         e.cg = lambda: f"strptime_({s.g(e.args[0])}, S_({cstr_(f)}), {L})"
@@ -2342,13 +2497,14 @@ def time_attr(s, e, b):
 def m_date(s, e, b, m, L):
     x = e.func.value
     if m == "replace":
-        kw = kwargs(e)
-        plain(s, e, 0, 0, ("year", "month", "day"))
+        fields = ("year", "month", "day", *(("hour", "minute", "second", "microsecond") if "dtm" in b.kinds else ()))
+        plain(s, e, 0, len(fields), fields)
+        kw = dict(zip(fields, e.args)) | kwargs(e)
         for v in kw.values():
             s.only(v, s.ev(v), {"int"}, "replace")
         s.ob(e, "date", False, "ValueError", "the new date is valid")
-        names = [k for k in ("year", "month", "day") if k in kw]
-        e.cg = lambda: s.seq([x, *(kw[k] for k in names)], [s.g(x), *(s.g(kw[k]) for k in names)], lambda p, *q: f"replace_({p}, {', '.join('OI(' + dict(zip(names, q))[k] + ')' if k in names else 'OI()' for k in ('year', 'month', 'day'))}, {L})")
+        names = list(kw)
+        e.cg = lambda: s.seq([x, *kw.values()], [s.g(x), *(s.g(v) for v in kw.values())], lambda p, *q: f"replace_({p}, {', '.join('OI(' + dict(zip(names, q))[k] + ')' if k in names else 'OI()' for k in fields)}, {L})")
         return b.view({next(iter(b.kinds & {"date", "dtm"}))})
     if m == "isocalendar":
         plain(s, e, 0)
@@ -2357,11 +2513,19 @@ def m_date(s, e, b, m, L):
             t.p("tuple").names = ty.Names(("year", "week", "weekday"))
         e.cg = lambda: f"isocal(({s.g(x)}).d)"
         return t
+    if m == "isoformat" and (e.args or e.keywords) and b.kinds == {"dtm"}:
+        ts = plain(s, e, 0, 2, ("sep", "timespec"))
+        given = dict(zip(("sep", "timespec"), e.args)) | kwargs(e)
+        for v in given.values():
+            s.only(v, s.ev(v), {"str"}, m)
+        s.ob(e, "format", all(isinstance(v, ast.Constant) for v in given.values()) and len(getattr(given.get("sep"), "value", "T")) == 1 and getattr(given.get("timespec"), "value", "auto") in ("auto", "hours", "minutes", "seconds", "milliseconds", "microseconds"), "ValueError", "the way to write the time is known")
+        e.cg = lambda: s.seq([x, *given.values()], [s.g(x), *(s.g(v) for v in given.values())], lambda p, *q: (lambda w: f"isoformat_({p}, {w.get('sep', 'S_(\"T\")')}, {w.get('timespec', 'S_(\"auto\")')}, {L})")(dict(zip(given, q))))
+        return T("str")
     ts = plain(s, e, 1 if m == "strftime" else 0)
     e.pure = True
     if m == "strftime":
         s.only(e.args[0], ts[0], {"str"}, m)
-        s.ob(e, "format", isinstance(e.args[0], ast.Constant) and not set(re.findall("%(.?)", e.args[0].value)) - set("YmdyHIMSfpAaBbjFT%"), "ValueError", "the format is supported")
+        s.ob(e, "format", isinstance(e.args[0], ast.Constant) and not set(re.findall("%(.?)", e.args[0].value)) - set("YmdyHIMSfpAaBbjFTzZeCwuUWVGXRDxrchnt%"), "ValueError", "the format is supported")
         e.cg = lambda: s.seq([x, e.args[0]], [s.g(x), s.g(e.args[0])], lambda p, q: f"strftime_({p}, {q}, {L})")
         return T("str")
     if m == "isoformat":
@@ -2512,7 +2676,7 @@ def method(s, e):
 PAT = {"match", "fullmatch", "search", "findall", "finditer", "sub", "subn", "split"}
 MATCH = {"group", "groups", "start", "end", "span", "groupdict"}
 DATE = {"replace", "isocalendar", "isoformat", "weekday", "isoweekday", "toordinal", "strftime"}
-DEC = {"is_signed", "is_finite", "is_nan", "is_infinite", "quantize", "to_integral_value", "normalize", "copy_abs", "is_zero"}
+DEC = {"is_signed", "is_finite", "is_nan", "is_infinite", "quantize", "to_integral_value", "normalize", "copy_abs", "is_zero", "sqrt", "adjusted", "compare", "copy_sign", "to_integral", "to_integral_exact"}
 STR = {"split", "rsplit", "join", "splitlines", "partition", "rpartition", "format", "isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii",
        "isupper", "islower", "startswith", "endswith", "strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix",
        "removesuffix", "ljust", "rjust", "center", "zfill", "find", "rfind", "index", "rindex", "count", "swapcase", "casefold", "expandtabs", "isidentifier", "translate"}
@@ -2637,6 +2801,10 @@ def str_format(s, e):
                     if i > len(e.args) or any(isinstance(a, ast.Starred) for a in e.args):
                         raise Again(e, "a template known at run time")
                     return e.args[i - 1]
+                if name.isdigit() and any(isinstance(a, ast.Starred) for a in e.args[:int(name) + 1]) or not name.isdigit() and None in kw:
+                    raise Again(e, "a template known at run time")
+                if name.isdigit() and int(name) >= len(e.args) or not name.isdigit() and name not in kw:
+                    raise Refused(e.lineno, "this format template asks for a value that is not given")
                 return e.args[int(name)] if name.isdigit() else kw[name]
             x = given(name)
             parts = []

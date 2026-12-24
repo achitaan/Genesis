@@ -1,0 +1,80 @@
+these words are outside
+puzzle Dominoes on a small floor
+board
+....
+....
+....
+piece D 6
+XX
+end
+puzzle Three by five with P and friends
+board
+.....
+.....
+.....
+piece P
+XXX
+XX
+piece V
+X
+X
+XXX
+piece U
+X.X
+XXX
+end
+puzzle Corner missing
+option noflip
+board
+....#
+.....
+.....
+piece L 2
+XXX
+X
+piece S
+.XX
+XX
+piece I
+XX
+puzzle Fixed trominoes
+option fixed
+option limit 1
+board
+......
+......
+piece I 4
+XXX
+puzzle Many dominoes
+option limit 20
+board
+......
+......
+......
+piece D 4
+XX
+piece E 5
+X
+X
+puzzle Odd area
+board
+...
+piece D 1
+XX
+puzzle Mutilated
+board
+#...
+....
+....
+...#
+piece D 7
+XX
+puzzle Wrong
+option sideways
+board
+..x
+piece A zero
+X
+piece B
+X.X
+piece C

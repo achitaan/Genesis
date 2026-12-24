@@ -224,7 +224,8 @@ def merge(a, b):
         return
     bump()
     a.up = b
-    for k, p in a.ks.items():
+    for k, p in list(a.ks.items()):
+        b = b.find()  # which an earlier step can have merged into another type
         if k not in b.ks:
             b.ks[k] = p
         elif p is not None:

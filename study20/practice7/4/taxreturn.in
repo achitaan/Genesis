@@ -1,0 +1,56 @@
+salary = 100
+[Nadia Farouk]
+status = single
+age = 34
+salary = 52,400
+interest = 1,450.25
+pension = 9000
+donation = 500
+withheld = 9100
+
+[Hugo and Mireille Duval]
+status = joint   # married, filing together
+age = 41
+children = 3
+salary = 88_000
+freelance = 61000
+expenses = 7400.50
+rent = 12000
+loss = 15000
+withheld = 20000
+withheld = 6500
+
+[Agnes Thorne]
+age = 71
+salary = 18000
+dividend = 2400
+interest = 300
+donation = 5000
+withheld = 4000
+
+[Viktor Ahl]
+age = 66
+freelance = 106000
+pension = 4000
+rent = -200
+bonus = 10
+children = two
+status = widowed
+
+[Small Earner]
+salary = 9000
+children = 2
+withheld = 250
+
+[Empty Form]
+status = joint
+age = 200
+
+[Nadia Farouk]
+salary = 1
+
+[Rich Person]
+salary = 410000
+children = 1
+dividend = NaN
+withheld

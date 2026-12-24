@@ -1,7 +1,7 @@
 """C++ for statements, functions and the whole program."""
 import ast
 
-from infer import cstr
+from infer import cstr, declines
 from types_ import Refused, ctype, structures
 
 
@@ -38,6 +38,7 @@ class Emit:
         for c in s.classes.values():
             head.append(f"struct O_{c.name};")
         at = len(head)
+        ids = {n: i for i, n in enumerate(s.classes)}
         # Structures refer to each other only through references, so any order works after the declarations.
         for c in s.classes.values():
             fields = " ".join(f"{ctype(t)} m_{n}{{}};" for n, t in c.fields.items() if t.kinds)
@@ -46,7 +47,7 @@ class Emit:
                 extra += f" {sig};"
             if self.copies:
                 extra += f" void m_deep(const Ref<O_{c.name}> &r, Copies &m, int L); void m_copy(const Ref<O_{c.name}> &r);"
-            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name.removesuffix("$data"))}; int64_t rc = 0; {'static constexpr bool also_plain = true; ' if getattr(c.node, 'plain', None) else ''}{fields}{extra} }};")
+            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name.removesuffix("$data"))}; int64_t rc = 0; static constexpr int cid = {ids[c.name]}; static constexpr bool kin(int i) {{ return {' || '.join(f'i == {ids[k]}' for k in sorted(getattr(c.node, 'family', ())) if k in ids and k != c.name) or 'false'}; }} {'static constexpr bool also_plain = true; ' if getattr(c.node, 'plain', None) else ''}{fields}{extra} }};")
         for v in s.main.vars:
             if v in shared and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None) and v.t.kinds:
                 head.append(f"static {ctype(v.t)} {v.c}{{}};" + (f" static bool {v.c}_set;" if v.flag else ""))
@@ -75,6 +76,7 @@ static void run_() {
     else { fprintf(stderr, "%s:%%d: %%s%%s%%s\\n", e.line, err_name[e.kind], e.msg.n ? ": " : "", e.msg.s().c_str()); code = 1; }
   } catch (Stop &e) { flush_out(); fprintf(stderr, "%s:%%d: %%s\\n", e.line, e.msg.s().c_str()); code = 70; }
   flush_out();
+  if (watching && code != 70) left_early();
   _exit(code);
 }
 int main(int argc, char **argv) {
@@ -94,6 +96,8 @@ int main(int argc, char **argv) {
         def use(m, sig, call):
             f = c.methods.get(m)
             if f and f.live:
+                if call is two and f.ret.kinds - {"bool"}:
+                    raise Refused(f.node.lineno, "a comparison method that returns something other than True or False is not supported yet")
                 out.append((sig, f"return truth({f.c}({mine(f)}, co<{ctype(f.params[1].t)}>(o)));" if call is two else call(f.c, mine(f))))
                 if call is two:
                     # The method can also be given values of other types.
@@ -104,7 +108,7 @@ int main(int argc, char **argv) {
         fields = [n for n, _ in c.order if c.fields[n].kinds]
         if len(fields) != len(c.order):
             return out
-        text = lambda m: (lambda f, me: f"return {f}({me});" if c.methods[m].ret.kinds <= {"str"} else f"return want<Str>({f}({me}), {c.methods[m].node.lineno}, E_Type, \"{m} returned non-string\");")
+        text = lambda m: (lambda f, me: f"{f}({me}); return Str();" if not c.methods[m].ret.kinds else f"return {f}({me});" if c.methods[m].ret.kinds <= {"str"} else f"return want<Str>({f}({me}), {c.methods[m].node.lineno}, E_Type, \"{m} returned non-string\");")
         use("__str__", "Str m_str()", text("__str__"))
         if not use("__repr__", "Str m_repr()", text("__repr__")) and c.data:
             parts = ", ".join(f"T_(\"{', ' if i else ''}{n}=\"), repr_(m_{n})" for i, n in enumerate(n for n in fields if n not in c.hide["repr"]))
@@ -115,6 +119,8 @@ int main(int argc, char **argv) {
         fields = [n for n in fields if n not in c.hide["compare"]]
         if not use("__lt__", f"bool m_lt(const {me}& o)", two) and c.cmp:
             out.append((f"bool m_lt(const {me}& o)", f"return lt({self.tie(fields)}, {self.tie(fields, 'o->')}, 0);"))
+        elif "__lt__" in c.methods and declines(c.methods["__lt__"]):
+            out.append(("bool m_unsure_lt()", "return true;"))
         for m, how in (("__bool__", "truth({})"), ("__len__", "truth({})")):
             if m in c.methods:
                 use(m, "bool m_truth()", lambda f, me, how=how: "return " + how.format(f"{f}({me})") + ";")
@@ -312,6 +318,12 @@ int main(int argc, char **argv) {
             return f"{{ auto z{self.n} = {S.g(read)}; c_assign(z{self.n}, c_op<{s.cop}>(z{self.n}, {S.g(s.value)})); }}"
         if s.how != "op":
             a, b = S.g(read), S.setcode(s.value)
+            if "set" in read.ty.kinds and not isinstance(t, ast.Subscript) and not (isinstance(t, ast.Attribute) and len(t.value.ty.kinds) > 1) and any(getattr(n, "id", "") == "frozenset" or getattr(n, "attr", "") in ("frozenset", "union") for n in ast.walk(S.module) if isinstance(n, (ast.Name, ast.Attribute))):
+                # A frozenset is not changed: the name gets a new one.
+                self.n += 1
+                z, new, f = f"z{self.n}", f"y{self.n}", {"BitOr": "s_or", "BitAnd": "s_and", "Sub": "s_sub", "BitXor": "s_xor"}[s.how]
+                change = f"s_update({z}, {new}, {L});" if s.how == "BitOr" else f"s_assign({z}, {f}({z}, {new}));"
+                return f"{{ auto {z} = {a}; auto {new} = {b}; if ({z}->mode == 4) {{ {S.put(t, read.ty, f'{f}({z}, {new})') if isinstance(t, ast.Name) else f'{S.g(t.value)}->m_{t.attr} = {f}({z}, {new});'} }} else {{ {change} }} }}"
             if s.how == "BitOr":
                 return S.seq([read, s.value], [a, b], lambda a, b: f"{'s_update' if 'set' in read.ty.kinds else 'd_update'}({a}, {b}, {L})") + ";"
             f = {"BitAnd": "s_and", "Sub": "s_sub", "BitXor": "s_xor"}[s.how]

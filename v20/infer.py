@@ -34,7 +34,7 @@ STR_STR = {"swapcase", "casefold", "expandtabs", "strip", "lstrip", "rstrip", "u
 NEEDS = {"iteration": ["__iter__"], "indexing": ["__getitem__"], "len": ["__len__"], "in": ["__contains__", "__iter__"], "item assignment": ["__setitem__"], "del": ["__delitem__"],
          "arithmetic": [f"__{r}{n}__" for r in ("", "r") for n in ("add", "sub", "mul", "truediv", "floordiv", "mod", "pow", "and", "or", "xor", "neg")], "int": ["__int__"], "float": ["__float__"], "abs": ["__abs__"], "round": ["__round__"]}
 STR_INT = {"find", "rfind", "index", "rindex", "count"}
-DUNDER = {f"__{n}__" for n in ("init lt gt le ge str repr eq hash post_init add sub mul truediv floordiv mod pow divmod matmul and or xor lshift rshift radd rsub rmul rtruediv rfloordiv rmod rpow rand ror rxor "
+DUNDER = {f"__{n}__" for n in ("getattr init lt gt le ge str repr eq hash post_init add sub mul truediv floordiv mod pow divmod matmul and or xor lshift rshift radd rsub rmul rtruediv rfloordiv rmod rpow rand ror rxor "
                                "iadd isub imul itruediv ifloordiv imod ipow iand ior ixor ilshift irshift float int round reversed delitem index neg pos invert abs len bool contains getitem setitem call iter next enter exit format").split()}
 # What Python says when a value has the wrong type; @ stands for the name of its type.
 WRONG = {"iteration": "'@' object is not iterable", "indexing": "'@' object is not subscriptable", "len": "object of type '@' has no len()",
@@ -74,6 +74,13 @@ COUNTER_OPS = {"Add": 0, "Sub": 1, "BitOr": 2, "BitAnd": 3}
 
 def text_const(e):
     return e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None
+
+
+def declines(f):
+    """Whether an operator method can return NotImplemented, which classes.py turned into an exception."""
+    if not hasattr(f, "declines"):
+        f.declines = any(isinstance(n, ast.Constant) and n.value == "\x01declined" for n in ast.walk(f.node))
+    return f.declines
 
 
 class Infer:
@@ -121,7 +128,7 @@ class Infer:
         p = P("obj")
         c = p.cls = type("Class", (), {})()
         c.name, c.node, c.p, c.fields, c.methods, c.data, c.order = s.name, s, p, {}, {}, bool(deco) or named, []
-        c.byid = opts.get("eq") is False
+        c.byid, c.kwonly = opts.get("eq") is False, set()
         c.hide = {"repr": set(), "compare": set(), "init": set()}
         c.named, c.frozen, c.cmp, c.props = named, bool(opts.get("frozen")), bool(opts.get("order")), set()
         for b in s.body:
@@ -135,6 +142,8 @@ class Infer:
                 c.methods[b.name] = self.r.funs[b]
             elif isinstance(b, ast.AnnAssign) and c.data:
                 c.order.append((b.target.id, b.value))
+                if getattr(b, "kwonly", False):
+                    c.kwonly.add(b.target.id)
                 c.fields[b.target.id] = T()
                 if isinstance(b.value, ast.Call) and ast.unparse(b.value.func).split(".")[-1] == "field":
                     for k in b.value.keywords:
@@ -311,7 +320,28 @@ class Infer:
         """A member of IntEnum or a similar class where a number or text is needed: use its value."""
         k = next(iter(t.kinds), "")
         if len(t.kinds) == 1 and k.startswith("obj:") and getattr(t.p(k).cls.node, "plain", None) in allowed:
+            if isinstance(e, Slot):
+                raise Open(e)
             raise Again(e, "the value of an enumeration")
+
+    def ev_open(self, node):
+        """The type of an expression with placeholders, using the value inside where one stands for an object based on int or str."""
+        st = self.st.copy()
+        while True:
+            try:
+                return self.ev(node)
+            except Open as o:
+                self.st, found = st.copy(), []
+
+                class Do(ast.NodeTransformer):
+                    def visit(self, n):
+                        if n is not o.slot:
+                            return self.generic_visit(n)
+                        found.append(n)
+                        return ast.copy_location(ast.Attribute(n, "value", ast.Load()), n)
+                Do().generic_visit(node)
+                if not found:
+                    raise
 
     def stored(self, e, t):
         """An object of a class based on dict, used as a dictionary: use the one inside."""
@@ -401,7 +431,7 @@ class Infer:
         self.n += 1
         n, out, old = self.n, [], []
         for i, x in enumerate(parts):
-            if self.lazy(x) or x.ty.kinds & {"iter", "func", "cls"}:
+            if self.lazy(x) or x.ty.kinds & {"iter", "func", "cls"} and not (isinstance(x, (ast.Subscript, ast.Call)) and x.ty.kinds == {"func"}):
                 continue
             nar = getattr(x, "nar", None)
             out.append(f"auto k{n}_{i} = {self.g(x)};")
@@ -1297,9 +1327,9 @@ class Infer:
             return T("delta")
         self.plain_member(e.operand, t)
         r = self.dunder(e, e.operand, t, {"USub": "__neg__", "UAdd": "__pos__", "Invert": "__invert__"}[type(e.op).__name__], [])
-        if isinstance(e.op, ast.UAdd) and t.kinds == {"dict"}:
+        if isinstance(e.op, ast.UAdd) and "dict" in t.kinds and t.kinds <= {"dict", "none"}:
             raise Again(e, "the positive counts")
-        if isinstance(e.op, ast.USub) and t.kinds == {"dict"} and "counter" in t.p("dict").modes:
+        if isinstance(e.op, ast.USub) and "dict" in t.kinds and t.kinds <= {"dict", "none"} and "counter" in t.p("dict").modes:
             raise Again(e, "the negative counts")
         if r is not None:
             return r
@@ -1312,7 +1342,7 @@ class Infer:
             e.cg = lambda: f"inv(num({self.g(e.operand)}))"
             return T("int")
         r = T(*((EXACT | {"float"}) & t.kinds), *({"int"} if t.kinds & {"int", "bool"} else ()))
-        fn = "neg" if isinstance(e.op, ast.USub) else ""
+        fn = "neg" if isinstance(e.op, ast.USub) else "pos_" if "dec" in t.kinds else ""
         e.cg = lambda: f"una<{ctype(r)}>({self.g(e.operand)}, [](auto x) {{ return {fn}(num(x)); }})" if len(t.kinds) > 1 else f"{fn}(num({self.g(e.operand)}))"
         return r
 
@@ -1329,7 +1359,7 @@ class Infer:
         self.st._drop(lambda t: info[t][1] or info[t][2] or any(v.captured for v in info[t][0]))
         for v in [v for v in self.st.kinds if v.captured]:
             del self.st.kinds[v]
-        e.cg = lambda: f"{{ {ctype(p.e)} y = {self.gs(e.value, p.e) if e.value is not None else f'co<{ctype(p.e)}>(None())'}; co_yield std::move(y); }}"
+        e.cg = lambda: f"{{ {ctype(p.e)} y = {self.gs(e.value, p.e) if e.value is not None else f'co<{ctype(p.e)}>(None())'}; {'Watch w; ' if getattr(e, 'watched', False) else ''}co_yield std::move(y);{' w.on = false;' if getattr(e, 'watched', False) else ''} }}"
         return T("none")
 
     CATS = {"add": [NUM, {"str"}, {"list"}, {"tuple"}], "sub": [NUM, {"set"}], "mul": [NUM], "bit": [{"int", "bool"}, {"set"}, {"dict"}], "num": [NUM]}
@@ -1373,8 +1403,16 @@ class Infer:
             if self.taken(e, [e.left, e.right], lambda p, q: ast.BinOp(p, e.op, q)):
                 return e.taken.ty
             t = self.dunder(e, e.left, a, f"__{n}__", [e.right])
+            sign = getattr(e, "sign", SIGN[op])
+            bad = lambda: f"bad_op(\"{sign}\", {self.g(e.left)}, {self.g(e.right)}, {e.lineno})"
+            if t is not None and self.may_decline(a, f"__{n}__"):
+                if len(b.kinds) > 1 and any(k.startswith("obj:") and f"__r{n}__" in b.p(k).cls.methods for k in b.kinds):
+                    return self.whole(e, e.right, b, f"__r{n}__")
+                return self.other_side(e, t, e.dun, lambda: self.dunder(e, e.right, b, f"__r{n}__", [e.left], "back"), bad)
             if t is None:
                 t = self.dunder(e, e.right, b, f"__r{n}__", [e.left])
+                if t is not None and self.may_decline(b, f"__r{n}__"):
+                    return self.other_side(e, t, e.dun, lambda: None, bad)
             if t is not None:
                 return t
         if self.several(op, a.kinds - {"none"}, b.kinds - {"none"}):
@@ -1469,10 +1507,11 @@ class Infer:
         return all(t.kinds == {"dict"} and "counter" in t.p("dict").modes for t in (a, b))
 
     def time_op(self, e, op, a, b):
-        a, b = self.only(e.left, a, TIMES | {"int"}, "this operation"), self.only(e.right, b, TIMES | {"int"}, "this operation")
+        nums = {"int", "float"} if op in ("Mult", "Div") else {"int"}
+        a, b = self.only(e.left, a, TIMES | nums, "this operation"), self.only(e.right, b, TIMES | nums, "this operation")
         d = "delta"
         table = {"Add": {(d, d): d, ("date", d): "date", ("dtm", d): "dtm", (d, "date"): "date", (d, "dtm"): "dtm"}, "Sub": {(d, d): d, ("date", d): "date", ("dtm", d): "dtm", ("date", "date"): d, ("dtm", "dtm"): d},
-             "Mult": {(d, "int"): d, ("int", d): d}, "FloorDiv": {(d, "int"): d, (d, d): "int"}, "Mod": {(d, d): d}, "Div": {(d, "int"): d, (d, d): "float"}}.get(op, {})
+             "Mult": {(d, "int"): d, ("int", d): d, (d, "float"): d, ("float", d): d}, "FloorDiv": {(d, "int"): d, (d, d): "int"}, "Mod": {(d, d): d}, "Div": {(d, "int"): d, (d, "float"): d, (d, d): "float"}}.get(op, {})
         if len(a.kinds) > 1 or len(b.kinds) > 1:
             fit = [(x, y) for x, y in table if x in a.kinds and y in b.kinds]
             if len(fit) > 1:
@@ -1483,9 +1522,14 @@ class Infer:
         r = table.get((x, y))
         if r is None:
             raise Dead(f"{ast.unparse(e)} mixes {x} and {y}")
+        if "float" in (x, y):
+            self.ob(e, "finite", False, "ValueError", f"{ast.unparse(e)} is a time that exists")
         if op in ("Div", "FloorDiv", "Mod"):
             self.ob(e, "zero", y == "int" and self.rng(e.right)[0] > 0, "ZeroDivisionError", f"{ast.unparse(e.right)} is not zero")
-        elif (x, y) != ("date", "date") and (x, y) != ("dtm", "dtm"):
+        elif (x, y) == ("dtm", "dtm"):
+            if getattr(self.module, "aware", False):
+                self.ob(e, "zones", False, "TypeError", f"both or neither of {ast.unparse(e.left)} and {ast.unparse(e.right)} have a time zone")
+        elif (x, y) != ("date", "date"):
             self.ob(e, "range", False, "OverflowError", f"{ast.unparse(e)} is in the calendar")
         fn = {"Add": "add", "Sub": "sub", "Mult": "mul", "FloorDiv": "fdiv", "Mod": "mod", "Div": "div"}[op]
         e.cg = lambda: self.seq([e.left, e.right], [self.g(e.left), self.g(e.right)], lambda p, q: f"t_{fn}({p}, {q}, {e.lineno})")
@@ -1518,7 +1562,7 @@ class Infer:
                 try:
                     if (x == "none") or y == "none":
                         raise Dead
-                    flow(self.ev(node), res)
+                    flow(self.ev_open(node), res)
                     out = join(out, self.st)
                 except Dead:
                     node.dead = True
@@ -1576,7 +1620,7 @@ class Infer:
             self.ob(e, "zero", not fl and (lo > 0 or hi < 0 or (t and ("ne0", t) in self.st.f)), "InvalidOperation" if "dec" in a.kinds | b.kinds else "ZeroDivisionError", f"{ast.unparse(d)} is not zero")
         if op in ("Pow", "LShift", "RShift"):
             d = e.right if isinstance(e, ast.BinOp) else e.value
-            if op == "Pow" and not fl and isinstance(d, ast.UnaryOp) and isinstance(d.op, ast.USub) and isinstance(d.operand, ast.Constant):
+            if op == "Pow" and not fl and not EXACT & a.kinds and isinstance(d, ast.UnaryOp) and isinstance(d.op, ast.USub) and isinstance(d.operand, ast.Constant):
                 raise Again(e, "a negative power")
             if op == "Pow" and EXACT & a.kinds:
                 self.ob(e, "zero", False, "InvalidOperation" if "dec" in a.kinds else "ZeroDivisionError", f"{ast.unparse(d)} is not negative")
@@ -1652,6 +1696,8 @@ class Infer:
         if args[0:1] == [e.right] and "tuple" in e.right.ty.kinds and len(e.right.ty.kinds) > 1:
             # A tuple would supply several values.
             items = e.right.ty.p("tuple").items
+            if items is not None and len(items) == len(re.findall(r"%[^%]", text.replace("%%", ""))):
+                raise Again(e, f"a tuple for %:{len(items)}")
             self.only(e.right, e.right.ty, e.right.ty.kinds - {"tuple"}, "% values")
             if items is None or len(items) < 2:
                 e.right.nar_exc, e.right.nar_msg = "-1", "% formatting with a tuple of one value is not supported here by the experiment"
@@ -1818,7 +1864,7 @@ class Infer:
     def orderable(self, a, b):
         x, y = a.kinds, b.kinds
         if len(x) == 1 and x == y and x <= TIMES:
-            return True
+            return x != {"dtm"} or not getattr(self.module, "aware", False)
         if x <= NUM and y <= NUM or x == y == {"str"} or x == y == {"set"}:
             return True
         for k in ("tuple", "list"):
@@ -1884,12 +1930,12 @@ class Infer:
                 self.whole(e, *((x, a) if len(a.kinds) > 1 else (y, b)), "__eq__")
                 return alone(e.cg)
         if n in ("Eq", "NotEq"):
-            from calls import asks_for, guarded
+            from calls import akin, asks_for, guarded
             for s, t in ((a, b), (b, a)):  # objects of different classes, when an __eq__ looks at any object
                 for k in s.kinds if any(z.startswith("obj:") for z in t.kinds) else ():
                     f = s.p(k).cls.methods.get("__eq__") if k.startswith("obj:") else None
                     for z in t.kinds - {k} if f else ():
-                        if z.startswith("obj:") and (asks_for(f, t.p(z).cls) or not guarded(f)):
+                        if z.startswith("obj:") and (asks_for(f, t.p(z).cls) or not guarded(f) or akin(s.p(k).cls, t.p(z).cls)):
                             flow(of(z, t.p(z)), f.params[1].t)
             align(a, b)
             if any(k in a.kinds for k in ("iter", "pat", "match")):
@@ -1909,10 +1955,13 @@ class Infer:
             swap = {"Gt": "__lt__", "Lt": "__gt__", "LtE": "__ge__", "GtE": "__le__"}.get(n)
             key = f"dun{e.ops.index(op)}"
             keep = getattr(e, "cg", None)
-            t = self.dunder(e, x, a, m, [y], key) if m else self.dunder(e, y, b, "__contains__", [x], key)
-            if t is None and m and not self.impure(x):
+            first = m and self.derived(a, b, swap)
+            t = self.dunder(e, y, b, swap, [x], key) if first else self.dunder(e, x, a, m, [y], key) if m else self.dunder(e, y, b, "__contains__", [x], key)
+            if t is None and m and not first and not self.impure(x):
                 t = self.dunder(e, y, b, swap, [x], key)
             if t is not None:
+                if m and t.kinds - {"bool"}:
+                    raise Refused(L, "a comparison method that returns something other than True or False is not supported yet")
                 if len(e.ops) > 1:
                     raise Refused(L, "a chained comparison of objects is not supported yet")
                 node = getattr(e, key, None)
@@ -1920,6 +1969,14 @@ class Infer:
                     # One case for each type, each with the whole comparison.
                     code = e.cg
                     return alone(code)
+                side, used = (b, swap) if getattr(node.func, "value", None) is y and m else (a, m)
+                if m and self.may_decline(side, used):
+                    if side is a and len(b.kinds) > 1 and any(k.startswith("obj:") and swap in b.p(k).cls.methods for k in b.kinds):
+                        self.whole(e, y, b, swap)
+                        return alone(e.cg)
+                    p, q, flag = (y, x, "GT_") if n == "Gt" else (y, x, "GE_") if n == "GtE" else (x, y, "LE_") if n == "LtE" else (x, y, "0")
+                    self.other_side(e, t, node, lambda: self.dunder(e, y, b, swap, [x], "back") if side is a else None, lambda: f"no_order({self.g(p)}, {self.g(q)}, {L} | {flag})", True)
+                    return alone(e.cg)
                 return alone(lambda: f"({'!' if n == 'NotIn' else ''}truth({self.g(node)}))")
             if m in ("__le__", "__ge__") and all(k.startswith("obj:") for k in a.kinds):
                 self.ob(e, f"order{id(op)}", False, "TypeError", f"{ast.unparse(x)} and {ast.unparse(y)} can be ordered")
@@ -2535,7 +2592,35 @@ class Infer:
             i = p.names.index(e.attr)
             e.cg = lambda: f"at<{i}>({self.g(e.value)})"
             return p.items[i]
+        if e.attr == "maxlen" and "deque" in b.kinds and not any(k.startswith("obj:") for k in b.kinds):
+            self.only(e.value, b, {"deque"}, ".maxlen", "AttributeError")
+            r = T("int", "none")
+            e.cg = lambda: f"({{ auto c = {self.g(e.value)}->cap; c ? co<{ctype(r)}>(*c) : co<{ctype(r)}>(None()); }})"
+            return r
         for k in b.kinds if len(b.kinds - {"none"}) == 1 else ():
+            c = b.p(k).cls if k.startswith("obj:") else None
+            if c is not None and e.attr == "__dict__" and getattr(e, "only_read", False) and not getattr(c.node, "late", ()) and "__getattr__" not in c.methods and not self.impure(e.value):
+                names, first = [n for n, _ in c.order], c.methods.get("__init__")
+                if first:  # in the order in which __init__ sets them, when it always sets all of them
+                    this = first.node.args.args[0].arg
+                    for y in first.node.body:
+                        for t in y.targets if isinstance(y, ast.Assign) else [y.target] if isinstance(y, ast.AnnAssign) else []:
+                            names += [x.attr for x in ([t] if not isinstance(t, ast.Tuple) else t.elts) if isinstance(x, ast.Attribute) and ast.unparse(x.value) == this and x.attr not in names]
+                if set(names) == {*c.sure, *c.fields} and names:
+                    if not hasattr(e, "alias"):
+                        e.alias = ast.Dict([ast.Constant(n) for n in names], [ast.Attribute(again(e.value), n, ast.Load()) for n in names])
+                        for x in ast.walk(e.alias):
+                            ast.copy_location(x, e) if not hasattr(x, "lineno") and "lineno" in x._attributes else None
+                    t = self.ev(e.alias)
+                    e.cg = lambda: self.g(e.alias)
+                    return t
+            if c is not None and "__getattr__" in c.methods and not {e.attr} & {*c.sure, *c.fields, *c.methods, *c.props}:
+                # Nothing else has this name, so the class is asked for it.
+                if not hasattr(e, "alias"):
+                    e.alias = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(e.value, "__getattr__", ast.Load()), e), [ast.copy_location(ast.Constant(e.attr), e)], []), e)
+                t = self.ev(e.alias)
+                e.cg = lambda: self.g(e.alias)
+                return t
             if k.startswith("obj:") and e.attr in b.p(k).cls.props:
                 if not hasattr(e, "alias"):
                     e.alias = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(e.value, e.attr, ast.Load()), e), [], []), e)
@@ -2959,6 +3044,7 @@ class Infer:
         st, out, res = self.st, None, self.result(e)
         for k in sorted(b.kinds):
             if k not in e.arm:
+                self.arm_kind = k
                 slot = ast.copy_location(Slot(f"o{id(e) % 9999991}", ast.Load()), e)
                 e.arm[k] = slot, ast.copy_location(make(slot), e)
             slot, node = e.arm[k]
@@ -2966,7 +3052,7 @@ class Infer:
             self.st = st.copy()
             node.dead = node.runs = False
             try:
-                t = self.ev(node)
+                t = self.ev_open(node)
             except Dead as d:
                 node.dead = True
                 self.stops(node, d)
@@ -2991,6 +3077,15 @@ class Infer:
         e.cg = cg
         return res
 
+    @staticmethod
+    def derived(a, b, name):
+        """Whether b is of a class derived from a's with its own version of the method, which then goes first."""
+        x, y = next(iter(a.kinds), ""), next(iter(b.kinds), "")
+        if len(a.kinds) != 1 or len(b.kinds) != 1 or not x.startswith("obj:") or not y.startswith("obj:") or x == y:
+            return False
+        f, c = b.p(y).cls.methods.get(name), b.p(y).cls.node
+        return f is not None and not getattr(f.node, "inherited", False) and not getattr(f.node, "unsure", False) and a.p(x).cls.name in getattr(c, "family", ())
+
     def dunder(self, e, x, b, name, args, key="dun"):
         """An operator that a class defines, as a method call; None if x has no such method."""
         setattr(e, key, None)
@@ -3012,16 +3107,47 @@ class Infer:
         e.cg = lambda: self.g(node)
         return t
 
+    def may_decline(self, a, name):
+        """Whether the method of the only class in a can return NotImplemented."""
+        k = next(iter(a.kinds), "")
+        return len(a.kinds) == 1 and k.startswith("obj:") and name in a.p(k).cls.methods and declines(a.p(k).cls.methods[name])
+
+    def other_side(self, e, t, first, ask, bad, truth=False):
+        """What an operator does after its first method: ask the other operand, or fail."""
+        r = self.result(e)
+        second = None
+        flow(t, r)
+        try:
+            u = ask()
+            second = getattr(e, "back", None) if u is not None else None
+            if u is not None:
+                flow(u, r)
+        except Dead:
+            u = second = None
+        if not r.kinds:
+            raise Dead
+        self.ob(e, "declined", False, "TypeError", f"{ast.unparse(e)} is supported by one of its operands")
+        one, two = (lambda: self.g(first)), (lambda: self.g(second)) if second is not None else (lambda: f"({{ {bad()}; None(); }})")
+        if truth:
+            e.cg = lambda: f"ask_<bool>([&] {{ return truth({one()}); }}, [&] {{ return {f'truth({two()})' if second is not None else two()}; }})"
+            return T("bool")
+        e.cg = lambda: f"ask_<{ctype(r)}>([&] {{ return {one()}; }}, [&] {{ return {two()}; }})"
+        return r
+
     def taken(self, e, parts, make):
         """An operator of a class may run its operands in another order: compute them first, from left to right."""
         if not hasattr(e, "taken"):
             if not any(self.impure(x) for x in parts) or any(isinstance(x, (Slot, ast.Constant)) or self.lazy(x) for x in parts):
                 return False
             e.held = [ast.copy_location(Slot(f"{n}{id(e) % 9999991}", ast.Load()), e) for n in "uv"]
-            e.taken = ast.copy_location(make(*e.held), e)
+            e.made = {}
+        now = tuple(frozenset(x.ty.kinds) for x in parts)
+        if now not in e.made:
+            e.made[now] = ast.copy_location(make(*e.held), e)
+        e.taken = e.made[now]  # a loop may look at e with other types each time
         for x, slot in zip(parts, e.held):
             slot.fixed = x.ty
-        self.ev(e.taken)
+        self.ev_open(e.taken)
         code = lambda: "({ " + " ".join(f"{ctype(slot.fixed)} {slot.id} = {self.g(x)};" for x, slot in zip(parts, e.held)) + f" {self.g(e.taken)}; }})"
         e.cg = code
         e.taken_code = code
@@ -3046,7 +3172,7 @@ class Infer:
         """Whether a default value can be computed again at each call."""
         if isinstance(d, ast.Name):
             v = self.var_of(d)
-            return v and v.owner is self.main and self.once(v)
+            return v and v.owner is self.main and (getattr(v, "cls", None) or self.once(v))
         parts = [d.operand] if isinstance(d, ast.UnaryOp) else d.elts if isinstance(d, ast.Tuple) else [d.left, d.right] if isinstance(d, ast.BinOp) else None
         return all(map(self.fixed, parts)) if parts is not None else isinstance(d, (ast.Constant, ast.Lambda)) or isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and d.func.id == "native_cls"
 
@@ -3231,6 +3357,8 @@ class Infer:
         if any(x.startswith("obj:") and own in cur.p(x).cls.methods for x in k):
             if len(k) > 1:
                 raise Refused(s.lineno, f"{own} on one of several types is not supported yet")
+            if self.may_decline(cur, own):
+                raise Refused(s.lineno, f"{own} that returns NotImplemented is not supported yet")
             if not isinstance(getattr(s, "bin", None), ast.Call):
                 s.bin = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(src, own, ast.Load()), s), [s.value], []), s)
             s.bin.func.value = src
@@ -3570,7 +3698,7 @@ class Infer:
                 t.own = self.dunder(t, t.value, b, "__delitem__", [t.slice]) is not None
             if t.own:
                 continue
-            b = self.only(t.value, b, {"list", "dict"}, "del")
+            b = self.only(t.value, b, {"list", "dict"} if isinstance(t.slice, ast.Slice) else {"list", "dict", "deque"}, "del")
             if len(b.kinds) > 1:
                 raise Refused(s.lineno, f"{ast.unparse(t.value)} may be a list or a dict, and del needs to know which")
             k = next(iter(b.kinds))
@@ -3607,6 +3735,12 @@ def alone(code):
 
 class FormatCases(ast.Call):
     """format(x) where x has one of several types."""
+
+
+class Open(Exception):
+    """A placeholder stands for an object where the value inside it is needed."""
+    def __init__(self, slot):
+        self.slot = slot
 
 
 class Slot(ast.Name):

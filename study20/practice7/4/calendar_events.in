@@ -1,0 +1,31 @@
+# community hall bookings
+show 2028-02
+holiday 2028-02-14 "Founders' Day"
+holiday 2028-02-21 Half term
+holiday 2028-13-01 Nothing
+event "Yoga" 2028-01-03 18:00-19:15 weekly mon thu
+event "Toddler group" 2028-01-05 09:30-11:30 weekly wed fri workdays
+event "Choir" 2028-01-11 19:00-21:00 fortnightly tue
+event "Committee" 2028-01-01 19:30-21:00 monthly first tue
+event "Farmers' market" 2027-09-25 08:00-13:00 monthly last sat
+event "Rent due" 2027-12-31 monthly
+event "Leap party" 2024-02-29 15:00-18:00 yearly
+event "Film club" 2028-01-28 18:30-21:00 every 10 days
+event "Judo" 2028-02-07 17:00-18:30 weekly times 3
+event "Art class" 2028-02-03 10:00-12:00 weekly thu until 2028-02-17
+event "Blood drive" 2028-02-17 11:00-16:00
+event "Fire inspection" 2028-02-23
+event "Youth club" 2028-02-04 16:00-18:30 weekly fri workdays
+event "Yoga" 2028-02-01 daily
+event "Bad" 2028-02-30
+event "Backwards" 2028-02-01 12:00-10:00
+event "Odd" 2028-02-01 weekly funday
+event "Strange" 2028-02-01 sometimes
+skip "Yoga" 2028-02-10
+skip "Yoga" 2028-02-11
+skip "Chess" 2028-02-01
+move "Choir" 2028-02-22 2028-02-24
+move "Committee" 2028-02-01 2028-02-08
+move "Toddler group" 2028-02-09 2028-02-21
+cancel everything
+event "Unclosed 2028-02-01

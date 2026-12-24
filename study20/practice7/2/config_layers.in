@@ -1,0 +1,63 @@
+--- schema
+server.host = str required
+server.port = int 1..65535 required
+server.url = str
+server.timeout = duration
+server.debug = bool
+log.level = enum debug|info|warn required
+log.sinks = list
+db.pool = int 1..100
+db.dsn = str required
+db.bad = float
+--- env
+REGION = eu-west
+USER = deploy
+--- layer base
+[server]
+host = localhost
+port = 8080
+url = http://${server.host}:${server.port}
+timeout = 30s
+debug = off
+[log]
+level = info
+sinks = stdout
+[db]
+pool = 5
+dsn = db://${USER}@${db.host:-127.0.0.1}/app
+--- layer prod extends base
+[server]
+host = ${REGION}.example.net
+port = 443
+timeout = 1m30s
+[log]
+sinks += syslog, file
+level = warn
+[db]
+pool = 500
+--- layer dev extends base
+[server]
+debug = yes
+[log]
+level = verbose
+[db]
+pool = !unset
+dsn = ${db.dsn}
+extra = ${nothing}
+port 99
+port = 1
+port = 2
+--- layer orphan extends staging
+stray = 1
+--- query
+get prod server.url
+get base db.dsn
+explain prod log.sinks
+explain dev db.pool
+render prod
+diff base dev
+check
+get dev db.extra
+get dev db.dsn
+get qa server.url
+frobnicate

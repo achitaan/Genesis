@@ -1,0 +1,59 @@
+# tables
+table p -> q -> p
+table p ^ q ^ r
+table a & ~a
+table 1 -> 0
+let xor3 = a ^ b ^ c
+let maj = a & b | a & c | b & c
+table xor3 & maj
+table a & b & c & d & e & f
+
+# rewriting
+simplify ~(p & (q -> r))
+simplify (p | 0) & (1 -> q) & (q | q)
+simplify ~(p <-> q)
+simplify (p -> p) ^ r
+cnf (p & q) | (r & s)
+cnf p <-> q <-> r
+cnf maj
+cnf p | ~p
+cnf p & ~p
+cnf (a&b)|(c&d)|(e&f)|(g&h)|(i&j)|(k&l)|(m&n)|(o&p)
+
+# a small puzzle: knights tell the truth, knaves lie
+# A says "B is a knave"; B says "A and C are the same kind"
+assume A <-> ~B
+assume B <-> (A <-> C)
+prove ~C
+prove A
+prove A | B
+prove B -> C
+assume C
+prove 0
+forget
+prove p | ~p
+
+# three pigeons and two holes
+let everyone = (p1 | p2) & (q1 | q2) & (r1 | r2)
+let hole1 = ~(p1 & q1) & ~(p1 & r1) & ~(q1 & r1)
+let hole2 = ~(p2 & q2) & ~(p2 & r2) & ~(q2 & r2)
+sat everyone & hole1 & hole2
+sat everyone & hole1
+sat 1
+sat 0 | x & ~y
+
+# adder: the carry is the majority
+let half = a ^ b
+prove xor3 <-> (half ^ c)
+prove maj <-> (a & b | c & half)
+prove maj <-> (a & b | c)
+
+# mistakes
+sat p &
+sat (p | q
+sat p q
+sat p $ q
+sat
+let 2x = p
+let y p
+solve p

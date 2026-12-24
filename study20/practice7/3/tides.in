@@ -1,0 +1,62 @@
+stray = 1
+[port Newlyn]
+mean = 3.14
+epoch = 2024-01-01T00:00
+M2 = 1.71 135
+S2 = 0.57 178
+N2 = 0.33 115
+K2 = 0.16 176
+K1 = 0.06 109
+O1 = 0.05 340
+M4 = 0.11 167
+S9 = 1 2
+P1 = -0.2 10
+O1 = 0.05
+O1 = nan 3
+
+[port Bay]                # nearly one tide a day
+mean = 0.5
+epoch = 2024-03-01T00:00
+K1 = 0.38 20
+O1 = 0.36 300
+P1 = 0.12 18
+M2 = 0.02 100
+
+[port Empty]
+epoch = 2024-13-01T00:00
+mean
+[port Still]
+mean = 1.0
+[port Newlyn]
+mean = 9
+
+[observations Newlyn]
+2024-01-01T00:00 0.93
+2024-01-01T06:00 5.53
+2024-01-01T03:00 4.59
+2024-01-01T09:00 2.43
+2024-01-01T12:00 0.55
+2024-01-01T15:00 4.06
+2024-01-01T18:00 5.70
+yesterday 4.0
+
+[weather]
+wind = 3
+
+[requests]
+table Newlyn 2024-01-01 8
+graph Newlyn 2024-01-13
+above Newlyn 4.0 2024-01-02
+above Newlyn 1.0 2024-01-07
+above Newlyn 9 2024-01-07
+compare Newlyn
+table Bay 2024-03-04 4
+graph Bay 2024-03-05
+compare Bay
+table Empty 2024-01-01 1
+table Still 2024-01-01 1
+table Atlantis 2024-01-01 1
+table Newlyn 2024-01-01 90
+table Newlyn 2024-02-30 1
+table Newlyn 2024-01-01
+flood Newlyn

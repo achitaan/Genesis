@@ -3,6 +3,9 @@ import ast
 import builtins
 import copy
 
+import addresses
+import chance
+import urls
 from types_ import Refused, place
 
 GRAPHLIB = '''
@@ -279,7 +282,7 @@ class PriorityQueue(Queue):
 '''
 
 # module: its source, and the classes a program may use from it.
-MODULES = {"graphlib": (GRAPHLIB, {"TopologicalSorter", "CycleError"}), "collections": (CHAINMAP, {"ChainMap"}), "queue": (QUEUE, {"Queue", "LifoQueue", "PriorityQueue", "SimpleQueue", "Empty", "Full"})}
+MODULES = {"graphlib": (GRAPHLIB, {"TopologicalSorter", "CycleError"}), "collections": (CHAINMAP, {"ChainMap"}), "queue": (QUEUE, {"Queue", "LifoQueue", "PriorityQueue", "SimpleQueue", "Empty", "Full"}), "ipaddress": (addresses.source, addresses.PUBLIC), "urllib.parse": (urls.source, urls.PUBLIC), "random": (chance.source, chance.PUBLIC)}
 
 DICT = '''
 def __init__(self, data=None):
@@ -401,6 +404,8 @@ class Library:
             return self.froms.get(n.id, n.id)
         if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in self.mods:
             return f"{self.mods[n.value.id]}.{n.attr}"
+        if isinstance(n, ast.Attribute) and (ast.unparse(n.value) == "urllib.parse" and "urllib.parse" in self.mods or isinstance(n.value, ast.Name) and self.froms.get(n.value.id) == "urllib.parse"):
+            return f"urllib.parse.{n.attr}"
         return None
 
     def run(self):
@@ -562,24 +567,37 @@ class Library:
         return next((i for i, s in enumerate(self.module.body) if not (isinstance(s, (ast.Import, ast.ImportFrom)) or isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))), len(self.module.body))
 
     # ----- classes from the library -----
-    def modules(self):
+    def modules(self, early=False):
+        """Put the classes used from library modules in the program. Those that work with bytes come before Octets."""
         for m, (source, public) in MODULES.items():
+            if early != callable(source):
+                continue
             used = {n: self.full(n).split(".")[-1] for n in ast.walk(self.module) if isinstance(n, (ast.Name, ast.Attribute)) and (self.full(n) or "").rpartition(".")[::2] in {(m, x) for x in public}}
             imported = [s for s in ast.walk(self.module) if isinstance(s, ast.ImportFrom) and s.module == m and any(a.name in public for a in s.names)]
             if not used and not imported:
                 continue
-            source = source.replace("SimpleQueue", "Queue")
-            tree = ast.parse(source)
-            names = {c.name: c.name for c in tree.body}
+            if callable(source):
+                tree = source(set(used.values()) | {a.name for s in imported for a in s.names}, any(isinstance(n, ast.Attribute) and n.attr in ("packed", "to_bytes", "encode") or isinstance(n, ast.Name) and n.id in ("bytes", "bytearray") or isinstance(n, ast.Constant) and isinstance(n.value, bytes) for n in ast.walk(self.module)))
+            else:
+                tree = ast.parse(source.replace("SimpleQueue", "Queue"))
+            named = lambda d: d.targets[0].id if isinstance(d, ast.Assign) else getattr(d, "name", None)
+            names = {named(c): named(c) for c in tree.body if named(c)}
+            if m == "random":
+                self.module.has_random = True
+                names |= {f: chance.name_of(f) for f in public}
             names["SimpleQueue"] = "Queue"
             taken = {n.name for n in ast.walk(self.module) if isinstance(n, (ast.ClassDef, ast.FunctionDef))} | {n.id for n in ast.walk(self.module) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
-            if taken & set(names.values()):
+            taken -= {d.name for d in self.module.body if getattr(d, "from_library", False)}
+            if taken & {named(c) for c in tree.body}:
                 raise Refused(self.module.body[0].lineno, f"a class with the name of one in {m} is not supported yet")
 
             class Do(ast.NodeTransformer):
                 def visit(self, n):
                     if n in used:
-                        return ast.copy_location(ast.Name(names[used[n]], ast.Load()), n)
+                        new = ast.copy_location(ast.parse(names[used[n]], mode="eval").body, n)
+                        for x in ast.walk(new):
+                            ast.copy_location(x, n)
+                        return new
                     return self.generic_visit(n)
             Do().visit(self.module)
             where = imported[0] if imported else next(iter(used))
@@ -589,10 +607,18 @@ class Library:
                 for s in ast.walk(self.module):
                     if isinstance(s, ast.Import):
                         s.names = [a for a in s.names if a.name != m]
+                    if isinstance(s, ast.ImportFrom) and "." in m and s.module == m.rpartition(".")[0]:
+                        s.names = [a for a in s.names if a.name != m.rpartition(".")[2]]
             self.drop_empty()
             at = self.start()
+            have = {d.name for d in self.module.body if getattr(d, "from_library", False)}
+            tree.body = [d for d in tree.body if named(d) not in have]
             body = [placed(s, where) for s in tree.body]
-            if "heapq." in source:
+            for d in body:
+                d.from_library = True
+            if any(isinstance(c, ast.ClassDef) and c.bases and ast.unparse(c.bases[0]) == "NamedTuple" for c in tree.body):
+                body.insert(0, placed(ast.parse("from typing import NamedTuple").body[0], where))
+            if m == "queue":
                 body.insert(0, placed(ast.parse("import heapq").body[0], where))
             self.module.body[at:at] = body
 

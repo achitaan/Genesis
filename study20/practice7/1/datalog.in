@@ -1,0 +1,60 @@
+% modules of a program and what they import
+imports(app, ui).        imports(app, net).
+imports(ui, widgets).    imports(net, sockets).
+imports(widgets, fonts). imports(net, log).
+imports(sockets, log).   imports(log, clock).
+imports(clock, log).     % a cycle
+size(app, 120).   size(ui, 300).      size(net, 250).
+size(widgets, 300). size(fonts, 80).  size(sockets, 90).
+size(log, 40).    size(clock, 15).    size(orphan, 5).
+
+module(M) :- size(M, _).
+needs(X, Y) :- imports(X, Y).
+needs(X, Z) :- needs(X, Y), imports(Y, Z).
+cyclic(M) :- needs(M, M).
+root(M) :- module(M), not imports(_, M).
+leaf(M) :- not imports(M, _), module(M).
+unrelated(X, Y) :- module(X), module(Y), X < Y, not needs(X, Y), not needs(Y, X).
+
+% aggregates sit in a stratum above their input
+weight(M, sum(N)) :- needs(M, D), size(D, N).
+fanin(M, count(U)) :- imports(U, M).
+extremes(min(N), max(N)) :- size(_, N).
+largest(M) :- size(M, N), extremes(_, N).
+heavy(M) :- weight(M, W), W >= 500.
+popular(M) :- fanin(M, N), N > 1, not cyclic(M).
+popular(M) :- fanin(M, N), N > 2.
+kind(M, "big one") :- size(M, N), N >= 250.
+kind(M, K) :- module(M), not kind2(M), K = small.
+kind2(M) :- size(M, N), 250 <= N.
+ready.
+
+?- needs(net, X).
+?- cyclic(M).
+?- root(M), not leaf(M).
+?- leaf(M).
+?- weight(M, W).
+?- largest(M), kind(M, K).
+?- heavy(M).
+?- popular(M).
+?- kind(M, small), M != app.
+?- unrelated(fonts, Y).
+?- needs(app, clock).
+?- needs(clock, app).
+?- ready, X = 3, X < 5.
+?- size(M, N), N < app.
+?- imports(X, X).
+
+% mistakes
+imports(app).
+bad(X, Y) :- module(X).
+worse(X) :- not module(X).
+odd(X) :- module(X), Y < 3.
+oops(X) :- module(X, .
+Upper(x).
+total(sum(app)) :- module(_).
+?- missing(X).
+?- size(X).
+?- not leaf(X).
+?- X = X.
+?- module(M)

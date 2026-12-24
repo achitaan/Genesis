@@ -1,0 +1,74 @@
+# a two-bit adder made of macros
+macro half x y -> s c
+  gate s xor x y @2
+  gate c and x y
+endmacro
+macro full x y z -> s c
+  use half h1 x y -> t c1
+  use half h2 t z -> s c2
+  gate c or c1 c2
+endmacro
+input a1 a0 b1 b0 cin
+use half lo a0 b0 -> s0 k
+use full hi a1 b1 k -> s1 s2
+truth s2 s1 s0
+at 0 a0=1
+at 10 b0=1
+at 20 a1=1 b1=1
+at 30 a0=0 b0=0
+probe a0 b0 s0 s1 s2
+bus sum = s2 s1 s0
+run 45
+use half lo a0 b0 -> p q
+use full bad a0 b0 -> p q
+use nothing u a0 -> p
+probe nowhere
+
+reset
+# a two-bit counter with an enable, and a glitch
+input clk en
+gate d0 xor q0 en
+gate t and q0 en
+gate d1 xor q1 t
+dff q0 d0 clk
+dff q1 d1 clk
+clock clk 8
+at 5 en=1
+at 40 en=0
+probe clk en q0 q1
+bus count = q1 q0
+truth d0
+run 60
+
+reset
+# a latch out of nor gates, and unknown values
+input r s sel
+gate q nor r nq
+gate nq nor s q
+gate m mux sel q nq @3
+gate n nand s ghost
+gate inv not sel
+gate e xnor r s sel
+at 5 s=1
+at 8 s=0
+at 15 r=1
+at 18 r=0
+at 25 sel=1
+at 30 sel=0
+at 31 sel=1
+probe r s sel q nq m n
+run 40
+truth q
+truth inv e
+gate q and r s
+gate z and r
+gate z maybe r s
+gate z or r s @0
+dff q
+at 5 q=1
+at 5 r=2
+at -5 r=1
+clock q 5
+clock r 1
+macro open a -> b
+gate b buf a

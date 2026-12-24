@@ -1,0 +1,44 @@
+# the best hand there is: 29
+show 5C,5D,5H,JS 5S
+show 5C,5D,5H,5S KH
+show 7C-8D-8H-9S 7H
+show 2H,4H,6H,8H KS
+show 2H,4H,6H,8H KS crib
+show 2H,4H,6H,8H KH crib
+show AC,2C,3D,3S 3H
+show 10C,JD,QH,KS 5D
+show 2C,4D,6H,QS KH
+show tc,jh,qc,kd ah
+show 4C,5D,6H,6S 5S
+show 9C,6D,9H,6S 3S
+show 1S,2D,3C,4C 5C
+
+keep 5H,JD,6C,7S,KC,2D
+keep 5H,JD,6C,7S,KC,2D yours
+keep 4C,4D,5S,6H,JH,JS mine
+keep AS,3S,9S,KS,QD,2H yours
+keep 7C,8C,8D,9H,2S,TD
+
+peg 7C,8D,KH,2S 9D,6H,QC,3C
+peg 5C,5D,5H,JS JC,JD,JH,5S
+peg AC,2C,3D,4D AD,2D,3C,4C
+peg KC,KD,KH,KS QC,QD,QH,QS
+peg 10C,AC,2H,9H 4H,4C,7D,8S
+
+race 3 42
+race 20 7
+
+# mistakes
+show 5C,5C,5H,JS 5S
+show 5C,5D,5H 5S
+show 5C,5D,5H,JS
+show 5C,5D,5H,ZS 5S
+show 5C,5D,5H,JX 5S
+show 5C,5D,5H,JS 5S box
+keep 5C,5D,5H,JS,2C
+keep 5C,5D,5H,JS,2C,3C theirs
+peg KC,KD,KH,KS KC,QD,QH,QS
+peg KC,KD,KH,,KS QC,QD,QH,QS
+race 0 1
+race ten 1
+deal 5

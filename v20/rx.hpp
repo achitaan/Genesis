@@ -375,7 +375,8 @@ inline double sqrt_q(const mpq_class &q) {
 template <class R, class T> R st_median(const Ref<List<T>> &x, int side, int L) {
   Vec<T> v = x->v; size_t n = v.size(); if (!n) st_fail("no median for empty data", L); sort_vec(v, Id(), false, L);
   if (n % 2 || side) return co<R>(v[n % 2 || side > 0 ? n / 2 : n / 2 - 1]);
-  if constexpr (is_num<T> || is_ex<T>) return co<R>(o_div(o_add(v[n / 2 - 1], v[n / 2], L), Int(2), L)); else stop("the median of mixed values is not supported by the experiment", L);
+  if constexpr (is_num<T> || is_ex<T>) return co<R>(o_div(o_add(v[n / 2 - 1], v[n / 2], L), Int(2), L)); else return std::visit([&](auto a, auto b) -> R {
+    if constexpr (std::is_same_v<decltype(a), decltype(b)>) return co<R>(o_div(o_add(a, b, L), Int(2), L)); else return co<R>((dbl(a) + dbl(b)) / 2); }, v[n / 2 - 1].v, v[n / 2].v);
 }
 inline double fsum_(const Ref<List<double>> &x, int L) { for (double d : x->v) if (!std::isfinite(d)) { double s = 0; for (double y : x->v) s += y; return s; } mpq_class a; sums(x->v, a, nullptr); return q2d(a, L); }
 template <class T> T st_mode(const Ref<List<T>> &x, int L) { if (x->v.empty()) st_fail("no mode for empty data", L); return std::get<0>(m_most_common(counter_<T>(x, L), OI(Int(1)), L)->v[0]); }

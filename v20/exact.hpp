@@ -28,19 +28,27 @@ inline Int drop(Int c, int64_t k, bool neg, Rnd r, int L) {
   bool up = r == R_EVEN ? h > 0 || (h == 0 && mod(q, Int(2), L).v) : r == R_UP ? h >= 0 : r == R_DOWN5 ? h > 0 : r == R_AWAY ? true : r == R_FLOOR ? neg : r == R_CEIL ? !neg : false;
   return up ? add(q, Int(1)) : q;
 }
-constexpr int PREC = 28;
+inline int64_t PREC = 28;  // the decimal context
+inline Rnd CTXR = R_EVEN;
+// Infinity and NaN have a coefficient of zero and an exponent of their own.
+constexpr int64_t INF_E = int64_t(1) << 60, NAN_E = INF_E + 1;
+inline void fin(const Dec &a, int L) { if (UNLIKELY(a.e >= INF_E)) stop("arithmetic with an infinite or NaN decimal is not supported by the experiment", L); }
+struct Keep { int64_t p = PREC; Rnd r = CTXR; Keep(int64_t n) { PREC = n; CTXR = R_EVEN; } ~Keep() { PREC = p; CTXR = r; } };
+inline Dec d_abs_(Dec a) { a.neg = false; return a; }
 inline Dec fix(Dec x, int L) {
-  if (x.c.small() && x.c.i() < 1000000000000000000l) return x;
-  for (int64_t n; (n = digits_(x.c)) > PREC;) { x.c = drop(x.c, n - PREC, x.neg, R_EVEN, L); x.e += n - PREC; }
+  fin(x, L);
+  if (x.c.small() && x.c.i() < 1000000000000000000l && PREC >= 18) return x;
+  for (int64_t n; (n = digits_(x.c)) > PREC;) { x.c = drop(x.c, n - PREC, x.neg, CTXR, L); x.e += n - PREC; }
   return x;
 }
 inline Dec dec_(const Dec &a) { return a; }
 inline Dec dec_(Int a) { bool n = cmp(a, Int(0)) < 0; return {n ? neg(a) : a, 0, n}; }
 inline Dec dec_(bool a) { return dec_(num(a)); }
 inline Int sgnd(const Dec &a) { return a.neg ? neg(a.c) : a.c; }
-inline Dec d_neg(Dec a, int L) { a = fix(a, L); a.neg = a.c.v ? !a.neg : false; return a; }
-inline Dec d_abs(Dec a, int L) { a = fix(a, L); a.neg = false; return a; }
+inline Dec d_neg(Dec a, int L) { if (a.e >= INF_E) { a.neg = !a.neg; return a; } a = fix(a, L); a.neg = a.c.v ? !a.neg : false; return a; }
+inline Dec d_abs(Dec a, int L) { if (a.e >= INF_E) return d_abs_(a); a = fix(a, L); a.neg = false; return a; }
 inline Dec d_add(const Dec &a, const Dec &b, int L) {
+  fin(a, L); fin(b, L);
   int64_t e = std::min(a.e, b.e);
   Int x = sgnd(a), y = sgnd(b);
   if (a.e != e) x = mul(x, p10(a.e - e, L)); if (b.e != e) y = mul(y, p10(b.e - e, L));
@@ -50,8 +58,9 @@ inline Dec d_add(const Dec &a, const Dec &b, int L) {
   return fix(r, L);
 }
 inline Dec d_sub(const Dec &a, Dec b, int L) { b.neg = !b.neg; return d_add(a, b, L); }
-inline Dec d_mul(const Dec &a, const Dec &b, int L) { return fix({mul(a.c, b.c), a.e + b.e, a.neg != b.neg}, L); }
+inline Dec d_mul(const Dec &a, const Dec &b, int L) { fin(a, L); fin(b, L); return fix({mul(a.c, b.c), a.e + b.e, a.neg != b.neg}, L); }
 inline Dec d_div(const Dec &a, const Dec &b, int L) {
+  fin(a, L); fin(b, L);
   if (!b.c.v) { if (a.c.v) fail(E_DivZero, "[<class 'decimal.DivisionByZero'>]", L); fail(E_InvalidOp, "[<class 'decimal.DivisionUndefined'>]", L); }
   bool n = a.neg != b.neg; int64_t ideal = a.e - b.e;
   if (!a.c.v) return {Int(0), ideal, n};
@@ -61,7 +70,23 @@ inline Dec d_div(const Dec &a, const Dec &b, int L) {
   else while (e < ideal && !mod(q, Int(10), L).v) { q = floordiv(q, Int(10), L); ++e; }
   return fix({q, e, n}, L);
 }
+inline int cmp_dec(const Dec &a, const Dec &b);
+inline Dec d_sqrt(const Dec &a, int L) {
+  fin(a, L);
+  if (!a.c.v) return {Int(0), a.e >> 1, a.neg};
+  if (a.neg) fail(E_InvalidOp, "[<class 'decimal.InvalidOperation'>]", L);
+  int64_t e = a.e >> 1, n = digits_(a.c), l = a.e & 1 ? (n >> 1) + 1 : (n + 1) >> 1, sh = PREC + 1 - l;
+  Int c = a.e & 1 ? mul(a.c, Int(10)) : a.c;
+  bool exact = true;
+  if (sh >= 0) c = mul(c, p10(2 * sh, L)); else { Int p = p10(-2 * sh, L); exact = !mod(c, p, L).v; c = floordiv(c, p, L); }
+  e -= sh;
+  Int r = isqrt_(c, L);
+  if (exact && !cmp(mul(r, r), c)) { r = sh >= 0 ? floordiv(r, p10(sh, L), L) : mul(r, p10(-sh, L)); e += sh; }
+  else if (!mod(r, Int(5), L).v) r = add(r, Int(1));
+  Rnd keep = CTXR; CTXR = R_EVEN; Dec x = fix({r, e, false}, L); CTXR = keep; return x;
+}
 template <bool REM> Dec d_quot(const Dec &a, const Dec &b, int L) {
+  fin(a, L); fin(b, L);
   if (!b.c.v) {
     if (!a.c.v) fail(E_InvalidOp, "[<class 'decimal.DivisionUndefined'>]", L);
     if (REM) fail(E_InvalidOp, "[<class 'decimal.InvalidOperation'>]", L);
@@ -76,16 +101,21 @@ template <bool REM> Dec d_quot(const Dec &a, const Dec &b, int L) {
 inline Dec d_fdiv(const Dec &a, const Dec &b, int L) { return d_quot<false>(a, b, L); }
 inline Dec d_mod(const Dec &a, const Dec &b, int L) { return d_quot<true>(a, b, L); }
 inline Dec rescale(Dec x, int64_t e, Rnd r, int L) {
+  fin(x, L); if (e >= INF_E) stop("arithmetic with an infinite or NaN decimal is not supported by the experiment", L);
   if (x.e >= e) x.c = mul(x.c, p10(x.e - e, L)); else x.c = drop(x.c, e - x.e, x.neg, r, L);
   x.e = e; return x;
 }
-inline Dec quantize_(const Dec &x, const Dec &q, const Str &r, int L) {
+inline Rnd rnd_(Rnd r, int) { return r; }
+inline Str rnd_name() { const char *n[] = {"ROUND_HALF_EVEN", "ROUND_HALF_UP", "ROUND_HALF_DOWN", "ROUND_DOWN", "ROUND_UP", "ROUND_FLOOR", "ROUND_CEILING"}; return mkstr(n[CTXR], strlen(n[CTXR])); }
+inline None set_rnd(const Str &r, int L) { CTXR = rnd_(r, L); return {}; }
+inline None set_prec(Int n, int L) { if (cmp(n, Int(1)) < 0 || cmp(n, Int(999999)) > 0) fail(E_Value, "valid range for prec is [1, MAX_PREC]", L); PREC = n.i(); return {}; }
+template <class R> Dec quantize_(const Dec &x, const Dec &q, const R &r, int L) {
   if (x.c.v && x.e - q.e > PREC) fail(E_InvalidOp, "[<class 'decimal.InvalidOperation'>]", L);
   Dec y = rescale(x, q.e, rnd_(r, L), L);
   if (digits_(y.c) > PREC) fail(E_InvalidOp, "[<class 'decimal.InvalidOperation'>]", L);
   return y;
 }
-inline Dec to_integral(const Dec &x, const Str &r, int L) { return x.e >= 0 ? x : rescale(x, 0, rnd_(r, L), L); }
+template <class R> Dec to_integral(const Dec &x, const R &r, int L) { fin(x, L); return x.e >= 0 ? x : rescale(x, 0, rnd_(r, L), L); }
 inline Dec normalize_(Dec x, int L) {
   x = fix(x, L); if (!x.c.v) { x.e = 0; return x; }
   while (!mod(x.c, Int(10), L).v) { x.c = floordiv(x.c, Int(10), L); ++x.e; }
@@ -93,15 +123,17 @@ inline Dec normalize_(Dec x, int L) {
 }
 inline Int int_(const Dec &x, int L) { return sgnd(rescale(x, 0, R_TRUNC, L)); }
 inline Int round_(const Dec &x, int L) { return sgnd(rescale(x, 0, R_EVEN, L)); }
-inline Dec round_(const Dec &x, Int n, int L) { return quantize_(x, {Int(1), -n.i(), false}, S_("ROUND_HALF_EVEN"), L); }
+inline Dec round_(const Dec &x, Int n, int L) { return quantize_(x, {Int(1), -n.i(), false}, CTXR, L); }
 inline mpq_class toq(const Dec &x) {
+  fin(x, 0);
   mpq_class q(sgnd(x).z()); mpz_class p; mpz_ui_pow_ui(p.get_mpz_t(), 10, std::abs(x.e));
   if (x.e >= 0) q *= p; else { q = mpq_class(sgnd(x).z(), p); q.canonicalize(); }
   return q;
 }
 inline void put_dec(std::string &o, const Dec &x) {
-  std::string s; put_int(s, x.c);
   if (x.neg) o += '-';
+  if (x.e >= INF_E) { o += x.e == INF_E ? "Infinity" : "NaN"; return; }
+  std::string s; put_int(s, x.c);
   int64_t left = x.e + (int64_t)s.size(), dot = x.e <= 0 && left > -6 ? left : 1;
   if (dot <= 0) { o += "0."; o.append(-dot, '0'); o += s; }
   else if (dot >= (int64_t)s.size()) { o += s; o.append(dot - s.size(), '0'); }
@@ -128,7 +160,9 @@ inline Dec dec_(const Str &t, int L) {
   }
   if (!any || i != s.size()) {
     std::string w; for (char c : s) if (isalpha(c)) w += tolower(c);
-    if (w == "inf" || w == "infinity" || w == "nan" || w == "snan") stop("infinite and NaN decimals are not supported by the experiment", L);
+    std::string low = s.substr(s.size() && (s[0] == '+' || s[0] == '-')); for (char &c : low) c = tolower(c);
+    if (low == "inf" || low == "infinity" || low == "nan") return {Int(0), low == "nan" ? NAN_E : INF_E, s[0] == '-'};
+    if (w == "nan" || w == "snan") stop("this kind of NaN is not supported by the experiment", L);
     fail(E_InvalidOp, "[<class 'decimal.ConversionSyntax'>]", L);
   }
   r.c = d.size() < 18 ? Int(std::stoll(d)) : norm(mpz_class(d, 10)); r.e = ex - frac; return r;
@@ -137,7 +171,7 @@ inline Dec dec_(Int a, int) { return dec_(a); }
 inline Dec dec_(bool a, int) { return dec_(a); }
 inline Dec dec_(const Dec &a, int) { return a; }
 inline Dec dec_(double a, int L) {
-  if (!std::isfinite(a)) stop("infinite and NaN decimals are not supported by the experiment", L);
+  if (!std::isfinite(a)) return {Int(0), std::isnan(a) ? NAN_E : INF_E, std::signbit(a)};
   mpq_class q(a); int64_t k = mpz_sizeinbase(q.get_den_mpz_t(), 2) - 1; mpz_class p; mpz_ui_pow_ui(p.get_mpz_t(), 5, k);
   return {norm(abs(q.get_num()) * p), -k, std::signbit(a)};
 }
@@ -220,6 +254,11 @@ inline mpq_class toq(Int a) { return mpq_class(a.z()); }
 inline mpq_class toq(bool a) { return mpq_class((int)a); }
 inline mpq_class toq(double a) { return mpq_class(a); }
 inline int cmp_dec(const Dec &a, const Dec &b) {
+  if (UNLIKELY(a.e >= INF_E || b.e >= INF_E)) {
+    if (a.e == NAN_E || b.e == NAN_E) stop("comparing a NaN decimal is not supported by the experiment", 0);
+    auto side = [](const Dec &x) { return x.e < INF_E ? 0 : x.neg ? -1 : 1; };
+    return (side(a) > side(b)) - (side(a) < side(b));
+  }
   Int x = sgnd(a), y = sgnd(b); int s = cmp(x, Int(0)), t = cmp(y, Int(0)); if (s != t) return s < t ? -1 : 1; if (!s) return 0;
   if (a.e == b.e) return cmp(x, y);
   int64_t da = digits_(a.c) + a.e, db = digits_(b.c) + b.e; if (da != db) return da < db ? -s : s;

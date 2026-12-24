@@ -1,0 +1,51 @@
+# Spring term gradebook
+course Year 9 Biology
+late 10 30
+category homework 30 1
+category quiz 30
+category exam 40
+category lab -5
+assign H1 homework 20 10 Cell diagram
+assign H2 homework 20 17 Osmosis worksheet
+assign H3 homework 20 24 Enzyme questions
+assign Q1 quiz 10 12 Cells quiz
+assign Q2 quiz 10 26 Transport quiz
+assign E1 exam 100 40 Midterm
+assign E1 exam 50 41 Duplicate exam
+assign P1 project 10 30 Poster
+student s01 Amara Okafor
+student s02 Ben Lindqvist
+student s03 Chiara Russo
+student s04 Dmitri Volkov
+student s05 Esme Tan
+student s01 Someone Else
+score s01 H1 19
+score s01 H2 18
+score s01 H3 20
+score s01 Q1 9
+score s01 Q2 10
+score s01 E1 95
+score s02 H1 15 12
+score s02 H2 EX
+score s02 H3 12 30
+score s02 Q1 7
+score s02 Q2 6.5
+score s02 E1 71
+score s03 H1 20
+score s03 H2 17
+score s03 Q1 8
+score s03 Q2 9
+score s03 E1 88
+score s04 H1 8
+score s04 Q1 4
+score s04 E1 55
+score s04 E1 140
+score s09 H1 10
+score s05 H9 10
+score s05 H1 ten
+absent s02 3
+absent s04
+absent s04 4
+note s04 Has been arriving late since February; please arrange a meeting with a guardian.
+note s01 Excellent lab leadership.
+dance s01

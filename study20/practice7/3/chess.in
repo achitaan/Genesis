@@ -1,0 +1,65 @@
+; an opening, with every kind of move
+show
+count 3
+play e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4
+moves f1
+status
+undo 3
+show
+play Qxe5
+play Nf6 Nh4 Nh5
+
+; well-known test positions for move generators
+position r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1
+moves
+count 2
+play O-O-O h3xg2
+play hxg2 Rhg1 O-O
+position 8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1
+count 4
+play e4
+moves f4
+position rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8
+moves d7
+count 2
+
+; mates
+position r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4
+mate 1
+play Qxf7#
+status
+position kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1
+mate 2
+position 6k1/5ppp/8/8/8/8/5PPP/3RR1K1 b - - 0 1
+mate 2
+position 3k4/8/3K4/8/8/8/8/7R w - - 0 1
+mate 1
+position 7k/8/8/8/8/8/R7/1R5K w - - 0 1
+mate 3
+
+; draws
+position 7k/5Q2/8/8/8/8/8/K7 b - - 0 1
+status
+position start
+play Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8
+status
+position 4k3/8/8/8/8/8/4R3/4K3 b - - 99 80
+play Kd7
+status
+position 4k3/8/8/8/8/8/8/N1N1K1N1 w - - 0 1
+moves
+
+; mistakes
+position 8/8/8 w - - 0 1
+position start w
+position 9/8/8/8/8/8/8/8 w - - 0 1
+position k7/8/8/8/8/8/8/8 w - - 0 1
+position k6P/8/8/8/8/8/8/K7 w - - 0 1
+position k7/8/8/8/8/8/8/K6r w - - x 1
+position k7/8/8/8/8/8/8/K6r b - - 0 1
+position k7/8/8/8/8/8/8/K7 x - - 0 1
+position k7/8/8/8/4P3/8/8/K7 w - e3 0 1
+moves z9
+count 9
+undo 1
+castle

@@ -1,0 +1,64 @@
+# roles
+role guest
+role staff inherits guest
+role developer inherits staff
+role admin inherits developer
+role auditor
+role staff
+role intern inherits wizard
+
+allow guest read docs/public/**
+allow staff read,list docs/**
+allow staff * home/{user}/**
+deny staff read docs/hr/** when department != hr
+allow developer push repo/*/branches/*
+deny developer push repo/*/branches/main when reviews < 2
+allow developer deploy env/staging
+allow developer deploy env/prod when hour >= 9 and hour < 17 and ip within 10.0.0.0/8
+allow admin * **
+deny admin delete logs/**
+allow auditor read logs/*.log when purpose in audit,"incident"
+allow guest read x when a ~= 1
+allow guest read x when ip within 10.0.0.1/8
+allow nobody read x
+allow guest read x if a == 1
+
+user ana roles=developer department=eng
+user ben roles=staff department=hr
+user eve roles=guest
+user root roles=admin department=ops
+user tim roles=ghost
+grant eve auditor until=30
+grant eve wizard
+grant ben auditor until=soon
+
+check eve read docs/public/intro
+check eve read docs/design/api
+check ana read docs/design/api
+check ana read docs/hr/salaries
+check ben read docs/hr/salaries
+check ana write home/ana/notes/todo
+check ana write home/ben/notes/todo
+check ana push repo/core/branches/feature-1
+check ana push repo/core/branches/main reviews=1
+check ana push repo/core/branches/main reviews=2
+check ana deploy env/prod hour=10 ip=10.4.4.4
+check ana deploy env/prod hour=18 ip=10.4.4.4
+check ana deploy env/prod hour=10 ip=192.168.0.2
+check ana deploy env/prod hour=10
+check root delete logs/app.log
+check root delete docs/old
+check eve read logs/app.log purpose=audit day=12
+check eve read logs/app.log purpose=audit day=45
+check eve read logs/app.log purpose=curiosity day=12
+check mallory read docs/public/intro
+check eve read logs/app.log day=tomorrow
+who read docs/hr/salaries
+who deploy env/staging
+who read logs/db.log purpose=incident day=1
+audit eve
+revoke eve auditor
+revoke eve staff
+audit eve
+check eve read "docs/public/release notes"
+user "unterminated

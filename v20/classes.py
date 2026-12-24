@@ -77,6 +77,7 @@ class Classes:
                     keep.append(x)
                 else:
                     keep.append(b)
+            c.abc = getattr(c, "abc", False) or any((self.d.full(b) or "").split(".")[-1] == "ABC" for b in c.bases) or any(ast.unparse(k.value).endswith("ABCMeta") for k in c.keywords) or any(getattr(self.by.get(ast.unparse(b)), "abc", False) for b in keep)
             c.bases = keep
             c.keywords = [k for k in c.keywords if not (k.arg == "metaclass" and ast.unparse(k.value).endswith("ABCMeta"))]
             c.body = [s for s in c.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))] or [at(ast.Pass(), c)]
@@ -87,6 +88,8 @@ class Classes:
                     c.body[i].name = s.targets[0].id
             self.by[c.name] = c
             self.subs[c.name] = [c.name]
+            for p in getattr(c, "line", ()):
+                self.subs[p].append(c.name)
             b = c.bases[0] if c.bases else None
             if isinstance(b, ast.Name) and (b.id in ERRORS or b.id in self.kinds):
                 self.kinds.add(c.name)
@@ -94,6 +97,10 @@ class Classes:
                 continue
             users = [x.id for x in c.bases if isinstance(x, ast.Name) and x.id in self.by]
             if not users:
+                for m in ast.walk(c):
+                    for i, x in enumerate(getattr(m, "body", ()) if isinstance(getattr(m, "body", None), list) else ()):
+                        if isinstance(x, ast.Expr) and isinstance(x.value, ast.Call) and not x.value.args and not x.value.keywords and isinstance(x.value.func, ast.Attribute) and x.value.func.attr == "__init__" and is_super(x.value.func.value):
+                            m.body[i] = at(ast.Pass(), x)  # what object does
                 self.ordering(c)
                 done.append(c)
                 continue
@@ -111,6 +118,12 @@ class Classes:
         for c in done:
             self.names(c)
         self.module.body = [x for s in self.module.body for x in (s if isinstance(s, list) else [s])]
+        called = {n.func.id for n in ast.walk(self.module) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        for c in done:
+            left = sorted(m.name for m in c.body if isinstance(m, ast.FunctionDef) and any(ast.unparse(x).split(".")[-1] == "abstractmethod" for x in m.decorator_list))
+            if left and c.name in called and getattr(c, "abc", False):
+                text = f"Can't instantiate abstract class {c.name} without an implementation for abstract method{'s' if len(left) > 1 else ''} {', '.join(map(repr, left))}"
+                c.body = [m for m in c.body if getattr(m, "name", None) not in ("__init__", "__post_init__")] + stmts(f"def __init__(self, *args, **options): raise TypeError({text!r})", c)
         if generic:
             class Plain(ast.NodeTransformer):
                 def visit_Subscript(self, n):
@@ -127,7 +140,7 @@ class Classes:
     # ----- inheritance -----
     def inherit(self, c, b, last=True):
         c.late = [*getattr(c, "late", []), *getattr(b, "late", [])]
-        c.family = getattr(c, "family", {c.name}) | getattr(b, "family", {b.name})
+        c.family = getattr(c, "family", {c.name}) | getattr(b, "family", {b.name}) | set(getattr(c, "line", ()))
         for p in list(self.subs):
             if b.name in self.subs[p] and c.name not in self.subs[p]:
                 self.subs[p].append(c.name)
@@ -182,6 +195,11 @@ class Classes:
                 # One value, shared with the base class.
                 fields += stmts(f"{s.target.id} = {b.name}.{s.target.id}", s)
                 fields[-1].inherited = b.name
+            elif isinstance(s, ast.Assign) and hasattr(s, "shares") and isinstance(s.targets[0], ast.Name):
+                # The value of the class that this one copies.
+                if s.targets[0].id not in mine:
+                    fields.append(copy.deepcopy(s))
+                    fields[-1].inherited = s.shares
             elif isinstance(s, ast.AnnAssign) and s.target.id not in mine:
                 fields.append(copy.deepcopy(s))
             elif isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and s.targets[0].id not in mine:
@@ -221,7 +239,7 @@ class Classes:
                     self.generic_visit(n)
                     if isinstance(n.value, ast.Name) and n.value.id == "NotImplemented":
                         m.unsure = True
-                        return stmts("return False" if eq else "raise TypeError('unsupported operand type(s)')", n)[0]
+                        return stmts("return native_declined()" if eq else "raise TypeError('\\x01declined')", n)[0]
                     if m.name == "__hash__" and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) and n.value.func.id == "hash":
                         return at(ast.Return(n.value.args[0]), n)
                     if m.name == "__iter__" and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) and n.value.func.id == "iter":
@@ -425,6 +443,12 @@ class Classes:
             va, kw = g.args.vararg, g.args.kwarg
             if (va or kw) and (f.args.vararg and (kw or not va or only_star(g, va.arg)) or f.args.kwarg or len(g.args.args) > len(ps) or g.args.kwonlyargs):
                 raise Refused(x.lineno, "this decorator is not supported yet")
+            for p_ in (va, kw):
+                if p_:  # it may be named like a parameter of the function
+                    for n in ast.walk(g):
+                        if isinstance(n, ast.Name) and n.id == p_.arg:
+                            n.id += "$all"
+                    p_.arg += "$all"
             lead = {a.arg: v for a, v in zip(g.args.args, ps)} if va or kw else {}
             only = [a.arg for a in f.args.kwonlyargs]
             rest = [v for v in ps[len(lead):] if v not in only]

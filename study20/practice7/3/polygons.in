@@ -1,0 +1,58 @@
+# plain shapes
+poly square 0,0 10,0 10,10 0,10
+poly clock 0,0 0,3 4,0
+poly ell 0,0 6,0 6,2 2,2 2,5 0,5
+poly star 5,0 6,4 10,5 6,6 5,10 4,6 0,5 4,4
+poly long 0,0 1,0 2,0 2,1 1,1 0,1 0,1/2
+info square
+info clock
+info ell
+info star
+info long
+hull cloud 1,1 2,5 3,3 7,2 6,6 4,4 1,1 5,1/2 0,3
+info cloud
+where ell 1,1 6,1 3,3 2,2 0,5 2,3.5 7,0 -1,0
+where star 5,5 1,1 5,9.5 4.5,7
+
+# cutting and clipping
+move diamond = square by -5,-5 scale 0.8
+move big = clock scale 3 turn 1 by 9,1
+clip part = star by square
+clip corner = square by clock
+clip bite = ell by big
+clip none = clock by far
+poly far 20,20 24,20 20,23
+clip none = clock by far
+clip bad = square by star
+info corner
+split square 0,0 10,10
+split star 0,5 1,5
+split ell 0,1 6,4
+split square 20,0 20,5
+split square 1,1 1,1
+triangles ell
+triangles star
+triangles clock
+
+distance clock far
+distance square far
+distance square star
+poly slab 13,-5 14,-5 14,15 13,15
+distance square slab
+distance slab far
+move turned = ell turn 2 by 1/3,0.125
+move flat = ell scale 0
+
+# mistakes
+poly bow 0,0 4,4 4,0 0,4
+poly line 0,0 1,1 2,2
+poly two 0,0 1,1
+poly odd 0,0 1,x 2,2
+poly gap 0,0 1 2,2
+poly zero 1/0,0 1,1 2,2
+move up = ell by
+move up = ell sideways 3
+move up = ell turn half
+info nobody
+info
+paint ell red

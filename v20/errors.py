@@ -57,9 +57,9 @@ class Errors:
         """Statements that set what BaseException.__init__ would."""
         one = len(args) == 1
         whole = args[0] if one else self.at(ast.Tuple(args, ast.Load()), old)
-        text = self.stmts(f"{me}.message_ = {'repr' if not one or self.builtin(c.name) == 'KeyError' else 'str'}(M)" if args else f"{me}.message_ = ''", old, M=whole)
+        text = self.stmts(f"{me}.message_ = {'native_told_repr' if not one or self.builtin(c.name) == 'KeyError' else 'native_told'}(M)" if args else f"{me}.message_ = ''", old, M=whole)
         if self.shown:
-            text += self.stmts(f"{me}.shown_ = " + ("f'({M!r})'" if one else "repr(M)" if args else "'()'"), old, M=whole)
+            text += self.stmts(f"{me}.shown_ = " + ("'(' + native_told_repr(M) + ')'" if one else "native_told_repr(M)" if args else "'()'"), old, M=whole)
         if self.args:
             text += self.stmts(f"{me}.args = T", old, T=self.at(ast.Tuple(list(args), ast.Load()), old))
         return text
@@ -186,7 +186,7 @@ class Errors:
                     t = d.fresh("raised")
                     out = [at(ast.Assign([ast.Name(t, ast.Store())], make), r)]
                     out += [y for v in in_group(x.id) for y in stmts(f"{v} = {t}", r)]
-                    r.exc = at(ast.Call(ast.Name(x.id, ast.Load()), [stmts(f"str({t})", r)[0].value], []), r)
+                    r.exc = at(ast.Call(ast.Name(x.id, ast.Load()), [stmts(f"native_told({t})", r)[0].value], []), r)
                     return [*out, r]
                 if isinstance(r.exc, ast.Name) and r.exc.id in self.plain:
                     r.exc = None
@@ -232,7 +232,8 @@ class Errors:
         Sites().visit(self.module)
         i = 1 + max(i for i, s in enumerate(self.module.body) if isinstance(s, ast.ClassDef) and s.name in {n + "$data" for n in names})
         old = self.rich[0]
-        extra = [y for v in self.groups.values() for y in stmts(f"{v} = None", old)]
+        first = next((k for k, x in enumerate(self.module.body) if not isinstance(x, (ast.Import, ast.ImportFrom, ast.Expr))), 0)
+        start, extra = [y for v in self.groups.values() for y in stmts(f"{v} = None", old)], []
         if used:
             text = "def errors$note(x):\n pass\n"
             for g, v in self.groups.items():
@@ -245,9 +246,10 @@ class Errors:
         if "raise" in used:
             text = "def errors$raise(x):\n errors$note(x)\n"
             for n in names:
-                text += f" if type(x) is {n}$data: raise {n}(str(x))\n"
+                text += f" if type(x) is {n}$data: raise {n}(native_told(x))\n"
             extra += stmts(text, old)
         self.module.body[i:i] = extra
+        self.module.body[first:first] = start
 
 
 from classes import ERRORS  # noqa: E402

@@ -1,0 +1,54 @@
+backend red weight=3 slots=2 queue=3
+backend green weight=1 slots=2 queue=6
+backend blue weight=1 slots=1 queue=5
+backend red
+backend gold weight=0
+backend gold colour=3
+health fall=2 rise=3
+limit bot rate=0.5 burst=3
+req alice /home cost=2
+req bob /home cost=1
+req carol /api cost=4
+req bot /scrape cost=1 x8
+tick 2
+status
+strategy weighted
+req alice /a x5
+tick 3
+req bot /scrape x4
+strategy least_conn
+req bob /big cost=6 x4
+req carol /small cost=1 x3
+status
+tick
+down red
+req alice /during cost=2 x3
+tick
+req bob /after x2
+tick 2
+status
+up red
+tick 2
+status
+tick 2
+strategy hash
+req alice /h
+req bob /h
+req carol /h
+req dave /h
+tick 4
+drain green
+req alice /h2
+req bob /h2
+req carol /h2
+req dave /h2
+req erin /flood cost=5 x20
+strategy random
+down purple
+req alice
+req alice /x cost=fast
+req alice /x x500
+tick 0
+reload
+tick 12
+status

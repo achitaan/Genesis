@@ -1,0 +1,62 @@
+# compare policies on a mixed workload
+cache lru 4
+cache fifo 4
+cache lfu 4
+cache clock 4
+cache 2q 4
+cache lru 4 ttl=5
+cache lru 8
+cache arc 4
+cache lru zero
+cache fifo 4 size=3
+cache lru
+
+get home
+get about
+get home
+get cart
+get home
+set profile
+get about
+get pricing
+get home
+dump
+mark warmup
+scan item 6
+get home
+get about
+get cart
+mark after-scan
+dump
+del home
+get home
+get hot
+get hot
+get hot
+get a
+get b
+get c
+get hot
+get d
+get e
+get a
+get hot
+del nothing
+set cart
+get cart
+get pricing
+get item2
+get item3
+mark mid
+scan item 3
+scan item 3
+get item0
+get home
+scan item 5000
+scan item x
+get
+set a b
+flush all
+cache lru 2
+dump
+mark end

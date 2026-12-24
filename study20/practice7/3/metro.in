@@ -1,0 +1,60 @@
+# five lines and two foot paths
+line Red every 6: Airport 7 Mill 3 Park 2 Centre 2 Harbour 4 Beach
+line Blue every 5: College 3 Museum 2 Centre 3 Station 4 Stadium 5 Depot
+line Loop every 8 ring: Park 3 College 4 Hill 3 Stadium 4 Market 3 Harbour 5
+line Tram every 10: Beach 3 Lighthouse 6 Cove
+line Shuttle every 4 oneway: Station 2 Quay 2 Harbour 6
+line Shuttle every 4 oneway: Station 2 Quay 2 Harbour
+walk Museum Park 6
+walk Market Station 5
+change Centre 4
+change Harbour 1
+
+lines
+route Airport Cove
+route Airport Stadium
+fewest Airport Stadium
+route Airport Hill
+route Mill Station
+route Quay Station
+route Station Quay
+route Market Centre
+route Museum Park
+route Beach Beach
+route Airport Stadium avoiding Centre
+route Airport Stadium avoiding Centre Park
+route Airport Stadium avoiding Airport
+within Centre 9
+within Cove 3
+weak
+centre
+
+# trouble on the network
+close Centre
+route Airport Depot
+route Centre Depot
+weak
+close Stadium Depot
+route Airport Depot
+fewest Airport Quay
+close Airport Beach
+weak
+centre
+reopen
+route Airport Depot
+
+# mistakes
+route Airprot Depot
+route Airport
+route Airport Nowhere
+route Airport Depot by bus
+line Red every 6: A 1 B
+line Green every 6 A 1 B
+line Green every 6: A 1 B 2
+line Green every 6: A one B
+line Green every 6: A 1 B 1 A
+line Green every 0: A 1 B
+walk Museum Park far
+within Centre soon
+close Moon
+fly Airport Cove

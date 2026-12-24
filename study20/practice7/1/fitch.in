@@ -1,0 +1,80 @@
+theorem swap: p & q |- q & p
+1  p & q     premise
+2  q         &e2 1
+3  p         &e1 1
+4  q & p     &i 2 3
+qed
+theorem contrapositive: p -> q |- ~q -> ~p
+1  p -> q    premise
+| 2  assume ~q
+| | 3  assume p
+| | 4  q     ->e 1 3
+| | 5  #     ~e 2 4
+| end
+| 6  ~p      ~i 3-5
+end
+7  ~q -> ~p  ->i 2-6
+qed
+theorem excluded-middle: |- p | ~p
+| 1  assume ~(p | ~p)
+| | 2  assume p
+| | 3  p | ~p   |i 2
+| | 4  #        ~e 1 3
+| end
+| 5  ~p         ~i 2-4
+| 6  p | ~p     |i 5
+| 7  #          ~e 1 6
+end
+8  p | ~p       raa 1-7
+qed
+theorem cases: a -> c, ~a -> c |- c
+1  a -> c    premise
+2  ~a -> c   premise
+3  a | ~a    by excluded-middle   -- instantiated
+4  a -> c    copy 1
+| 5  assume a
+| 6  c       ->e 1 5
+end
+| 7  assume ~a
+| 8  c       ->e 2 7
+end
+9  c         |e 3 5-6 7-8
+qed
+theorem and-commutes: |- a & b <-> b & a
+1  assume a & b
+2  b & a     by swap 1
+end
+3  assume b & a
+4  a & b     by swap 3
+end
+5  (a & b) <-> b & a  <->i 1-2 3-4
+qed
+theorem wrong: p | q, r |- p
+1  p | q     premise
+2  s         premise
+3  p         &e1 1
+| 4  assume q
+| 5  q       copy 4
+end
+6  q         copy 5
+7  p         by swap 1
+8  p         |e 1 4-5
+9  p         magic 1
+9  p         copy 1
+11 p & (q    copy 1
+end
+qed
+theorem unfinished: p |- p & p
+1  p         premise
+qed
+theorem garbled p
+1  p         premise
+qed
+theorem identity: |- p -> p
+1  assume p
+2  p         copy 2
+theorem last: # |- x
+1  #         premise
+2  x         #e 1
+qed
+3  x         copy 2

@@ -1,8 +1,12 @@
 """Library features that can be written as ordinary Python before anything else looks at the program."""
 import ast
 import builtins
+import copy
+import enum
+import importlib
 import inspect
 import string
+import sys
 
 from library import placed
 from idioms import LIBRARY
@@ -66,6 +70,58 @@ def adler32_(data, value=1):
     return b << 16 | a
 ''',
 }
+KINDS = ("pack", "unpack", "unpack_from", "iter_unpack", "calcsize")
+ERROR = "class struct_error_(Exception): pass"
+FROM = '''
+def record_at_(d, at, n):
+    if at < 0:
+        if at + n > 0:
+            raise struct_error_(f"not enough data to unpack {n} bytes at offset {at}")
+        if at + len(d) < 0:
+            raise struct_error_(f"offset {at} out of range for {len(d)}-byte buffer")
+        at += len(d)
+    if len(d) - at < n:
+        raise struct_error_(f"unpack_from requires a buffer of at least {at + n} bytes for unpacking {n} bytes at offset {at} (actual buffer size is {len(d)})")
+    return d[at:at + n]
+'''
+CALENDAR = '''
+import calendar as calendar_
+import datetime as datetime_
+class Calendar_:
+    def __init__(self, firstweekday=0):
+        self.first_ = firstweekday
+    def getfirstweekday(self):
+        return self.first_ % 7
+    def setfirstweekday(self, firstweekday):
+        self.first_ = firstweekday
+    def iterweekdays(self):
+        for i in range(self.first_, self.first_ + 7):
+            yield i % 7
+    def span_(self, year, month):
+        start, size = calendar_.monthrange(year, month)
+        before = (start - self.first_) % 7
+        return before, size, (self.first_ - start - size) % 7
+    def itermonthdays(self, year, month):
+        before, size, after = self.span_(year, month)
+        for i in range(before): yield 0
+        for i in range(1, size + 1): yield i
+        for i in range(after): yield 0
+    def itermonthdays2(self, year, month):
+        for i, d in enumerate(self.itermonthdays(year, month), self.first_): yield d, i % 7
+    def itermonthdates(self, year, month):
+        before, size, after = self.span_(year, month)
+        start = datetime_.date(year, month, 1)
+        for i in range(-before, size + after): yield start + datetime_.timedelta(days=i)
+    def monthdayscalendar(self, year, month):
+        days = list(self.itermonthdays(year, month))
+        return [days[i:i + 7] for i in range(0, len(days), 7)]
+    def monthdays2calendar(self, year, month):
+        days = list(self.itermonthdays2(year, month))
+        return [days[i:i + 7] for i in range(0, len(days), 7)]
+    def monthdatescalendar(self, year, month):
+        days = list(self.itermonthdates(year, month))
+        return [days[i:i + 7] for i in range(0, len(days), 7)]
+'''
 ISO = '''
 import datetime as datetime_
 def iso_day_(year, week, day):
@@ -90,8 +146,10 @@ def iso_moment_(s):
         d = datetime_.date.fromisoformat(s[:10])
         if len(s) == 10:
             return datetime_.datetime(d.year, d.month, d.day)
-        if s[-1] == "Z" or "+" in s[11:] or "-" in s[11:]:
-            native_stop("time zones are not supported by the experiment")
+        for i in range(11, len(s)):
+            if s[i] in "+-Z":
+                d2 = datetime_.datetime.combine(d, datetime_.time.fromisoformat(s[11:i]))
+                return clock_zone_(d2, clock_suffix_(s[i:]))
         return datetime_.datetime.combine(d, datetime_.time.fromisoformat(s[11:]))
     except ValueError as e:
         if str(e).startswith("Invalid isoformat"):
@@ -279,6 +337,7 @@ def unified_diff_(a, b, fromfile='', tofile='', fromfiledate='', tofiledate='', 
                     out.append("+" + x)
     return iter(out)
 '''
+TEXT["calendar.Calendar"] = CALENDAR
 TEXT["statistics.linear_regression"] = '''
 import math as math_
 from typing import NamedTuple
@@ -299,7 +358,45 @@ def linear_regression_(x, y):
     slope = sxy / sxx
     return LinearRegression(slope, ybar - slope * xbar)
 '''
+TEXT["statistics.multimode"] = '''
+def multimode_(data):
+    count = {}
+    for x in data:
+        count[x] = count.get(x, 0) + 1
+    top = max(count.values(), default=0)
+    return [x for x, k in count.items() if k == top]
+'''
 TEXT |= {"difflib." + k: DIFF for k in ("SequenceMatcher", "get_close_matches", "unified_diff")}
+TEXT |= {"os.path." + k: v for k, v in {
+    "basename": "def basename_(p):\n return p[p.rfind('/') + 1:]",
+    "dirname": "def dirname_(p):\n head = p[:p.rfind('/') + 1]\n return head.rstrip('/') if head.strip('/') else head",
+    "split": "def split_(p):\n i = p.rfind('/') + 1\n head = p[:i]\n return (head.rstrip('/') if head.strip('/') else head), p[i:]",
+    "splitext": "def splitext_(p):\n base = p.rfind('/') + 1\n i = p.rfind('.')\n if i > base and p[base:i].strip('.'):\n  return p[:i], p[i:]\n return p, ''",
+    "join": "def join_(p, *more):\n for x in more:\n  if x.startswith('/'):\n   p = x\n  elif not p or p.endswith('/'):\n   p += x\n  else:\n   p += '/' + x\n return p",
+    "isabs": "def isabs_(p):\n return p.startswith('/')",
+    "normpath": "def normpath_(p):\n if not p:\n  return '.'\n lead = 0 if not p.startswith('/') else 2 if p.startswith('//') and not p.startswith('///') else 1\n out = []\n for x in p.split('/'):\n  if x in ('', '.'):\n   continue\n  if x != '..' or not lead and not out or out and out[-1] == '..':\n   out.append(x)\n  elif out:\n   out.pop()\n return '/' * lead + '/'.join(out) or '.'",
+}.items()}
+LIMIT = '''
+from fractions import Fraction as Fraction_
+def limit_denominator_(x, top=1000000):
+    if top < 1:
+        raise ValueError("max_denominator should be at least 1")
+    if x.denominator <= top:
+        return Fraction_(x)
+    p0, q0, p1, q1 = 0, 1, 1, 0
+    n, d = x.numerator, x.denominator
+    while True:
+        a = n // d
+        q2 = q0 + a * q1
+        if q2 > top:
+            break
+        p0, q0, p1, q1 = p1, q1, p0 + a * p1, q2
+        n, d = d, n - a * d
+    k = (top - q0) // q1
+    if 2 * d * (q0 + k * q1) <= x.denominator:
+        return Fraction_(p1, q1)
+    return Fraction_(p0 + k * p1, q0 + k * q1)
+'''
 CHECK = '''
 def fits_(name, n):
     if name not in SHAPES_:
@@ -333,6 +430,16 @@ def expr(text, at, **parts):
     return Put().visit(e)
 
 
+def shown_doc(n):
+    """The __doc__ of a function, class or module, with the indentation that Python takes away."""
+    text = ast.get_docstring(n, False)
+    if text is None:
+        return None
+    got = {}
+    exec(f"def f():\n    {text!r}", got)
+    return got["f"].__doc__
+
+
 class Shims:
     def __init__(self, module):
         self.module, self.mods, self.froms = module, {}, {}
@@ -349,11 +456,60 @@ class Shims:
             return None if n.id in self.stored else self.froms.get(n.id, n.id)
         if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in self.mods and n.value.id not in self.stored:
             return f"{self.mods[n.value.id]}.{n.attr}"
+        if isinstance(n, ast.Attribute) and self.full(n.value) == "os.path":
+            return "os.path." + n.attr
         return None
 
+    def aliases(self):
+        """D = Decimal: another name for something that a module holds."""
+        count = {}
+        for n in ast.walk(self.module):
+            k = n.id if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) else n.arg if isinstance(n, ast.arg) else n.name if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else None
+            count[k] = count.get(k, 0) + 1
+        named = {}
+        for s in self.module.body:
+            if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and count[s.targets[0].id] == 1 and isinstance(s.value, (ast.Name, ast.Attribute)):
+                f = self.full(s.value) or ""
+                if f.rpartition(".")[0] in ("decimal", "fractions", "datetime", "collections") and isinstance(getattr(importlib.import_module(f.rpartition(".")[0]), f.rpartition(".")[2], None), type):
+                    named[s.targets[0].id] = s
+        if not named:
+            return
+        self.module.body = [s for s in self.module.body if s not in named.values()]
+
+        class Do(ast.NodeTransformer):
+            def visit_Name(self, n):
+                return placed(copy.deepcopy(named[n.id].value), n) if n.id in named else n
+        Do().visit(self.module)
+
     def run(self):
+        # A library module that is imported and never used.
+        names = {n.id for n in ast.walk(self.module) if isinstance(n, ast.Name)}
+        for s in ast.walk(self.module):
+            if isinstance(s, (ast.Import, ast.ImportFrom)) and (s.module if isinstance(s, ast.ImportFrom) else "") not in ("__future__", "this") and not getattr(s, "level", 0):
+                s.names = [a for a in s.names if (a.asname or a.name.split(".")[0]) in names or a.name in ("*", "this", "antigravity") or (s.module if isinstance(s, ast.ImportFrom) else a.name).split(".")[0] not in sys.stdlib_module_names]
+        self.aliases()
         self.nested()
+        by = {c.name: c for c in ast.walk(self.module) if isinstance(c, ast.ClassDef)}
+        up = lambda c, deep=0: {t.id for s in c.body if isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value for t in (s.targets if isinstance(s, ast.Assign) else [s.target]) if isinstance(t, ast.Name)} | {n for b in c.bases if ast.unparse(b) in by and deep < 9 for n in up(by[ast.unparse(b)], deep + 1)}
+        self.module.class_attributes = {k: up(c) for k, c in by.items()}
         self.caches()
+        if "vars" not in self.stored:
+            for n in ast.walk(self.module):
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "vars" and len(n.args) == 1:
+                    n.__class__, n._fields, n.value, n.attr, n.ctx = ast.Attribute, ast.Attribute._fields, n.args[0], "__dict__", ast.Load()
+        shown = any(isinstance(n, ast.keyword) and n.arg == "default" for n in ast.walk(self.module))
+        for n in ast.walk(self.module):
+            # A copy will do for __dict__ where nothing can be stored through it.
+            read = n.args if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("dict", "str", "repr", "len", "sorted", "list", "print") else [n.left, *n.comparators] if isinstance(n, ast.Compare) else [n.body] if isinstance(n, ast.Lambda) and shown else [n.value] if isinstance(n, ast.Return) and shown else [n.func.value] if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("items", "keys", "values", "get", "copy") else []
+            for x in read:
+                if isinstance(x, ast.Attribute) and x.attr == "__dict__":
+                    x.only_read = True
+        self.encoders()
+        self.not_implemented()
+        self.delegates()
+        self.spelled_out()
+        self.unusual_caches()
+        self.protocols()
         self.unused_types()
         self.by_class()
         self.walk()
@@ -368,7 +524,7 @@ class Shims:
                 s.names = [a for a in s.names if s.module not in done and f"{s.module}.{a.name}" not in gone]
         for s in ast.walk(self.module):
             if isinstance(getattr(s, "body", None), list):
-                s.body = [x for x in s.body if not (isinstance(x, (ast.Import, ast.ImportFrom)) and not x.names)] or [placed(ast.Pass(), s)] * (not isinstance(s, ast.Module))
+                s.body = [x for x in s.body if not (isinstance(x, (ast.Import, ast.ImportFrom)) and not x.names)] or ([] if isinstance(s, ast.Module) else [placed(ast.Pass(), s)])
         at = next((i for i, s in enumerate(self.module.body) if not (isinstance(s, (ast.Import, ast.ImportFrom)) or isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))), len(self.module.body))
         last = max((i for i, s in enumerate(self.module.body) if isinstance(s, ast.ClassDef)), default=-1) + 1
         self.module.body[last:last] = self.after
@@ -481,6 +637,268 @@ class Shims:
             body.append(s)
         self.module.body = body
 
+    def encoders(self):
+        """class Encoder(json.JSONEncoder) with a method default, used as json.dumps(x, cls=Encoder)."""
+        for i, c in enumerate(self.module.body):
+            if not isinstance(c, ast.ClassDef) or [self.full(b) for b in c.bases] != ["json.JSONEncoder"]:
+                continue
+            body = [s for s in c.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
+            f = body[0]
+            if len(body) != 1 or not isinstance(f, ast.FunctionDef) or f.name != "default" or len(f.args.args) != 2 or f.decorator_list:
+                raise Refused(c.lineno, "this JSONEncoder is not supported yet")
+            this = f.args.args.pop(0).arg
+
+            class Base(ast.NodeTransformer):
+                def visit_Call(self, n):
+                    self.generic_visit(n)
+                    text = ast.unparse(n.func)
+                    if text == "super().default" or text.endswith("JSONEncoder.default"):
+                        return expr("json_refuses_(V)", n, V=n.args[-1])
+                    return n
+            Base().visit(f)
+            if any(isinstance(n, ast.Name) and n.id == this for n in ast.walk(f)):
+                raise Refused(c.lineno, "this JSONEncoder is not supported yet")
+            f.name = c.name + "_default_"
+            self.add("def json_refuses_(x_):\n raise TypeError(f'Object of type {type(x_).__name__} is not JSON serializable')", c)
+            self.module.body[i] = f
+            for n in ast.walk(self.module):
+                if isinstance(n, ast.keyword) and n.arg == "cls" and isinstance(n.value, ast.Name) and n.value.id == c.name:
+                    n.arg, n.value.id = "default", f.name
+
+    def spelled_out(self):
+        """d.__setitem__(k, v) and key=d.__getitem__ for containers: the statement or operator that they stand for."""
+        special = {"__getitem__": "o[a]", "__contains__": "a in o", "__len__": "len(o)"}
+        me = self
+        called = {id(n.func) for n in ast.walk(self.module) if isinstance(n, ast.Call)}
+        mine = {f.name for c in ast.walk(self.module) if isinstance(c, ast.ClassDef) for f in c.body if isinstance(f, ast.FunctionDef)}
+        plain = lambda f: isinstance(f, ast.Attribute) and f.attr not in mine and not (isinstance(f.value, ast.Call) and ast.unparse(f.value.func) == "super") and not (isinstance(f.value, ast.Name) and f.value.id in ("dict", "list", "set", "str", "tuple", "int", "float", "self"))
+
+        class Do(ast.NodeTransformer):
+            def visit_Call(self, n):
+                self.generic_visit(n)
+                f = n.func
+                if not plain(f) or n.keywords or any(isinstance(a, ast.Starred) for a in n.args):
+                    return n
+                if f.attr in special and len(n.args) == (f.attr != "__len__"):
+                    return expr(special[f.attr], n, o=f.value, **({"a": n.args[0]} if n.args else {}))
+                if (f.attr, len(n.args)) in (("__setitem__", 2), ("__delitem__", 1)):
+                    name = f.attr.strip("_") + "_"
+                    me.add("def setitem_(o_, k_, v_):\n o_[k_] = v_" if len(n.args) == 2 else "def delitem_(o_, k_):\n del o_[k_]", n)
+                    return ast.copy_location(ast.Call(ast.copy_location(ast.Name(name, ast.Load()), n), [f.value, *n.args], []), n)
+                return n
+
+            def visit_Attribute(self, n):
+                self.generic_visit(n)
+                if id(n) not in called and n.attr in ("__getitem__", "__contains__") and plain(n) and isinstance(n.ctx, ast.Load):
+                    return expr("lambda a_: " + special[n.attr].replace("a", "a_", 1).replace("o", "O_") if n.attr == "__contains__" else "lambda a_: O_[a_]", n, O_=n.value)
+                return n
+        Do().visit(self.module)
+
+    def delegates(self):
+        """x = yield from g(), and csv.writer(f).writerow(row) without a name for the writer."""
+        count = 0
+        me = self
+
+        defs = {}
+        for h in ast.walk(self.module):
+            if isinstance(h, (ast.Module, ast.ClassDef)):
+                for f in h.body:
+                    if isinstance(f, ast.FunctionDef):
+                        defs.setdefault(f.name, []).append((h, f))
+
+        def own(body):
+            for x in body:
+                yield x
+                if not isinstance(x, (ast.FunctionDef, ast.Lambda, ast.ClassDef)):
+                    yield from own(ast.iter_child_nodes(x))
+        copies = {}
+        named = {n.id for n in ast.walk(self.module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(self.module) if isinstance(n, ast.arg)}
+
+        def into(e):
+            """The generator called by e, as one that also puts its result in a list. None when it has no result."""
+            f = e.func if isinstance(e, ast.Call) else None
+            k = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+            found = defs.get(k, [])
+            if len(found) != 1 or k in named or found[0][1].decorator_list or isinstance(found[0][0], ast.ClassDef) != isinstance(f, ast.Attribute):
+                raise Refused(e.lineno, "using the result of yield from is not supported here yet")
+            home, g = found[0]
+            if not any(isinstance(x, ast.Return) and x.value is not None for x in own(g.body)):
+                return None
+            if k not in copies:
+                copies[k] = home, g
+            args = f"{'X.' if isinstance(f, ast.Attribute) else ''}{k}_into_"
+            return expr(args, e, X=f.value) if isinstance(f, ast.Attribute) else expr(args, e)
+
+        def always(g):
+            last = g.body[-1]
+            return all(x.value is not None for x in own(g.body) if isinstance(x, ast.Return)) and (isinstance(last, (ast.Return, ast.Raise)) or isinstance(last, ast.While) and isinstance(last.test, ast.Constant) and last.test.value and not any(isinstance(x, ast.Break) for x in own(last.body)))
+
+        class Do(ast.NodeTransformer):
+            def visit_Return(self, s):
+                if not isinstance(s.value, ast.YieldFrom):
+                    return s
+                nonlocal count
+                count += 1
+                t = ast.copy_location(ast.Name(f"result_{count}_", ast.Store()), s)
+                first = self.visit_Assign(ast.copy_location(ast.Assign([t], s.value), s))
+                return [*first, ast.copy_location(ast.Return(ast.copy_location(ast.Name(t.id, ast.Load()), s)), s)]
+
+            def visit_Assign(self, s):
+                nonlocal count
+                if not isinstance(s.value, ast.YieldFrom):
+                    return s
+                e = s.value.value
+                new = into(e)
+                if new is None:
+                    return [ast.copy_location(ast.Expr(s.value), s), ast.copy_location(ast.Assign(s.targets, ast.copy_location(ast.Constant(None), s)), s)]
+                count += 1
+                box = f"box_{count}_"
+                k = e.func.id if isinstance(e.func, ast.Name) else e.func.attr
+                e.func = new
+                e.keywords.append(ast.copy_location(ast.keyword("box_", ast.copy_location(ast.Name(box, ast.Load()), s)), s))
+                out = [placed(x, s) for x in ast.parse(f"{box} = []\nX\nT = {box}[0]" + ("" if always(defs[k][0][1]) else f" if {box} else None")).body]
+                out[1].value, out[2].targets = s.value, s.targets
+                return out
+
+            def visit_Expr(self, s):
+                nonlocal count
+                f = s.value.func if isinstance(s.value, ast.Call) else None
+                if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Call) and me.full(f.value.func) in ("csv.writer", "csv.DictWriter"):
+                    count += 1
+                    w = f"writer_{count}_"
+                    first = ast.copy_location(ast.Assign([ast.copy_location(ast.Name(w, ast.Store()), s)], f.value), s)
+                    f.value = ast.copy_location(ast.Name(w, ast.Load()), s)
+                    return [first, s]
+                return s
+        Do().visit(self.module)
+        for k, (home, g) in copies.items():
+            new = copy.deepcopy(g)
+            new.name = k + "_into_"
+            new.args.kwonlyargs.append(ast.copy_location(ast.arg("box_"), g))
+            new.args.kw_defaults.append(None)
+            mine = {id(x) for x in own(new.body)}
+
+            class Keep(ast.NodeTransformer):
+                def visit_Return(self, s):
+                    if id(s) not in mine or s.value is None:
+                        return s
+                    first = placed(ast.parse("box_.append(V)").body[0], s)
+                    first.value.args, s.value = [s.value], None
+                    return [first, s]
+            home.body.insert(home.body.index(g) + 1, Keep().visit(new))
+        for g in [g for g in ast.walk(self.module) if isinstance(g, ast.FunctionDef)]:
+            mine = {id(x) for x in own(g.body)}
+            if any(isinstance(x, (ast.Yield, ast.YieldFrom)) for x in own(g.body)):
+                # What is left of a result that nothing asks for.
+                class Drop(ast.NodeTransformer):
+                    def visit_Return(self, s):
+                        if id(s) not in mine or s.value is None or any(isinstance(x, (ast.Yield, ast.YieldFrom)) for x in ast.walk(s.value)):
+                            return s
+                        v, s.value = s.value, None
+                        return s if isinstance(v, (ast.Constant, ast.Name)) else [ast.copy_location(ast.Expr(v), s), s]
+                Drop().visit(g)
+
+    def not_implemented(self):
+        """return x if test else NotImplemented, as an if statement."""
+        class Do(ast.NodeTransformer):
+            def visit_Return(self, s):
+                v = s.value
+                if isinstance(v, ast.IfExp) and any(isinstance(b, ast.Name) and b.id == "NotImplemented" for b in (v.body, v.orelse)):
+                    return ast.copy_location(ast.If(v.test, [ast.copy_location(ast.Return(v.body), s)], [ast.copy_location(ast.Return(v.orelse), s)]), s)
+                return s
+        Do().visit(self.module)
+
+    def unusual_caches(self):
+        """@cache on a method, with *args or keyword-only parameters, or with cache_info and cache_clear: the table is written out."""
+        asked = {}
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.Attribute) and n.attr in ("cache_info", "cache_clear") and isinstance(n.value, (ast.Name, ast.Attribute)):
+                asked.setdefault(n.value.id if isinstance(n.value, ast.Name) else n.value.attr, set()).add(n.attr)
+        tables = {}
+        for home in list(ast.walk(self.module)):
+            if not isinstance(home, (ast.Module, ast.ClassDef, ast.FunctionDef)):
+                continue
+            for f in [f for f in home.body if isinstance(f, ast.FunctionDef) and len(f.decorator_list) == 1 and self.is_cache(f.decorator_list[0])]:
+                a, d, method = f.args, f.decorator_list[0], isinstance(home, ast.ClassDef)
+                asks = asked.get(f.name, set())
+                if a.kwarg or not (asks or method or a.vararg or a.kwonlyargs or not a.args):
+                    continue
+                if f.name in tables or method and sum(isinstance(g, ast.FunctionDef) and g.name == f.name for g in ast.walk(self.module)) > 1:
+                    raise Refused(f.lineno, "this cached function is not supported yet")
+                size = [*d.args, *(k.value for k in d.keywords)][0] if isinstance(d, ast.Call) and (d.args or d.keywords) else ast.Constant(None if not isinstance(d, ast.Call) and self.full(d) == "functools.cache" else 128)
+                if not isinstance(size, ast.Constant):
+                    raise Refused(f.lineno, "this cached function is not supported yet")
+                if "cache_info" in asks and (a.defaults or a.kwonlyargs):
+                    raise Refused(f.lineno, "cache_info of a function with default values is not supported yet")
+                memo, raw = f"{f.name}_memo_", f"{f.name}_raw_"
+                ps = [p.arg for p in a.posonlyargs + a.args]
+                every = ps + ([a.vararg.arg] if a.vararg else []) + [p.arg for p in a.kwonlyargs]
+                key = every[0] if len(every) == 1 else f"({', '.join(every)})"
+                given = ps[method:] + (["*" + a.vararg.arg] if a.vararg else []) + [f"{p.arg}={p.arg}" for p in a.kwonlyargs]
+                call = f"{ps[0] + '.' if method else ''}{raw}({', '.join(given)})"
+                info, count = "cache_info" in asks, f"{f.name}_count_"
+                text = f"def F():\n key_ = {key}\n if key_ in {memo}:\n" + (f"  {count}[0] += 1\n" if info else "") + f"  return {memo}[key_]\n" + (f" {count}[1] += 1\n" if info else "") + f" value_ = {call}\n {memo}[key_] = value_\n"
+                if info and size.value is not None:
+                    text += f" if len({memo}) > {size.value}: native_stop('cache_info of a full cache is not supported by the experiment')\n"
+                new = placed(ast.parse(text + " return value_").body[0], f)
+                new.name, f.name, new.args, f.decorator_list = f.name, raw, copy.deepcopy(a), []
+                start = [placed(s, f) for s in ast.parse(f"{memo} = {{}}\n" + (f"{count} = [0, 0]\ndef {f.name[:-5]}_clear_():\n {memo}.clear()\n {count}[0] = {count}[1] = 0\n" if info else "")).body]
+                i = home.body.index(f)
+                if method:
+                    home.body[i:i + 1] = [f, new]
+                    j = next(k for k, s in enumerate(self.module.body) if home is s or any(home is x for x in ast.walk(s)))
+                    self.module.body[j:j] = start
+                else:
+                    home.body[i:i + 1] = [*start, f, new]
+                tables[new.name] = (memo, count, size.value)
+                if info:
+                    self.add("from typing import NamedTuple\nclass CacheInfo(NamedTuple):\n hits: int\n misses: int\n maxsize: int | None\n currsize: int", f)
+
+        class Do(ast.NodeTransformer):
+            def visit_Call(self, n):
+                self.generic_visit(n)
+                f = n.func
+                if isinstance(f, ast.Attribute) and f.attr in ("cache_info", "cache_clear") and isinstance(f.value, (ast.Name, ast.Attribute)):
+                    k = f.value.id if isinstance(f.value, ast.Name) else f.value.attr
+                    if k in tables:
+                        memo, count, size = tables[k]
+                        if f.attr == "cache_info":
+                            return expr(f"CacheInfo({count}[0], {count}[1], {size}, len({memo}))", n)
+                        if "cache_info" in asked[k]:
+                            return expr(f"{k}_clear_()", n)
+                        return expr(f"{memo}.clear()", n)
+                return n
+        if tables:
+            Do().visit(self.module)
+
+    def protocols(self):
+        """isinstance(x, P) with a protocol checked at run time asks for the classes that have all methods of P."""
+        classes = {c.name: c for c in self.module.body if isinstance(c, ast.ClassDef)}
+        mine = {k: c for k, c in classes.items() if any(self.full(b.value if isinstance(b, ast.Subscript) else b) == "typing.Protocol" for b in c.bases)}
+        if not mine:
+            return
+
+        def names(c, deep=0):
+            out = {s.name for s in c.body if isinstance(s, ast.FunctionDef)}
+            for b in c.bases:
+                if ast.unparse(b) in classes and deep < 9:
+                    out |= names(classes[ast.unparse(b)], deep + 1)
+            return out
+        fits = {}
+        for k, c in mine.items():
+            need = names(c)
+            fits[k] = [x for x in classes if x not in mine and need <= names(classes[x])] + [t for t in ("int", "float", "str", "list", "dict", "set", "tuple") if all(hasattr(getattr(builtins, t), m) for m in need)]
+            c.checked = any(self.full(d) == "typing.runtime_checkable" for d in c.decorator_list) and need and not any(isinstance(s, (ast.AnnAssign, ast.Assign)) for s in c.body)
+            c.decorator_list = [d for d in c.decorator_list if self.full(d) != "typing.runtime_checkable"]
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("isinstance", "issubclass") and len(n.args) == 2:
+                ks = n.args[1].elts if isinstance(n.args[1], ast.Tuple) else [n.args[1]]
+                if any(isinstance(k, ast.Name) and k.id in mine for k in ks):
+                    if n.func.id == "issubclass" or any(isinstance(k, ast.Name) and k.id in mine and not mine[k.id].checked for k in ks):
+                        raise Refused(n.lineno, "this check against a protocol is not supported yet")
+                    out = [y for k in ks for y in (fits[k.id] if isinstance(k, ast.Name) and k.id in mine else [ast.unparse(k)])]
+                    n.args[1] = expr("(" + "".join(x + ", " for x in dict.fromkeys(out)) + ")", n)
+
     def parameters(self, f):
         """How many arguments a function given by name or as a method takes, when that is certain."""
         k = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
@@ -556,6 +974,9 @@ class Shims:
             k = k.values[0]
         return k.value if isinstance(k, ast.Constant) and isinstance(k.value, str) else ""
 
+    def is_context(self, n):
+        return isinstance(n, ast.Call) and self.full(n.func) == "decimal.getcontext" and not n.args
+
     def is_globals(self, n):
         return isinstance(n, ast.Call) and self.full(n.func) == "globals" and not n.args
 
@@ -573,6 +994,16 @@ class Shims:
 
         rows = {t.id for s in ast.walk(self.module) if isinstance(s, ast.Assign) and isinstance(s.value, (ast.Tuple, ast.List)) for t in s.targets if isinstance(t, ast.Name)}
         called = {id(n.func) for n in ast.walk(self.module) if isinstance(n, ast.Call)}
+        tuples = {}
+        for s in self.module.body:
+            if isinstance(s, ast.ClassDef) and any(self.full(b) == "typing.NamedTuple" for b in s.bases):
+                tuples[s.name] = [x.target.id for x in s.body if isinstance(x, ast.AnnAssign)]
+            elif isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Call) and self.full(s.value.func) == "collections.namedtuple" and len(s.value.args) == 2 and "rename" not in [k.arg for k in s.value.keywords]:
+                try:
+                    names = ast.literal_eval(s.value.args[1])
+                    tuples[s.targets[0].id] = names.replace(",", " ").split() if isinstance(names, str) else list(names)
+                except ValueError:
+                    pass
         written = {}
         for n in ast.walk(self.module):
             k = n.id if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) else n.arg if isinstance(n, ast.arg) else None
@@ -583,12 +1014,60 @@ class Shims:
                     # f = lambda x, k=1: ... is a function with a name.
                     self.module.body[i] = ast.copy_location(ast.FunctionDef(s.targets[0].id, s.value.args, [ast.copy_location(ast.Return(s.value.body), s)], [], None, None, type_params=[]), s)
 
+        # Names that only ever hold the decimal context.
+        given = [(s.targets[0].id, me.is_context(s.value)) for s in ast.walk(self.module) if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name)]
+        given += [(x.optional_vars.id, me.full(x.context_expr.func) == "decimal.localcontext") for s in ast.walk(self.module) if isinstance(s, ast.With) for x in s.items if isinstance(x.optional_vars, ast.Name) and isinstance(x.context_expr, ast.Call)]
+        # Names in a module or class that hold a struct.Struct.
+        texts = {s.targets[0].id: s.value.value for s in self.module.body if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Constant) and isinstance(s.value.value, str) and written.get(s.targets[0].id) == 1}
+        text_of = lambda x: x.value if isinstance(x, ast.Constant) else texts.get(x.id) if isinstance(x, ast.Name) else None
+        made = [(s.targets[0].id, text_of(s.value.args[0])) for b in [self.module, *(c for c in self.module.body if isinstance(c, ast.ClassDef))] for s in b.body if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Call) and self.full(s.value.func) == "struct.Struct" and len(s.value.args) == 1]
+        records = {n: f for n, f in made if isinstance(f, str) and written.get(n) == 1}
+        record = lambda x: records.get(x.id if isinstance(x, ast.Name) else x.attr if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) else None) or (text_of(x.args[0]) if isinstance(x, ast.Call) and self.full(x.func) == "struct.Struct" and len(x.args) == 1 else None)
+        self.text_of = text_of
+        contexts = {n for n, _ in given if all(b for m, b in given if m == n)}
+        context = lambda n: me.is_context(n) or isinstance(n, ast.Name) and n.id in contexts
+
         class Do(ast.NodeTransformer):
             def visit_Subscript(self, n):
                 self.generic_visit(n)
                 if me.is_globals(n.value) and isinstance(n.ctx, ast.Load):
                     n.value = expr("{" + ", ".join(f"{x!r}: {x}" for x in me.names_of(n, me.prefix(n.slice))) + "}", n)
                 return n
+
+            def visit_Assign(self, s):
+                t = s.targets[0]
+                if len(s.targets) == 1 and isinstance(t, ast.Name) and t.id in records and s.value is not None and isinstance(s.value, ast.Call):
+                    return ast.copy_location(ast.Pass(), s)
+                if len(s.targets) == 1 and isinstance(t, ast.Name) and t.id in contexts and me.is_context(s.value):
+                    return ast.copy_location(ast.Pass(), s)
+                if len(s.targets) == 1 and isinstance(t, ast.Attribute) and t.attr in ("prec", "rounding") and context(t.value):
+                    return ast.copy_location(ast.Expr(expr("native_set" + t.attr.removesuffix("ing") + "(V)", s, V=self.visit(s.value))), s)
+                self.generic_visit(s)
+                return s
+
+            def visit_AugAssign(self, s):
+                t = s.target
+                if isinstance(t, ast.Attribute) and t.attr == "prec" and context(t.value):
+                    return self.visit(ast.copy_location(ast.Assign([t], ast.copy_location(ast.BinOp(ast.copy_location(ast.Attribute(t.value, t.attr, ast.Load()), t), s.op, s.value), s)), s))
+                self.generic_visit(s)
+                return s
+
+            def visit_With(self, s):
+                x = s.items[0]
+                if isinstance(x.context_expr, ast.Call) and me.full(x.context_expr.func) == "decimal.localcontext" and len(s.items) == 1 and not x.context_expr.args and all(k.arg in ("prec", "rounding") for k in x.context_expr.keywords):
+                    me.count = getattr(me, "count", 0) + 1
+                    p, r = f"prec_{me.count}_", f"round_{me.count}_"
+                    sets = "".join(f" native_set{k.arg.removesuffix('ing')}(V{i})\n" for i, k in enumerate(x.context_expr.keywords))
+                    new = placed(ast.parse(f"{p} = native_getprec()\n{r} = native_getround()\ntry:\n{sets} pass\nfinally:\n native_setprec({p})\n native_setround({r})"), s).body
+                    for n in ast.walk(new[2]):
+                        for f, v in ast.iter_fields(n):
+                            if isinstance(v, list):
+                                v[:] = [x.context_expr.keywords[int(y.id[1:])].value if isinstance(y, ast.Name) and y.id[0] == "V" and y.id[1:].isdigit() else y for y in v]
+                    new[2].body += s.body
+                    new[2] = self.visit(new[2])
+                    return new
+                self.generic_visit(s)
+                return s
 
             def visit_Compare(self, n):
                 self.generic_visit(n)
@@ -598,6 +1077,14 @@ class Shims:
 
             def visit_comprehension(self, g):
                 it = g.iter
+                many = isinstance(it, ast.Call) and isinstance(it.func, ast.Name) and it.func.id in ("sorted", "list") and len(it.args) == 1 and not it.keywords and it.args[0]
+                of = many or it
+                if isinstance(of, ast.Call) and isinstance(of.func, ast.Attribute) and of.func.attr == "items" and me.is_globals(of.func.value) and isinstance(g.target, ast.Tuple) and isinstance(g.target.elts[0], ast.Name):
+                    starts = [t for t in g.ifs if isinstance(t, ast.Call) and isinstance(t.func, ast.Attribute) and t.func.attr == "startswith" and ast.unparse(t.func.value) == g.target.elts[0].id and len(t.args) == 1 and isinstance(t.args[0], ast.Constant)]
+                    if starts:
+                        names = me.names_of(it, starts[0].args[0].value)
+                        g.iter = expr("[" + ", ".join(f"({x!r}, {x})" for x in (sorted(names) if many and it.func.id == "sorted" else names)) + "]", it)
+                        g.ifs.remove(starts[0])
                 if isinstance(it, ast.Call) and me.full(it.func) == "dir" and len(it.args) == 1 and isinstance(it.args[0], ast.Name) and isinstance(g.target, ast.Name):
                     starts = [t for t in g.ifs if isinstance(t, ast.Call) and isinstance(t.func, ast.Attribute) and t.func.attr == "startswith" and ast.unparse(t.func.value) == g.target.id and len(t.args) == 1 and isinstance(t.args[0], ast.Constant) and isinstance(t.args[0].value, str)]
                     who = it.args[0].id
@@ -623,6 +1110,22 @@ class Shims:
                 if n.attr in ("index", "count") and isinstance(n.value, ast.Name) and isinstance(n.ctx, ast.Load) and id(n) not in called and written.get(n.value.id) == 1 and n.value.id in rows:
                     return expr(f"lambda a_: X.{n.attr}(a_)", n, X=n.value)
                 whole = me.full(n)
+                if n.attr == "_fields" and isinstance(n.value, ast.Name) and n.value.id in tuples:
+                    return expr(repr(tuple(tuples[n.value.id])), n)
+                if n.attr == "_make" and isinstance(n.value, ast.Name) and n.value.id in tuples and id(n) not in called:
+                    return expr("lambda xs_: C(*xs_)", n, C=n.value)
+                if n.attr == "__doc__" and isinstance(n.value, ast.Name) and isinstance(n.ctx, ast.Load) and written.get(n.value.id, 1) == 1:
+                    named = [x for x in ast.walk(me.module) if isinstance(x, (ast.FunctionDef, ast.ClassDef)) and x.name == n.value.id]
+                    if len(named) == 1 and named[0] in me.module.body and all("functools.wraps" in [me.full(d.func) for g in ast.walk(me.module) if isinstance(g, ast.FunctionDef) for d in g.decorator_list if isinstance(d, ast.Call)] for _ in named[0].decorator_list) and (isinstance(named[0], ast.FunctionDef) or not named[0].decorator_list and ast.get_docstring(named[0])):
+                        return ast.copy_location(ast.Constant(shown_doc(named[0])), n)
+                if whole == "struct.error":
+                    me.add(ERROR, n)
+                    return ast.copy_location(ast.Name("struct_error_", ast.Load()), n)
+                if n.attr in ("size", "format") and record(n.value):
+                    n.value = ast.copy_location(ast.Constant(record(n.value)), n)
+                    return me.struct("calcsize", ast.copy_location(ast.Call(n, [n.value], []), n)) if n.attr == "size" else n.value
+                if n.attr in ("prec", "rounding") and isinstance(n.ctx, ast.Load) and context(n.value):
+                    return expr("native_get" + n.attr.removesuffix("ing") + "()", n)
                 self.generic_visit(n)
                 if whole in TEXT and whole != "dataclasses.fields":
                     return me.put(whole, n)
@@ -643,6 +1146,11 @@ class Shims:
                 return n
 
             def visit_Name(self, n):
+                if me.full(n) == "struct.error" and isinstance(n.ctx, ast.Load):
+                    me.add(ERROR, n)
+                    return ast.copy_location(ast.Name("struct_error_", ast.Load()), n)
+                if n.id == "__doc__" and isinstance(n.ctx, ast.Load) and "__doc__" not in written:
+                    return ast.copy_location(ast.Constant(shown_doc(me.module)), n)
                 return me.put(me.full(n), n) if me.full(n) in TEXT and me.full(n) != "dataclasses.fields" and isinstance(n.ctx, ast.Load) else n
 
             def visit_MatchClass(self, n):
@@ -652,16 +1160,27 @@ class Shims:
 
             def visit_Call(self, n):
                 f = me.full(n.func)
+                if isinstance(n.func, ast.Attribute) and n.func.attr == "_make" and isinstance(n.func.value, ast.Name) and n.func.value.id in tuples and len(n.args) == 1 and not n.keywords:
+                    n.func, n.args = n.func.value, [ast.copy_location(ast.Starred(n.args[0], ast.Load()), n)]
+                if isinstance(n.func, ast.Attribute) and n.func.attr == "limit_denominator" and not any(isinstance(g, ast.FunctionDef) and g.name == "limit_denominator" for g in ast.walk(me.module)) and len(n.args) < 2 and not n.keywords and ("fractions" in me.mods.values() or "fractions.Fraction" in me.froms.values()):
+                    self.generic_visit(n)
+                    me.add(LIMIT, n)
+                    return ast.copy_location(ast.Call(ast.copy_location(ast.Name("limit_denominator_", ast.Load()), n), [n.func.value, *n.args], []), n)
                 if f == "isinstance" and len(n.args) == 2:
                     k = n.args[1]
-                    n.args[1] = ast.copy_location(ast.Tuple([me.kind(x) for x in k.elts], ast.Load()), k) if isinstance(k, ast.Tuple) else me.kind(k)
+                    ks = [y for x in (k.elts if isinstance(k, ast.Tuple) else [k]) for y in me.enums(x)]
+                    n.args[1] = ast.copy_location(ast.Tuple([me.kind(x) for x in ks], ast.Load()), k) if len(ks) != 1 or isinstance(k, ast.Tuple) else me.kind(ks[0])
                 if f == "functools.cmp_to_key" and len(n.args) == 1 and id(n) not in keyed and isinstance(n.args[0], ast.Name):
                     k = n.args[0].id
                     me.late.append(placed(ast.parse(CMP.replace("Key_", f"Key_{k}").replace("F_(", f"{k}(")).body[0], n))
                     return expr(f"lambda x: Key_{k}(x)", n)
-                if f in ("struct.pack", "struct.unpack", "struct.calcsize"):
+                if f and f.startswith("struct.") and f[7:] in KINDS:
                     self.generic_visit(n)
                     return me.struct(f[7:], n)
+                if isinstance(n.func, ast.Attribute) and n.func.attr in KINDS and record(n.func.value):
+                    self.generic_visit(n)
+                    n.args.insert(0, ast.copy_location(ast.Constant(record(n.func.value)), n))
+                    return me.struct(n.func.attr, n)
                 if f in ("functools.cache", "functools.lru_cache") and len(n.args) == 1 and not n.keywords and not isinstance(n.args[0], ast.Constant):
                     self.generic_visit(n)
                     k = me.parameters(n.args[0])
@@ -680,7 +1199,7 @@ class Shims:
                     if "__future__.annotations" not in me.froms.values() and any(isinstance(x, ast.Attribute) and x.attr == "type" for x in ast.walk(me.module)):
                         raise Refused(n.lineno, "the type of a dataclass field is not supported yet")
                     me.add(TEXT[f], n)
-                    return expr("(" + "".join(f"Field_({s.target.id!r}, {ast.unparse(s.annotation)!r}), " for s in c.body if isinstance(s, ast.AnnAssign) and "ClassVar" not in ast.unparse(s.annotation)) + ")", n)
+                    return expr("(" + "".join(f"Field_({s.target.id!r}, {ast.unparse(s.annotation)!r}), " for s in c.body if isinstance(s, ast.AnnAssign) and "ClassVar" not in ast.unparse(s.annotation) and "KW_ONLY" not in ast.unparse(s.annotation)) + ")", n)
                 if isinstance(n.func, ast.Attribute) and n.func.attr == "fromisocalendar" and me.full(n.func.value) == "datetime.date":
                     self.generic_visit(n)
                     me.add(ISO, n)
@@ -720,6 +1239,17 @@ class Shims:
             if not any(isinstance(s, ast.ClassDef) and s.name == c.name for s in self.module.body):
                 self.module.body.insert(at + 1, c)
 
+    def enums(self, k):
+        """The enumerations of the program that isinstance(x, Enum) asks for."""
+        f = self.full(k) or ""
+        if f not in ("enum.Enum", "enum.IntEnum", "enum.StrEnum", "enum.Flag", "enum.IntFlag"):
+            return [k]
+        asks = getattr(enum, f[5:])
+        own = [c.name for c in self.module.body if isinstance(c, ast.ClassDef) and any(issubclass(b, asks) for b in (getattr(enum, (self.full(x) or "").removeprefix("enum."), None) for x in c.bases) if isinstance(b, type))]
+        if not own:
+            raise Refused(k.lineno, f"asking for {f[5:]} without such a class is not supported yet")
+        return [ast.copy_location(ast.Name(c, ast.Load()), k) for c in own]
+
     def kind(self, k):
         """The compiler's own name of a library class that isinstance() or a pattern asks for."""
         f = self.full(k) or ""
@@ -728,12 +1258,13 @@ class Shims:
 
     def put(self, what, n):
         self.add(TEXT[what], n)
-        return ast.copy_location(ast.Name({"Template": "Template_"}.get(what.split(".")[1], what.split(".")[1] + "_"), ast.Load()), n)
+        return ast.copy_location(ast.Name({"Template": "Template_"}.get(what.split(".")[-1], what.split(".")[-1] + "_"), ast.Load()), n)
 
     def struct(self, f, n):
         """struct with a constant format of whole numbers and byte strings of known length."""
         import re
-        form = n.args[0].value if n.args and isinstance(n.args[0], ast.Constant) else ""
+        form = self.text_of(n.args[0]) if n.args else ""
+        form = form.replace(" ", "") if isinstance(form, str) else form
         if not isinstance(form, str) or not re.fullmatch(r"[<>!=](\d*[bBhHiIlLqQsx])+|(\d*[bBsx])+", form):
             raise Refused(n.lineno, "this struct format is not supported yet")
         native = form[0] not in "<>!="
@@ -744,7 +1275,7 @@ class Shims:
         total = sum(k for _, k in items)
         if f == "calcsize":
             return expr(str(total), n)
-        self.add("class struct_error_(Exception): pass", n)
+        self.add(ERROR, n)
         if f == "pack":
             if any(isinstance(a, ast.Starred) for a in n.args) or len(n.args) - 1 != sum(c != "x" for c, _ in items):
                 raise Refused(n.lineno, "these arguments of struct.pack are not supported yet")
@@ -767,4 +1298,14 @@ class Shims:
             at += k
         name = "unpacked_" + "".join(str(ord(c)) for c in form) + "_"
         self.add(f"def {name}(d_):\n if len(d_) != {total}: raise struct_error_('unpack requires a buffer of {total} bytes')\n return ({', '.join(out)},)", n)
-        return ast.copy_location(ast.Call(ast.copy_location(ast.Name(name, ast.Load()), n), n.args[1:], []), n)
+        call = lambda g, xs: ast.copy_location(ast.Call(ast.copy_location(ast.Name(g, ast.Load()), n), xs, []), n)
+        given = [*n.args[1:], *(k.value for k in sorted(n.keywords, key=lambda k: k.arg or ""))]
+        if any(isinstance(a, ast.Starred) for a in given) or any(k.arg not in ("buffer", "offset") for k in n.keywords) or len(given) not in (1, 2) or len(given) == 2 and f != "unpack_from":
+            raise Refused(n.lineno, f"these arguments of struct.{f} are not supported yet")
+        if f == "unpack_from":
+            self.add(FROM, n)
+            return call(name, [call("record_at_", [given[0], given[1] if len(given) > 1 else ast.copy_location(ast.Constant(0), n), ast.copy_location(ast.Constant(total), n)])])
+        if f == "iter_unpack":
+            self.add(f"def each_{name}(d_):\n if len(d_) % {total}: raise struct_error_('iterative unpacking requires a buffer of a multiple of {total} bytes')\n for i_ in range(0, len(d_), {total}): yield {name}(d_[i_:i_ + {total}])", n)
+            return call("each_" + name, given)
+        return call(name, given)

@@ -1,0 +1,61 @@
+# the Marlowe family
+person george m George Marlowe | 1898 | 1971
+person edith f Edith Marlowe | 1902 | 1995
+person arthur m Arthur Marlowe | 1924 | 1990
+person june f June Okoro | 1927
+person rose f Rose Marlowe | 1930 | 2015
+person pavel m Pavel Novak | 1928 | 1980
+person helen f Helen Marlowe | 1950
+person david m David Marlowe | 1953
+person irena f Irena Novak | 1956
+person sam x Sam Ibarra | 1975
+person nina f Nina Marlowe | 1980
+person tom m Tom Novak | 1981
+person max m Max Novak | 1958
+person lily f Lily Ibarra | 2001
+person kit x Kit Marlowe | 1960
+person olga f Olga Petrova | 1935 | 2001
+person odd m Odd One | 1990 | 1980
+person george m George Again
+person zed q Zed Unknown
+married george edith 1921
+married arthur june 1948
+married rose pavel 1953
+married helen sam 2000
+married kit kit 1990
+married rose nobody 1960
+married nina tom 1990
+child arthur george edith
+child rose george edith
+child helen arthur june
+child david arthur june
+child irena rose pavel
+child max pavel olga
+child tom irena
+child nina david
+child lily helen sam
+child kit david
+child george lily
+child helen george
+ask relation edith george
+ask relation arthur rose
+ask relation max irena
+ask relation helen irena
+ask relation lily tom
+ask relation george lily
+ask relation lily edith
+ask relation rose david
+ask relation nina irena
+ask relation june rose
+ask relation sam david
+ask relation kit june
+ask relation june tom
+ask relation odd george
+ask ancestors lily
+ask tree george
+ask oldest
+ask living 1960
+ask living 1800
+ask generations
+ask horoscope lily
+adopt kit helen

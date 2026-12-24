@@ -1,0 +1,37 @@
+# three node cluster with backfill
+policy backfill
+policy random
+node alpha cpus=8 mem=32
+node beta cpus=4 mem=16
+node gamma cpus=2 mem=8
+node beta cpus=2 mem=2
+node delta cpus=zero mem=4
+node epsilon cpus=4
+
+job ingest at=0 cpus=6 mem=16 run=20 user=ana prio=2
+job index at=0 cpus=4 mem=12 run=15 user=ben
+job lint at=1 cpus=1 mem=2 run=5 user=cat
+job train at=2 cpus=8 mem=24 run=30 user=ana prio=5
+job report at=3 cpus=2 mem=4 run=4 user=ben after=ingest,index
+job tiny at=4 cpus=1 mem=1 run=3 user=cat
+job medium at=4 cpus=2 mem=8 run=12 user=cat
+job long at=5 cpus=2 mem=4 run=60 user=ben
+job huge at=5 cpus=16 mem=64 run=10 user=ana
+job child at=6 cpus=1 mem=1 run=2 after=huge
+job capped at=7 cpus=2 mem=2 run=50 limit=10 user=cat
+job after_cap at=8 cpus=1 mem=1 run=2 after=capped
+job publish at=9 cpus=1 mem=1 run=3 after=report user=ana prio=1
+job orphan at=9 cpus=1 mem=1 run=3 after=ghost
+job ingest at=10 cpus=1 mem=1 run=1
+job broken at=10 cpus=1 mem=1
+job odd at=10 cpus=1 mem=1 run=1 colour=red
+job twice at=10 at=11 cpus=1 mem=1 run=1
+job loose at=10 cpus=1 mem=1 run
+job neg at=-1 cpus=1 mem=1 run=1
+job night at=40 cpus=4 mem=8 run=8 user=ben prio=-1
+
+fail beta at=10
+recover beta at=25
+fail gamma at=50
+fail omega at=3
+reboot alpha

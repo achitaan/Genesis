@@ -1,0 +1,48 @@
+item SAND 4.20 food 12 Cheese sandwich
+item APPL 0.45 fruit 40 Apple
+item JUIC 2.10 drinks 6 Orange juice
+item CRIS 1.15 food 8 Salted crisps
+item SOAP 3.33 home 4 Olive soap
+item WINE 12.99 alcohol 3 Table red
+item APPL 1.00 fruit 2 Second apple
+item BAD free food 1 Broken price
+promo multibuy APPL 4 3
+promo percent fruit 10
+promo bundle 6.00 SAND JUIC CRIS
+promo percent home 150
+promo multibuy NOPE 3 2
+promo lottery SAND
+promo multibuy SOAP 2
+scan APPL
+open M-17
+scan SAND 2
+scan JUIC 2
+scan CRIS 1
+scan APPL 9
+scan SOAP 7
+scan FISH
+pay card
+open
+scan WINE 4
+scan WINE 3
+void WINE 1
+void SAND
+pay cash 20.00
+pay cash 30
+open M-17
+open M-18
+scan APPL 3
+scan SOAP 1
+pay bitcoin
+pay cash
+pay cash 10
+restock WINE 6
+restock CRIS zero
+open M-17
+scan WINE 2
+scan JUIC 4
+scan JUIC 1
+pay card
+refund everything
+open
+scan SAND

@@ -1,0 +1,34 @@
+// plans
+{"type":"plan","code":"BRONZE","deductible":500,"coinsurance":0.3,"oop_max":1500,"copays":{"gp":25},"visit_limits":{"physio":2},"excluded":["cosmetic"],"needs_approval":["mri"]}
+{"type":"plan","code":"GOLD","deductible":100,"coinsurance":0.1,"oop_max":800,"copays":{"gp":10,"pharmacy":5}}
+{"type":"plan","code":"ODD","deductible":100,"coinsurance":1.5,"oop_max":800}
+{"type":"plan","code":"NEG","deductible":-1,"coinsurance":0.5,"oop_max":800}
+{"type":"member","id":"A1","name":"Priya Nair","plan":"BRONZE","start":"2025-01-01"}
+{"type":"member","id":"B2","name":"Tom Becker","plan":"GOLD","start":"2025-03-01","end":"2025-12-31"}
+{"type":"member","id":"C3","name":"Lee Wong","plan":"PLATINUM","start":"2025-01-01"}
+{"type":"member","id":"D4","name":"Sam Ode","plan":"GOLD","start":"2025-05-01","end":"2025-04-01"}
+{"type":"claim","id":"c01","member":"A1","service":"gp","date":"2025-01-10","billed":120,"allowed":90}
+{"type":"claim","id":"c02","member":"A1","service":"lab","date":"2025-01-12","billed":340.50}
+{"type":"claim","id":"c03","member":"A1","service":"mri","date":"2025-02-03","billed":1400}
+{"type":"claim","id":"c04","member":"A1","service":"mri","date":"2025-02-03","billed":1400,"allowed":1100,"approval":"PA-77"}
+{"type":"claim","id":"c05","member":"A1","service":"mri","date":"2025-02-03","billed":1400,"approval":"PA-77"}
+{"type":"claim","id":"c06","member":"A1","service":"physio","date":"2025-03-01","billed":80}
+{"type":"claim","id":"c07","member":"A1","service":"physio","date":"2025-03-08","billed":80}
+{"type":"claim","id":"c08","member":"A1","service":"physio","date":"2025-03-15","billed":80}
+{"type":"claim","id":"c09","member":"A1","service":"cosmetic","date":"2025-04-01","billed":2500}
+{"type":"claim","id":"c10","member":"A1","service":"surgery","date":"2025-05-20","billed":9000,"allowed":7200}
+{"type":"claim","id":"c11","member":"A1","service":"gp","date":"2025-06-02","billed":120}
+{"type":"claim","id":"c12","member":"A1","service":"physio","date":"2026-01-09","billed":80}
+{"type":"claim","id":"c13","member":"B2","service":"pharmacy","date":"2025-02-27","billed":30}
+{"type":"claim","id":"c14","member":"B2","service":"pharmacy","date":"2025-03-02","billed":3}
+{"type":"claim","id":"c15","member":"B2","service":"lab","date":"2025-03-05","billed":60}
+{"type":"claim","id":"c16","member":"B2","service":"lab","date":"2025-04-05","billed":255.55,"allowed":300}
+{"type":"claim","id":"c17","member":"B2","service":"surgery","date":"2026-01-05","billed":500}
+{"type":"claim","id":"c16","member":"B2","service":"gp","date":"2025-06-01","billed":50}
+{"type":"claim","id":"c18","member":"Z9","service":"gp","date":"2025-06-01","billed":50}
+{"type":"claim","id":"c19","member":"B2","service":"gp","date":"June 3","billed":50}
+{"type":"claim","id":"c20","member":"B2","service":"gp","date":"2025-06-03","billed":"50"}
+{"type":"claim","id":"c21","member":"B2","service":"gp","date":"2025-06-03"}
+{"type":"refund","id":"r1"}
+[1, 2, 3]
+{"type":"claim",

@@ -169,8 +169,9 @@ class Regex:
             if op is C.ASSERT_NOT:
                 return self.fn(f"size_t at = i; RxS o = s; {move}if ({inner}(s, i)) {{ s = o; return false; }} return {k}(s, at);")
             return self.fn(f"size_t at = i; {move}RxS o = s; if (!{inner}(s, i)) return false; if ({k}(s, at)) return true; s = o; return false;")
-        if op is C.GROUPREF and not self.flags & re.IGNORECASE:
-            return self.fn(f"return rx_ref(s, {a}, i) && {k}(s, i);")
+        if op is C.GROUPREF:
+            how = "rx_ref" if not self.flags & re.IGNORECASE else "rx_ref_any<true>" if self.flags & re.ASCII else "rx_ref_any<false>"
+            return self.fn(f"return {how}(s, {a}, i) && {k}(s, i);")
         self.no(str(op).lower().replace("_", " "))
 
     def code(self):

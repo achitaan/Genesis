@@ -1,0 +1,72 @@
+disk 24
+# build a small tree
+mkdir home home/ann
+mkdir -p /srv/www/img
+mkdir /no/such/dir
+mkdir home
+cd home/ann
+echo "hello world" > note.txt
+echo 'second line' >> note.txt
+cat note.txt
+ls -l
+ln note.txt twin.txt
+echo changed > twin.txt
+cat note.txt
+ln -s ../ann/note.txt link
+ln -s loop loop
+ln -s gone dangling
+cat link
+cat loop
+cat dangling
+ls -l
+ln /srv dirlink
+cd /
+pwd
+mv home/ann/note.txt srv/www
+ls -l srv/www home/ann
+rm home/ann/twin.txt
+cat home/ann/link
+cat srv/www/note.txt
+mv srv srv/www
+mv srv/www home
+find / *.txt
+find home
+cd home/www/img
+pwd
+cd ..
+rmdir img
+rmdir /home
+rm note.txt
+rm /srv
+# permissions
+echo secret > key
+chmod 2 key
+cat key
+chmod 4 key
+echo more >> key
+chmod 9 key
+cat key
+chmod 6 /home/ann
+ls /home/ann
+ls /home/ann/link
+chmod 7 /home/ann
+# quota
+df
+echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > a
+cp a b
+cp a c
+cp a d
+cp a e
+cp a f
+df
+du /home
+rm -r /home/www
+cd /
+rm -r /home/www
+df
+ls
+format disk
+cp a
+echo "unfinished
+echo to > two files
+echo plain words

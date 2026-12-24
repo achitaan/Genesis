@@ -1,0 +1,40 @@
+# Newton's cradle first
+wall left 0
+wall right 100
+cart a 10 4 1 1
+cart b 30 0 1 1
+cart c 32.5 0 1 1
+energy
+until 5
+probe a
+until 25
+energy
+cart d 50 -3 2.5
+cart e 50 0 1 1   # may overlap
+until 40
+energy
+cart heavy 95 -1/2 100 2
+until 44
+probe heavy
+probe nobody
+until 30
+restitution 1/2
+until 60
+energy
+restitution 0
+restitution 2
+restitution half
+cart a 1 1 1
+cart f 3 1 0
+cart g 3 1 1 -2
+cart h 0 1 1
+cart i 99.5 0 1 1
+cart j 5 1/0 1
+wall top 5
+wall left -10
+cart k 5 1
+teleport a 9
+until
+restitution 1
+until 70
+energy

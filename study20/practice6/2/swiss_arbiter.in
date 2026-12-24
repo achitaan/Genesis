@@ -1,0 +1,45 @@
+# Weekend open
+player Anand 2100
+player Beatriz 1980
+player Chidi 1875
+player Dara 1820
+player Emil 1760
+player Farah 1700
+player Goran 1650
+player anand 1500
+player Hugo 99
+player 9lives 1500
+bye Goran
+pair
+pair
+result 1 1-0
+result 2 =
+result 2 1-0
+result 3 0-1
+result 9 1-0
+standings
+player Ines 1600
+pair
+result 1 =
+result 2 1-0
+result 3 +-
+result 4 2-0
+result 4 0-1
+withdraw Dara
+withdraw Dara
+withdraw Zed
+bye Ines
+pair
+result 1 0-1
+result 2 1-0
+result 3 =
+standings
+pair
+bye Emil
+result 1 1-0
+result 2 0-1
+result 3 =
+resign Emil
+result 4
+crosstable
+standings

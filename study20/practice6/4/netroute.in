@@ -1,0 +1,64 @@
+# core square with two branches
+router core1 10.0.0.1/24 10.0.1.1/24
+router core2 10.0.2.1/23
+router east 172.16.0.1/16 192.168.7.1/24
+router west 192.168.4.1/24 192.168.5.1/24 192.168.6.1/24
+router lab 10.0.0.129/25
+router edge 203.0.113.2/30
+link core1 core2 1
+link core1 east 5
+link core2 east 2
+link core2 west 10
+link east west 4
+link lab west 3
+link edge core1 7
+static core1 default via edge
+static core2 default via core1
+static east default via core2
+static west 10.9.0.0/16 drop
+static west default via core2
+# configuration mistakes
+router core1 10.5.5.5/24
+router spare 10.0.0.1/8
+router odd 10.0.0.300/24
+router odd 10.0.0.3/40
+router odd
+link core1 nowhere 3
+link core1 core1 3
+link lab east 0
+link lab east cheap
+static lab default via core1
+static lab 10.0.0.1/8 via west
+# queries
+table core1
+table west
+table nowhere
+trace west 172.16.44.5
+trace east 10.0.0.1
+trace east 10.0.0.77
+trace east 10.0.0.200
+trace west 8.8.8.8
+trace west 10.9.1.1
+trace core1 10.9.1.1
+trace lab 8.8.8.8
+trace lab 10.0.3.9 2
+trace lab 10.0.3
+trace lab 10.0.3.9 many
+critical
+backbone
+summary west
+summary core1
+fail core2 east
+trace core2 172.16.0.9
+fail core2 east
+critical
+fail core1 east
+trace core2 192.168.7.20
+fail core2 west
+table east
+trace core2 192.168.7.20
+backbone
+restore core2 west
+restore core1 lab
+trace core2 192.168.7.20
+reboot east

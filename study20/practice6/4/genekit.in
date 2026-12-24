@@ -1,0 +1,48 @@
+; toy sequences
+ACGT
+>demo a short gene with sites
+ccatgGCTGAATTCAAAtggTAACC
+ GGATCCATGAAACCCGGGTTTTAG
+>mouse
+ATGGCCATTGTAATGGGCCGCTGAAAGG
+>rat
+ATGGCGATTGTAATGGGCGGCTGAAAG
+>human the RNA alphabet works too
+1 AUGGCCAUUG 11 UAAUGGCCGCUGAAAGG
+>fly
+ATGACCTTGTAAGGCCGTTGATTGG
+>odd
+ACGTRYXXACG
+>tiny
+ACGTACG
+>rat again
+TTTT
+>blank
+@stats
+@stats tiny nobody
+@revcomp demo
+@translate mouse
+@translate mouse 2
+@translate demo -1
+@translate mouse 4
+@orfs demo
+@orfs mouse 5
+@orfs mouse many
+@orfs tiny
+@find GANTC
+@find ATGRCC
+@find AXG
+@digest demo
+@digest demo EcoRI
+@digest demo NotI
+@align mouse rat
+@align mouse fly
+@align demo tiny local
+@align mouse
+@align mouse rat sideways
+@tree mouse rat human fly
+@tree mouse
+@usage human
+@primer mouse 5
+@primer tiny 50
+@fold mouse

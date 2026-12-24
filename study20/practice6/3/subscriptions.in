@@ -1,0 +1,38 @@
+plan solo 12.00 annual=120.00
+plan team 30.00 annual=300.00 trial=14 seats=10
+plan lite 5.00
+plan bad free
+plan worse 3.00 colour=red
+2025-01-31 signup ada solo
+2025-01-31 signup bea team seats=3
+2025-02-01 signup cal solo annual coupon=25x12
+2025-02-03 signup dot lite coupon=50x2
+2025-02-03 signup dot lite
+2025-02-05 signup eli lite annual
+2025-02-05 signup eli gold
+2025-02-06 signup eli team seats=99
+2025-02-06 signup eli solo coupon=150x1
+2025-02-10 seats bea 5
+2025-02-20 fail ada
+2025-03-05 seats bea 8
+2025-03-10 change ada lite
+2025-03-12 change ada lite
+2025-03-13 pay ada
+2025-03-14 pay ada
+2025-03-20 change bea solo
+2025-03-21 seats bea 2
+2025-03-25 fail dot
+2025-04-15 change ada solo
+2025-04-20 cancel ada
+2025-04-22 cancel bea maybe
+2025-04-23 cancel zoe
+2025-04-24 signup fay team
+2025-04-30 cancel fay now
+2025-05-02 signup fay team
+2025-05-03 change cal team
+2025-05-04 refund cal
+2025-05-01 cancel cal
+2025-13-01 cancel cal
+2025-05-10 cancel
+2025-05-11 seats bea
+end 2025-06-15

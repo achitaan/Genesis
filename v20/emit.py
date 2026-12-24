@@ -16,8 +16,9 @@ class Emit:
         # Module variables used by functions are globals; the rest live in main.
         shared = {v for f in funs for v in f.uses if v.owner is s.main} | {v for v in s.main.vars if v.captured}
         self.shared = shared
+        self.soften(funs)
         bodies = [self.function(f) for f in funs]
-        head = ['#include "rt.hpp"', "std::string out_buf; In stdin_;"]
+        head = ['#include "rt.hpp"', *(['#include "unorm.hpp"'] if getattr(s, "unorm", False) else []), "std::string out_buf; In stdin_;"]
         names = list(s.excs)
         users = [n for n in names if s.excs[n].startswith("X_")]
         from infer import EXC
@@ -52,6 +53,8 @@ class Emit:
         for f in funs:
             if f is not s.main:
                 head.append(self.signature(f) + ";")
+                if f in self.soft:
+                    head.append(self.signature(f, "_x") + ";")
         for c in s.classes.values():
             for sig, code in self.special(c):
                 ret, rest = sig.split(" ", 1)
@@ -129,14 +132,26 @@ int main(int argc, char **argv) {
     def tie(fields, at=""):
         return f"std::tie({', '.join(f'{at}m_{n}' for n in fields)})"
 
-    def signature(self, f):
-        caps = [v for v in sorted(f.uses, key=lambda v: v.id) if v.owner is not self.s.main and v.owner is not f and not hasattr(v, "fun") and v.captured]
+    def caught(self, f):
+        return [v for v in sorted(f.uses, key=lambda v: v.id) if v.owner is not self.s.main and v.owner is not f and not hasattr(v, "fun") and v.captured]
+
+    def soften(self, funs):
+        """Which functions can pass an error on without a C++ throw: those with a raise, and those that call one of them."""
+        fit = {f for f in funs if f is not self.s.main and not f.gen and not f.ret.kinds & {"iter", "func", "cls"}}
+        self.soft = {f for f in fit if any(isinstance(n, ast.Raise) for n in ast.walk(f.node))}
+        while more := {f for f in fit - self.soft if f.reach & self.soft}:
+            self.soft |= more
+
+    def signature(self, f, more=""):
+        caps = self.caught(f)
         ps = [f"{ctype(v.t)}& {v.c}" for v in caps] + [f"{ctype(v.t)} {v.c}{'_p' if v.boxed else ''}" for v in f.params]
         ret = "void" if f is self.s.main else ctype(f.ret) if f.ret.kinds else "None"
-        return f"static {ret} {f.c}({', '.join(ps)})"
+        return f"static {ret} {f.c}{more}({', '.join(ps)})"
 
     def function(self, f):
         self.f = f
+        # Where an error goes: "throw", "return" to a caller that looks at soft_on, or the number of a try statement here.
+        self.way, self.jumped, self.errs = "return" if f in self.soft else "throw", set(), []
         body = self.block(f.node.body)
         decl = []
         for v in f.vars:
@@ -150,17 +165,97 @@ int main(int argc, char **argv) {
         if f.recursive and not f.gen:
             decl.append(f"Depth depth_({f.node.lineno});")
         end = "" if f is self.s.main else "co_return;" if f.gen else f"return co<{ctype(f.ret)}>(None());" if f.falls else "__builtin_unreachable();"
-        return f"{self.signature(f)} {{\n{' '.join(decl)}\n{body}\n{end}\n}}"
+        out = f"{self.signature(f, '_x' if f in self.soft else '')} {{\n{' '.join(decl)}\n{body}\n{end}\n}}"
+        if f in self.soft:
+            names = [v.c for v in self.caught(f)] + [f"std::move({v.c}{'_p' if v.boxed else ''})" for v in f.params]
+            out += f"\n{self.signature(f)} {{ auto r = {f.c}_x({', '.join(names)}); if (UNLIKELY(soft_on)) throw soft_take(); return r; }}"
+        return out
+
+    def leave(self):
+        """Code after soft(...) that goes to where the error is handled."""
+        if self.way == "return":
+            return f"return {ctype(self.f.ret) if self.f.ret.kinds else 'None'}{{}};"
+        self.jumped.add(self.way)
+        return f"goto c{self.way};"
+
+    def throw(self, err):
+        """Code that raises the PyErr err."""
+        return f"throw PyErr({err});" if self.way == "throw" else f"{{ soft(PyErr({err})); {self.leave()} }}"
+
+    def lead(self, e):
+        """Calls that come first in e and may end with an error are made before the statement, so that the error can go on without a throw.
+        Returns the code and whether the value of e is then known."""
+        if isinstance(e, ast.Constant):
+            return "", True
+        if isinstance(e, ast.Name) and getattr(e, "d", None) is not None:
+            v = e.d.find().var
+            return "", not v.captured and not v.flag and v.owner is self.f and self.f is not self.s.main and getattr(e, "nar", None) is None
+        if not hasattr(e, "cg") or getattr(e, "via", None) is not None:
+            return "", False
+        call = isinstance(e, ast.Call) and getattr(e, "callee", None) in self.soft
+        if isinstance(e, ast.Call):
+            method = isinstance(e.func, ast.Attribute) and not (isinstance(e.func.value, ast.Name) and getattr(e.func.value, "ty", None) is None)
+            parts = ([e.func.value] if method else []) + e.args + [k.value for k in e.keywords]
+            if not call and not isinstance(e.func, (ast.Name, ast.Attribute)):
+                parts = []
+        elif isinstance(e, ast.BinOp):
+            parts = [e.left, e.right]
+        elif isinstance(e, ast.Compare):
+            parts = [e.left, e.comparators[0]]
+        elif isinstance(e, (ast.Tuple, ast.List)):
+            parts = e.elts
+        elif isinstance(e, ast.UnaryOp):
+            parts = [e.operand]
+        elif isinstance(e, ast.BoolOp):
+            parts = e.values[:1]
+        elif isinstance(e, ast.IfExp):
+            parts = [e.test]
+        elif isinstance(e, ast.Attribute):
+            parts = [e.value]
+        elif isinstance(e, ast.Subscript) and not isinstance(e.slice, ast.Slice):
+            parts = [e.value, e.slice]
+        else:
+            parts = []
+        out = ""
+        for x in parts:
+            code, known = self.lead(x)
+            out += code
+            if not known:
+                break
+        if not call:
+            return out, False
+        self.n += 1
+        r = f"r{self.n}_"
+        self.lifted.append((e, e.cg))
+        e.soft = True
+        out += f"auto {r} = {e.cg()}; if (UNLIKELY(soft_on)) {self.leave()}\n"
+        e.soft = False
+        e.cg = lambda: f"std::move({r})"
+        return out, getattr(e, "nar", None) is None
+
+    def statement(self, s):
+        """The code of a statement, after the calls that come first in it."""
+        make = self.cut if s.cut else getattr(self, "s_" + type(s).__name__)
+        first = s.test if isinstance(s, ast.If) else s.iter if isinstance(s, ast.For) else s.value if isinstance(s, (ast.Expr, ast.Assign, ast.AnnAssign, ast.Return)) else None
+        if first is None or self.way == "throw" or self.f.gen and isinstance(s, ast.Return):
+            return make(s)
+        keep, self.lifted = getattr(self, "lifted", []), []
+        code, _ = self.lead(first)
+        lifted, self.lifted = self.lifted, []
+        body = make(s)
+        for e, cg in lifted:
+            e.cg = cg
+        self.lifted = keep
+        return f"{{ {code}{body} }}" if code else body
 
     def block(self, body):
         out = []
         for s in body:
             if not getattr(s, "live", False):
                 break
+            out.append(self.statement(s))
             if s.cut:
-                out.append(self.cut(s))
                 break
-            out.append(getattr(self, "s_" + type(s).__name__)(s))
         return "\n".join(x for x in out if x)
 
     def cut(self, s):
@@ -172,6 +267,9 @@ int main(int argc, char **argv) {
         if not s.why and self.f is not self.s.main and any(not v.t.kinds for v in self.f.params):
             # A function that is kept in a table but never called with a value: nothing says what its parameters are.
             return f'stop("this function is called in a way that the experiment did not foresee", {s.lineno}); __builtin_unreachable();'
+        if not s.why and self.f is not self.s.main and self.s.lenient:
+            # Nothing says what type a value here has, so no value should get here.
+            return f'stop("the experiment found no type for a value here", {s.lineno}); __builtin_unreachable();'
         raise Refused(s.lineno, s.why or "this statement can never succeed with the types found here")
 
     def s_Expr(self, s):
@@ -336,33 +434,36 @@ int main(int argc, char **argv) {
 
     def s_Raise(self, s):
         if s.exc_name is None:
-            at = getattr(self, "saved", [None])[-1]
-            return f"throw PyErr(*h{at});" if at else "throw;"
+            return self.throw(self.errs[-1]) if self.errs else "throw;"
         S = self.s
         if s.exc_name == "?":
-            return f"throw PyErr({S.g(s.exc)});"
+            return self.throw(S.g(s.exc))
         if s.exc_name == "SystemExit":
             return f"exit_({S.g(s.arg) if s.arg is not None else 'None()'}, {s.lineno});"
         text = "Str()" if s.arg is None else f"{'repr_' if s.exc_name == 'KeyError' else 'str_'}({S.g(s.arg)})"
-        return f"fail({S.excs[s.exc_name]}, {text}, {s.lineno});"
+        if self.way == "throw":
+            return f"fail({S.excs[s.exc_name]}, {text}, {s.lineno});"
+        return f"{{ soft({S.excs[s.exc_name]}, {text}, {s.lineno}); {self.leave()} }}"
 
     def s_Try(self, s):
         S = self.s
         self.n += 1
         n = self.n
+        way, self.way = self.way, n
         body = self.block(s.body)
-        out = f"{{ bool ok{n} = false; try {{\n{body}\nok{n} = true;\n}} catch (PyErr& e{n}) {{\n"
-        # C++ can't suspend a generator inside catch: there the handlers run after it.
-        after = any(isinstance(x, (ast.Yield, ast.YieldFrom)) for h in s.handlers for b in h.body for x in ast.walk(b))
-        self.saved = [*getattr(self, "saved", []), n if after else None]
-        if after:
-            out = f"{{ bool ok{n} = false; std::optional<PyErr> h{n}; try {{\n{body}\nok{n} = true;\n}} catch (PyErr& e) {{ h{n} = e; }}\nif (h{n}) {{ PyErr& e{n} = *h{n};\n"
+        self.way = way
+        # The handlers run after the C++ try statement: soft errors jump there, and a generator can't be suspended inside catch.
+        out = f"{{ bool ok{n} = false; std::optional<PyErr> h{n}; try {{\n{body}\nok{n} = true;\n}} catch (PyErr& e) {{ h{n} = e; }}\n"
+        if n in self.jumped:
+            out += f"if (false) {{ c{n}: h{n} = soft_take(); }}\n"
+        out += f"if (h{n}) {{ PyErr& e{n} = *h{n};\n"
+        self.errs.append(f"e{n}")
         for i, h in enumerate(s.handlers):
             test = " || ".join(f"err_is(e{n}.kind, {self.kind(x)})" for x in h.names)
             name = f"{h.var.c} = e{n}; {h.var.c + '_set = true; ' if h.var.flag else ''}" if h.name and getattr(h, "var", None) else ""
             out += f"{'else ' if i else ''}if ({test}) {{ {name}\n{self.block(h.body)}\n}}\n"
-        self.saved.pop()
-        out += f"else throw PyErr(*h{n});\n}}\n" if after else "else throw;\n}\n"
+        self.errs.pop()
+        out += f"else {self.throw(f'e{n}')}\n}}\n"
         if s.orelse:
             out += f"if (ok{n}) {{\n{self.block(s.orelse)}\n}}\n"
         return out + "}"

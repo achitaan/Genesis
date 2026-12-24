@@ -23,6 +23,14 @@ template <bool A> bool rx_bound(const RxS &s, size_t i) {
   bool a = false, b = false; if (i) { size_t j = rx_back(s, i); a = w(rx_ch(s, j)); } if (i < s.n) { size_t j = i; b = w(rx_ch(s, j)); } return a != b;
 }
 inline bool rx_ref(const RxS &s, int k, size_t &i) { int64_t a = s.g[2 * k], b = s.g[2 * k + 1]; if (b < 0 || s.n - i < (size_t)(b - a) || memcmp(s.p + a, s.p + i, b - a)) return false; i += b - a; return true; }
+// The text of a group again, in either case.
+uint32_t rx_small(uint32_t c);
+template <bool ASCII> bool rx_ref_any(const RxS &s, int k, size_t &i) {
+  int64_t a = s.g[2 * k], b = s.g[2 * k + 1]; if (b < 0) return false;
+  size_t j = i; auto low = [](uint32_t c) { return c < 128 ? (uint32_t)tolower(c) : ASCII ? c : rx_small(c); };
+  for (size_t at = a; at < (size_t)b;) { if (j >= s.n || low(rx_ch(s, at)) != low(rx_ch(s, j))) return false; }
+  i = j; return true;
+}
 
 // Patterns that are only known at run time: the same matching as regex.py writes out, as a program of nodes.
 struct RxN { enum Op { One, Many, Loop, Enter, Open, Close, Alt, At, Look, Ref, End, Yes } op; int next = -1, a = 0, b = 0; int64_t lo = 0, hi = 0; bool flag = false; std::function<bool(uint32_t)> one; std::vector<int> alts; };
@@ -53,10 +61,10 @@ struct RxProg {
       s.g[2 * g] = a; s.g[2 * g + 1] = b; s.last = l; return false; }
     case RxN::Alt: for (int a : n.alts) if (go(a, s, i)) return true; return false;
     case RxN::At: {
-      bool ok = n.a == '^' ? i == 0 : n.a == '$' ? i == s.n || (i + 1 == s.n && s.p[i] == 10) : n.a == 'Z' ? i == s.n : s.n && rx_bound<false>(s, i) == (n.a == 'b');  // in empty text \\B fails too, as in Python 3.13
+      bool ok = n.a == '^' ? i == 0 || (n.flag && s.p[i - 1] == 10) : n.a == '$' ? i == s.n || (s.p[i] == 10 && (n.flag || i + 1 == s.n)) : n.a == 'Z' ? i == s.n : s.n && (n.lo ? rx_bound<true>(s, i) : rx_bound<false>(s, i)) == (n.a == 'b');  // in empty text \\B fails too, as in Python 3.13
       return ok && go(n.next, s, i); }
     case RxN::Look: { RxS o = s; bool yes = go(n.a, s, i); if (n.flag) { s = o; return !yes && go(n.next, s, i); } if (!yes) return false; if (go(n.next, s, i)) return true; s = o; return false; }
-    case RxN::Ref: return rx_ref(s, n.a, i) && go(n.next, s, i);
+    case RxN::Ref: return (n.lo == 2 ? rx_ref_any<false>(s, n.a, i) : n.lo ? rx_ref_any<true>(s, n.a, i) : rx_ref(s, n.a, i)) && go(n.next, s, i);
     case RxN::Yes: return true;
     default: return rx_end(s, i);
     }
@@ -65,7 +73,8 @@ struct RxProg {
 inline bool rx_run(RxS &s, size_t i) { return s.rx->prog->go(s.rx->prog->start, s, i); }
 // Reads a pattern. bad() covers what is not valid and what is not supported.
 struct RxRead {
-  const std::string &t; int L; RxProg &p; size_t i = 0; int groups = 0, reps = 0; std::vector<std::string> names{""}; std::vector<bool> closed{false};
+  const std::string &t; int L; RxProg &p; int f = 0;  // f: Python's flags I = 2, M = 8, S = 16, A = 256
+  size_t i = 0; int groups = 0, reps = 0; std::vector<std::string> names{""}; std::vector<bool> closed{false};
   // What was read, before it is known what follows.
   struct Tree { int kind; std::function<bool(uint32_t)> one; std::vector<Tree> kids; int64_t lo = 0, hi = 0; int g = 0; bool flag = false; };
   enum { ONE, SEQ, ALT, GROUP, REP, AT, LOOK, REF };
@@ -79,7 +88,15 @@ struct RxRead {
   bool is(char c) const { return i < t.size() && t[i] == c; }
   bool eat(char c) { if (!is(c)) return false; ++i; return true; }
   uint32_t ch() { if (i >= t.size()) bad(); unsigned char c = t[i]; if (c < 0x80) { ++i; return c; } return u8get(t.data(), i); }
-  static std::function<bool(uint32_t)> kind(uint32_t c) {
+  // The same test, for both cases of a letter.
+  std::function<bool(uint32_t)> fold(std::function<bool(uint32_t)> test) const {
+    if (!(f & 2)) return test;
+    bool all = !(f & 256);
+    return [=](uint32_t d) { uint32_t c = d; if (all) c = d == 0x130 || d == 0x131 ? 'i' : d == 0x17f ? 's' : d == 0x212a ? 'k' : d; return test(c) || (c < 128 && isalpha(c) && test(c ^ 32)); };
+  }
+  void plain_case(uint32_t c) { if ((f & 2) && c > 127) bad(); }
+  std::function<bool(uint32_t)> kind(uint32_t c) const {
+    if (f & 256) switch (c) { case 'd': return [](uint32_t c) { return c >= '0' && c <= '9'; }; case 'w': return rx_aword; case 's': return rx_aspace; case 'D': return [](uint32_t c) { return !(c >= '0' && c <= '9'); }; case 'W': return [](uint32_t c) { return !rx_aword(c); }; case 'S': return [](uint32_t c) { return !rx_aspace(c); }; }
     switch (c) { case 'd': return rx_digit; case 'w': return rx_word; case 's': return rx_space; case 'D': return [](uint32_t c) { return !rx_digit(c); }; case 'W': return [](uint32_t c) { return !rx_word(c); }; case 'S': return [](uint32_t c) { return !rx_space(c); }; }
     return {};
   }
@@ -97,21 +114,23 @@ struct RxRead {
       if (!item(a)) { if (is('-') && i + 1 < t.size() && t[i + 1] != ']') { ++i; item(b); wrong("bad character range " + t.substr(from, i - from), from); } continue; }
       if (is('-') && i + 1 < t.size() && t[i + 1] != ']') { ++i; if (!item(b) || b < a) wrong("bad character range " + t.substr(from, i - from), from); rs.push_back({a, b}); } else rs.push_back({a, a});
     }
-    ++i;
-    return {ONE, [=](uint32_t c) { bool in = false; for (auto &[a, b] : rs) in |= c >= a && c <= b; for (auto &k : ks) in = in || k(c); return in != neg; }, {}};
+    ++i; for (auto &[a, b] : rs) plain_case(a), plain_case(b);
+    auto in = fold([=](uint32_t c) { bool in = false; for (auto &[a, b] : rs) in |= c >= a && c <= b; for (auto &k : ks) in = in || k(c); return in; });
+    return {ONE, [=](uint32_t c) { return in(c) != neg; }, {}};
   }
   Tree atom() {
     uint32_t c = ch();
+    if (c == '.' && (f & 16)) return {ONE, [](uint32_t) { return true; }, {}};
     if (c == '.') return {ONE, [](uint32_t c) { return c != 10; }, {}};
     if (c == '[') return set();
-    if (c == '^' || c == '$') { Tree r{AT, {}, {}}; r.g = c; return r; }
+    if (c == '^' || c == '$') { Tree r{AT, {}, {}}; r.g = c; r.flag = f & 8; return r; }
     size_t open = i - 1;
     if (c == '\\') {
       if (i >= t.size()) wrong("bad escape (end of pattern)", open);
       c = ch();
       if (auto k = kind(c)) return {ONE, k, {}};
-      if (c == 'b' || c == 'B' || c == 'Z' || c == 'A') { Tree r{AT, {}, {}}; r.g = c == 'A' ? '^' : c; return r; }
-      if (c >= '1' && c <= '9') { Tree r{REF, {}, {}}; r.g = c - '0'; if (i < t.size() && isdigit((unsigned char)t[i])) bad(); if (r.g > groups) wrong("invalid group reference " + std::to_string(r.g), i - 1); if (!closed[r.g]) wrong("cannot refer to an open group", open); return r; }
+      if (c == 'b' || c == 'B' || c == 'Z' || c == 'A') { Tree r{AT, {}, {}}; r.g = c == 'A' ? '^' : c; r.lo = f & 256; return r; }
+      if (c >= '1' && c <= '9') { Tree r{REF, {}, {}}; r.lo = !(f & 2) ? 0 : f & 256 ? 1 : 2; r.g = c - '0'; if (i < t.size() && isdigit((unsigned char)t[i])) bad(); if (r.g > groups) wrong("invalid group reference " + std::to_string(r.g), i - 1); if (!closed[r.g]) wrong("cannot refer to an open group", open); return r; }
       c = escaped(c);
     } else if (c == '(') {
       int g = 0; bool look = false, neg = false;
@@ -131,7 +150,7 @@ struct RxRead {
       return r;
     } else if (c == '*' || c == '+' || c == '?') wrong("nothing to repeat", open);
     else if (c == '{') { --i; int64_t lo, hi; if (times(lo, hi)) wrong("nothing to repeat", open); ++i; }
-    return {ONE, [c](uint32_t d) { return d == c; }, {}};
+    plain_case(c); return {ONE, fold([c](uint32_t d) { return d == c; }), {}};
   }
   bool times(int64_t &lo, int64_t &hi) {
     const int64_t many = int64_t(1) << 62;
@@ -173,8 +192,8 @@ struct RxRead {
     case SEQ: for (size_t j = x.kids.size(); j-- > 0;) k = build(x.kids[j], k); return k;
     case ALT: if (x.kids.size() == 1) return build(x.kids[0], k); n.op = RxN::Alt; for (auto &y : x.kids) n.alts.push_back(build(y, k)); return add(n);
     case GROUP: { if (!x.g) return build(x.kids[0], k); n.op = RxN::Close; n.a = x.g; int c = add(n); n.next = build(x.kids[0], c); n.op = RxN::Open; return add(n); }
-    case AT: n.op = RxN::At; n.a = x.g; return add(n);
-    case REF: n.op = RxN::Ref; n.a = x.g; return add(n);
+    case AT: n.op = RxN::At; n.a = x.g; n.lo = x.lo; return add(n);
+    case REF: n.op = RxN::Ref; n.a = x.g; n.lo = x.lo; return add(n);
     case LOOK: { RxN y{}; y.op = RxN::Yes; n.op = RxN::Look; n.a = build(x.kids[0], add(y)); return add(n); }
     default:
       n.lo = x.lo; n.hi = x.hi;
@@ -186,13 +205,13 @@ struct RxRead {
   }
 };
 // The pattern with this text: one that was compiled with the program, or one that is read now. groups is what the program expects, or -1.
-inline RxP rx_pick(const Str &s, const std::unordered_map<std::string, RxP> &known, bool other, int groups, int L) {
+inline RxP rx_pick(const Str &s, const std::unordered_map<std::string, RxP> &known, bool other, int groups, int flags, int L) {
   std::string t(s.p, s.n); auto it = known.find(t); if (it != known.end()) return it->second;
-  static std::unordered_map<std::string, RxP> made; if (auto m = made.find(t); m != made.end() && other) return m->second;
-  auto p = new RxProg; RxRead r{t, L, *p}; auto tree = r.alt(); if (r.i < t.size()) r.wrong("unbalanced parenthesis", r.i); if (r.i != t.size() || !other || (groups >= 0 && r.groups != groups)) r.bad();
+  static std::unordered_map<std::string, RxP> made; std::string key = t + char(0) + std::to_string(flags); if (auto m = made.find(key); m != made.end() && other) return m->second;
+  auto p = new RxProg; RxRead r{t, L, *p, flags}; auto tree = r.alt(); if (r.i < t.size()) r.wrong("unbalanced parenthesis", r.i); if (r.i != t.size() || !other || (groups >= 0 && r.groups != groups)) r.bad();
   RxN end{}; end.op = RxN::End; int last = r.add(end); p->start = r.build(tree, last);
   auto x = new Rx{r.groups, rx_run, {}, p, strdup(t.c_str())}; for (int g = 1; g <= r.groups; ++g) if (!r.names[g].empty()) x->names[g] = strdup(r.names[g].c_str());
-  return made[t] = x;
+  return made[key] = x;
 }
 
 struct Mo : Pooled { int64_t rc = 0; Str s; RxP rx; int last; Vec<int64_t> g; };
@@ -212,9 +231,11 @@ struct RxCur { RxP r; Str t; RxS s; size_t i = 0; bool must = false, over = fals
   bool step() { if (over || !rx_find(r, s, i, must)) { over = true; return false; } i = s.g[1]; must = s.g[0] == s.g[1]; return true; }
   bool next() { return step(); } Ref<Mo> get() { return rx_mo(r, s, t); } };
 inline RxCur rx_iter(RxP r, const Str &t) { return {r, t, rx_state(t)}; }
+inline RxCur rx_iter(RxP r, const Str &t, OI pos) { return {r, t, rx_state(t), std::min(rx_pos(t, pos), t.n)}; }
+inline Un<None, Int> rx_lastindex(const Ref<Mo> &m) { if (m->last) return {Int(m->last)}; return {None()}; }
 inline Str rx_part(const Str &t, const int64_t *g, int k) { return g[2 * k + 1] < 0 ? Str() : t.sub(g[2 * k], g[2 * k + 1] - g[2 * k]); }
-template <class T> Ref<List<T>> rx_all(RxP r, const Str &t) {
-  auto o = mk<List<T>>(); auto c = rx_iter(r, t);
+template <class T> Ref<List<T>> rx_all(RxP r, const Str &t, OI pos = OI(0)) {
+  auto o = mk<List<T>>(); auto c = rx_iter(r, t, pos);
   while (c.step()) {
     if constexpr (std::is_same_v<T, Str>) o->v.push_back(rx_part(t, c.s.g, r->ng ? 1 : 0));
     else o->v.push_back([&]<size_t... I>(std::index_sequence<I...>) { return T(rx_part(t, c.s.g, I + 1)...); }(std::make_index_sequence<std::tuple_size_v<T>>{}));
@@ -377,4 +398,26 @@ inline Int m_floor(const Dec &x, int L) { return sgnd(rescale(x, 0, R_FLOOR, L))
 inline Int m_ceil(const Dec &x, int L) { return sgnd(rescale(x, 0, R_CEIL, L)); }
 inline Int m_floor(const Frac &x, int L) { return floordiv(x.n, x.d, L); }
 inline Int m_ceil(const Frac &x, int L) { return neg(floordiv(neg(x.n), x.d, L)); }
-inline double hypot_(double x, double y) { if (!std::isfinite(x) || !std::isfinite(y)) return std::hypot(x, y); mpq_class a(x), b(y); return sqrt_q(a * a + b * b); }
+// The length of a vector, with the same corrected sum of squares as Python, so the last digit agrees.
+inline double vnorm_(double *v, size_t n) {
+  double max = 0; bool nan = false; for (size_t i = 0; i < n; ++i) { v[i] = std::fabs(v[i]); nan |= std::isnan(v[i]); if (v[i] > max) max = v[i]; }
+  if (std::isinf(max)) return max; if (nan) return NAN; if (max == 0 || n <= 1) return max;
+  int e; std::frexp(max, &e);
+  if (e < -1023) { for (size_t i = 0; i < n; ++i) v[i] /= DBL_MIN; return DBL_MIN * vnorm_(v, n); }
+  double scale = std::ldexp(1.0, -e), sum = 1, f1 = 0, f2 = 0;
+  auto add = [&](double a, double b) { double p = a * b, low = std::fma(a, b, -p), s = sum + p; f2 += p - (s - sum); sum = s; f1 += low; };
+  for (size_t i = 0; i < n; ++i) add(v[i] * scale, v[i] * scale);
+  double h = std::sqrt(sum - 1 + (f1 + f2)); add(-h, h);
+  return (h + (sum - 1 + (f1 + f2)) / (2 * h)) / scale;
+}
+inline double hypot_(double x, double y) { double v[2] = {x, y}; return vnorm_(v, 2); }
+inline double vnorm_list(const Ref<List<double>> &x, int) { std::vector<double> v(x->v.begin(), x->v.end()); return vnorm_(v.data(), v.size()); }
+inline Int sumprod_(const Ref<List<Int>> &a, const Ref<List<Int>> &b, int L) {
+  if (a->v.size() != b->v.size()) fail(E_Value, "Inputs are not the same length", L);
+  Int s(0); for (size_t i = 0; i < a->v.size(); ++i) s = o_add(s, o_mul(a->v[i], b->v[i], L), L); return s;
+}
+inline double sumprod_(const Ref<List<double>> &a, const Ref<List<double>> &b, int L) {
+  if (a->v.size() != b->v.size()) fail(E_Value, "Inputs are not the same length", L);
+  if (a->v.empty()) stop("math.sumprod of empty lists of floats is not supported by the experiment", L);
+  auto o = mk<List<double>>(); for (size_t i = 0; i < a->v.size(); ++i) { double x = a->v[i], y = b->v[i], p = x * y; o->v.push_back(p); if (std::isfinite(p)) o->v.push_back(std::fma(x, y, -p)); } return fsum_(o, L);
+}

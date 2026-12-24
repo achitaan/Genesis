@@ -407,7 +407,9 @@ class Extras:
                         same = " and ".join(f"len(l{j}) == len(l0)" for j in range(1, i)) or "True"
                         text += f" if {same} and len(l{i}) != len(l0): raise ValueError('zip() argument {i + 1} is ' + ('shorter' if len(l{i}) < len(l0) else 'longer') + ' than {first(i)}')\n"
                     return this.call(text, n, n.args)
-                if m in FUNCTIONS and None not in kw and not any(isinstance(x, ast.Starred) for x in n.args):
+                if m == "math.hypot" and len(n.args) not in (1, 2) and not kw and not any(isinstance(x, ast.Starred) for x in n.args):
+                    return expr("native_vnorm(XS)", n, XS=this.at(ast.List([this.at(ast.Call(ast.Name("float", ast.Load()), [x], []), n) for x in n.args], ast.Load()), n))
+                if m in FUNCTIONS and None not in kw and (m == "math.dist" or not any(isinstance(x, ast.Starred) for x in n.args)):
                     out = this.call(FUNCTIONS[m].strip(), n, n.args)
                     out.keywords = n.keywords
                     return out
@@ -443,6 +445,11 @@ class Extras:
     def call(self, text, n, args, **parts):
         """A call of a new function with this text."""
         f = self.d.fresh(text.split("(")[0][4:])
+        if "math." in text and self.d.mods.get("math") != "math":
+            text = text.replace("math.", "math_lib_.")
+            if "math_lib_" not in self.d.mods:
+                self.d.mods["math_lib_"] = "math"
+                self.new.insert(0, self.at(ast.Import([ast.alias("math", "math_lib_")]), n))
         new = self.stmts(text, n, **parts)[0]
         new.name = f
         self.new.append(new)
@@ -562,6 +569,10 @@ class Extras:
                 a = n.args
                 if not a.defaults and not a.kwonlyargs or a.vararg or a.kwarg or any(x is None for x in a.kw_defaults):
                     return n
+                if not a.kwonlyargs and all(isinstance(x, ast.Constant) for x in a.defaults):
+                    n.optional, n.rest, a.defaults = a.defaults, False, []  # arguments that callers may leave out
+                    return n
+                n.held = True
                 k = len(a.args) - len(a.defaults)
                 held = [*a.args[k:], *a.kwonlyargs]
                 values = [*a.defaults, *a.kw_defaults]

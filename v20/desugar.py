@@ -75,14 +75,14 @@ def pairwise(xs):
         first = False
 
 def islice(xs, stop):
-    if stop < 0:
+    if stop is not None and stop < 0:
         raise ValueError('Stop argument for islice() must be None or an integer: 0 <= x <= sys.maxsize.')
     n = 0
-    if stop > 0:
+    if stop is None or stop > 0:
         for x in xs:
             yield x
             n += 1
-            if n >= stop:
+            if stop is not None and n >= stop:
                 break
 
 def islice_3(xs, start, stop):
@@ -322,6 +322,8 @@ class Desugar(ast.NodeTransformer):
         self.caught = {h.name for h in ast.walk(module) if isinstance(h, ast.ExceptHandler) and h.name}
         handlers = [h for h in ast.walk(module) if isinstance(h, ast.ExceptHandler) and h.name]
         self.json_errors = {h.name for h in handlers if h.type is not None and ast.unparse(h.type).endswith("JSONDecodeError")} - {h.name for h in handlers if h.type is None or not ast.unparse(h.type).endswith("JSONDecodeError") and any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == h.name for n in ast.walk(h))}
+        self.decode_errors = {h.name for h in handlers if h.type is not None and ast.unparse(h.type).endswith("UnicodeDecodeError")} - {h.name for h in handlers if h.type is None or not ast.unparse(h.type).endswith("UnicodeDecodeError") and any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == h.name for n in ast.walk(h))}
+        self.re_errors = {h.name for h in handlers if h.type is not None and ast.unparse(h.type).split(".")[-1] in ("error", "PatternError")} - {h.name for h in handlers if h.type is None or not ast.unparse(h.type).split(".")[-1] in ("error", "PatternError") and any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == h.name for n in ast.walk(h))}
         self.all_members = {}
         self.find_writers()
 
@@ -649,6 +651,8 @@ def __invert__(self):
                 return self.known(self.lam(f"{x.id}(a)", x), x)
         if isinstance(x, ast.Name) and x.id in ("int", "str", "float", "bool", "list", "tuple", "dict", "set") and x.id not in self.bound and self.class_values:
             return ast.copy_location(ast.Call(name("native_cls", x), [ast.copy_location(ast.Constant(x.id), x)], []), x)
+        if self.class_values and isinstance(x, (ast.Name, ast.Attribute)) and self.full(x) in ("decimal.Decimal", "fractions.Fraction"):
+            return ast.copy_location(ast.Call(name("native_cls", x), [ast.copy_location(ast.Constant(self.full(x).split(".")[1]), x)], []), x)
         if isinstance(x, ast.IfExp):
             x.body, x.orelse = self.value(x.body, table), self.value(x.orelse, table)
             return x
@@ -746,6 +750,10 @@ def __invert__(self):
         if isinstance(n.value, ast.Name) and isinstance(n.ctx, ast.Load) and n.value.id in self.json_errors and n.attr in ("msg", "pos", "lineno", "colno"):
             text = {"msg": "str(E).rsplit(': line ', 1)[0]", "pos": "int(str(E).rsplit('(char ', 1)[1][:-1])", "lineno": "int(str(E).rsplit(': line ', 1)[1].split(' ')[0])", "colno": "int(str(E).rsplit(' column ', 1)[1].split(' ')[0])"}[n.attr]
             return expr(text, n, E=n.value)
+        if isinstance(n.value, ast.Name) and isinstance(n.ctx, ast.Load) and n.value.id in self.decode_errors and n.attr in ("reason", "start", "end", "encoding"):
+            return expr({"reason": "str(E).split(': ', 1)[1]", "start": "int(str(E).split(' in position ', 1)[1].split(':')[0].split('-')[0])", "end": "int(str(E).split(' in position ', 1)[1].split(':')[0].split('-')[-1]) + 1", "encoding": "str(E).split(\"'\")[1]"}[n.attr], n, E=n.value)
+        if isinstance(n.value, ast.Name) and isinstance(n.ctx, ast.Load) and n.value.id in self.re_errors and n.attr in ("msg", "pos"):
+            return expr({"msg": "str(E).rsplit(' at position ', 1)[0]", "pos": "int(str(E).rsplit(' at position ', 1)[1].split(' ')[0])"}[n.attr], n, E=n.value)
         if isinstance(n.value, ast.Name):
             c = n.value.id
             mine = self.cls is not None and c in ("self", "cls") and self.cls.name
@@ -909,8 +917,8 @@ def __invert__(self):
             r = a[1] if len(a) > 1 else kw.get("r")
             if r is None and f == "permutations":
                 return self.template(f, e, a)
-            if not isinstance(r, ast.Constant) or not 0 < r.value < 9:
-                raise Refused(e.lineno, f"{f} needs a constant length for now")
+            if r is not None and (not isinstance(r, ast.Constant) or not 0 < r.value < 9):
+                return self.template(f + "_n", e, [a[0], r])
             return self.template(self.pool(e, f, r.value, ["xs"]), e, a[:1])
         if f == "accumulate":
             func = a[1] if len(a) > 1 else kw.get("func")
@@ -965,6 +973,8 @@ def __invert__(self):
             return self.template("heap_merge", e, [xs, kw.get("key") or expr("lambda x: x", e)]) if not any(isinstance(x, ast.Starred) for x in a) or len(a) == 1 else None
         if m in ("bisect.bisect_left", "bisect.bisect_right", "bisect.bisect", "bisect.insort", "bisect.insort_right") and set(kw) == {"key"} and len(a) == 2:
             return self.template({"bisect_left": "bisect_left_key", "insort": "insort_key", "insort_right": "insort_key"}.get(m[7:], "bisect_right_key"), e, [*a, kw["key"]])
+        if m == "iter" and m not in self.bound and len(a) == 2 and not kw:
+            return self.template("iter_until", e, a)
         if (m == "sorted" and m not in self.bound and len(a) == 1) and isinstance(kw.get("key"), ast.Call) and self.full(kw["key"].func) == "functools.cmp_to_key":
             if "reverse" in kw:
                 return self.template("sorted_cmp_reverse", e, [a[0], kw["key"].args[0], kw["reverse"]])
@@ -1059,7 +1069,9 @@ def __invert__(self):
             f = copy.deepcopy(TEMPLATES["shell_quote"])
             q = self.template(f, e, [name("w_", e)])
             return expr("' '.join([Q for w_ in X])", e, Q=q, X=a[0])
-        if m in ("calendar.isleap", "calendar.monthrange") and not kw:
+        if m == "statistics.quantiles" and len(a) == 1 and not set(kw) - {"n", "method"} and isinstance(kw.get("method", const("exclusive")), ast.Constant):
+            return self.template("quantiles_" + str(kw.get("method", const("exclusive")).value), e, [a[0], kw.get("n") or const(4)])
+        if m in ("calendar.isleap", "calendar.monthrange", "calendar.monthcalendar", "calendar.weekday") and not kw:
             return self.template(m[9:], e, a)
         if m in ("json.loads", "json.load") and len(a) == 1 and not kw:
             x = a[0]
@@ -1068,6 +1080,10 @@ def __invert__(self):
                     raise Refused(e.lineno, "json.load is only supported on sys.stdin")
                 x = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(x, "read", ast.Load()), e), [], []), e)
             return native("native_loads", x)
+        if m == "json.loads" and len(a) == 1 and set(kw) == {"parse_float"} and self.full(kw["parse_float"]) == "decimal.Decimal":
+            return native("native_loadsdec", a[0])
+        if m in ("unicodedata.normalize", "unicodedata.combining", "unicodedata.category") and not kw and len(a) == 1 + (m[12] == "n"):
+            return native("native_" + m[12:], *a)
         if m in ("json.dumps", "json.dump") and not set(kw) - {"sort_keys", "indent", "separators", "ensure_ascii"} and len(a) == (1 if m == "json.dumps" else 2):
             sep = kw.get("separators")
             if sep is not None and not (isinstance(sep, ast.Tuple) and all(isinstance(x, ast.Constant) for x in sep.elts)) or any(not isinstance(v, ast.Constant) for k, v in kw.items() if k != "separators"):
@@ -1227,6 +1243,20 @@ def __invert__(self):
 
     def visit_Compare(self, n):
         """type(x) is C compares the names of the types."""
+        if len(n.ops) > 1 and any(h[0] == "a long comparison" and h[1:4] == place(n)[:3] for h in self.module.hints):
+            # a < f() < g() becomes a < (t := f()) and t < g().
+            tests, left = [], n.left
+            for op, right in zip(n.ops, n.comparators):
+                keep = right
+                if not isinstance(right, ast.Constant):
+                    t = self.fresh("between")
+                    right, keep = ast.copy_location(ast.NamedExpr(name(t, n, ast.Store()), right), n), name(t, n)
+                tests.append(ast.copy_location(ast.Compare(left, [op], [right]), n))
+                left = keep
+            last = tests[-1].comparators[0]
+            if isinstance(last, ast.NamedExpr):
+                tests[-1].comparators[0] = last.value
+            return self.visit(ast.copy_location(ast.BoolOp(ast.And(), tests), n))
         n.comparators = [self.members_of(x) if isinstance(o, (ast.In, ast.NotIn)) else x for o, x in zip(n.ops, n.comparators)]
         kind = lambda x: isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "type" and "type" not in self.bound and len(x.args) == 1
         xs = [n.left, *n.comparators]
@@ -1282,12 +1312,12 @@ def __invert__(self):
         d = cache[0]
         size = (d.args + [k.value for k in d.keywords]) if isinstance(d, ast.Call) else []
         ps = [a.arg for a in f.args.args]
-        if len(f.decorator_list) != 1 or len(ps) != len(f.args.args + f.args.kwonlyargs + f.args.posonlyargs) or f.args.defaults or keep is not None or not ps or any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == f.name for n in ast.walk(self.module)):
+        if len(f.decorator_list) != 1 or len(ps) != len(f.args.args + f.args.kwonlyargs + f.args.posonlyargs) or not all(isinstance(d, ast.Constant) for d in f.args.defaults) or keep is not None or not ps or any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == f.name for n in ast.walk(self.module)):
             raise Refused(f.lineno, "this cached function is not supported yet")
         # A bounded cache only changes how often the function runs, unless running it has effects.
         memo, raw = f.name + "$memo", f.name + "$raw"
         key = ps[0] if len(ps) == 1 else f"({', '.join(ps)})"
-        new = ast.parse(f"M = {{}}\ndef F({', '.join(ps)}):\n key = {key}\n if key in M: return M[key]\n result = R({', '.join(ps)})\n M[key] = result\n return result").body
+        new = ast.parse(f"M = {{}}\ndef F({', '.join(p + (f'={ast.unparse(f.args.defaults[i])}' if (i := k - len(ps) + len(f.args.defaults)) >= 0 else '') for k, p in enumerate(ps))}):\n key = {key}\n if key in M: return M[key]\n result = R({', '.join(ps)})\n M[key] = result\n return result").body
         for s in new:
             for x in ast.walk(s):
                 if isinstance(x, ast.Name):
@@ -1334,8 +1364,13 @@ def __invert__(self):
             self.pattern(c.pattern, subject, tests, binds)
             at = c.pattern
             if c.guard:
-                if binds:
-                    self.guarded(m, c, {n for n, _ in binds})
+                if binds and self.guarded(m, c, {n for n, _ in binds}):
+                    # The names get their values before the guard is tested, and keep them.
+                    tests += [ast.copy_location(ast.BoolOp(ast.Or(), [expr("(x := y) is None", at, y=v), ast.copy_location(ast.Constant(True), at)]), at) for n, v in binds]
+                    k = len(tests) - len(binds)
+                    for t, (n, _) in zip(tests[k:], binds):
+                        t.values[0].left.target.id = n
+                    binds = []
 
                 class Put(ast.NodeTransformer):
                     def visit_Name(self, n):
@@ -1372,7 +1407,7 @@ def __invert__(self):
                 first = {id(n) for n in ast.walk(g.generators[0].iter)}
                 rebound |= {id(n) for n in ast.walk(g) if isinstance(n, ast.Name) and n.id in own and id(n) not in first}
         if any(isinstance(n, ast.Name) and n.id in names and isinstance(n.ctx, ast.Load) and id(n) not in inside | rebound for n in ast.walk(f)):
-            raise Refused(c.pattern.lineno, "a name from a guarded pattern is also used elsewhere; this is not supported yet")
+            return True
 
     def pattern(self, p, x, tests, binds):
         """Add the tests that p makes on expression x, and the names it binds."""
@@ -1416,7 +1451,9 @@ def __invert__(self):
                     raise Refused(p.lineno, "this class pattern is not supported yet")
             else:
                 if c not in self.classes:
-                    raise Refused(p.lineno, "this class pattern is not supported yet")
+                    if p.patterns or p.kwd_attrs or c not in ("Clock_", "date$", "datetime$", "timedelta$", "Decimal", "Fraction"):
+                        raise Refused(p.lineno, "this class pattern is not supported yet")
+                    return
                 fields = [s.target.id for s in self.classes[c].body if isinstance(s, ast.AnnAssign)]
                 for f, q in [*zip(fields, p.patterns), *zip(p.kwd_attrs, p.kwd_patterns)]:
                     self.pattern(q, expr("x." + f, p, x=x), tests, binds)

@@ -1,0 +1,45 @@
+Stray line before any title.
+# Bread
+Bakers bake the bread before dawn. The dough is mixed in the evening,
+rests through the night, and rises slowly in a cool room. A baker's hands
+know when kneading is done; nobody measured anything.
+# Rivers
+The river rises in the hills and runs slowly to the sea. In spring the
+rising water floods the fields, and boats carried hay across them.
+# Night trains
+A night train runs through the hills. Passengers sleep, or watch the dark
+fields. The train stops at dawn beside the sea, where bakeries are opening.
+# Clocks
+Clock makers measure time in small steps. The happiness of a clock maker is
+a clock that stops for nobody; its running is quiet, and its hands turn slowly.
+# Empty
+
+?
+baker
+bake
+runs slowly
+"runs slowly"
+rising AND (sea OR room)
+hills NOT train
+NOT the
+hand* OR hay
+baker NEAR/3 bread
+train NEAR/1 sea
+slowly NEAR/6 hands
+the
+stopped trains
+zebra
+"dawn beside the sea"
+kwic rises
+kwic clock
+kwic zebra
+top 6
+(hills OR sea
+hills OR
+AND sea
+"unclosed phrase
+sea )
+b@d
+top many
+kwic
+""

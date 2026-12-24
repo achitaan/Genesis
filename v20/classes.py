@@ -178,6 +178,10 @@ class Classes:
                 if s.name not in own:
                     rest.append(copy.deepcopy(s))
                     rest[-1].inherited = True
+            elif isinstance(s, ast.AnnAssign) and s.value is not None and s.target.id not in mine and (not any("dataclass" in ast.unparse(x) for x in b.decorator_list) or "ClassVar" in ast.unparse(s.annotation)):
+                # One value, shared with the base class.
+                fields += stmts(f"{s.target.id} = {b.name}.{s.target.id}", s)
+                fields[-1].inherited = b.name
             elif isinstance(s, ast.AnnAssign) and s.target.id not in mine:
                 fields.append(copy.deepcopy(s))
             elif isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and s.targets[0].id not in mine:
@@ -231,7 +235,7 @@ class Classes:
             c.decorator_list = [x for x in c.decorator_list if ast.unparse(x).split(".")[-1] != "total_ordering"]
             have = {s.name for s in c.body if isinstance(s, ast.FunctionDef)}
             root = next((r for r in ("__lt__", "__gt__", "__le__", "__ge__") if r in have), None)
-            if root is None or "__eq__" not in have:
+            if root is None or "__eq__" not in have and not any("dataclass" in ast.unparse(x) for x in c.decorator_list):
                 raise Refused(c.lineno, "total_ordering needs __eq__ and one ordering method")
             r = {"__lt__": "a < b", "__gt__": "a > b", "__le__": "a <= b", "__ge__": "a >= b"}
             how = {"__lt__": {"__gt__": "not (R) and a != b", "__le__": "(R) or a == b", "__ge__": "not (R)"}, "__gt__": {"__lt__": "not (R) and a != b", "__ge__": "(R) or a == b", "__le__": "not (R)"},

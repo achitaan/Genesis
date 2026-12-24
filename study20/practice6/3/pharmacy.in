@@ -1,0 +1,37 @@
+drug AMX "Amoxicillin 500mg" pack=21 min=60
+drug IBU "Ibuprofen 200mg" pack=48 min=100
+drug MOR "Morphine 10mg" pack=10 min=20 controlled
+drug SAL "Salbutamol inhaler" pack=1 min=5
+drug BAD "No minimum" pack=3
+drug AMX "Again" pack=1 min=1
+2025-03-01 receive AMX A17 2025-09-30 84 @0.11
+2025-03-01 receive AMX A09 2025-04-15 42 @0.10
+2025-03-01 receive IBU I55 2027-01-31 240 @0.03
+2025-03-01 receive MOR M01 2025-12-31 30 @0.42
+2025-03-01 receive SAL S3 2025-02-28 4 @2.10
+2025-03-01 receive SAL S4 2025-05-20 6 @2.10
+2025-03-02 dispense AMX 63 "R. Silva"
+2025-03-03 dispense MOR 6 "J. Doyle"
+2025-03-03 dispense MOR 6 "J. Doyle" rx=RX881
+2025-03-05 dispense IBU 96 "K. Amadi"
+2025-03-05 dispense IBU 96 "P. Li"
+2025-03-06 dispense AMX 500 "Q. Big"
+2025-03-07 return MOR 2 "J. Doyle"
+2025-03-07 return MOR 20 "J. Doyle"
+2025-03-08 dispense AMX 21 "T. Kaur"
+2025-03-10 recall AMX A17
+2025-03-10 recall AMX A17
+2025-03-10 recall AMX Z99
+2025-03-11 count MOR 23
+2025-03-12 count IBU 50
+2025-03-13 dispense SAL 2 "R. Silva"
+2025-03-09 dispense SAL 1 "Late Entry"
+2025-03-14 dispense XYZ 1 "Nobody"
+2025-03-14 dispense SAL none "Nobody"
+2025-03-14 receive SAL S5 2026-01-01 3 2.10
+2025-03-14 receive SAL S5 soon 3
+2025-03-14 shred SAL
+2025-03-14 dispense SAL
+2025-03-14 dispense SAL 1 "Unclosed
+2025-04-20 destroy
+2025-04-20 dispense MOR 4 "M. Oyelaran" rx=RX902

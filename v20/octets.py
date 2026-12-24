@@ -99,6 +99,11 @@ def __setitem__(self, i, b):
     if not -len(self.xs) <= i < len(self.xs): raise IndexError('bytearray index out of range')
     if not 0 <= b < 256: raise ValueError('byte must be in range(0, 256)')
     self.xs[i] = b
+def del_slice_(self, a, b, c): del self.xs[a:b:c]
+def __delitem__(self, i):
+    if not -len(self.xs) <= i < len(self.xs): raise IndexError('bytearray index out of range')
+    del self.xs[i]
+def set_slice_(self, a, b, c, xs): self.xs[a:b:c] = octets_of(xs)
 def __repr__(self): return f'bytearray({octets_repr(self.xs)})'
 def append(self, b):
     if not 0 <= b < 256: raise ValueError('byte must be in range(0, 256)')
@@ -186,12 +191,15 @@ def octets_name(encoding):
     if e in ('utf-8', 'utf8'): return 'utf-8'
     if e in ('ascii', 'us-ascii'): return 'ascii'
     if e in ('latin-1', 'latin1', 'iso-8859-1'): return 'latin-1'
+    if e in ('unicode-escape', 'unicodeescape'): return 'unicode_escape'
+    if e[:2] in ('ut', 'cp', 'is', 'wi', 'ma', 'bi', 'gb', 'eu', 'sh', 'ko', 'ra', 'hz', 'jo', 'pt', 'ti', 'id', 'pu', 'mb', 'oe', 'ib', 'cs', '43', '64', 'he', 'ba', 'ro', 'qu', 'uu', 'zl', 'bz', 'l1', 'la', 'gr', 'ar', 'cy', 'u8', 'sj', 'ks', 'an', 'as'): native_stop('this text encoding is not supported by the experiment')
     raise LookupError(f'unknown encoding: {encoding}')
 ''', []),
     "octets_encode": ('''
 def octets_encode(text, encoding='utf-8', errors='strict'):
     e = octets_name(encoding)
     out = []
+    if e == 'unicode_escape': native_stop('this text encoding is not supported by the experiment')
     top = 128 if e == 'ascii' else 256
     for i, ch in enumerate(text):
         c = ord(ch)
@@ -200,6 +208,10 @@ def octets_encode(text, encoding='utf-8', errors='strict'):
             if c < top: out.append(c)
             elif errors == 'ignore': pass
             elif errors == 'replace': out.append(63)
+            elif errors in ('backslashreplace', 'xmlcharrefreplace'):
+                esc = f'&#{c};' if errors[0] == 'x' else f'\\\\x{c:02x}' if c < 256 else f'\\\\u{c:04x}' if c < 65536 else f'\\\\U{c:08x}'
+                out += [ord(y) for y in esc]
+            elif errors != 'strict': native_stop('this way to handle encoding errors is not supported by the experiment')
             else:
                 j = i + 1
                 while j < len(text) and ord(text[j]) >= top: j += 1
@@ -216,6 +228,42 @@ def octets_text(xs, encoding, errors):
     e = octets_name(encoding)
     out = []
     i, n = 0, len(xs)
+    if e == 'unicode_escape':
+        plain = {92: '\\\\', 39: "'", 34: '"', 97: '\\x07', 98: '\\x08', 102: '\\x0c', 110: '\\n', 114: '\\r', 116: '\\t', 118: '\\x0b', 10: ''}
+        while i < n:
+            b = xs[i]
+            i += 1
+            if b != 92:
+                out.append(chr(b))
+                continue
+            if i == n:
+                if errors != 'strict': native_stop('this way to handle decoding errors is not supported by the experiment')
+                raise UnicodeDecodeError(f"'unicodeescape' codec can't decode byte 0x5c in position {i - 1}: \\\\ at end of string")
+            b = xs[i]
+            i += 1
+            if b in plain:
+                out.append(plain[b])
+            elif 48 <= b < 56:
+                c, k = b - 48, 1
+                while k < 3 and i < n and 48 <= xs[i] < 56:
+                    c, k, i = c * 8 + xs[i] - 48, k + 1, i + 1
+                out.append(chr(c))
+            elif b in (120, 117, 85):
+                size = 2 if b == 120 else 4 if b == 117 else 8
+                c, k = 0, 0
+                while k < size and i + k < n and chr(xs[i + k]) in '0123456789abcdefABCDEF':
+                    c, k = c * 16 + int(chr(xs[i + k]), 16), k + 1
+                if k < size or c > 1114111:
+                    if errors != 'strict': native_stop('this way to handle decoding errors is not supported by the experiment')
+                    why = 'illegal Unicode character' if k == size else f"truncated \\\\{chr(b)}{'X' * size} escape"
+                    raise UnicodeDecodeError(f"'unicodeescape' codec can't decode bytes in position {i - 2}-{i + k - 1}: {why}")
+                out.append(chr(c))
+                i += size
+            elif b == 78:
+                native_stop('named characters in unicode_escape are not supported by the experiment')
+            else:
+                out.append('\\\\' + chr(b))
+        return ''.join(out)
     while i < n:
         b = xs[i]
         if b < 128 or e == 'latin-1':
@@ -245,6 +293,8 @@ def octets_text(xs, encoding, errors):
         if errors == 'strict':
             if size == 1: raise UnicodeDecodeError(f"'{e}' codec can't decode byte 0x{b:02x} in position {i}: {why}")
             raise UnicodeDecodeError(f"'{e}' codec can't decode bytes in position {i}-{i + size - 1}: {why}")
+        if errors == 'backslashreplace': out.append(''.join([f'\\\\x{y:02x}' for y in xs[i:i + size]]))
+        elif errors not in ('replace', 'ignore'): native_stop('this way to handle decoding errors is not supported by the experiment')
         if errors == 'replace': out.append('\\ufffd')
         i += size
     return ''.join(out)

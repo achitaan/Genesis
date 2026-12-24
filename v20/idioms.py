@@ -65,6 +65,9 @@ def f(name, pat):
     return p == len(items)
 """
 
+# The compiler's own names of library classes that isinstance() can ask for.
+LIBRARY = {"datetime.date": "date$", "datetime.datetime": "datetime$", "datetime.timedelta": "timedelta$", "decimal.Decimal": "Decimal", "fractions.Fraction": "Fraction"}
+
 
 def proxies(tree):
     """MappingProxyType(d) shows d itself; it is left alone where the program might test that writing to it fails."""
@@ -242,7 +245,9 @@ class Idioms:
             tests = {k: s for k, s in tests}
             for k in sorted(tests, key=lambda k: -len(bases(k)) - (k == "bool") * 0.5):
                 call = f"{ps[0] + '.' if method else ''}{tests[k].name}({', '.join(ps[method:])})"
-                body += stmts(f"if isinstance({ps[method]}, {k}): return {call}", f)
+                test = stmts(f"if isinstance({ps[method]}, {k}): return {call}", f)
+                test[0].test.args[1].id = LIBRARY.get(self.full(test[0].test.args[1]), k)
+                body += test
             f.body = body + f.body
             at_ = scope.body.index(f)
             for s in gone:

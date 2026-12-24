@@ -1,0 +1,51 @@
+# whole-document queries
+.library
+.books | length
+.books[0], .books[-1].title
+.books[1:3] | map(.title)
+.books[:1][] | keys
+
+# filters
+.books[] | select(.year >= 1960 and .copies > 0) | .title
+.books | map(select(.tags[] == "sea")) | length
+[.books[] | .copies * 2 + 1]
+.books | map(.price // 0) | add / length
+.books | sort_by(.year) | [.[].year]
+.books | group_by(.author) | map({author: .[0].author, n: length}) | .[]
+[.books[].tags[]] | unique | join("/")
+.books[] | {title, tag: .tags[]} | select(.tag | test("^s"))
+.staff | to_entries | map(.key + "=" + (.value | tostring)) | reverse
+[.books[].year] | min, max, (max - min)
+[1, 2, 3, 2] - [2]
+-(3 - 5), 7 / 2, 7 % 4, 6 / 3
+{a: 1} + {"b c": null, a: 2}
+.missing.deeper[0] // "nothing"
+.books | [.[] | .title | upper | .[:4]]
+7.5 | floor, type
+.books[2] | .author + ", " + .title
+.staff.Ann[]
+.library | not, (null | not)
+# mistakes
+.books.title
+.library / 2
+1 / 0
+.books | frobnicate
+.books | map(
+.library & 3
+"abc" | test("(")
+---
+{
+  "library": "Harbour Street",
+  "open": true,
+  "books": [
+    {"title": "Moby-Dick", "author": "Melville", "year": 1851, "copies": 2,
+     "price": 9.5, "tags": ["sea", "whales"]},
+    {"title": "Solaris", "author": "Lem", "year": 1961, "copies": 0,
+     "price": 7.25, "tags": ["space", "sea"]},
+    {"title": "The Cyberiad", "author": "Lem", "year": 1965, "copies": 4,
+     "price": null, "tags": ["robots"]},
+    {"title": "Emma", "author": "Austen", "year": 1815, "copies": 1,
+     "price": 5, "tags": ["society"]}
+  ],
+  "staff": {"Ann": 3, "Bo": {"hours": [4, 8], "keyholder": false}}
+}

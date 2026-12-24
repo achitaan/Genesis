@@ -1,0 +1,70 @@
+# Settings for a small weather station
+title = "Station \"North\" \u00e9"
+'quoted key' = 'C:\raw\path'
+enabled = true
+started = 2024-02-29T06:30:00Z
+local = 2024-03-01 07:15:00.250
+birthday = 1999-12-31
+alarm = 06:45:00
+numbers = [1_000, -17, +5, 0xFF, 0o17, 0b1010, 3.5, 6.02e23, -inf]
+nested = [[1, 2], ["a", 'b'], []]   # trailing comment
+site.name = "Hill"
+site.position.height = 412.5
+note = """
+First line
+second \
+    joined, with "quotes" inside"""
+pattern = '''\d+ 'as is' '''
+
+[sensor]
+kind = "temperature"
+range = { low = -40, high = 85, unit.name = "C" }
+limits = [
+  10,   # low
+  20,
+]
+
+[sensor.calibration]
+offset = 0.25
+
+[[reading]]
+time = 08:00:00
+value = 3
+
+[[reading]]
+time = 09:00:00
+value = 5
+  [reading.quality]
+  score = 0.9
+  [[reading.flag]]
+  name = "wind"
+
+# Everything from here on contains mistakes, except where noted
+[sensor]
+ignored = "belongs to the bad header"
+
+[mistakes]
+name = unquoted
+count = 012
+count = 12
+count = 13
+day = 2023-02-30
+text = "never closed
+bad = "tab \q"
+code = "\uD800"
+missing =
+= 5
+list = [1, 2 3]
+extra = 1 2
+range = { a = 1, a = 2 }
+good = "this one is fine"
+
+[title]
+[[sensor]]
+[mistakes.good.deeper]
+[open
+[sensor.range]
+[last]
+fine = nan
+site = {}
+site.more = 1

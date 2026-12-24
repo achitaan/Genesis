@@ -1,0 +1,34 @@
+# Thursday league
+table
+hand Mabel 5H 5D 5S JC | 5C
+hand Otto 4C 5D 6H 6S | 7C
+hand Mabel 2H 6H 9H KH | 3S
+hand Otto 2H 6H 9H KH | 3S crib
+hand Priya 2D 6D 9D KD | 3D crib
+hand Priya AH 3D 7C TS | KC
+hand Otto JD QD KD AC | 2D
+hand Mabel 3C 3D 4H 5S | 5D
+hand Priya 7H 7S 8C 8D | 9H
+hand Otto 10H JH QS KC | 5D
+discard Mabel 5H 5C JD QS 2H 8C own
+discard Mabel 5H 5C JD QS 2H 8C theirs
+discard Otto 4S 5S 6S 7D KD KH
+discard Priya AC 2C 3C 4C 9H 9S theirs
+
+peg 7H 8C 9D
+peg 5C TD 5H 5S 6C
+peg 4C 4D 4H 4S
+peg KC QD JH AS 2C 3D 4H 5S
+peg 3H 4H 2H 6H 5H
+peg 8H 8S KD 5C
+peg
+peg 5C 5C
+peg 2C 2D 2H 2S 3C 3D 3H 3S 4C
+hand Mabel 5H 5D 5S | 5C
+hand Mabel 5H 5H 5S JC | 5C
+hand Otto 1X 2H 3H 4H | 5H
+hand Otto AH 2H 3H 4H 5H
+discard Priya 2C 3C
+discard
+shuffle everyone
+table

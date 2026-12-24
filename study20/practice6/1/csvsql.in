@@ -1,0 +1,48 @@
+table city
+id,name,country,people
+1,Oslo,Norway,709000
+2,Bergen,Norway,291000
+3,Porto,Portugal,232000
+4,"Washington, D.C.",USA,
+5,Lisbon,Portugal,545000
+6,Broken
+
+table trip
+city_id, who, days, cost
+1, Ann, 3, 410.5
+1, Bo, 2, 300
+3, Ann, 5, 512.25
+5, Cy, 1, 99
+9, Cy, 4, 250
+
+table empty
+
+SELECT * FROM city;
+-- expressions and conditions
+SELECT name, people / 1000 AS thousands, upper(country) c
+FROM city
+WHERE people > 250000 AND NOT country = 'USA'
+ORDER BY thousands DESC;
+SELECT name FROM city WHERE name LIKE '%o' OR name LIKE '_isbon' ORDER BY name;
+SELECT name FROM city WHERE people IS NULL OR id > 1 AND NOT id >= 3;
+SELECT name, who, days FROM city c JOIN trip t ON c.id = t.city_id ORDER BY who, days DESC;
+SELECT c.name, coalesce(t.who, 'nobody') AS who FROM city AS c LEFT JOIN trip t
+  ON c.id = t.city_id WHERE c.id < 5;
+SELECT country, count(*) AS n, sum(people) total, avg(people) FROM city
+  GROUP BY country HAVING count(*) > 1 ORDER BY total;
+SELECT who, max(cost) - min(cost) AS spread, count(city_id) FROM trip GROUP BY who;
+SELECT count(*), sum(days), min(who) FROM trip WHERE days > 99;
+SELECT country FROM city WHERE people IS NOT NULL AND name NOT LIKE '%o' GROUP BY country ORDER BY country LIMIT 2;
+SELECT who || '''s trip' AS label, round(cost / days, 1) per_day, -days * 3 FROM trip LIMIT 3;
+SELECT a.name, b.name FROM city a JOIN city b ON a.country = b.country AND a.id < b.id;
+-- mistakes
+SELECT sum(who) FROM trip;
+SELECT nothing FROM city;
+SELECT name FROM village;
+SELECT name city;
+SELECT id FROM city a JOIN city b ON a.id = b.id;
+SELECT name + 1 FROM city;
+SELECT frob(name) FROM city;
+SELECT name FROM city WHERE sum(id) > 3;
+SELECT name FROM city WHERE id # 3;
+SELECT name FROM city LIMIT many

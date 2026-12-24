@@ -1,0 +1,40 @@
+// night shift, loading bay
+robot early 1 1 E F
+map
+############
+#....C...G.#
+#..........#
+#.C.##..CG.#
+#...##.....#
+#G.......G.#
+#......*...#
+############
+end
+robot amber 1 2 E 8(F)
+robot basil 2 2 N 2(W)LFRFFFLF
+robot cobalt 3 1 E F2(W)F
+robot dune 5 5 W 4(F)RF
+robot elm 6 3 E 3(F)2(FR)
+robot fig 3 8 S 2(F)
+robot gorse 4 8 N F
+robot hazel 2 9 W 2(2(F)R)
+robot iris 6 9 W FF
+robot jade 4 1 S FFF
+robot amber 2 6 N F
+robot kale 0 0 N F
+robot lime 4 2 Q F
+robot mint 4 2 E 3F
+robot nettle 4 2 E 3(F
+robot opal 4 2 E FXF
+robot pine 4 2 E F)
+robot quill 4 2 E 999(FF)
+robot rue 4 2 E (F)
+robot sage 4 2
+drone 1 1
+map
+####
+end
+robot thyme 4 10 N 3(F)LL3(F)
+robot ugo 2 4 E FFLF
+robot vera 2 7 W FFLF
+robot walt 3 7 E WF

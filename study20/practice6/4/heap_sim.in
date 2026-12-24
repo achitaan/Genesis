@@ -1,0 +1,61 @@
+heap 28
+# a three-element list
+new list 2
+new t 2
+list.1 = t
+t.0 = list          # back pointer makes a cycle
+new u 2
+t.1 = u
+drop t
+drop u
+show
+# garbage in the middle
+new junk 3
+new keep 1
+junk = nil
+show
+gc
+show
+# drop the cycle
+new spare 0
+drop list
+gc
+show
+# a structure to walk
+new a 2
+new b 2
+a.0 = b
+b.0 = keep
+a.1 = a
+b = a.0
+c = b.0
+keep = nil
+gc
+# old object pointing to a young one
+new young 1
+a.1 = young
+drop young
+gc
+show
+# churn
+new x 4
+new x 4
+new x 4
+new x 4
+x.3 = x
+new x 5
+# mistakes
+x.9 = a
+nosuch.0 = a
+a = nosuch
+n = nil
+n.0 = a
+drop nosuch
+new BIG 2
+x..1 = y
+swap a b
+new huge 40
+drop a
+drop b
+gc
+show

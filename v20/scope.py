@@ -48,6 +48,7 @@ class Fun:
         self.node, self.name, self.parent, self.id = node, name, parent, next(Fun.ids)
         self.vars, self.params, self.ret = [], [], T()
         self.assigns, self.effects, self.calls, self.uses = set(), set(), set(), set()
+        self.reach = set()  # the functions it calls, for errors that go on without a throw
         self.direct = set()  # the functions called by name, not through a value
         self.live = self.recursive = self.gen = False
         self.cls = None

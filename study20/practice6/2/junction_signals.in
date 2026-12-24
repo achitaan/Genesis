@@ -1,0 +1,51 @@
+# morning peak at Station Road
+mode actuated
+clearance 3
+horizon 120
+phase main 24 N:SR S:SRL
+phase cross 18 E:LSR W:LSR
+phase turns 10 N:L S:L
+phase bad 20 N:S E:S
+phase short 3 N:S
+phase main 12 N:S
+phase odd 12 Q:S
+phase odd 12 N:SX
+car 0 N S
+car 0 N S
+car 1 N S truck
+car 2 N L
+car 2 S L
+car 3 S S bus
+car 3 S R
+car 4 N R
+car 5 E S
+car 6 E L
+car 7 W S
+car 8 W L truck
+car 9 W R
+ped 10 N
+ped 12 E
+ped 14 E
+car 20 N S
+car 21 S S
+car 22 N L
+car 23 S L
+car 30 E R
+car 31 E S bus
+car 40 W S
+car 41 N S
+car 42 N S
+ped 45 S
+car 60 S L
+car 61 N S
+car 62 E L
+car 119 W S
+car 500 N S
+car x N S
+car 5 N U
+car 5 NE S
+car 5 N S tank
+ped 5 Z
+mode automatic
+horizon 0
+lights off

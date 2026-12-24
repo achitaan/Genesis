@@ -52,10 +52,20 @@ def clock_datetime_(given):
     ns += [0] * (7 - len(ns))
     return DT(ns[0], ns[1], ns[2], ns[3], ns[4], ns[5], ns[6])
 def clock_iso_(text):
-    parts = text.split(':')
+    body = text[1:] if text[:1] == 'T' else text
+    if body[-1:] == 'Z' or '+' in body or '-' in body: native_stop('time zones are not supported by the experiment')
+    parts = body.split(':')
+    if len(parts) == 1 and len(body) > 2 and body[:4].isdigit(): native_stop('this form of a time is not supported by the experiment')
+    if len(parts) == 2 and len(body) > 5 and body[5] in '.,': native_stop('this form of a time is not supported by the experiment')
+    micro = 0
+    if len(parts) == 3 and parts[2][2:3] in ('.', ','):
+        more = parts[2][3:]
+        if not more or not more.isascii() or not more.isdigit(): raise ValueError(f'Invalid isoformat string: {text!r}')
+        micro = int((more + '00000')[:6])
+        parts[2] = parts[2][:2]
     if not 1 <= len(parts) <= 3 or not all(len(p) == 2 and p.isascii() and p.isdigit() for p in parts): raise ValueError(f'Invalid isoformat string: {text!r}')
     ns = [int(p) for p in parts] + [0, 0]
-    return Clock_(ns[0], ns[1], ns[2])
+    return Clock_(ns[0], ns[1], ns[2], micro)
 """
 
 

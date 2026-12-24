@@ -1,0 +1,47 @@
+# the classic collection
+subtract bachet 1,2,3
+subtract odd 1,3,4
+octal kayles 0.77
+octal dawson 0.137
+octal guiles 0.07
+wythoff queen
+chomp bar
+grundy bachet 0 15
+grundy odd 0 30
+grundy kayles 0 219
+grundy dawson 10 80
+grundy guiles 0 12
+solve bachet:10
+solve bachet:8
+solve bachet:5 odd:9 kayles:7
+solve kayles:3 kayles:5 kayles:6
+solve queen:3,5
+solve queen:6,9 bachet:2
+cold queen 30
+solve bar:4,4,4
+solve bar:2,1
+play odd:7 bachet:6
+play kayles:9
+play bar:3,3
+play bachet:0
+misere 3 4 5
+misere 1 1 1
+misere 1 1
+misere 2 2
+misere 1 1 7
+misere 0
+misere two
+subtract bachet 2
+subtract zero 0,1
+subtract junk 1,x
+octal bad 1.5
+wythoff extra 3
+grundy queen 0 5
+grundy odd 9 3
+grundy odd 0 9999
+solve ghost:3
+solve odd
+solve bar:1,2
+solve queen:70,1
+cold bachet 10
+resign

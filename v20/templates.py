@@ -14,6 +14,70 @@ def heap_merge(xss, f):
         yield pools[best][at[best]]
         at[best] += 1
 
+def iter_until(f, end):
+    while (x := f()) != end:
+        yield x
+
+def combinations_n(xs, r):
+    p = list(xs)
+    n = len(p)
+    if r < 0:
+        raise ValueError('r must be non-negative')
+    if r <= n:
+        at = list(range(r))
+        while True:
+            yield tuple([p[i] for i in at])
+            k = r - 1
+            while k >= 0 and at[k] == k + n - r:
+                k -= 1
+            if k < 0:
+                break
+            at[k] += 1
+            for j in range(k + 1, r):
+                at[j] = at[j - 1] + 1
+
+def combinations_with_replacement_n(xs, r):
+    p = list(xs)
+    n = len(p)
+    if r < 0:
+        raise ValueError('r must be non-negative')
+    if n or not r:
+        at = [0] * r
+        while True:
+            yield tuple([p[i] for i in at])
+            k = r - 1
+            while k >= 0 and at[k] == n - 1:
+                k -= 1
+            if k < 0:
+                break
+            v = at[k] + 1
+            for j in range(k, r):
+                at[j] = v
+
+def permutations_n(xs, r):
+    p = list(xs)
+    n = len(p)
+    if r < 0:
+        raise ValueError('r must be non-negative')
+    if r <= n:
+        at = list(range(n))
+        left = list(range(n, n - r, -1))
+        yield tuple([p[i] for i in at[:r]])
+        while n:
+            k = r - 1
+            while k >= 0:
+                left[k] -= 1
+                if left[k]:
+                    j = n - left[k]
+                    at[k], at[j] = at[j], at[k]
+                    yield tuple([p[i] for i in at[:r]])
+                    break
+                at.append(at.pop(k))
+                left[k] = n - k
+                k -= 1
+            if k < 0:
+                break
+
 def isclose(a, b, rel, tol):
     if rel < 0 or tol < 0:
         raise ValueError('tolerances must be non-negative')
@@ -137,6 +201,46 @@ def monthrange(y, m):
     if m < 1 or m > 12:
         raise ValueError(f'bad month number {m}; must be 1-12')
     return (native_weekday(y, m), native_monthlen(y, m))
+
+def monthcalendar(y, m):
+    first, size = native_weekday(y, m), native_monthlen(y, m)
+    days = [0] * first + list(range(1, size + 1))
+    days += [0] * (-len(days) % 7)
+    return [days[i:i + 7] for i in range(0, len(days), 7)]
+
+def weekday(y, m, d):
+    if not 1 <= d <= native_monthlen(y, m):
+        raise ValueError('day is out of range for month')
+    return (native_weekday(y, m) + d - 1) % 7
+
+def quantiles_inclusive(xs, n):
+    if n < 1:
+        raise StatisticsError('n must be at least 1')
+    xs = sorted(xs)
+    if len(xs) < 2:
+        if not xs:
+            raise StatisticsError('must have at least one data point')
+        return [xs[0]] * (n - 1)
+    out = []
+    for i in range(1, n):
+        j, k = divmod(i * (len(xs) - 1), n)
+        out.append((xs[j] * (n - k) + xs[j + 1] * k) / n)
+    return out
+
+def quantiles_exclusive(xs, n):
+    if n < 1:
+        raise StatisticsError('n must be at least 1')
+    xs = sorted(xs)
+    if len(xs) < 2:
+        if not xs:
+            raise StatisticsError('must have at least one data point')
+        return [xs[0]] * (n - 1)
+    out = []
+    for i in range(1, n):
+        j = min(max(i * (len(xs) + 1) // n, 1), len(xs) - 1)
+        k = i * (len(xs) + 1) - j * n
+        out.append((xs[j - 1] * (n - k) + xs[j] * k) / n)
+    return out
 
 def isleap(y):
     return y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)

@@ -1,0 +1,49 @@
+# languages over a..z 0..9 _ - @
+def even (aa)*
+def pairs (a|b)(a|b)|((a|b)(a|b))+
+def binary 0|1[01]*
+def ident [a-z_][a-z0-9_]*
+def mail [a-z]+@[a-z]+(-[a-z]+)?
+def abb (a|b)*abb
+def abb2 [ab]*a[b]b
+def num \d+
+def maybe a?b?c?
+def nota [^a]
+def any .*
+test even "" a aa aaa aaaa
+test binary 0 01 101 "" 12
+test ident x9 9x _ A_b
+test mail joe@site joe@my-site joe@ joe@a-b-c
+test nota a b
+test abb abb babb ab
+table abb
+table even
+table mail
+table maybe
+count binary 6
+count maybe 4
+count pairs 5
+count ident 3
+list maybe 10
+list abb 5
+list binary 6
+equal abb abb2
+equal even pairs
+subset even any
+subset binary num
+subset num binary
+subset ident mail
+# mistakes
+def bad1 (ab
+def bad2 ab)
+def bad3 *a
+def bad4 [z-a]
+def bad5 [ab
+def bad6 a\
+def bad7 A
+def bad8 [^a-z0-9_@-]
+def two words here
+test nosuch abc
+count even many
+list
+frobnicate even

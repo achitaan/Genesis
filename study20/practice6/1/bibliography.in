@@ -1,0 +1,31 @@
+@string{cacm = "Communications of the {ACM}"}
+@comment{anything @book{here} is ignored}
+@article{lind98, author = {Lind, Astrid and Per J. van der Berg}, title = {The Shape of {DNA} Data: A Survey},
+  journal = cacm, volume = 12, number = 3, pages = "101--118", year = 1998}
+@article{lind98b,
+  author = "Astrid Lind and van der Berg, Per J.",
+  title  = "Old {\"O}rebro Maps", journal = "Map" # " " # "Review", year = 1998, pages = {7},
+}
+@article(lind98c, author = {Astrid Lind and Per J. van der Berg}, title = {Another Year},
+  journal = {Map Review}, year = {1998})
+@book{garcia, author = {Garc{\'i}a, Jr., Jos{\'e}-Luis and M\"uller, Kurt and Ana \v{C}apek},
+  title = {Printing \& Paper}, publisher = {Inkwell}, address = {Madrid}, edition = {Second}, year = 2004}
+@book{tools, editor = {Smith, Eve}, title = {Tools for \LaTeX{} Users}, publisher = {Pine Press}, year = 1991}
+@inproceedings{team, author = {Wu, Li and others}, title = {Fast Parsing? Yes: Faster},
+  booktitle = {Proc. of Parsing Days}, editor = {Bo Ek and Al Fry}, pages = {1-9}, year = 2011}
+@phdthesis{olsen, author = {S{\o}ren Olsen}, title = {On Commas}, school = {Univ. of Bergen}, year = 1979}
+@misc{page, title = {Style Notes}, howpublished = {Leaflet}, month = mar, year = 2020, note = {In Danish}}
+@misc{undated, author = {{World Type Society}}, title = {Charter}, month = foo}
+@article{lonely, author = {Nobody, N.}, title = {Unread}, year = 2000, year = 2001}
+@video{clip, title = {A Clip}}
+@book{garcia, title = {Again}}
+@book{broken title = {No Comma}}
+@misc{after, title = {Still Read}, note = 5 % }
+@article{open, title = {Never closed
+----
+Early surveys [@lind98; @lind98b] were narrow, but @garcia widened the field
+[see also @tools, p. 12; and @team, pp. 3--4]. As Olsen remarks [-@olsen, ch. 2],
+commas matter. A third paper [@lind98c] agrees.
+
+Leaflets [@page] and charters [@undated] rarely say so, and [@missing; @clip] do not.
+Write to editor@example.org, or see @nowhere for more [plain brackets stay].

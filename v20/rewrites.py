@@ -3,7 +3,7 @@ import ast
 import copy
 
 from classes import at, me, stmts
-from types_ import Refused
+from types_ import place, Refused
 
 LEAVING = (ast.Return, ast.Break, ast.Continue)
 
@@ -83,7 +83,7 @@ def contain(body, fresh, old):
 
 
 # Methods of builtin values that are passed around, with the arguments they then usually get.
-BOUND = {k: "a_" for k in ("fullmatch", "match", "search", "findall", "remove", "discard", "pop", "index", "count", "startswith", "endswith", "join")} | {k: "" for k in ("clear", "popleft", "copy", "isdigit", "isalpha")}
+BOUND = {k: "a_" for k in ("fullmatch", "match", "search", "findall", "remove", "discard", "pop", "index", "count", "startswith", "endswith", "join")} | {"get": "a_, b_=None"} | {k: "" for k in ("clear", "popleft", "copy", "upper", "lower", "strip", "split", "keys", "values", "items", "isdigit", "isalpha")}
 
 # Methods taken from their class, such as frozenset.union, with the arguments after the first.
 UNBOUND = ({k: "a_" for k in ("union", "difference", "intersection", "symmetric_difference", "issubset", "issuperset", "isdisjoint", "add", "discard", "remove", "update", "append", "extend", "index", "count",
@@ -982,7 +982,7 @@ class Rewrites:
             for m in c.body:
                 if isinstance(m, ast.FunctionDef):
                     methods.setdefault(m.name, []).append(m)
-        methods = {k: v[0] for k, v in methods.items() if len(v) == 1 and not v[0].decorator_list and not v[0].args.vararg and not v[0].args.kwonlyargs and k not in {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}}
+        methods = {k: v[0] for k, v in methods.items() if len(v) == 1 and not v[0].decorator_list and not v[0].args.kwonlyargs and k not in {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}}
         fields = {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign)} | {w for n in ast.walk(self.module) if isinstance(n, ast.Call) and "namedtuple" in ast.unparse(n.func) for x in ast.walk(n) if isinstance(x, ast.Constant) and isinstance(x.value, str) for w in x.value.replace(",", " ").split()}
         for n in ast.walk(self.module):
             if isinstance(n, ast.Attribute):
@@ -993,8 +993,21 @@ class Rewrites:
                 if (full(n.func) or "").startswith("csv."):
                     skip |= {id(a) for a in n.args}
 
+        # Found out later, from the type of the object.
+        by = {c.name: c for c in self.classes}
+
+        def owner(c, m):
+            for s in by[c].body if c in by else ():
+                if isinstance(s, ast.FunctionDef) and s.name == m:
+                    return s
+            return next((g for b in (by[c].bases if c in by else ()) if (g := owner(ast.unparse(b), m))), None)
+        asked = {(*h[1:4], h[0].split(".")[-1]): g for h in self.module.hints if h[0].startswith("bound:") and (g := owner(*h[0][6:].split(".")))}
         # The program's own method of that name does not have to be meant: date.day, Fraction.numerator.
-        known = {"year", "month", "day", "hour", "minute", "second", "microsecond", "days", "seconds", "microseconds", "numerator", "denominator", "real", "imag", "args", "start", "stop", "step", "maxlen", "pattern", "string", "groups"}
+        known = {"year", "month", "day", "hour", "minute", "second", "microsecond", "days", "seconds", "microseconds", "numerator", "denominator", "real", "imag", "args", "maxlen", "pattern", "string", "groups"}
+        libs = {a.name for n in ast.walk(self.module) if isinstance(n, ast.Import) for a in n.names} | {n.module for n in ast.walk(self.module) if isinstance(n, ast.ImportFrom)}
+        for lib, names in (("datetime", ("year", "month", "day", "hour", "minute", "second", "microsecond", "days", "seconds", "microseconds")), ("fractions", ("numerator", "denominator")), ("collections", ("maxlen",)), ("re", ("pattern", "string", "groups"))):
+            if lib not in libs:
+                known -= set(names)
         if any("Enum" in ast.unparse(b) or "Flag" in ast.unparse(b) for c in self.classes for b in c.bases):
             known |= {"name", "value"}
 
@@ -1017,14 +1030,21 @@ class Rewrites:
                 if n.attr in BOUND and n.attr not in made and n.attr not in fields and n.attr not in methods and ast.unparse(n.value) not in modules and not full(n) and not (isinstance(n.value, ast.Name) and n.value.id in ("str", "list", "dict", "set", "int")):
                     ps = BOUND[n.attr]
                     f = this.d.fresh("bound")
-                    this.d.extra += stmts(f"def {f}(o_):\n def call_({ps}): return o_.{n.attr}({ps})\n return call_", n)
+                    this.d.extra += stmts(f"def {f}(o_):\n def call_({ps}): return o_.{n.attr}({ps.replace("=None", "")})\n return call_", n)
                     this.d.extra[-1].body[0].bound = n.attr
                     return at(ast.Call(ast.Name(f, ast.Load()), [n.value], []), n)
-                if n.attr in methods and n.attr not in fields and n.attr not in known and ast.unparse(n.value) not in modules and not full(n) and not (isinstance(n.value, ast.Name) and (n.value.id == "self" or n.value.id in kinds)):
-                    a = methods[n.attr].args
-                    ps = ", ".join(f"{x.arg}_" for x in a.args[1:len(a.args) - len(a.defaults)])
+                hint = asked.get((*place(n)[:3], n.attr))
+                if hint or n.attr in methods and n.attr not in fields and n.attr not in known and ast.unparse(n.value) not in modules and not full(n) and not (isinstance(n.value, ast.Name) and (n.value.id == "self" or n.value.id in kinds)):
+                    a = (hint or methods[n.attr]).args
+                    if a.kwonlyargs or hint and hint.decorator_list:
+                        raise Refused(n.lineno, f"using the method {n.attr} as a value is not supported yet")
+                    if not all(isinstance(d, ast.Constant) for d in a.defaults):
+                        raise Refused(n.lineno, f"using the method {n.attr} as a value is not supported yet, because of its default values")
+                    first = len(a.args) - len(a.defaults)
+                    ps = [f"{x.arg}_" for x in a.args[1:]] + ([f"*{a.vararg.arg}_"] if a.vararg else [])
+                    given = [p + (f"={ast.unparse(a.defaults[i - first])}" if first <= i < len(a.args) else "") for i, p in enumerate(ps, 1)]
                     f = this.d.fresh("bound")
-                    this.d.extra += stmts(f"def {f}(o_):\n def call_({ps}): return o_.{n.attr}({ps})\n return call_", n)
+                    this.d.extra += stmts(f"def {f}(o_):\n def call_({', '.join(given)}): return o_.{n.attr}({', '.join(ps)})\n return call_", n)
                     this.d.extra[-1].body[0].bound = n.attr
                     return at(ast.Call(ast.Name(f, ast.Load()), [n.value], []), n)
                 if full(n) == "sys.stdout":
@@ -1193,18 +1213,25 @@ class Rewrites:
                     return n
                 head = key.values[0].value if isinstance(key, ast.JoinedStr) and isinstance(key.values[0], ast.Constant) else key.left.value if isinstance(key, ast.BinOp) and isinstance(key.left, ast.Constant) else ""
                 fits = lambda m: isinstance(m, ast.FunctionDef) and m.name.startswith(head) and (head or not m.name.startswith("__"))
+                known = True
                 if isinstance(x, ast.Name) and x.id == "self":
                     cs = [self.cls]
                 elif isinstance(x, ast.Name) and len(set(made.get(x.id, [None]))) == 1 and made.get(x.id, [None])[0] in by:
                     cs = [by[made[x.id][0]]]
                 else:
-                    cs = [c for c in this.classes if any(fits(m) for m in c.body)]
+                    known, cs = False, [c for c in this.classes if any(fits(m) for m in c.body)]
                 named = sorted(t for t in texts & plain if t.startswith(head))
+                if known and cs[0] is not None and n.func.id == "getattr":
+                    # The class is known, so names that are only fields of other classes do not count.
+                    own = {y for c in up(cs[0]) for z in ast.walk(c) for y in ([z.attr] if isinstance(z, ast.Attribute) and isinstance(z.ctx, ast.Store) else [z.target.id] if isinstance(z, ast.AnnAssign) and isinstance(z.target, ast.Name) else [])}
+                    named = [k for k in named if k in own]
+                if named:
+                    named = sorted({*named, *(m.name for c in this.classes for m in c.body if fits(m) and m.name in texts)})
                 # Field names are only tried where nothing but a field can be meant: the result is not called.
                 if (len(cs) != 1 or cs[0] is None or id(n) not in called and named) and named and n.func.id == "getattr" and len(n.args) == 2:
                     out = stmts(f"missing_attribute(K)", n, K=key)[0].value
                     if not any(isinstance(s, ast.FunctionDef) and s.name == "missing_attribute" for s in this.d.extra):
-                        this.d.extra += stmts(f"def missing_attribute(k):\n if k in {(*sorted(plain), '')!r}: raise NotImplementedError('getattr is not supported yet for ' + k)\n raise AttributeError('object has no attribute ' + repr(k))", n)
+                        this.d.extra += stmts(f"def missing_attribute(k):\n if k in {(*sorted(plain | {m.name for c in this.classes for m in c.body if isinstance(m, ast.FunctionDef)}), '')!r}: native_stop('getattr is not supported yet for a name that the program computes')\n raise AttributeError('object has no attribute ' + repr(k))", n)
                     for k in named:
                         out = stmts(f"X.{k} if K == {k!r} else R", n, X=x, K=key, R=out)[0].value
                     return out
@@ -1227,7 +1254,7 @@ class Rewrites:
                     # These are not methods that can be handed out, so asking for one stops the program.
                     out = stmts(f"R if K not in {(*sorted(other), '')!r} else unsupported_attribute(K)", n, K=key, R=out)[0].value
                     if not any(isinstance(s, ast.FunctionDef) and s.name == "unsupported_attribute" for s in this.d.extra):
-                        this.d.extra += stmts("def unsupported_attribute(k):\n raise NotImplementedError('getattr is not supported yet for ' + k)", n)
+                        this.d.extra += stmts("def unsupported_attribute(k):\n native_stop('getattr is not supported yet for a name that the program computes')\n raise KeyError(k)", n)
                 for m in ms.values():
                     if not usable(m):
                         continue
@@ -1367,6 +1394,21 @@ class Rewrites:
                     if not f.args.kwonlyargs:
                         by_name[f.name if home is self.module else home.name if f.name == "__init__" else f"{home.name}.{f.name}"] = ps, opt
 
+        def value_of(v):
+            """The default value of a dataclass field, when it is simple."""
+            if isinstance(v, ast.Call) and ast.unparse(v.func).split(".")[-1] == "field":
+                kw = {k.arg: k.value for k in v.keywords}
+                if set(kw) == {"default_factory"} and isinstance(kw["default_factory"], ast.Name):
+                    return ast.Call(kw["default_factory"], [], [])
+                return kw["default"] if set(kw) == {"default"} else None
+            return v
+        for c in self.classes:
+            if c.name not in by_name and not c.bases and [ast.unparse(x).split("(")[0].split(".")[-1] for x in c.decorator_list] == ["dataclass"] and "kw_only" not in ast.unparse(c.decorator_list[0]):
+                rows = [(s.target.id, s.value) for s in c.body if isinstance(s, ast.AnnAssign) and "ClassVar" not in ast.unparse(s.annotation)]
+                opt = {k: value_of(v) for k, v in rows if v is not None}
+                if None not in opt.values() and all(isinstance(v, (ast.Constant, ast.Call)) for v in opt.values()):
+                    by_name[c.name] = [k for k, _ in rows], opt
+
         class Do(ast.NodeTransformer):
             def visit_Call(self, n):
                 self.generic_visit(n)
@@ -1390,7 +1432,7 @@ class Rewrites:
                     # f(1, a=2, **options), where some parameters have default values
                     ps, given = m[0][len(n.args):], {k.arg for k in n.keywords if k.arg}
                     free = [p for p in ps if p not in given]
-                    if given <= set(ps) and all(isinstance(m[1].get(p, ast.Constant(0)), ast.Constant) for p in free):
+                    if given <= set(ps) and all(isinstance(m[1].get(p, ast.Constant(0)), ast.Constant) or isinstance(m[1][p], ast.Call) and not m[1][p].args for p in free):
                         f = this.d.fresh("spread")
                         lead = [f"x{i}" for i in range(len(n.args))]
                         text = f"def {f}({', '.join(lead + [k + '_' for k in given] + ['row_'])}):\n for k_ in row_:\n  if k_ not in {tuple(free)!r}: raise TypeError(f\"{ast.unparse(n.func)}() got an unexpected keyword argument '{{k_}}'\")\n"

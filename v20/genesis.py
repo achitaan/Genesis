@@ -15,11 +15,13 @@ from clock import Clock  # noqa: E402
 from desugar import Desugar  # noqa: E402
 from emit import Emit  # noqa: E402
 import fast  # noqa: E402, F401
+import notes
 import types_  # noqa: E402
 from infer import Infer  # noqa: E402
 from idioms import Idioms  # noqa: E402
 from library import Library, placed  # noqa: E402
 from octets import Octets  # noqa: E402
+from shims import Shims  # noqa: E402
 from shadow import unshadow  # noqa: E402
 from types_ import Again, Refused  # noqa: E402
 
@@ -32,7 +34,7 @@ class Report:
         self.proved, self.handled, self.open = proved, handled, open_
 
 
-def analyse(path):
+def analyse(path, start=0, lenient=False):
     src = Path(path).read_text()
     sys.setrecursionlimit(20000)
     first = None
@@ -41,8 +43,10 @@ def analyse(path):
     # Types that keep growing are folded into one type that contains itself, if the program needs that.
     named = (False, True) if "amedtuple" in src or "amedTuple" in src else (False,)
     ways = [(o, g, False) for g in (False, True) for o in named] + [(o, False, True) for o in named]
-    endless, hints = False, set()
-    for objects, generic, types_.folding in ways:
+    endless, hints = start > 0, set()
+    for way, (objects, generic, types_.folding) in enumerate(ways):
+        if way < start:
+            continue
         if types_.folding and not endless:
             break
         try:
@@ -51,27 +55,35 @@ def analyse(path):
                 tree.tuple_objects, tree.hints = objects, hints
                 placed.count = 0
                 unshadow(tree)
+                Shims(tree).run()
+                notes.mark(tree)
                 Idioms(tree).run()
                 Octets(tree).run()
                 Clock(tree).run()
                 Library(tree, generic).run()
-                s = Infer(Desugar(tree).run(), Path(path).name)
+                s = Infer(notes.spread(Desugar(tree).run()), Path(path).name)
+                s.lenient = lenient
                 try:
                     s.run()
-                    break
+                    s.code, s.way = Emit(s).program(), way
+                    return s
                 except Again as e:
                     new = getattr(e, "hints", {e.hint}) - hints
                     if not new:
                         raise
                     hints |= new
-            s.code = Emit(s).program()
-            return s
         except Refused as e:
             if os.environ.get("GENESIS_DEBUG"):
                 print(f"objects={objects} generic={generic} folding={types_.folding}: {e.line}: {e.msg}", file=sys.stderr)
             first = first or e
             endless |= "did not settle" in e.msg
-    raise first
+    if not lenient and first and "can never succeed with the types" in first.msg:
+        # No way finds every type, so accept statements that stop the program if they are reached.
+        try:
+            return analyse(path, start, True)
+        except Refused:
+            pass
+    raise first or Refused(0, "there is no other way to find the types")
 
 
 def report(s):
@@ -129,6 +141,23 @@ def compile_(s, out, extra=()):
             raise Refused(0, "internal error: the generated C++ does not compile\n" + "\n".join(x for x in r.stderr.splitlines() if "error" in x)[:3000])
 
 
+def build(s, source, out):
+    """Compile; if g++ can't take the types that were found, try the other ways to find them."""
+    try:
+        return compile_(s, out)
+    except Refused as e:
+        first = e
+    while True:
+        try:
+            s = analyse(source, s.way + 1)
+        except Refused:
+            raise first
+        try:
+            return compile_(s, out)
+        except Refused:
+            pass
+
+
 def keep_python(source, out):
     """An executable that runs the unchanged source with CPython."""
     text = Path(source).read_text(encoding="utf-8")
@@ -164,10 +193,10 @@ def main():
         if a.command == "prove":
             return 0
         if a.command == "build":
-            compile_(s, a.out or Path(a.source).stem)
+            build(s, a.source, a.out or Path(a.source).stem)
             return 0
         with tempfile.TemporaryDirectory() as tmp:
-            compile_(s, f"{tmp}/program")
+            build(s, a.source, f"{tmp}/program")
             return subprocess.run([f"{tmp}/program", *a.args]).returncode
     except SyntaxError as e:
         print(f"{a.source}:{e.lineno}: {e.msg}", file=sys.stderr)

@@ -366,29 +366,60 @@ def loops(t):
     return False
 
 
+def depth(roots, most=60):
+    """How deeply tuples nest, up to a limit."""
+    seen, best = set(), 0
+
+    def visit(t, n, above):
+        nonlocal best
+        t = t.find()
+        n += "tuple" in t.ks
+        best = max(best, n)
+        if t in above or (t, n) in seen or n > most:
+            return
+        seen.add((t, n))
+        for k, p in t.ks.items():
+            for x in inner(p) if p is not None and not k.startswith("obj:") else ():
+                visit(x, n, above | {t})
+    for t in roots:
+        visit(t, 0, frozenset())
+    return best
+
+
 def fold(roots, deep=4):
     """Make types finite: where tuples nest more than `deep` levels, one type stands for all the levels."""
-    done = set()
+    done = {}  # how many levels of tuples there are below each type
+
+    def look(t):
+        p = t.find().p("tuple").find()
+        return frozenset(t.find().ks), None if p.items is None else tuple(frozenset(x.find().ks) for x in p.items)
 
     def visit(t, above):
         """Whether something was merged; the search then starts again."""
         t = t.find()
-        if t in done:
-            return False
         if t in above:
             return False
+        holders = [x for x in above if "tuple" in x.ks]
+        if t in done and len(holders) + done[t] <= deep:
+            return False
         if "tuple" in t.ks:
-            holders = [x for x in above if "tuple" in x.ks]
             if len(holders) >= deep:
-                top = holders[0]
-                for x in [*holders[1:], t]:
+                # A pair that only holds the type at its first level is left alone.
+                levels = [*holders, t]
+                looks = [look(x) for x in levels]
+                first = next((i for i, x in enumerate(looks) if x in looks[i + 1:]), 0)
+                top = levels[first]
+                for x in levels[first + 1:]:
                     collapse(top.find().p("tuple")), collapse(x.find().p("tuple"))
                     merge(x, top)
                 return True
+        below = 0
         for k, p in list(t.ks.items()):
-            if p is not None and not k.startswith("obj:") and any(visit(x, above + [t]) for x in inner(p)):
-                return True
-        done.add(t)
+            for x in inner(p) if p is not None and not k.startswith("obj:") else ():
+                if visit(x, above + [t]):
+                    return True
+                below = max(below, done.get(x.find(), 0))
+        done[t] = below + ("tuple" in t.ks)
         return False
 
     for t in roots:

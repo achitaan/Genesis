@@ -1,0 +1,61 @@
+=== data
+{"shop": "Fig & Olive", "customer": {"name": "ada byron", "vip": true, "since": null},
+ "orders": [{"item": "olives", "qty": 3, "price": 4.5},
+            {"item": "fig jam", "qty": 1, "price": 1250},
+            {"item": "crackers", "qty": 12, "price": 0.8}],
+ "tags": ["new", "sale"], "stock": {"figs": 0, "olives": 41}}
+=== _base
+{# every page starts from this one #}
+<h1>{% block title %}Untitled{% endblock %}</h1>
+{% block body %}
+Nothing here.
+{% endblock %}
+-- {{ shop | escape }}
+=== _line
+{{ loop.index }}. {{ order.item | left(10) }}{{ order.qty | right(3) }} x {{ order.price | money }}
+=== invoice
+{% extends "_base" %}
+{% block title %}Invoice for {{ customer.name | title }}{% endblock %}
+{% block body %}
+{% set pieces = orders | sum("qty") %}
+{% for order in orders | sort("item") %}
+  {% include "_line" %}
+{% endfor %}
+{{ orders | length }} line{{ orders | length | plural }}, {{ pieces }} pieces
+{% if customer.vip and not customer.since -%}
+  Welcome, new VIP!
+{% elif customer.vip %}
+Welcome back.
+{% else %}
+Hello.
+{% endif %}
+{% endblock %}
+=== plain
+{% extends "_base" %}
+=== extras
+{% for name, count in stock | items %}
+{{ name }}: {{ "sold out" if count == 0 else count }}{% if not loop.last %};{% endif %}
+
+{% endfor %}
+{% for x in missing %}{{ x }}{% else %}No missing things ({{ missing | default("none") }}).{% endfor %}
+
+Tags: {{ tags | join("/") | upper }}, first {{ tags[0] }}, tail {{ tags[1:] | json }}
+{{ 7 // 2 + 1.5 * 2 }} {{ 1 < 2 <= 2 }} {{ "sale" in tags }} {{ -3 % 5 }} [{{ nobody.home }}]
+{{ "the quick brown fox jumps over the lazy dog" | wrap(16) }}
+=== broken_loop
+{% for x in tags %}
+{{ x }}
+=== broken_math
+Fine so far.
+{{ shop / 2 }}
+=== broken_call
+{{ open("secret") }}
+=== broken_filter
+{{ shop | shout }}
+=== broken_include
+{% include "nowhere" %}
+=== broken_tag
+Hello
+{{ shop
+=== forever
+{% include "forever" %}

@@ -6,6 +6,7 @@ import re
 import types_ as ty
 from facts import INF, const_int, join
 from regex import Regex
+from notes import rules_out
 from types_ import again, Again, EXACT, NUM, P, TIMES, Refused, T, align, collapse, ctype, flow, loose, merge, of, resized, unify
 
 PURE = {"len", "int", "str", "float", "bool", "abs", "ord", "chr", "repr", "isinstance", "min", "max", "sum", "any", "all", "sorted", "range",
@@ -56,7 +57,7 @@ def call_(s, e):
     e.pure = False
     if type(fn).__name__ == "Slot" and fn.id[0] == "o":
         return held_call(s, e, s.ev(fn))
-    if isinstance(fn, ast.Name):
+    if isinstance(fn, ast.Name) and type(fn).__name__ != "Slot":
         if fn.d is None:
             if fn.id.startswith("native_"):
                 return native(s, e, fn.id[7:])
@@ -149,7 +150,7 @@ def loose_call(s, e, p, args, star):
         first = next((i for i, a in enumerate(e.args) if isinstance(a, ast.Starred)), len(args))
         for i, v in enumerate(f.params[:shape(f)[1]]):
             for a in args[i:i + 1] if i < first else args[first:]:
-                flow(a, v.t)
+                flow(a if i < first else a.view(a.kinds - rules_out(f, i, a)), v.t)
     for f in p.fs:
         s.uses_of(f, True)
         s.effects(f)
@@ -173,11 +174,43 @@ def native(s, e, n):
     ts = [s.ev(x) for x in a]
     e.pure = n not in ("now", "clock")
     text = lambda *xs: [s.only(x, x.ty, {"str"}, "text functions") for x in xs]
-    if n == "loads":
+    if n == "stop":
+        e.cg = lambda: f"(stop(S_({cstr_(a[0].value)}), {L}), None())"
+        return T("none")
+    if n in ("combining", "category", "normalize"):
+        text(*a)
+        s.unorm = True
+        s.ob(e, "text", False, "TypeError" if n != "normalize" else "ValueError", f"{ast.unparse(e)[:50]} has valid arguments")
+        e.cg = lambda: s.seq(a, [s.g(x) for x in a], lambda *q: f"un_{n}({', '.join(q)}, {L})")
+        return T("int" if n == "combining" else "str")
+    if n in ("vnorm", "sumprod"):
+        for t in ts:
+            if "list" in t.kinds:
+                resized(t.p("list"))
+    if n == "vnorm":
+        e.cg = lambda: f"vnorm_list(list_<double>(cur({s.itcode(a[0])}, {L}), {L}), {L})"
+        return T("float")
+    if n == "sumprod":
+        els = [s.elem(x, t) for x, t in zip(a, ts)]
+        if any(not t.kinds & {"int", "bool", "float"} for t in els if t.kinds):
+            raise Refused(L, "math.sumprod of these values is not supported yet")
+        if any(t.kinds - {"int", "bool", "float"} for t in els):
+            s.ob(e, "numbers", False, "TypeError", "the inputs of math.sumprod are numbers")
+        real = [T(*(t.kinds & {"int", "bool", "float"} or {"int"})) for t in els]
+        s.ob(e, "lengths", False, "ValueError", "the inputs of math.sumprod have the same length")
+        whole = not any("float" in t.kinds for t in els)
+        el = "Int" if whole else "double"
+        make = lambda x, t: f"list_<{el}>(map_([](auto&& x) {{ return una<{el}>(want<{ctype(t)}>(x, {L}), [](auto y) {{ return {'num' if whole else 'dbl'}(y); }}); }}, cur({s.itcode(x)}, {L})), {L})"
+        e.cg = lambda: s.seq(a, [make(x, t) for x, t in zip(a, real)], lambda p, q: f"sumprod_({p}, {q}, {L})")
+        return T("int" if whole else "float")
+    if n in ("loads", "loadsdec"):
+        if getattr(s, "json_way", n) != n:
+            raise Refused(L, "json.loads with and without parse_float in one program is not supported yet")
+        s.json_way = n
         text(a[0])
         s.ob(e, "json", False, "ValueError", f"{ast.unparse(a[0])} is valid JSON")
         if not hasattr(s, "json"):
-            s.json = T("none", "bool", "int", "float", "str", "list", "dict")
+            s.json = T("none", "bool", "int", "float" if n == "loads" else "dec", "str", "list", "dict")
             s.json.ks["list"], s.json.ks["dict"] = P("list"), P("dict")
             s.json.ks["list"].e = s.json.ks["dict"].vals = s.json
             s.json.ks["dict"].open = True
@@ -1076,7 +1109,7 @@ def b_next(s, e):
     return res
 
 
-BUILTIN_KINDS = {"Decimal": {"dec"}, "Fraction": {"frac"}, "int": {"int", "bool"}, "str": {"str"}, "bool": {"bool"}, "float": {"float"}, "list": {"list"}, "tuple": {"tuple"}, "dict": {"dict"}, "set": {"set"}}
+BUILTIN_KINDS = {"date$": {"date", "dtm"}, "datetime$": {"dtm"}, "timedelta$": {"delta"}, "Decimal": {"dec"}, "Fraction": {"frac"}, "int": {"int", "bool"}, "str": {"str"}, "bool": {"bool"}, "float": {"float"}, "list": {"list"}, "tuple": {"tuple"}, "dict": {"dict"}, "set": {"set"}}
 
 
 def b_type(s, e):
@@ -1153,8 +1186,11 @@ def b_isinstance(s, e):
         return T("bool")
     if len(names) == 1 and names[0] not in known and names[0] not in s.classes and k.d is not None or isinstance(k, (ast.Subscript, ast.Attribute, ast.Call)):
         # The class is only known when the program runs.
-        u = s.only(k, s.ev(k), {"cls"}, "isinstance")
-        subs = lambda: {c: {"obj:" + n for n in s.module.subs.get(c, [c])} if c in s.classes else known.get(c, {"?"}) for c in sorted(u.p("cls").fs)}
+        u = s.only(k, s.ev(k), {"cls", "tuple"}, "isinstance")
+        found = lambda: sorted(set().union(*(v.p("cls").fs for v in ([u] if "cls" in u.kinds else []) + (u.p("tuple").items or [u.p("tuple").e] if "tuple" in u.kinds else []) if "cls" in v.kinds)))
+        if "tuple" in u.kinds and any(v.kinds - {"cls"} for v in u.p("tuple").items or [u.p("tuple").e]):
+            raise Refused(e.lineno, "this isinstance check is not supported yet")
+        subs = lambda: {c: {"obj:" + n for n in s.module.subs.get(c, [c])} if c in s.classes else known.get(c, {"?"}) for c in found()}
         e.isin, e.by_value = set().union(*subs().values()), True
 
         def cg():
@@ -1163,7 +1199,7 @@ def b_isinstance(s, e):
                 cs = [ctype(x.ty.view({q})) for q in sorted(x.ty.kinds & ks)] + (["bool"] if "bool" in x.ty.kinds & ks else [])
                 if cs:
                     parts.append(f"(eq(c.name, S_({cstr_(c)})) && isk<D<decltype(x)>, {', '.join(cs)}>(x))")
-            return f"([&](const auto& x, const Cls& c) -> bool {{ return {' || '.join(parts) or 'false'}; }})({s.g(x)}, {s.g(k)})"
+            return f"([&](const auto& x, const auto& k) -> bool {{ return any_class(k, [&](const Cls& c) -> bool {{ return {' || '.join(parts) or 'false'}; }}); }})({s.g(x)}, {s.g(k)})"
         e.cg = cg
         return T("bool")
     if any(s.classes[n].named for n in names if n in s.classes) and "tuple" in t.kinds:
@@ -1195,6 +1231,12 @@ def b_input(s, e):
     s.ob(e, "eof", False, "EOFError", "there is another input line")
     e.cg = lambda: (f"(write_(str_({s.g(e.args[0])})), input_({e.lineno}))" if e.args else f"input_({e.lineno})")
     return T("str")
+
+
+def b_id(s, e):
+    plain(s, e, 1)
+    e.cg = lambda: f"id_({s.g(e.args[0])}, {e.lineno})"
+    return T("int")
 
 
 def b_callable(s, e):
@@ -1424,11 +1466,14 @@ def library(s, e, m):
         return lazy(e, s, T("str"))
     if m in ("csv.reader", "csv.DictReader"):
         kw = kwargs(e)
-        el = s.elem(e.args[0], plain(s, e, 1, 1, ("delimiter",))[0])
+        el = s.elem(e.args[0], plain(s, e, 1, 1, ("delimiter", "skipinitialspace"))[0])
+        skip = kw.get("skipinitialspace", ast.Constant(False))
+        if not isinstance(skip, ast.Constant):
+            raise Refused(L, f"this use of {m} is not supported yet")
         d = kw.get("delimiter", ast.Constant(","))
         if el.kinds != {"str"} or not isinstance(d, ast.Constant) or len(d.value) != 1 or not d.value.isascii():
             raise Refused(L, f"this use of {m} is not supported yet")
-        src = lambda: f"cur({s.itcode(e.args[0])}, {L}), {ord(d.value)}, {L}"
+        src = lambda: f"cur({s.itcode(e.args[0])}, {L}), {ord(d.value)}, {'true' if skip.value else 'false'}, {L}"
         if m == "csv.reader":
             if not hasattr(e, "row"):
                 e.row = of("list", P("list"))
@@ -1467,12 +1512,12 @@ def library(s, e, m):
         if t is None:
             e.cg = lambda: "Dec{}"
             return T("dec")
-        if len(t.kinds) > 1 or "frac" in t.kinds:
+        if "frac" in t.kinds:
             raise Refused(L, "Decimal() of this value is not supported yet")
         if "str" in t.kinds:
             c = isinstance(e.args[0], ast.Constant) and re.fullmatch(r"-?\d+(\.\d+)?", e.args[0].value, re.ASCII)
             s.ob(e, "decimal", c or s.decimal(e.args[0]), "InvalidOperation", f"{ast.unparse(e.args[0])} is a number")
-        e.cg = lambda: f"dec_({s.g(e.args[0])}, {L})"
+        e.cg = lambda: f"dec_({s.g(e.args[0])}, {L})" if len(t.kinds) == 1 else f"una<Dec>({s.g(e.args[0])}, [](auto y) {{ return dec_(y, {L}); }})"
         return T("dec")
     if m == "fractions.Fraction":
         ts = plain(s, e, 0, 2)
@@ -1539,7 +1584,11 @@ def library(s, e, m):
     if m == "math.fsum":
         a = e.args[0]
         el = s.elem(a, plain(s, e, 1)[0])
-        e.cg = lambda: f"fsum_(list_<double>(map_([](auto&& x) {{ return una<double>(x, [](auto y) {{ return dbl(y); }}); }}, cur({s.itcode(a)}, {L})), {L}), {L})" if el.kinds else "0.0"
+        if el.kinds - {"int", "bool", "float"} <= {"none", "str"} and el.kinds & {"int", "bool", "float"} and el.kinds - {"int", "bool", "float"}:
+            s.ob(e, "numbers", False, "TypeError", f"{ast.unparse(a)[:60]} has only numbers")
+        real = el.kinds & {"int", "bool", "float"} if el.kinds - {"int", "bool", "float"} <= {"none", "str"} else el.kinds
+        num_ = lambda: f"want<{ctype(el.view(real))}>(x, {L}, E_Type, \"must be real number\")" if real and real != el.kinds else "x"
+        e.cg = lambda: f"fsum_(list_<double>(map_([](auto&& x) {{ return una<double>({num_()}, [](auto y) {{ return dbl(y); }}); }}, cur({s.itcode(a)}, {L})), {L}), {L})" if el.kinds else "0.0"
         return T("float")
     if m == "math.prod" and len(e.args) == 1 and not e.keywords:
         a = e.args[0]
@@ -1554,6 +1603,9 @@ def library(s, e, m):
         num = lambda: ", ".join(f"num({s.g(a)})" for a in e.args)
         for a, t in zip(e.args, ts):
             s.only(a, t, NUM, m)
+        if n in ("isqrt", "factorial", "comb", "perm", "lcm") and not ints:
+            ts = [s.only(a, t, {"int", "bool"}, m) for a, t in zip(e.args, ts)]
+            ints = True
         if n == "isqrt" and ints:
             s.ob(e, "neg", s.rng(e.args[0])[0] >= 0, "ValueError", f"{ast.unparse(e.args[0])} is not negative")
             e.cg = lambda: f"isqrt_({num()}, {L})"
@@ -1757,7 +1809,11 @@ def default(s, e, n, d):
 
 
 # ----- numbers and regular expressions from the library -----
-MATH = {"log": (1, 'if (x <= 0) fail(E_Value, "math domain error", LINE); std::log(x)'), "log2": (1, 'if (x <= 0) fail(E_Value, "math domain error", LINE); std::log2(x)'),
+MATH = {"lgamma": (1, 'if (x <= 0 && x == std::floor(x) && !std::isinf(x)) fail(E_Value, "math domain error", LINE); std::lgamma(x)'),
+        "gamma": (1, 'if (x == -HUGE_VAL || (x <= 0 && x == std::floor(x))) fail(E_Value, "math domain error", LINE); double r = std::tgamma(x); if (std::isinf(r) && !std::isinf(x)) fail(E_Overflow, "math range error", LINE); r'),
+        "erf": (1, "std::erf(x)"), "erfc": (1, "std::erfc(x)"),
+        "log1p": (1, 'if (x <= -1) fail(E_Value, "math domain error", LINE); std::log1p(x)'), "expm1": (1, '({ double y = std::expm1(x); if (std::isinf(y) && !std::isinf(x)) fail(E_Overflow, "math range error", LINE); y; })'),
+        "log": (1, 'if (x <= 0) fail(E_Value, "math domain error", LINE); std::log(x)'), "log2": (1, 'if (x <= 0) fail(E_Value, "math domain error", LINE); std::log2(x)'),
         "log10": (1, 'if (x <= 0) fail(E_Value, "math domain error", LINE); std::log10(x)'), "exp": (1, 'double r = std::exp(x); if (std::isinf(r) && !std::isinf(x)) fail(E_Overflow, "math range error", LINE); r'),
         "sin": (1, 'if (std::isinf(x)) fail(E_Value, "math domain error", LINE); std::sin(x)'), "cos": (1, 'if (std::isinf(x)) fail(E_Value, "math domain error", LINE); std::cos(x)'),
         "tan": (1, 'if (std::isinf(x)) fail(E_Value, "math domain error", LINE); std::tan(x)'), "atan": (1, "std::atan(x)"), "atan2": (2, "std::atan2(x, y)"), "hypot": (2, "hypot_(x, y)"),
@@ -1779,6 +1835,14 @@ def statistic(s, e, n):
         el = k = {"int"}
         el = T("int")
     x = lambda: f"list_<{ctype(el)}>({s.itcode(a)}, {L})"
+    if n != "mode" and k & {"none", "str"} and k & NUM:
+        # Something that is not a number stops the function, as in Python.
+        full, el = el, T(*(k & NUM))
+        k = el.kinds
+        if full.kinds - k - {"none", "str"}:
+            raise Refused(L, f"statistics.{n} is not supported on these values")
+        s.ob(e, "numbers", False, "TypeError", f"{ast.unparse(a)[:60]} has only numbers")
+        x = lambda: f"list_<{ctype(el)}>(map_([](auto&& x) {{ return want<{ctype(el)}>(x, {L}, E_Type, \"can't convert this type to numerator/denominator\"); }}, cur({s.itcode(a)}, {L})), {L})"
     known = s.lenterm(a) if not s.lazy(a) else None
     need = 2 if n in ("stdev", "variance") else 1
     s.ob(e, "empty", bool(known and s.st.range(known)[0] >= need), "StatisticsError", f"{ast.unparse(a)[:60]} has at least {need} item{'s' * (need > 1)}")
@@ -1800,7 +1864,7 @@ def statistic(s, e, n):
         e.cg = lambda: f"st_mean<{ctype(r)}>({x()}, {L})"
         return r
     if n == "fmean":
-        e.cg = lambda: f"({{ auto l = list_<double>(map_([](auto&& x) {{ return una<double>(x, [](auto y) {{ return dbl(y); }}); }}, cur({s.itcode(a)}, {L})), {L}); if (l->v.empty()) st_fail(\"fmean requires at least one data point\", {L}); fsum_(l, {L}) / (double)l->v.size(); }})"
+        e.cg = lambda: f"({{ auto l = list_<double>(map_([](auto&& x) {{ return una<double>(x, [](auto y) {{ return dbl(y); }}); }}, cur({x()}, {L})), {L}); if (l->v.empty()) st_fail(\"fmean requires at least one data point\", {L}); fsum_(l, {L}) / (double)l->v.size(); }})"
         return T("float")
     if "dec" in k:
         raise Refused(L, f"statistics.{n} is not supported on decimals yet")
@@ -1866,7 +1930,7 @@ def rx_value(s, e, pat, flags):
     if not hasattr(e, "rxp"):
         text = constant(s, pat)
         f = constant(s, flags) if flags is not None else 0
-        e.picked = None
+        e.picked, e.flag_bits = None, int(f or 0)
         if f is None:
             raise Refused(e.lineno, "a regular expression must be constant text")
         if isinstance(text, str):
@@ -1874,22 +1938,27 @@ def rx_value(s, e, pat, flags):
         else:
             # One of the texts in the program, or a text that is only known at run time.
             texts, e.picked = ["$plain", *spans(s)], {}
-        e.rxp = P("pat")
+        rxp = P("pat")
         for text in texts:
             key = text, int(f)
             if key not in s.rx:
                 try:
                     s.rx[key] = Regex(text if text != "$plain" else "", int(f), e.lineno)
-                except Refused:
+                except Refused as r:
                     if e.picked is None:
+                        if "is not valid" in r.msg:
+                            # Python finds out when the program runs.
+                            e.picked = {}
+                            s.rx.setdefault(("$plain", int(f)), Regex("", int(f), e.lineno))
+                            e.picked["$plain"] = s.rx["$plain", int(f)]
+                            rxp.fs.add(s.rx["$plain", int(f)])
+                            break
                         raise
                     continue
             if e.picked is not None:
                 e.picked[text] = s.rx[key]
-            e.rxp.fs.add(s.rx[key])
-        if e.picked is not None:
-            if f:
-                e.picked.pop("$plain")
+            rxp.fs.add(s.rx[key])
+        e.rxp = rxp
         ty.bump()
     return of("pat", e.rxp)
 
@@ -1909,7 +1978,7 @@ def rx_pick(s, e, pat):
     L = e.lineno
     table = ", ".join(f"{{std::string({cstr_(t)}, {len(t.encode())}), &rx{r.id}}}" for t, r in e.picked.items() if t != "$plain")
     groups = {r.groups for r in e.picked.values()} if any(getattr(r, "tied", False) for r in e.picked.values()) else ()
-    return f"({{ static const std::unordered_map<std::string, RxP> known{{{table}}}; rx_pick({s.g(pat)}, known, {'true' if '$plain' in e.picked else 'false'}, {groups.pop() if len(groups) == 1 else -1}, {L}); }})"
+    return f"({{ static const std::unordered_map<std::string, RxP> known{{{table}}}; rx_pick({s.g(pat)}, known, {'true' if '$plain' in e.picked else 'false'}, {groups.pop() if len(groups) == 1 else -1}, {e.flag_bits}, {L}); }})"
 
 
 def compiled(s, e):
@@ -1961,11 +2030,20 @@ def match_type(s, e, p):
 def m_pat(s, e, b, m, L):
     x, p = e.func.value, b.p("pat")
     r, sure, _, _ = rx_info(p, L, m in ("findall", "split") or m in ("sub", "subn") and any(isinstance(a, ast.Constant) and "\\" in str(a.value) for a in [*e.args[:1], *(k.value for k in e.keywords if k.arg == "repl")]))
-    names = {"sub": ["repl", "string", "count"], "subn": ["repl", "string", "count"], "split": ["string", "maxsplit"]}.get(m, ["string", "pos"])
+    names = {"sub": ["repl", "string", "count"], "subn": ["repl", "string", "count"], "split": ["string", "maxsplit"]}.get(m, ["string", "pos", "endpos"])
     args = dict(zip(names, e.args))
     if len(e.args) > len(names) or any(k.arg not in names or k.arg in args for k in e.keywords):
         raise Refused(L, f"these arguments of {m} are not supported yet")
     args.update(kwargs(e))
+    if "endpos" in args:
+        # As if the text ended there.
+        if any(isinstance(n, ast.Attribute) and n.attr in ("string", "endpos") for n in ast.walk(s.module)):
+            raise Refused(L, f"these arguments of {m} are not supported yet")
+        if not hasattr(e, "ends"):
+            at = lambda n: ast.copy_location(n, e)
+            e.ends = at(ast.Subscript(args["string"], at(ast.Slice(None, at(ast.Call(at(Native("max", ast.Load())), [args["endpos"], at(ast.Constant(0))], [])), None)), ast.Load()))
+        args["string"] = e.ends
+        del args["endpos"]
     text, repl = args.get("string"), args.get("repl")
     if text is None or m in ("sub", "subn") and repl is None:
         raise Refused(L, f"these arguments of {m} are not supported yet")
@@ -1983,17 +2061,16 @@ def m_pat(s, e, b, m, L):
         tail = "" if m == "search" else ", true" if m == "fullmatch" else ", false"
         e.cg = lambda: two(lambda q, t, n=None: f"rx_{'search' if m == 'search' else 'match'}({q}, {t}, {f'OI({n})' if n else 'OI()'}{tail})")
         return res
-    if m in ("findall", "finditer") and num_ is not None:
-        raise Refused(L, f"{m} with a position is not supported yet")
     if m == "finditer":
-        e.cg = lambda: two(lambda q, t: f"rx_iter({q}, {t})")
+        e.cg = lambda: two(lambda q, t, n=None: f"rx_iter({q}, {t}{f', OI({n})' if n else ''})")
         return lazy(e, s, match_type(s, e, p))
     if m == "findall":
         t, q = s.fresh(e, "list")
         q = resized(q)
         flow(T("str") if r.groups < 2 else tup(s, e, [T("str")] * r.groups), q.e)
         plain = "Str" if r.groups < 2 else f"Tup<{', '.join(['Str'] * r.groups)}>"
-        e.cg = lambda: two(lambda a, b: f"rx_all<{plain}>({a}, {b})" if ctype(q.e) == plain else f"list_<{ctype(q.e)}>(rx_all<{plain}>({a}, {b}), {L})")
+        more = lambda n: f", OI({n})" if n else ""
+        e.cg = lambda: two(lambda a, b, n=None: f"rx_all<{plain}>({a}, {b}{more(n)})" if ctype(q.e) == plain else f"list_<{ctype(q.e)}>(rx_all<{plain}>({a}, {b}{more(n)}), {L})")
         return t
     if m == "split":
         t, q = s.fresh(e, "list")
@@ -2005,6 +2082,21 @@ def m_pat(s, e, b, m, L):
     done = T("str")
     if m == "subn":
         done = tup(s, e, [T("str"), T("int")])
+    if not const and not isinstance(repl, ast.Lambda) and not (isinstance(repl, ast.Name) and getattr(repl.d and repl.d.find().var, "fun", None) is not None) and s.ev(repl).kinds == {"func"}:
+        # A function that the program chooses while it runs.
+        from infer import Slot
+        if not hasattr(e, "chosen"):
+            f, c = (ast.copy_location(Slot(f"w{id(e) % 9999991}_{x}", ast.Load()), e) for x in "fc")
+            e.chosen = ast.copy_location(ast.Call(f, [c], []), e)
+        f, c = e.chosen.func, e.chosen.args[0]
+        f.fixed, c.fixed = s.ev(repl), match_type(s, e, p)
+        out = s.ev(e.chosen)
+        if out.kinds and "str" not in out.kinds:
+            raise Refused(L, "a replacement function must return text")
+        put = lambda: f"put(o, {s.g(e.chosen)});" if out.kinds == {"str"} else f"put(o, want<Str>({s.g(e.chosen)}, {L}, E_Type));"
+        es = [x, repl, text] + ([num_] if num_ is not None else [])
+        e.cg = lambda: s.seq(es, [s.g(y) for y in es], lambda a, w, b, n="Int(0)": f"({{ auto {f.id} = {w}; rx_{m}({a}, {b}, num({n}), [&](std::string& o, RxCur& c) {{ auto {c.id} = c.get(); {put()} }}); }})")
+        return done
     if not const and not isinstance(repl, ast.Lambda) and not (isinstance(repl, ast.Name) and getattr(repl.d and repl.d.find().var, "fun", None) is not None) and s.ev(repl).kinds == {"str"}:
         es = [x, repl, text] + ([num_] if num_ is not None else [])
         e.cg = lambda: s.seq(es, [s.g(y) for y in es], lambda a, w, b, n="Int(0)": f"({{ auto rx = {a}; RxText w(rx, {w}, {L}); rx_{m}(rx, {b}, num({n}), [&](std::string& o, RxCur& c) {{ w.put(o, c); }}); }})")
@@ -2126,6 +2218,9 @@ def rx_attr(s, e, b):
             t = T("str") if always else T("none", "str")
             e.cg = lambda: f"rx_last<{ctype(t)}>({s.g(e.value)})"
             return t
+        if e.attr == "lastindex":
+            e.cg = lambda: f"rx_lastindex({s.g(e.value)})"
+            return T("none", "int")
         if e.attr == "re":
             t, p = s.fresh(e, "pat")
             p.fs |= b.p("match").fs
@@ -2210,7 +2305,12 @@ def time_call(s, e, n):
     if n == "datetime.strptime":
         s.only(e.args[0], plain(s, e, 2)[0], {"str"}, n)
         f = constant(s, e.args[1])
-        if not isinstance(f, str) or set(re.findall("%(.?)", f)) - set("YmdyHMSfbB%"):
+        if f is None:
+            s.only(e.args[1], s.ev(e.args[1]), {"str"}, n)
+            s.ob(e, "date", False, "ValueError", f"{ast.unparse(e.args[0])} matches the format")
+            e.cg = lambda: s.seq(e.args, [s.g(e.args[0]), s.g(e.args[1])], lambda x, y: f"strptime_({x}, {y}, {L})")
+            return T("dtm")
+        if not isinstance(f, str) or set(re.findall("%(.?)", f)) - set("YmdyHMSfbBaAIp%"):
             raise Refused(L, "this date format is not supported yet")
         s.ob(e, "date", False, "ValueError", f"{ast.unparse(e.args[0])} matches {f!r}")
         e.cg = lambda: f"strptime_({s.g(e.args[0])}, S_({cstr_(f)}), {L})"
@@ -2358,6 +2458,8 @@ def method(s, e):
         e.ordered = True  # each case computes its own copy of the arguments
         return s.arms(e, fn.value, b, lambda x: ast.Call(ast.copy_location(ast.Attribute(x, m, ast.Load()), e), again(e.args), again(e.keywords)))
     good = {k for k in b.kinds if m in own.get(k, ()) or k.startswith("obj:") and m in b.p(k).cls.methods}
+    if b.kinds == {"cls"} and not e.keywords and (f := next((f for f in s.r.funs.values() if f.name == f"class_call_{m}_"), None)):
+        return s.call_fun(e, f, [(fn.value, b)] + positional(s, e, f, 1), [])
     from methods import METHODS
     can = [k for k in b.kinds if k in real_ and hasattr(real_[k], m)] if len(b.kinds) > 1 else [*b.kinds]
     kind = can[0] if len(can) == 1 else ""

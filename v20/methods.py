@@ -133,12 +133,40 @@ def escape(s, quote=True):
     if quote:
         s = s.replace('"', '&quot;').replace("'", '&#x27;')
     return s""",
-    "math.dist": "def dist(a, b):\n    return math.sqrt(math.fsum([(x - y) * (x - y) for x, y in zip(a, b)]))",
+    "math.dist": "def dist(a, b):\n    if len(a) != len(b):\n        raise ValueError('both points must have the same number of dimensions')\n    return native_vnorm([float(x) - float(y) for x, y in zip(a, b)])",
     "math.pow": "def pow_(x, y):\n    a, b = float(x), float(y)\n    if a < 0 and b % 1 != 0 or a == 0 and b < 0:\n        raise ValueError('math domain error')\n    try:\n        return a ** b\n    except OverflowError:\n        raise OverflowError('math range error') from None",
     "math.modf": "def modf(x):\n    if x - x != 0:\n        return (math.copysign(0.0, x), float(x)) if x == x else (x, x)\n    w = float(int(x))\n    return (math.copysign(x - w, x), math.copysign(w, x))",
     "math.remainder": "def remainder(x, y):\n    q = x / y\n    n = round(q)\n    return float(x - n * y)",
     "math.exp2": "def exp2(x):\n    return 2.0 ** x",
-    "math.sumprod": "def sumprod(a, b):\n    return sum([x * y for x, y in zip(a, b)])",
+    "math.sumprod": "def sumprod(a, b):\n    return native_sumprod(a, b)",
+    "statistics.covariance": """
+def covariance(x, y):
+    n = len(x)
+    if len(y) != n:
+        raise StatisticsError('covariance requires that both inputs have same number of data points')
+    if n < 2:
+        raise StatisticsError('covariance requires at least two data points')
+    xbar, ybar = math.fsum(x) / n, math.fsum(y) / n
+    return native_sumprod([a - xbar for a in x], [b - ybar for b in y]) / (n - 1)""",
+    "statistics.correlation": """
+def correlation(x, y):
+    n = len(x)
+    if len(y) != n:
+        raise StatisticsError('correlation requires that both inputs have same number of data points')
+    if n < 2:
+        raise StatisticsError('correlation requires at least two data points')
+    xbar, ybar = math.fsum(x) / n, math.fsum(y) / n
+    xs, ys = [a - xbar for a in x], [b - ybar for b in y]
+    sxy, sxx, syy = native_sumprod(xs, ys), native_sumprod(xs, xs), native_sumprod(ys, ys)
+    scale = 1.0
+    h = math.sqrt(sxx * syy)
+    if math.isinf(h) or not h and sxx and syy:
+        scale = 2.0 ** -512 if h else 2.0 ** 537
+        sxx, syy = scale * sxx, scale * syy
+        h = math.sqrt(sxx * syy)
+    if not h:
+        raise StatisticsError('at least one of the inputs is constant')
+    return sxy / ((h + native_sumprod([sxx, h], [syy, -h]) / (2.0 * h)) / scale)""",
     "math.frexp": """
 def frexp(x):
     if x == 0 or x - x != 0:

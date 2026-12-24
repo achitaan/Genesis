@@ -117,7 +117,8 @@ inline Date date_iso(const Str &s, int L) { if (s.n != 7 && s.n != 8 && s.n != 1
 inline Date from_ordinal(Int n, int L) { if (cmp(n, Int(1)) < 0) fail(E_Value, "ordinal must be >= 1", L); if (cmp(n, Int(MAXDAY)) > 0) fail(E_Value, "year is out of range", L); return {n.i()}; }
 
 // strptime for the numeric and month-name codes.
-struct Tm { int64_t y = 1900, m = 1, d = 1, H = 0, M = 0, S = 0, f = 0; };
+struct Tm { int64_t y = 1900, m = 1, d = 1, H = 0, M = 0, S = 0, f = 0, pm = -1; bool h12 = false; };
+inline const char *const WDAYS[] = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
 inline bool scan(const Str &s, size_t i, const Str &f, size_t j, Tm t, Tm &out, size_t &end) {
   while (j < f.n) {
     if (sp(f.p[j])) { while (j < f.n && sp(f.p[j])) ++j; size_t k = i; while (k < s.n && sp(s.p[k])) ++k; if (k == i) return false; i = k; continue; }
@@ -127,11 +128,16 @@ inline bool scan(const Str &s, size_t i, const Str &f, size_t j, Tm t, Tm &out, 
     if (c == 'b' || c == 'B') {
       for (int k = 0; k < 12; ++k) { size_t n = c == 'b' ? 3 : strlen(MONTHS[k]); if (i + n <= s.n && !strncasecmp(s.p + i, MONTHS[k], n)) { Tm u = t; u.m = k + 1; if (scan(s, i + n, f, j, u, out, end)) return true; } } return false;
     }
+    if (c == 'a' || c == 'A') {
+      for (int k = 0; k < 7; ++k) { size_t n = c == 'a' ? 3 : strlen(WDAYS[k]); if (i + n <= s.n && !strncasecmp(s.p + i, WDAYS[k], n)) return scan(s, i + n, f, j, t, out, end); } return false;
+    }
+    if (c == 'p') { if (i + 2 > s.n || (strncasecmp(s.p + i, "am", 2) && strncasecmp(s.p + i, "pm", 2))) return false; t.pm = (s.p[i] | 32) == 'p'; i += 2; continue; }
+    if (!strchr("YmdyHMSfI", c) || !c) stop("this date format is not supported by the experiment", 0);
     int hi = c == 'Y' ? 4 : c == 'f' ? 6 : 2, lo = c == 'Y' ? 4 : c == 'y' ? 2 : 1;
-    int64_t a = c == 'm' || c == 'd' ? 1 : 0, b = c == 'm' ? 12 : c == 'd' ? 31 : c == 'H' ? 23 : c == 'M' ? 59 : c == 'S' ? 61 : 999999;
+    int64_t a = c == 'm' || c == 'd' || c == 'I' ? 1 : 0, b = c == 'm' ? 12 : c == 'd' ? 31 : c == 'H' ? 23 : c == 'I' ? 12 : c == 'M' ? 59 : c == 'S' ? 61 : 999999;
     for (int n = hi; n >= lo; --n) {
       size_t k = i; int64_t v; if (!take(s, k, n, v) || v < a || v > b) continue; Tm u = t;
-      if (c == 'Y') u.y = v; else if (c == 'y') u.y = v < 69 ? 2000 + v : 1900 + v; else if (c == 'm') u.m = v; else if (c == 'd') u.d = v; else if (c == 'H') u.H = v; else if (c == 'M') u.M = v; else if (c == 'S') u.S = v; else { for (int q = n; q < 6; ++q) v *= 10; u.f = v; }
+      if (c == 'Y') u.y = v; else if (c == 'y') u.y = v < 69 ? 2000 + v : 1900 + v; else if (c == 'm') u.m = v; else if (c == 'd') u.d = v; else if (c == 'H') u.H = v; else if (c == 'I') { u.H = v; u.h12 = true; } else if (c == 'M') u.M = v; else if (c == 'S') u.S = v; else { for (int q = n; q < 6; ++q) v *= 10; u.f = v; }
       if (scan(s, k, f, j, u, out, end)) return true;
     }
     return false;
@@ -141,6 +147,7 @@ inline bool scan(const Str &s, size_t i, const Str &f, size_t j, Tm t, Tm &out, 
 inline Dtm strptime_(const Str &s, const Str &f, int L) {
   Tm t; size_t e = 0;
   if (!scan(s, 0, f, 0, Tm(), t, e)) fail(E_Value, concat(S_("time data "), repr_(s), S_(" does not match format "), repr_(f)), L);
+  if (t.h12) { if (t.pm == 1) { if (t.H != 12) t.H += 12; } else if (t.H == 12) t.H = 0; }
   if (e != s.n) fail(E_Value, cat(S_("unconverted data remains: "), s.sub(e, s.n - e)), L);
   return dtm_(Int(t.y), Int(t.m), Int(t.d), Int(t.H), Int(t.M), Int(t.S), Int(t.f), L);
 }
@@ -150,7 +157,7 @@ struct LinesCur { Str s; bool any; size_t i = 0, e = 0;  // io.StringIO; any: \r
   bool next() { i = e; if (i >= s.n) return false; while (e < s.n) { char c = s.p[e++]; if (c == '\n') break; if (any && c == '\r') { if (e < s.n && s.p[e] == '\n') ++e; break; } } return true; }
   Str get() { return s.sub(i, e - i); } };
 template <class C> struct CsvCur {
-  C c; char delim; int L; Ref<List<Str>> row; std::shared_ptr<int64_t> lines = std::make_shared<int64_t>(0);
+  C c; char delim; bool skip; int L; Ref<List<Str>> row; std::shared_ptr<int64_t> lines = std::make_shared<int64_t>(0);
   bool next() {
     enum { START, FIELD, QUOTED, AFTER, CRNL } st = START; bool rec = true; std::string f; row = mk<List<Str>>();
     auto save = [&] { row->v.push_back(mkstr(f)); f.clear(); };
@@ -164,6 +171,7 @@ template <class C> struct CsvCur {
         if (st == QUOTED) { if (eol) break; if (x == '"') st = AFTER; else f += x; continue; }
         if (st == AFTER && x == '"' && !eol) { f += x; st = QUOTED; continue; }
         if (st == START && x == '"' && !eol) { st = QUOTED; continue; }
+        if (st == START && x == ' ' && skip) continue;
         if (nl) { save(); if (eol) { done = true; break; } st = CRNL; } else if (x == delim) { save(); st = START; } else { f += x; st = FIELD; }
       }
       if (done) return true;
@@ -171,7 +179,7 @@ template <class C> struct CsvCur {
   }
   Ref<List<Str>> &get() { return row; }
 };
-template <class C> CsvCur<C> csv_(C c, char d, int L) { return {std::move(c), d, L, {}}; }
+template <class C> CsvCur<C> csv_(C c, char d, bool skip, int L) { return {std::move(c), d, skip, L, {}}; }
 template <class V, class C> struct CsvDict {
   CsvCur<C> c; bool fixed; Ref<List<Str>> names; bool on = false;  // fixed: the program can't see extra fields
   Ref<Dict<Str, V>> d; std::shared_ptr<int64_t> lines = c.lines;
@@ -183,21 +191,34 @@ template <class V, class C> struct CsvDict {
   }
   Ref<Dict<Str, V>> &get() { return d; }
 };
-template <class V, class C> CsvDict<V, C> csv_dict(C c, char d, int L, bool fixed) { return {csv_(std::move(c), d, L), fixed, {}, false, {}}; }
+template <class V, class C> CsvDict<V, C> csv_dict(C c, char d, bool skip, int L, bool fixed) { return {csv_(std::move(c), d, skip, L), fixed, {}, false, {}}; }
 
 template <class K, class V> None move_to_end(const Ref<Dict<K, V>> &x, const K &k, int L) { int64_t i = x->find(k); if (i < 0) key_fail(k, L); K q = x->e[i].k; V v = std::move(x->e[i].v); uint64_t h = x->e[i].h; x->drop(i); x->insert(q, h, std::move(v)); return {}; }
 template <class K, class V> std::tuple<K, V> pop_first(const Ref<Dict<K, V>> &x, int L) { if (!x->live) fail(E_Key, "'dictionary is empty'", L); size_t i = x->first; while (!x->e[i].on) ++i; std::tuple<K, V> r(x->e[i].k, x->e[i].v); x->drop(i); return r; }
 
 // ---------- text helpers ----------
-inline Str m_swapcase(const Str &s, int L) { need_ascii(s, L); std::string o = s.s(); for (auto &c : o) c = isupper((unsigned char)c) ? tolower(c) : toupper(c); return mkstr(o); }
-inline Str m_casefold(const Str &s, int L) { need_ascii(s, L); return m_lower(s, L); }
+// Only for lists, dicts, sets and objects: other values have no place of their own here.
+template <class T> Int id_(const T &x, int L) {
+  return visit_([L](const auto &y) -> Int { if constexpr (requires { y.p->rc; }) return Int((int64_t)(uintptr_t)y.p); else { stop("id() of this value is not supported by the experiment", L); return Int(0); } }, x);
+}
+inline Str m_swapcase(const Str &s, int) {
+  std::string o; for (size_t i = 0; i < s.n;) { size_t j = i; uint32_t c = u8get(s.p, i); if (is_capital(c)) put_small(o, s, j, i, c); else if (!is_small(c)) o.append(s.p + j, i - j); else if (c < 128) o += (char)toupper(c); else put_mapped(o, map_upper, c, s.p + j, i - j); }
+  return mkstr(o);
+}
+inline Str m_casefold(const Str &s, int L) {
+  if (s.ascii()) return m_lower(s, L);
+  std::string o; for (size_t i = 0; i < s.n;) { size_t j = i; uint32_t c = u8get(s.p, i); if (c < 128) o += (char)tolower(c); else put_mapped(o, map_fold, c, s.p + j, i - j); } return mkstr(o);
+}
 inline Str m_expandtabs(const Str &s, Int n, int) {
   std::string o; int64_t w = n.i(), col = 0;
   for (size_t i = 0; i < s.n;) { size_t k = u8len(s.p[i]); if (s.p[i] == '\t') { if (w > 0) { int64_t d = w - col % w; o.append(d, ' '); col += d; } } else { o.append(s.p + i, k); col = s.p[i] == '\n' || s.p[i] == '\r' ? 0 : col + 1; } i += k; }
   return mkstr(o);
 }
 inline Str m_expandtabs(const Str &s, int L) { return m_expandtabs(s, Int(8), L); }
-inline bool m_isidentifier(const Str &s, int L) { need_ascii(s, L); if (!s.n || isdigit(s.p[0])) return false; for (size_t i = 0; i < s.n; ++i) if (!isalnum(s.p[i]) && s.p[i] != '_') return false; return true; }
+inline bool m_isidentifier(const Str &s, int) {
+  for (size_t i = 0; i < s.n;) { size_t j = i; uint32_t c = u8get(s.p, i); if (c < 128 ? !(isalpha(c) || c == '_' || (j && isdigit(c))) : !(j ? in_ranges(uni_later, c) : in_ranges(uni_first, c))) return false; }
+  return s.n;
+}
 inline Ref<List<Str>> splitlines_keep(const Str &s) {
   auto r = mk<List<Str>>(); auto plain = m_splitlines(s, 0); size_t at = 0;
   for (auto &x : plain->v) { size_t e = at + x.n; if (e < s.n) e += s.p[e] == '\r' && e + 1 < s.n && s.p[e + 1] == '\n' ? 2 : u8len(s.p[e]); r->v.push_back(s.sub(at, e - at)); at = e; }
@@ -375,6 +396,7 @@ template <class R> struct JsonIn {
       const char *from = "\"\\/bfnrt", *to = "\"\\/\b\f\n\r\t", *q = strchr(from, e); if (!e || !q) bad("Invalid \\escape", i); o += to[q - from]; i += 2;
     }
   }
+  R flt(double x) { if constexpr (in_un<double, R>::value) return R(x); else stop("NaN and Infinity in JSON are not supported here by the experiment", L); }
   R value() {
     if (i >= s.n) bad("Expecting value", i); char c = s.p[i]; struct Deep { JsonIn &j; Deep(JsonIn &j) : j(j) { if (++j.depth > 900) fail(E_Recursion, "maximum recursion depth exceeded while decoding a JSON document from a unicode string", j.L); } ~Deep() { --j.depth; } } deep(*this);
     if (c == '"') return R(text());
@@ -389,12 +411,12 @@ template <class R> struct JsonIn {
         if (i < s.n && s.p[i] == '}') { ++i; return R(r); } if (i >= s.n || s.p[i] != ',') bad("Expecting ',' delimiter", i); size_t comma = i++; ws(); if (i < s.n && s.p[i] == '}') bad("Illegal trailing comma before end of object", comma);
       }
     }
-    if (word("null")) return R(None()); if (word("true")) return R(Bool(true)); if (word("false")) return R(Bool(false)); if (word("NaN")) return R((double)NAN); if (word("Infinity")) return R((double)INFINITY); if (word("-Infinity")) return R(-(double)INFINITY);
+    if (word("null")) return R(None()); if (word("true")) return R(Bool(true)); if (word("false")) return R(Bool(false)); if (word("NaN")) return flt(NAN); if (word("Infinity")) return flt(INFINITY); if (word("-Infinity")) return flt(-INFINITY);
     size_t a = i, k = i; if (k < s.n && s.p[k] == '-') ++k; if (k >= s.n || !dig(s.p[k])) bad("Expecting value", a);
     if (s.p[k] == '0') ++k; else while (k < s.n && dig(s.p[k])) ++k; bool fl = false;
     if (k + 1 < s.n && s.p[k] == '.' && dig(s.p[k + 1])) { fl = true; ++k; while (k < s.n && dig(s.p[k])) ++k; }
     if (k < s.n && (s.p[k] == 'e' || s.p[k] == 'E')) { size_t q = k + 1; if (q < s.n && (s.p[q] == '+' || s.p[q] == '-')) ++q; if (q < s.n && dig(s.p[q])) { fl = true; while (q < s.n && dig(s.p[q])) ++q; k = q; } }
-    i = k; Str t = s.sub(a, k - a); if (fl) return R(float_(t, L)); return R(int_(t, L));
+    i = k; Str t = s.sub(a, k - a); if (fl) { if constexpr (in_un<double, R>::value) return R(float_(t, L)); else return R(dec_(t, L)); } return R(int_(t, L));
   }
 };
 template <class R> R json_loads(const Str &s, int L) { JsonIn<R> j{s, L}; j.ws(); R r = j.value(); j.ws(); if (j.i != s.n) j.bad("Extra data", j.i); return r; }

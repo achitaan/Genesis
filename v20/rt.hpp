@@ -33,8 +33,8 @@
 #endif
 #define HOT inline __attribute__((always_inline))
 #define COLD __attribute__((noinline, cold))
-#define LIKELY(x) __builtin_expect(!!(x), 1)
-#define UNLIKELY(x) __builtin_expect(!!(x), 0)
+#define LIKELY(...) __builtin_expect(!!(__VA_ARGS__), 1)
+#define UNLIKELY(...) __builtin_expect(!!(__VA_ARGS__), 0)
 
 // ---------- memory: free lists for small blocks (programs are single-threaded) ----------
 struct Pool {
@@ -148,6 +148,14 @@ template <class A, class B> [[noreturn]] void no_order(const A &a, const B &b, i
 [[noreturn]] COLD inline void stop(Str m, int L) { throw Stop{m, line_(L)}; }
 [[noreturn]] COLD inline void fail(int k, const char *m, int L) { throw PyErr{k, mkstr(m, strlen(m)), line_(L)}; }
 [[noreturn]] COLD inline void fail(int k, Str m, int L) { throw PyErr{k, m, line_(L)}; }
+
+// An error on its way to its handler without a C++ throw, which costs over a microsecond. A function that may end
+// this way has a second version, NAME_x, whose callers look at soft_on right after the call.
+inline bool soft_on = false;
+inline PyErr soft_err;
+COLD inline void soft(int k, Str m, int L) { soft_on = true; soft_err = PyErr{k, std::move(m), line_(L)}; }
+COLD inline void soft(PyErr e) { soft_on = true; soft_err = std::move(e); }
+COLD inline PyErr soft_take() { soft_on = false; return std::move(soft_err); }
 
 // ---------- integers: 63-bit inline, GMP beyond that ----------
 struct Int {
@@ -327,6 +335,13 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
   else if constexpr (std::is_constructible_v<To, From &&>) return To(std::forward<From>(x));
   else return []() -> To { fail(E_Type, "unexpected type", 0); }();
 }
+template <class F, class T> decltype(auto) visit_(F &&f, T &&x) { if constexpr (requires { std::visit(f, x.v); }) return std::visit(f, x.v); else return f(x); }
+template <class K, class F> bool any_class(const K &k, F f) {
+  if constexpr (std::is_same_v<K, Cls>) return f(k);
+  else if constexpr (requires { std::visit([](auto &&) {}, k.v); }) return std::visit([&](auto &&y) { return any_class(y, f); }, k.v);
+  else if constexpr (requires { std::tuple_size<K>::value; }) return std::apply([&](auto &&...y) { return (any_class(y, f) || ...); }, k);
+  else { for (auto &y : k.r->v) if (any_class(y, f)) return true; return false; }
+}
 inline Str fn_name(const char *s) { return mkstr(s, strlen(s)); }
 // Narrow to a subset of the possible types, or raise TypeError.
 template <class T> Str tpname_(const T &x);
@@ -340,6 +355,10 @@ template <class To, class F> HOT bool fits(const F &x) {
     if constexpr (std::is_same_v<Y, To> || in_un<Y, To>::value) return true;
     else return requires { requires D<decltype(*y)>::also_plain; requires std::is_same_v<D<decltype(y->m_value)>, To> || in_un<D<decltype(y->m_value)>, To>::value; };
   }, x.v);
+}
+// A function called with a list of values believes the annotations of its parameters: these types are not meant for this one.
+template <class... No, class F> HOT void not_meant(const F &x, int L) {
+  std::visit([&](auto &&y) { if constexpr ((std::is_same_v<D<decltype(y)>, No> || ...)) stop("a value given with * does not have the type that the parameter's annotation says, which the experiment does not support", L); }, x.v);
 }
 template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type, const char *why = "unsupported operand type") {
   if constexpr (std::is_same_v<To, F>) return x;
@@ -1207,9 +1226,11 @@ CLS(m_isalpha, isalpha(c), uni_alpha)
 CLS(m_isalnum, isalnum(c), uni_alnum)
 CLS(m_isspace, sp(c), uni_space)
 inline bool m_isascii(const Str &s, int) { return s.ascii(); }
-inline void need_ascii(const Str &s, int L) { if (!s.ascii()) stop("changing case of non-ASCII text is not supported by this experiment", L); }
-inline bool m_isupper(const Str &s, int L) { need_ascii(s, L); bool r = false; for (size_t i = 0; i < s.n; ++i) { if (islower(s.p[i])) return false; r |= !!isupper(s.p[i]); } return r; }
-inline bool m_islower(const Str &s, int L) { need_ascii(s, L); bool r = false; for (size_t i = 0; i < s.n; ++i) { if (isupper(s.p[i])) return false; r |= !!islower(s.p[i]); } return r; }
+inline bool is_small(uint32_t c) { return c < 128 ? c >= 'a' && c <= 'z' : in_ranges(uni_small, c); }
+inline bool is_capital(uint32_t c) { return c < 128 ? c >= 'A' && c <= 'Z' : in_ranges(uni_capital, c); }
+inline bool is_titled(uint32_t c) { return c >= 128 && in_ranges(uni_titled, c); }
+inline bool m_isupper(const Str &s, int) { bool r = false; for (size_t i = 0; i < s.n;) { uint32_t c = u8get(s.p, i); if (is_small(c) || is_titled(c)) return false; r |= is_capital(c); } return r; }
+inline bool m_islower(const Str &s, int) { bool r = false; for (size_t i = 0; i < s.n;) { uint32_t c = u8get(s.p, i); if (is_capital(c) || is_titled(c)) return false; r |= is_small(c); } return r; }
 template <class M, size_t N> void put_mapped(std::string &o, const M (&m)[N], uint32_t c, const char *p, size_t n) {
   size_t a = 0, b = N; while (a < b) { size_t k = (a + b) / 2; if (m[k].c == c) { o += m[k].s; return; } if (m[k].c < c) a = k + 1; else b = k; } o.append(p, n);
 }
@@ -1227,8 +1248,19 @@ inline Str m_lower(const Str &s, int) {
   std::string o; if (s.ascii()) { o = s.s(); for (auto &c : o) c = tolower(c); return mkstr(o); }
   for (size_t i = 0; i < s.n;) { size_t j = i; uint32_t c = u8get(s.p, i); if (c < 128) o += (char)tolower(c); else if (c == 0x3a3) o += final_sigma(s, j, i) ? "\xcf\x82" : "\xcf\x83"; else put_mapped(o, map_lower, c, s.p + j, i - j); } return mkstr(o);
 }
-inline Str m_capitalize(const Str &s, int L) { need_ascii(s, L); Str t = m_lower(s, L); std::string o = t.s(); if (!o.empty()) o[0] = toupper(o[0]); return mkstr(o); }
-inline Str m_title(const Str &s, int L) { need_ascii(s, L); std::string o = s.s(); bool w = false; for (auto &c : o) { c = w ? tolower(c) : toupper(c); w = isalpha(c); } return mkstr(o); }
+inline uint32_t rx_small(uint32_t c) {
+  if (c == 0x130) return 'i';
+  std::string t; u8put(t, c); std::string o; put_mapped(o, map_lower, c, t.data(), t.size()); size_t i = 0; return u8get(o.data(), i);
+}
+// One character, from j to i, in lower, upper or title case.
+inline void put_small(std::string &o, const Str &s, size_t j, size_t i, uint32_t c) { if (c < 128) o += (char)tolower(c); else if (c == 0x3a3) o += final_sigma(s, j, i) ? "\xcf\x82" : "\xcf\x83"; else put_mapped(o, map_lower, c, s.p + j, i - j); }
+inline void put_title(std::string &o, const Str &s, size_t j, size_t i, uint32_t c) { if (c < 128) o += (char)toupper(c); else put_mapped(o, map_title, c, s.p + j, i - j); }
+inline Str m_capitalize(const Str &s, int) { std::string o; for (size_t i = 0; i < s.n;) { size_t j = i; uint32_t c = u8get(s.p, i); if (j) put_small(o, s, j, i, c); else put_title(o, s, j, i, c); } return mkstr(o); }
+inline Str m_title(const Str &s, int) {
+  std::string o; bool w = false;
+  for (size_t i = 0; i < s.n;) { size_t j = i; uint32_t c = u8get(s.p, i); if (w) put_small(o, s, j, i, c); else put_title(o, s, j, i, c); w = is_small(c) || is_capital(c) || is_titled(c); }
+  return mkstr(o);
+}
 inline Str m_replace(const Str &s, const Str &a, const Str &b, int) {
   std::string o; if (!a.n) { for (size_t i = 0; i < s.n;) { o.append(b.p, b.n); size_t k = u8len(s.p[i]); o.append(s.p + i, k); i += k; } o.append(b.p, b.n); return mkstr(o); }
   size_t i = 0; int64_t q = bfind(s, a); if (q < 0) return s; while (q >= 0) { o.append(s.p + i, q - i); o.append(b.p, b.n); i = q + a.n; q = bfind(s, a, i); } o.append(s.p + i, s.n - i); return mkstr(o);
@@ -1368,9 +1400,17 @@ template <class T> [[noreturn]] T dead(int L) { fail(E_Dead, "an operation that 
 // Numeric operators on values that may be int or float.
 #define EXOP(N, FD, FF) inline Dec N##_d(const Dec &a, const Dec &b, int L) { return FD(a, b, L); } inline auto N##_f(const Frac &a, const Frac &b, int L) { return FF(a, b, L); }
 EXOP(x_add, d_add, f_add) EXOP(x_sub, d_sub, f_sub) EXOP(x_mul, d_mul, f_mul) EXOP(x_fdiv, d_fdiv, f_fdiv) EXOP(x_mod, d_mod, f_mod) EXOP(x_div, d_div, f_div)
-#define NUMOP(NAME, EX, II, DD) template <class A, class B> HOT auto NAME(const A &a, const B &b, int L) { (void)L; auto x = num(a); auto y = num(b); if constexpr (std::is_same_v<A, Dec> || std::is_same_v<B, Dec>) return EX##_d(dec_(x), dec_(y), L); else if constexpr (std::is_same_v<A, Frac> || std::is_same_v<B, Frac>) return EX##_f(frac_(x), frac_(y), L); else if constexpr (std::is_same_v<decltype(x), Int> && std::is_same_v<decltype(y), Int>) return II; else { double p = dbl(x), q = dbl(y); return DD; } }
+#define NUMOP(NAME, EX, II, DD) template <class A, class B> HOT auto NAME(const A &a, const B &b, int L) { (void)L; auto x = num(a); auto y = num(b); if constexpr ((std::is_same_v<A, Frac> && std::is_same_v<B, double>) || (std::is_same_v<A, double> && std::is_same_v<B, Frac>)) { double p = dbl(x), q = dbl(y); return DD; } else if constexpr (std::is_same_v<A, Dec> || std::is_same_v<B, Dec>) return EX##_d(dec_(x), dec_(y), L); else if constexpr (std::is_same_v<A, Frac> || std::is_same_v<B, Frac>) return EX##_f(frac_(x), frac_(y), L); else if constexpr (std::is_same_v<decltype(x), Int> && std::is_same_v<decltype(y), Int>) return II; else { double p = dbl(x), q = dbl(y); return DD; } }
 NUMOP(o_add, x_add, add(x, y), p + q) NUMOP(o_sub, x_sub, sub(x, y), p - q) NUMOP(o_mul, x_mul, mul(x, y), p * q)
-NUMOP(o_fdiv, x_fdiv, floordiv<>(x, y, L), ffloor(p, q, L)) NUMOP(o_mod, x_mod, mod<>(x, y, L), fmod_(p, q, L)) NUMOP(o_div, x_div, truediv(x, y, L), truediv(p, q, L)) NUMOP(o_pow, x_mul, ipow(x, y, L), fpow(p, q, L))
+NUMOP(o_fdiv, x_fdiv, floordiv<>(x, y, L), ffloor(p, q, L)) NUMOP(o_mod, x_mod, mod<>(x, y, L), fmod_(p, q, L)) NUMOP(o_div, x_div, truediv(x, y, L), truediv(p, q, L)) inline Dec x_pow_d(const Dec &a, const Dec &n, int L) {
+  Int k = sgnd(n); if (k.v < 0) stop("negative powers of decimals are not supported by the experiment", L);
+  if (!k.v) { if (!a.c.v) fail(E_InvalidOp, "[<class 'decimal.InvalidOperation'>]", L); return {Int(1), 0, false}; }
+  return fix({ipow(a.c, k, L), a.e * k.i(), a.neg && k.i() % 2}, L); }
+inline Frac x_pow_f(const Frac &a, const Frac &n, int L) {
+  if (n.n.v >= 0) return {ipow(a.n, n.n, L), ipow(a.d, n.n, L)};
+  if (!a.n.v) fail(E_ZeroDiv, concat(T_("Fraction("), str_(ipow(a.d, neg(n.n), L)), T_(", 0)")), L);
+  Int p = ipow(a.d, neg(n.n), L), q = ipow(a.n, neg(n.n), L); return lt(q, Int(0), L) ? Frac{neg(p), neg(q)} : Frac{p, q}; }
+NUMOP(o_pow, x_pow, ipow(x, y, L), fpow(p, q, L))
 template <class R, class A, class B, class F> R bin(const A &a, const B &b, F f) {
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return bin<R>(x, b, f); }, a.v); else if constexpr (is_un<B>::value) return std::visit([&](auto &&y) { return bin<R>(a, y, f); }, b.v); else return co<R>(f(a, b)); }
 template <class R, class A, class F> R una(const A &a, F f) { if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return una<R>(x, f); }, a.v); else return co<R>(f(a)); }

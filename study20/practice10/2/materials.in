@@ -1,0 +1,57 @@
+property density kg/m3
+property modulus GPa
+property yield MPa
+property cost USD/kg
+property maxtemp C
+material steel metal density=7850 modulus=200 yield=350 cost=0.8 maxtemp=400
+material stainless metal density=8000 modulus=193 yield=290 cost=3.2 maxtemp=800
+material al6061 metal density=2700 modulus=69 yield=276 cost=2.6 maxtemp=150
+material al7075 metal density=2810 modulus=72 yield=503 cost=4.5 maxtemp=120
+material ti64 metal density=4430 modulus=114 yield=880 cost=25 maxtemp=350
+material oak wood density=700 modulus=11 yield=50 cost=1.5
+material pine wood density=500 modulus=9 yield=40 cost=0.7
+material cfrp composite density=1600 modulus=110 yield=700 cost=40 maxtemp=120
+material gfrp composite density=1900 modulus=30 yield=300 cost=6
+material peek polymer density=1320 modulus=4 yield=100 cost=90 maxtemp=250
+material nylon polymer density=1150 modulus=2.8 yield=70
+material alumina ceramic density=3900 modulus=370 cost=20 maxtemp=1700
+show ti64
+set nylon cost=4 maxtemp=100
+show nylon
+compare al6061 steel
+find density < 3000 and yield >= 100 sort yield desc
+find category = metal and not (cost > 3 or maxtemp < 200)
+find name ~ "al*" or category = wood sort cost
+find has maxtemp and maxtemp > 300 sort maxtemp limit 3
+find not has yield
+index light_stiff = modulus^0.5 / density
+index light_strong = yield^(2/3) / density
+index cheap = modulus / (density * cost)
+rank light_stiff top 5
+rank light_strong where category != ceramic top 4
+rank cheap where cost < 10
+stats density
+stats yield by category
+pareto density min yield max
+pareto cost min modulus max where category = metal
+delete pine
+find category = wood
+# mistakes
+property cost EUR
+property name x
+material steel metal density=1
+material brass metal density=heavy
+show brass
+material bronze metal colour=1
+set unobtainium cost=1
+set steel cost
+find hardness > 3
+find density <
+find density ~ 3
+find (cost > 1
+find cost > 1 sort cost sideways
+index bad = modulus +
+rank missing
+stats colour
+pareto density low yield max
+select *

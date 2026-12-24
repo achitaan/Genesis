@@ -4,17 +4,26 @@ from chance import TEMPLATES as RANDOM
 
 MORE = RANDOM + r'''
 def heap_merge(xss, f):
-    pools = [list(xs) for xs in xss]
-    at = [0] * len(pools)
+    pools = [iter(xs) for xs in xss]
+    heads = []
+    for xs in pools:
+        head = []
+        for x in xs:
+            head.append(x)
+            break
+        heads.append(head)
     while True:
         best = -1
-        for i in range(len(pools)):
-            if at[i] < len(pools[i]) and (best < 0 or f(pools[i][at[i]]) < f(pools[best][at[best]])):
+        for i in range(len(heads)):
+            if heads[i] and (best < 0 or f(heads[i][0]) < f(heads[best][0])):
                 best = i
         if best < 0:
             break
-        yield pools[best][at[best]]
-        at[best] += 1
+        yield heads[best][0]
+        heads[best] = []
+        for x in pools[best]:
+            heads[best].append(x)
+            break
 
 def heap_merge_down(xss, f):
     pools = [list(xs) for xs in xss]
@@ -196,6 +205,33 @@ def union_like(xs, xss):
     for ys in xss:
         out.update(ys)
     return native_like(out, xs)
+
+def intersection_like(xs, xss):
+    out = set(xs)
+    for ys in xss:
+        out = out & set(ys)
+    return native_like(out, xs)
+
+def difference_like(xs, xss):
+    out = set(xs)
+    for ys in xss:
+        out.difference_update(ys)
+    return native_like(out, xs)
+
+def each_update(xs, xss):
+    for ys in xss:
+        xs.update(ys)
+
+def each_difference_update(xs, xss):
+    for ys in xss:
+        xs.difference_update(ys)
+
+def each_intersection_update(xs, xss):
+    for ys in xss:
+        keep = set(ys)
+        for x in list(xs):
+            if x not in keep:
+                xs.discard(x)
 
 def intersection(xss):
     out = None

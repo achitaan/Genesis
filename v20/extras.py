@@ -226,6 +226,15 @@ class Extras:
             for n in ast.walk(f):
                 if isinstance(n, ast.Name) and n.id == cls:
                     n.id = s.name
+            have = {t.id for c in (s, *up(s)) for x in c.body for t in ([x.target] if isinstance(x, ast.AnnAssign) and x.value else x.targets if isinstance(x, ast.Assign) else [ast.Name(x.name)] if isinstance(x, ast.FunctionDef) else []) if isinstance(t, ast.Name)}
+
+            class Known(ast.NodeTransformer):
+                def visit_Call(self, n):
+                    self.generic_visit(n)
+                    if ast.unparse(n.func) == "hasattr" and len(n.args) == 2 and ast.unparse(n.args[0]) == s.name and isinstance(n.args[1], ast.Constant):
+                        return ast.copy_location(ast.Constant(n.args[1].value in have), n)
+                    return n
+            Known().visit(f)
             kws = [k for k in s.keywords if k.arg != "metaclass"]
             s.keywords = [k for k in s.keywords if k not in kws]
             body += [f, self.at(ast.Expr(ast.Call(ast.Name(f.name, ast.Load()), [], kws)), s)]
@@ -381,6 +390,9 @@ def noted_{a}_(f):
                 if isinstance(n, ast.Call) and ("a default for the next item", *place(n)) in hints and not hasattr(n, "listed"):
                     n.listed = True
                     return this.call("def next_or(x, d):\n try: return next(x)\n except StopIteration: return d", n, n.args)
+                if isinstance(n, ast.expr) and ("members of an enumeration that are text", *place(n)) in hints and not hasattr(n, "listed"):
+                    n.listed = True
+                    return expr("[m_.value for m_ in X]", n, X=n)
                 if isinstance(n, ast.expr) and ("a dict from an object", *place(n)) in hints and not hasattr(n, "listed"):
                     n.listed = True
                     return this.call("def row_of(x): return {k: x[k] for k in x.keys()}", n, [n])
@@ -496,6 +508,8 @@ def noted_{a}_(f):
                     return this.call(text, n, n.args)
                 if m == "math.hypot" and len(n.args) not in (1, 2) and not kw and not any(isinstance(x, ast.Starred) for x in n.args):
                     return expr("native_vnorm(XS)", n, XS=this.at(ast.List([this.at(ast.Call(ast.Name("float", ast.Load()), [x], []), n) for x in n.args], ast.Load()), n))
+                if m == "math.hypot" and len(n.args) == 1 and isinstance(n.args[0], ast.Starred) and not kw:
+                    return expr("native_vnorm([float(x_) for x_ in XS])", n, XS=n.args[0].value)
                 if m in FUNCTIONS and None not in kw and (m == "math.dist" or not any(isinstance(x, ast.Starred) for x in n.args)):
                     out = this.call(FUNCTIONS[m].strip(), n, n.args)
                     out.keywords = n.keywords

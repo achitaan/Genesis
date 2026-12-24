@@ -1,0 +1,64 @@
+# roof truss, 12 m span
+[materials]
+steel 200 275 7850
+timber 11 24 500
+timber 12 24 500          # duplicate
+[sections]
+chord 14.2 92
+web 7.0 17
+bad -1 3
+[nodes]
+A 0 0
+B 4 0
+C 8 0
+D 12 0
+E 3 2
+F 6 3.5
+G 9 2
+H 3 2 9                   # too many fields
+[members]
+AB A B steel chord
+BC B C steel chord
+CD C D steel chord
+AE A E steel chord
+EF E F steel chord
+FG F G steel chord
+GD G D steel chord
+BE B E steel web
+BF B F steel web
+CF C F steel web
+CG C G steel web
+XX A Z steel web
+YY A A steel web
+ZZ A B glue web
+[supports]
+A pin
+D rollerx
+D pin
+B hinge
+[case dead]
+selfweight
+E 0 -6
+F 0 -6
+G 0 -6
+[case snow]
+E 0 -12
+F 0 -18
+G 0 -12
+[case wind]
+E 9 4
+F 7 5
+Q 1 1
+F five 0
+[combo ultimate]
+1.35 dead
+1.5 snow
+1.5 gale
+[combo uplift]
+1.0 dead
+1.5 wind
+[combo empty]
+[case dead]
+E 0 -1
+[cables]
+A B

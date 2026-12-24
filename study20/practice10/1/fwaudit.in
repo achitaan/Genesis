@@ -1,0 +1,64 @@
+stray line before any section
+[networks]
+office = 10.1.0.0/24, 10.1.1.0/24
+vpn = 10.9.0.0/16
+staff = office, vpn
+dmz = 192.0.2.0/28
+db = 10.5.0.10/32, 10.5.0.11/32
+office = 10.2.0.0/24
+broken = 10.1.0.0/40
+hosty = 10.1.0.5/24
+gap = office,, vpn
+ghost = nowhere
+no equals sign
+
+[services]
+web = tcp/80, tcp/443
+ssh = tcp/22
+dns = tcp/53, udp/53
+high = tcp/1024-65535
+base = web, dns
+bad = icmp/1
+bad = tcp/99999
+bad = tcp/90-80
+bad = web dns
+
+[policy]
+default maybe
+fallback deny
+default deny
+
+[rules]
+r1 allow web from any to dmz log
+r2 allow ssh from staff to dmz
+r3 deny any from 10.9.4.0/24 to any log
+r4 allow tcp/5432 from staff to db
+r5 allow ssh from office to dmz
+r6 allow tcp/443 from 10.9.4.7/32 to 10.7.0.0/16
+r7 allow high from any to 192.0.2.8/29
+r8 deny udp/53 from any to 172.16.0.0/12
+r9 allow udp/* from any to 10.0.0.53/32
+r9 deny any from any to any
+r10 permit web from any to any
+r11 allow web from any to nowhere
+r12 allow smtp from any to dmz
+r13 allow web any to dmz
+r14 allow web from any to dmz quietly
+
+[packets]
+tcp 203.0.113.9 192.0.2.3:443 expect allow
+tcp 10.9.4.1 192.0.2.3:22 expect deny
+tcp 10.9.4.1 10.5.0.10:5432 expect deny
+tcp 10.1.1.200 10.5.0.11:5432 expect allow
+udp 198.51.100.1 192.0.2.3:443
+tcp 198.51.100.1 192.0.2.9:3389
+tcp 10.9.4.7 10.7.1.1:443
+udp 10.1.0.1 10.0.0.53:53
+icmp 10.1.0.1 10.0.0.53:0
+any 10.1.0.1 10.0.0.53:0
+tcp 10.1.0.300 10.0.0.53:80
+tcp 10.1.0.1 10.0.0.53
+tcp 10.1.0.1 10.0.0.53:80 maybe
+
+[extras]
+ignored entirely

@@ -1,0 +1,71 @@
+# a small service with a web front end
+critical
+resource memory 4
+resource network 1
+target app 6 needs core,net reads app.c uses memory:2
+target core 8 reads core.c,core.h uses memory:2
+target net 5 needs proto reads net.c,core.h uses memory
+target proto 2 reads api.proto
+target assets 9 reads style.css,logo.svg
+target fetch 4 uses network
+target mirror 3 uses network
+target tests 7 needs app,fetch uses memory:3
+target docs 3 needs proto reads manual.md
+target package 2 needs app,assets,docs
+
+# rejected statements
+target app 1
+target huge 1 uses memory:9
+target lost 1 uses disk
+target odd 1 needs
+target odd 1 wants app
+target odd zero
+target odd 1 needs app,,core
+resource memory 8
+workers 0
+workers
+compile app
+touch unknown.c
+flaky ghost 1
+tree ghost
+plan ghost
+affected ghost.c
+
+workers 3
+tree package
+critical
+critical docs assets
+affected core.h
+affected style.css
+plan docs
+build docs
+plan
+build
+build
+
+touch core.h manual.md
+plan package
+flaky app 1
+build
+plan
+build package tests
+build tests
+
+touch style.css
+workers 1
+build package
+clean proto mirror
+plan
+clean
+build proto mirror fetch
+
+# the graph is only checked when it is used
+target late 1 needs later
+build
+build late
+target later 1 needs latest
+target latest 1 needs late
+build late
+tree later
+affected api.proto
+plan proto

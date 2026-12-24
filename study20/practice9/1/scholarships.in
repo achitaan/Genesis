@@ -1,0 +1,68 @@
+# Spring round
+allocate
+summary
+applicants
+id,name,gpa,income,year,subjects,hours
+A1,Amira Said,3.9,42000,2,Physics;Maths,40
+A2,"Bell, Tom",3.4,18000,1,History,150
+A3,Chen Li,3.7,25500,3,Maths,0
+A4,Dora Nagy,2.9,12000,2,Art;History;Music,320
+A5,Emil Berg,3.7,25500,1,Physics,90
+A6,Farah Khan,3.2,31000,3,Biology;Chemistry,
+A7,Gil Ortiz,4.7,10000,1,Maths,10
+A8,Hana Sato,3.5,abc,1,Maths,10
+A3,Chen Li,3.7,25500,3,Maths,0
+A9,Ivo Pek,3.1
+B1,Jo Quist,3.6,58000,4,Maths;Music,75
+end
+applicants
+name,gpa
+Somebody,3
+end
+
+fund SCI places=2 amount=4000 title="Curie Science Award"
+fund HARD places=1 amount=2500 title="Hardship Grant"
+fund CIVIC places=2 amount=1200 title="Civic Service Prize"
+fund ARTS places=1 amount=1500 title="Lyceum Arts Bursary"
+fund ARTS places=1 amount=1500 title="Copy"
+fund TINY places=one amount=5 title="Tiny"
+fund TINY places=1
+need SCI studies physics maths chemistry
+need SCI gpa-at-least 3.5
+need HARD income-below 30000
+need CIVIC either "gpa-at-least 3.8" "in-year 1 2"
+need ARTS studies music art
+need ARTS income-below 10000
+need ARTS tall-enough 180
+need ARTS income-below
+need ARTS gpa-at-least 5
+weigh SCI merit 3
+weigh SCI need 1
+weigh HARD need 1
+weigh CIVIC service 2
+weigh CIVIC breadth 1
+weigh CIVIC charm 1
+
+choose A1 SCI CIVIC
+choose A2 HARD CIVIC
+choose A3 HARD SCI
+choose A4 ARTS HARD CIVIC HARD
+choose A5 SCI HARD CIVIC
+choose B1 SCI
+choose A7 SCI
+choose A1 GOLF
+check A1 CIVIC
+check A6 CIVIC
+check A3 SCI
+check A3
+shortlist SCI
+shortlist HARD
+allocate
+letter A4
+letter A2
+letter A6
+letter B1
+summary
+choose A6 HARD CIVIC SCI
+letter A6
+grant A6 500

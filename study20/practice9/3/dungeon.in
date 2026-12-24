@@ -1,0 +1,73 @@
+####################
+#@..)#.....#...$...#
+#....+..r..#..####.#
+#.!..#.....+..#k.#.#
+###.##..^..#..#..+.#
+  #.#####L##..####.#
+  #.#...g..#....T..#
+  #.L..!...###.#####
+  ###...$..# #.#
+    ######## #>#
+             ###
+---
+look
+e 3
+take
+bag
+sing
+drink
+fire e
+travel 2 3
+take
+travel 9 9
+travel two 3
+look
+fire up
+n
+e 9
+fire e
+e 5
+take
+travel 11 3
+e 2
+n 2
+e 2
+take
+e 3
+s 3
+w 0
+w 3
+s
+n
+take
+bag
+travel 11 3
+w
+travel 9 4
+s
+look
+s
+wait 9
+s
+s
+s
+drink
+w 4
+travel 7 7
+take
+travel 8 8
+take
+travel 13 4
+s 2
+fire e
+fire e
+e
+wait
+e
+e
+drink
+look
+travel 14 7
+s 3
+; never reached
+look

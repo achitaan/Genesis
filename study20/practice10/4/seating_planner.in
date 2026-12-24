@@ -1,0 +1,47 @@
+# wedding reception
+table Head 4 stage
+table Rose 5 step-free
+table Lily 5 step-free quiet
+table Iris 4
+table Rose 3
+table Fern none
+guest Ada party=family
+guest Ben party=family
+guest Cora party=family
+guest Dev party=family
+guest Edith party=family needs=step-free,quiet
+guest Femi party=college
+guest Gus party=college
+guest Hana party=college
+guest Ivo party=college
+guest Jin party=work
+guest Kofi party=work
+guest Lars party=work needs=step-free
+guest Mei
+guest Nils
+guest Ada
+guest Otto age=40
+guest Pia party
+together Ada Ben
+together Femi Gus
+together Gus Hana
+together Ada Zed
+apart Dev Jin
+apart Femi Hana
+apart Mei Nils Kofi
+together Mei Nils
+together Kofi Lars
+together Lars Mei
+likes Cora Edith 3
+likes Mei Jin 2
+likes Nils Cora
+avoids Ivo Lars 4
+avoids Ben Dev lots
+avoids Ben Ben
+fix Ada Head
+fix Ben Head
+fix Ada Iris
+fix Jin Oak
+fix Lars Lily
+seat Mei Head
+likes Ivo

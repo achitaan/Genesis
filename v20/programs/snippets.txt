@@ -8930,3 +8930,1882 @@ for src in ["pop", "push 1\npush 0\ndiv", "x:\njmp x", "load 3", "bogus 1", "pus
 try: VM(b"\xff").run()
 except VMError as e: print(e, "|", e.op)
 print(Op.ADD, repr(Op.ADD), Op.ADD + 1, f"{Op.ADD:>3}", Op(3).name, int(Op.JZ), [o.name for o in Op if o.has_arg], Frame(3), max(Op).value)
+### r9m_m1
+from dataclasses import dataclass
+@dataclass(order=True)
+class Money:
+    cents: int = 0
+a, b = Money(1), Money(3)
+print(a < b)
+print(a <= b)
+### r9m_m1b
+from dataclasses import dataclass
+@dataclass(order=True)
+class Money:
+    cents: int
+a, b = Money(1), Money(3)
+print(a >= b)
+### r9m_m5
+for x in (0, 5):
+    print(f"a{'on time' if not x else f'{x:+d}'}")
+    print(f"a{'on time' if not x else f'{x:d}'}")
+### r9m_m6
+class S:
+    def __init__(self): self.late = 0
+s = S()
+s.late += int("4")
+print(f"a{'on time' if not s.late else f'{s.late:+d}'}")
+### r9m_n1
+class Clock:
+    def __init__(self, m): self.minutes = m
+    def __str__(self):
+        days, rest = divmod(self.minutes, 1440)
+        stamp = "{:02d}:{:02d}".format(*divmod(rest, 60))
+        return f"{stamp}+{days}" if days else stamp
+print(Clock(3), Clock(5000))
+final = "x"
+print(f"  {str(Clock(3)):<8}{final:<6}{final:.<20}")
+### r9m_n2
+from dataclasses import dataclass
+@dataclass
+class S:
+    late: int = 0
+    def delay(self, m, start=0): self.late += m
+def f(s, words):
+    code, when, *rest = words
+    final = "abc"
+    print(f"  {str(when):<8}{code:<6}{final:.<20}"
+          f"{'on time' if not s.late else f'{s.late:+d}'}")
+s = S()
+f(s, ["a", "b"])
+s.delay(3)
+f(s, ["a", "b"])
+### r9m_n3
+from dataclasses import dataclass
+@dataclass(order=True)
+class P:
+    a: int
+    b: str = "x"
+print(P(1) <= P(1), P(1) >= P(2), P(1, "b") <= P(1, "a"), 1 if P(3) > P(2) else 0)
+xs = [P(2), P(1)]
+print(sorted(xs), all(x <= y for x, y in zip(xs, xs[1:])))
+### r9m2_n1
+class Clock:
+    def __init__(self, m): self.minutes = m
+    def __str__(self):
+        days, rest = divmod(self.minutes, 1440)
+        stamp = "{:02d}:{:02d}".format(*divmod(rest, 60))
+        return f"{stamp}+{days}" if days else stamp
+print(Clock(3), Clock(5000))
+final = "x"
+print(f"  {str(Clock(3)):<8}{final:<6}{final:.<20}")
+### r9m2_n2
+from dataclasses import dataclass
+@dataclass
+class S:
+    late: int = 0
+    def delay(self, m, start=0): self.late += m
+def f(s, words):
+    code, when, *rest = words
+    final = "abc"
+    print(f"  {str(when):<8}{code:<6}{final:.<20}"
+          f"{'on time' if not s.late else f'{s.late:+d}'}")
+s = S()
+f(s, ["a", "b"])
+s.delay(3)
+f(s, ["a", "b"])
+### r9m2_n3
+from dataclasses import dataclass
+@dataclass(order=True)
+class P:
+    a: int
+    b: str = "x"
+print(P(1) <= P(1), P(1) >= P(2), P(1, "b") <= P(1, "a"), 1 if P(3) > P(2) else 0)
+xs = [P(2), P(1)]
+print(sorted(xs), all(x <= y for x, y in zip(xs, xs[1:])))
+### r9m3_fs1
+print("{:02d}:{:02d}".format(*divmod(125, 60)))
+t = (3, "abc", 2.5)
+print("{:>4d}|{:<6}|{:.2f}|{}".format(*t, None))
+row = ["a", "bb"]
+print("{:<5}{:>5}".format(*row))
+for tpl in ["{} {}", "{1} {0}", "{0!r:>5} {1:.1f}"]:
+    print(tpl.format(*(1, 2.25)))
+print("{x:>3}{:d}".format(*[7], x="q"))
+def f(tpl, *a): return tpl.format(*a)
+print(f("{:03d}/{}", 5, "x"), f("{:5.1f}", 2.0))
+### r9n_a1
+def rule(p, **short):
+    return p.format_map(short) if short else p
+print(rule("a{x}b{y}", x="1", y="q"), rule("zz"))
+print("{a:>4}|{b}".format(**{"a": "x", "b": "y"}), "{a}-{}".format(3, **{"a": 5}))
+d = {"n": 3, "m": 4}
+print("{n:03d} {m}".format(**d), "{n}".format_map(d))
+### r9n_a2
+class G:
+    lo = hi = 1
+    a = b = "x"
+class H(G):
+    lo, hi = 2, 5
+    def f(self): return self.lo, self.hi, self.a
+print(G.lo, H().f(), G().hi, H.b)
+### r9n_a3
+from typing import NamedTuple
+class C(NamedTuple):
+    m: int
+    def __format__(self, spec): return format(f"{self.m // 60:02}:{self.m % 60:02}", spec)
+    def __str__(self): return "C!"
+c = C(75)
+print(f"{c:>8}|{c}|{c!s}", format(c, "<7") + "|", c)
+### r9n_a4
+from functools import partial, reduce
+def compose(*steps):
+    def run(x):
+        for s in steps: x = s(x)
+        return x
+    return run
+def add(xs, n, log): log.append("add"); return (x + n for x in xs)
+def keep(xs, *, low, high, log):
+    for x in xs:
+        if low <= x <= high: yield x
+        else: log.append(f"drop {x}")
+log = []
+p = compose(partial(keep, low=1, high=9, log=log), partial(add, n=3, log=log), partial(keep, low=int("3"), high=9, log=log))
+print(list(p([0, 1, 5, 8, 20])), log)
+### r9n_a5
+from functools import partial
+log = partial(print, "  !")
+log("a", 1)
+log(f"x")
+### r9n_a6
+def where(k, w):
+    def matches(row):
+        try: return row[k] == w
+        except KeyError: raise ValueError(f"no {k}") from None
+    def stage(rows): return (r for r in rows if matches(r))
+    return stage
+def first(n):
+    def stage(rows): return (r for i, r in enumerate(rows) if i < n)
+    return stage
+ps = [where("a", 1), first(2)]
+rows = [{"a": 1, "b": i} for i in range(4)] + [{"a": 2, "b": 9}]
+for p in ps: rows = p(rows)
+print(list(rows))
+### r9n_a7
+class Lab:
+    def __init__(self): self.n = 0
+    def do_add(self, k): self.n += int(k); print(self.n)
+    def do_show(self, k): print("show", k, self.n)
+    def other(self): pass
+def main():
+    lab = Lab()
+    hs = {name.removeprefix("do_"): getattr(lab, name) for name in dir(lab) if name.startswith("do_")}
+    for c in ["add 3", "show x", "bad 1"]:
+        a, b = c.split()
+        if a in hs: hs[a](b)
+        else: print("no", a, sorted(hs))
+main()
+### r9n_a8
+class E:
+    def pair(self): print("pair")
+    def add(self, name, k="1"): print("add", name, k)
+    def rep(self, *xs): print("rep", xs)
+def main():
+    e = E()
+    cs = {"pair": e.pair, "add": e.add, "rep": e.rep}
+    for line in ["pair", "add x", "add x 3", "add", "rep a b", "zz", "pair 3"]:
+        v, *args = line.split()
+        if (a := cs.get(v)) is None: print("unknown", v); continue
+        try: a(*args)
+        except TypeError: print("wrong number", v)
+main()
+### r9n_a9
+from functools import wraps
+class K:
+    def __init__(self): self.d = None
+    def price(self, a, b): print("price", a, b)
+    def begin(self, n): self.d = n; print("begin", n)
+    def end(self): print("end", self.d); self.d = None
+def inside(expected):
+    def deco(m):
+        @wraps(m)
+        def check(k, *args):
+            if (k.d is not None) != expected: raise ValueError(f"{m.__name__} only {'inside' if expected else 'outside'}")
+            m(k, *args)
+        return check
+    return deco
+D = {**{n: inside(False)(getattr(K, n)) for n in ("price",)}, **{n: inside(True)(getattr(K, n)) for n in ("end",)}, "recipe": inside(False)(K.begin)}
+k = K()
+for l in ["end", "price a b", "recipe q", "price a b", "end"]:
+    v, *a = l.split()
+    try: D[v](k, *a)
+    except ValueError as e: print(e)
+### r9n_b1
+class Disp:
+    registry = {}
+    @staticmethod
+    def register(name):
+        def add(cls):
+            Disp.registry[name] = cls
+            cls.name = name
+            return cls
+        return add
+@Disp.register("near")
+class Near(Disp):
+    def go(self): return 1
+@Disp.register("far")
+class Far(Disp):
+    def go(self): return 2
+for n, c in Disp.registry.items():
+    x = c(); print(n, x.go(), x.name, c.__name__)
+### r9n_b2
+class M:
+    title = "m"
+    def run(self, xs):
+        self.pending = None
+        r = list(self.aw(xs))
+        return r, self.pending
+class D(M):
+    def aw(self, xs):
+        for x in xs:
+            if x > 2: self.pending = (x, "big")
+            yield x * self.k()
+class D1(D):
+    def k(self): return 1
+class D2(D):
+    def k(self): return 2
+class Q(M):
+    def run(self, xs): return [], None
+for m in [D1(), D2(), Q()]: print(m.run([1, 2, 3, 4]))
+### r9n_c1
+class Disp:
+    pass
+class Near(Disp):
+    def go(self): return 1
+Near.name = "near"
+class Far(Disp):
+    def go(self): return 2
+Far.name = "far"
+R = {"near": Near, "far": Far}
+for n, c in R.items():
+    x = c(); print(n, x.go(), x.name, c.__name__)
+### r9n_c2
+R = {}
+def register(name):
+    def add(cls):
+        R[name] = cls
+        cls.name = name
+        return cls
+    return add
+class Disp: pass
+@register("near")
+class Near(Disp):
+    def go(self): return 1
+@register("far")
+class Far(Disp):
+    def go(self): return 2
+for n, c in R.items():
+    x = c(); print(n, x.go(), x.name, c.__name__)
+### r9n_c3
+class Disp:
+    registry = {}
+    @staticmethod
+    def register(name):
+        def add(cls):
+            Disp.registry[name] = cls
+            return cls
+        return add
+@Disp.register("near")
+class Near(Disp):
+    def go(self): return 1
+@Disp.register("far")
+class Far(Disp):
+    def go(self): return 2
+for n, c in Disp.registry.items():
+    x = c(); print(n, x.go(), c.__name__)
+### r9n_c4
+class Reg:
+    def __init__(self): self.t = {}
+    def add(self, name):
+        def deco(cls):
+            self.t[name] = cls
+            return cls
+        return deco
+reg = Reg()
+@reg.add("near")
+class Near:
+    def go(self): return 1
+@reg.add("far")
+class Far:
+    def go(self): return 2
+for n, c in reg.t.items(): print(n, c().go())
+### r9n2_c1
+class Disp:
+    pass
+class Near(Disp):
+    def go(self): return 1
+Near.name = "near"
+class Far(Disp):
+    def go(self): return 2
+Far.name = "far"
+R = {"near": Near, "far": Far}
+for n, c in R.items():
+    x = c(); print(n, x.go(), x.name, c.__name__)
+### r9n2_c2
+R = {}
+def register(name):
+    def add(cls):
+        R[name] = cls
+        cls.name = name
+        return cls
+    return add
+class Disp: pass
+@register("near")
+class Near(Disp):
+    def go(self): return 1
+@register("far")
+class Far(Disp):
+    def go(self): return 2
+for n, c in R.items():
+    x = c(); print(n, x.go(), x.name, c.__name__)
+### r9n2_c3
+class Disp:
+    registry = {}
+    @staticmethod
+    def register(name):
+        def add(cls):
+            Disp.registry[name] = cls
+            return cls
+        return add
+@Disp.register("near")
+class Near(Disp):
+    def go(self): return 1
+@Disp.register("far")
+class Far(Disp):
+    def go(self): return 2
+for n, c in Disp.registry.items():
+    x = c(); print(n, x.go(), c.__name__)
+### r9n2_c4
+class Reg:
+    def __init__(self): self.t = {}
+    def add(self, name):
+        def deco(cls):
+            self.t[name] = cls
+            return cls
+        return deco
+reg = Reg()
+@reg.add("near")
+class Near:
+    def go(self): return 1
+@reg.add("far")
+class Far:
+    def go(self): return 2
+for n, c in reg.t.items(): print(n, c().go())
+### r9n3_d1
+from functools import partial
+def f(a, *xs): return a, xs
+def g(a, b=2, *, c=3, d): return a, b, c, d
+p = partial(f, 1); q = partial(g, 5, d=9); r = partial(g, d=1, c=int("4"))
+print(p(), p(2, 3), q(), q(7), r(1), r(1, 2))
+fs = [partial(f, 1), partial(f, 2, 3), lambda *a: (0, a)]
+for h in fs: print(h(8))
+### r9n3_d2
+def make(n):
+    def stage(rows): return (r for i, r in enumerate(rows) if i < n)
+    return stage
+print(list(make(2)([4, 5, 6])))
+### r9n3_d3
+def make(n):
+    def stage(rows): return [r for i, r in enumerate(rows) if i < n]
+    return stage
+def other(k):
+    def stage(rows): return [r for r in rows if r > k]
+    return stage
+for s in [make(2), other(4)]: print(s([4, 5, 6]))
+### r9n4_g1
+def outer(xs):
+    it = iter([x * 2 for x in xs])
+    def take(k):
+        return next(it, None)
+    def gen(f):
+        for i in range(3): yield f(i)
+    return gen(take)
+print(list(outer([1, 2, 5, 6])))
+### r9n4_g3
+def where(k, w):
+    ws = [w]
+    def ok(row):
+        return row[k] in ws
+    def add(x): ws.append(x)
+    return (lambda rows: (r for r in rows if ok(r))), add
+s, add = where("a", 1)
+r = s([{"a": 1}, {"a": 2}, {"a": 3}])
+print(next(r)); add(3)
+print(list(r))
+### r9n4_h1
+def counter():
+    n = 0
+    log = []
+    def make(step):
+        def inc():
+            nonlocal n
+            n += step
+            log.append(n)
+            return n
+        return inc
+    def seen(): return list(log)
+    return make, seen
+make, seen = counter()
+a, b = make(1), make(10)
+del make
+print(a(), b(), a(), b(), seen())
+fs = [counter()[0](3) for _ in range(3)]
+print([f() for f in fs for _ in range(2)])
+### r9n4_h2
+def deep(x):
+    def two(y):
+        def three(z):
+            return lambda w: (x, y, z, w)
+        return three
+    return two
+fs = [deep(i)(i + 1)(str(i)) for i in range(3)]
+print([f(9) for f in fs])
+### r9n5_a
+class M:
+    def run(self, xs):
+        self.pending = None
+        r = list(self.aw(xs))
+        return r, self.pending
+class D1(M):
+    def aw(self, xs):
+        for x in xs:
+            if x > 2: self.pending = (x, "big")
+            yield x
+print(D1().run([1, 2, 3, 4]))
+### r9n5_b
+class M:
+    def run(self, xs):
+        self.pending = None
+        return self.pending
+class D1(M):
+    def aw(self): self.pending = (1, "big")
+d = D1()
+print(d.run([1])); d.aw(); print(d.pending)
+### r9n5_c
+class M:
+    def aw(self): self.pending = (1, "big")
+d = M()
+d.aw(); print(d.pending)
+### r9n5_d
+class M:
+    def run(self): self.pending = None; self.aw(); return self.pending
+    def aw(self): self.pending = (1, "big")
+class N(M): pass
+class O(M): pass
+for d in [N(), O()]: print(d.run())
+### r9n5_e1
+import copy
+class P:
+    def __init__(self, k):
+        self.k = k
+        if k > 1: self.big = None
+    def grow(self): self.extra = [self.k]; self.n = 5
+    def bump(self): self.n += 1; return self.n
+    def show(self):
+        if hasattr(self, "extra"): return f"extra {self.extra}"
+        return "plain"
+p, q = P(1), P(2)
+print(p.show(), hasattr(p, "big"), hasattr(q, "big"), q.big, getattr(p, "big", "none"), getattr(p, "n", 0))
+q.grow(); print(q.show(), q.bump(), q.bump(), hasattr(q, "zzz"))
+for o in (p, q):
+    try: print(o.n, o.big)
+    except AttributeError as e: print("err", e)
+r = copy.deepcopy(q); r.extra.append(3); print(r.extra, q.extra, r.n)
+try: print(copy.copy(p).big)
+except AttributeError as e: print(e)
+### r9n5_e2
+class N:
+    def __init__(self, v): self.v = v
+def cache(n):
+    if not hasattr(n, "memo"): n.memo = n.v * 2; print("made")
+    return n.memo
+a = N(4); print(cache(a), cache(a))
+b = N(1)
+try: print(b.memo)
+except AttributeError as e: print(e)
+b.tag = "x"
+print(b.tag, hasattr(a, "tag"))
+### r9n5_e3
+class Base:
+    def setup(self): self.ready = True
+class A(Base):
+    def go(self): self.setup(); return self.ready
+class B(Base):
+    def go(self): return hasattr(self, "ready")
+print([x.go() for x in (A(), B())])
+### r9n5_e4
+class Stack:
+    def push(self, x):
+        try: self.items.append(x)
+        except AttributeError: self.items = [x]
+s = Stack(); s.push(1); s.push(2); print(s.items)
+### r9n5_e5
+from dataclasses import dataclass, replace
+@dataclass
+class P:
+    k: int
+    def grow(self): self.extra = self.k * 2
+p = P(3)
+print(p, p == P(3), hasattr(p, "extra"))
+p.grow(); print(p, p.extra, p == P(3))
+q = replace(p, k=4)
+print(q, hasattr(q, "extra"))
+### r9n5_e6
+class T:
+    def __init__(self): self.a = 1
+    def __repr__(self): return f"T({self.a}, {getattr(self, 'b', '?')})"
+    def set(self, b): self.b = b; return self
+print(T(), T().set(None), T().set(4))
+xs = [T().set(3), T()]
+print([getattr(x, "b", None) for x in xs], xs)
+### r9n6_k1
+import re
+RULES = []
+def rule(p):
+    c = re.compile(p)
+    def reg(f): RULES.append((c, f)); return f
+    return reg
+@rule(r"child (?P<id>\w+) of (?P<first>\w+)(?: (?P<second>\w+))?")
+def child(d, match):
+    ps = [k.upper() for k in match.group("first", "second") if k]
+    d[match["id"]] = ps
+@rule(r"drop (?P<id>\w+)")
+def drop(d, match): d.pop(match["id"], None)
+d = {}
+for l in ["child a of b c", "child z of q", "drop a", "zz"]:
+    for c, f in RULES:
+        if m := c.fullmatch(l): f(d, m); break
+    else: print("bad", l)
+    print(d)
+### r9n6_t1
+from typing import NamedTuple
+from bisect import bisect_left
+class Clock(NamedTuple):
+    minutes: int
+    def plus(self, n): return Clock(self.minutes + n)
+def deps():
+    for i in (5, 3, 9): yield Clock(i), f"t{i}", i
+o = sorted(deps(), key=lambda o: (o[0], o[1]))
+k = bisect_left(o, Clock(4), key=lambda x: x[0])
+for a, b, c in o[k:]: print(a, b, c)
+### r9n6_tg
+from datetime import timedelta, datetime
+g = float("2.5")
+print(timedelta(minutes=g), timedelta(minutes=90.0) > timedelta(hours=1), timedelta(hours=1.5, seconds=0.25), timedelta(days=g))
+print(datetime(2024, 1, 1) + timedelta(seconds=g))
+### r9n6_ap
+from functools import cached_property
+class E:
+    def __init__(self): self.xs = [1]
+    @cached_property
+    def total(self): print("calc"); return sum(self.xs)
+    def add(self, x): self.xs.append(x); self.__dict__.pop("total", None)
+e = E(); print(e.total, e.total); e.add(4); print(e.total)
+e.xs.append(5); e.__dict__.pop("total", None); print(e.total)
+### r9n6_sw
+from functools import wraps
+def needs(name):
+    def deco(m):
+        @wraps(m)
+        def w(self, *args):
+            if self.busy: raise ValueError(f"cannot {name}")
+            return m(self, *args)
+        return w
+    return deco
+class Ev:
+    def __init__(self): self.busy = False; self.ps = []
+    @needs("add")
+    def add(self, n): self.ps.append(n)
+    @needs("pair")
+    def pair(self): print("pairs", self.ps); self.busy = True
+    def show(self): print("show")
+def main():
+    e = Ev()
+    cs = {"add": e.add, "pair": e.pair, "show": e.show}
+    for l in ["add x", "add y", "pair", "pair", "show", "add z", "show 1"]:
+        v, *a = l.split()
+        try: cs[v](*a)
+        except ValueError as x: print(x)
+        except TypeError: print("args", v)
+main()
+### r9n6_li
+from dataclasses import dataclass, field
+from collections import deque
+from typing import NamedTuple
+class Call(NamedTuple):
+    t: int
+    dest: int
+class Queue:
+    def __init__(self, items=()): self._items = deque(items)
+    def push(self, i): self._items.append(i)
+    def take(self, pred, limit):
+        taken, kept = [], deque()
+        for i in self._items:
+            if len(taken) < limit and pred(i): taken.append(i)
+            else: kept.append(i)
+        self._items = kept
+        return taken
+    def __iter__(self): return iter(self._items)
+@dataclass
+class Lift:
+    name: str
+    riders: list[tuple[Call, int]] = field(default_factory=list)
+l = Lift("a"); q = Queue()
+for i in range(4): q.push(Call(i, i * 2))
+def ex():
+    for c in q.take(lambda c: c.dest > 0, 2): l.riders.append((c, 5))
+ex()
+for c, b in [r for r in l.riders if r[0].dest == 2]: l.riders.remove((c, b))
+print({c.dest for c, _ in l.riders}, {c.dest for c in q}, l)
+### r9n6_de
+class A:
+    def __init__(self): self.x = 1; self.y = [2]
+    def drop(self): del self.x
+a = A(); print(a.x, hasattr(a, "x")); a.drop()
+try: print(a.x)
+except AttributeError as e: print("gone", e)
+a.x = 5; print(a.x); del a.y; print(hasattr(a, "y"))
+try: a.drop(); a.drop()
+except AttributeError as e: print("twice")
+### r9n6_cp
+from functools import cached_property
+from dataclasses import dataclass
+class Base:
+    @cached_property
+    def v(self): print("make"); return None
+class D(Base):
+    def __init__(self): self.k = 1
+    @cached_property
+    def w(self): print("w"); return self.k + 1
+d = D(); print(d.v, d.v, d.w, d.w)
+del d.w; d.k = 7; print(d.w)
+b = Base(); print(b.v, b.v)
+@dataclass
+class P:
+    a: int
+    @cached_property
+    def sq(self): print("sq"); return self.a ** 2
+p = P(3); print(p.sq, p.sq, p); p.a = 4; p.__dict__.pop("sq", None); print(p.sq)
+### r9n6_k2
+import re
+P = {"a": re.compile(r"(\d+)-(\w+)"), "b": re.compile(r"(\w+)")}
+for k, s in [("a", "12-x"), ("b", "zz"), ("a", "1-")]:
+    m = P[k].match(s)
+    if m: print(m.group(1).upper(), m.groups())
+    try: print(m.group(1, 2))
+    except (IndexError, AttributeError) as e: print(type(e).__name__)
+i = 2
+print(re.match(r"(a)(b)?", "a").group(1, i))
+### r9n7_da
+from datetime import date, datetime
+def p(s): return date(*map(int, s.split("-")))
+print(p("2024-02-29"), datetime(*map(int, "2024 1 2 3 4".split())))
+for s in ("2023-02-30", "2024-1", "2024-1-1-1", "x-1-1"):
+    try: print(p(s))
+    except (ValueError, TypeError) as e: print(type(e).__name__)
+t = (2020, 1, 5)
+print(date(*t))
+### r9n7_ti
+from typing import NamedTuple
+class Clock(NamedTuple):
+    minutes: int
+    def __format__(self, s): return format(str(self.minutes), s)
+class Leg(NamedTuple):
+    a: Clock
+    b: str
+def legs(xs, ready):
+    options = sorted(((Clock(x), f"t{x}", x) for x in xs), key=lambda o: (o[0], o[1]))
+    for d, t, i in options:
+        if d < ready: continue
+        yield Leg(d, t)
+for l in legs([5, 1, 9], Clock(2)): print(f"{l.a:>5} {l.b}", l)
+### r9n7_sd
+def opt(v, default=None):
+    def check(raw): return v(raw)
+    check.default = default
+    return check
+def word(raw):
+    if not raw.isalpha(): raise ValueError(f"{raw!r} bad")
+    return raw
+def fields(**schema):
+    def deco(m):
+        m.schema = schema
+        return m
+    return deco
+def validate(schema, raw):
+    out = {}
+    for name, v in schema.items():
+        if name not in raw:
+            if not hasattr(v, "default"): raise KeyError(name)
+            out[name] = v.default
+            continue
+        out[name] = v(raw[name])
+    return out
+class S:
+    @fields(a=word, n=opt(int, 5))
+    def do_x(self, a, n): print("x", a, n)
+    @fields(b=opt(word))
+    def do_y(self, b): print("y", b)
+    def run(self, verb, raw):
+        h = getattr(self, f"do_{verb}", None)
+        if h is None: print("no", verb); return
+        h(**validate(h.schema, raw))
+s = S()
+for v, r in [("x", {"a": "q"}), ("x", {"a": "q", "n": "7"}), ("y", {}), ("z", {}), ("x", {"n": "1"}), ("y", {"b": "1"})]:
+    try: s.run(v, r)
+    except (KeyError, ValueError) as e: print("err", e)
+### r9n8_r1
+from fractions import Fraction
+print(round(Fraction(7, 2)), round(sum([Fraction(1, 3), Fraction(1, 2)]), 2), float(sum([])), round(sum([Fraction(5, 2)])))
+s = sum((Fraction(k) for k in ()), Fraction(0)); print(s, round(s))
+def tot(xs): return sum(Fraction(x, 2) for x in xs)
+print(tot([1, 2]), round(tot([1, 3, 1])), round(tot([])), f"{float(tot([1])):.1f}", round(tot([1, 2, 4]), 1))
+### r9n8_r2
+class A:
+    def do_a(self, x): return [f"a{x}"]
+    def do_b(self, x, y="q"):
+        yield f"b{x}"
+        yield y
+    def go(self, v, r):
+        h = getattr(self, f"do_{v}", None)
+        if h is None: raise ValueError(v)
+        return h(**r)
+a = A()
+for v, r in [("a", {"x": 1}), ("b", {"x": 2}), ("c", {})]:
+    try:
+        for l in a.go(v, r): print(l)
+    except ValueError as e: print("no", e)
+### r9n8_r3
+def a(x, y=2, z=3): return (x, y, z)
+def b(p, q): return p + q
+def c(*r): return len(r)
+T = {"a": a, "b": b}
+for n, r in [("a", {"x": 1}), ("a", {"x": 1, "y": 5}), ("b", {"p": 1}), ("b", {"p": 1, "q": 2}), ("b", {"p": 1, "qq": 2}), ("a", {}), ("b", {})]:
+    try: print(T[n](**r))
+    except TypeError as e: print("err", e)
+f = a
+print(f(7, z=9) if f is b else f(7, y=1), T["b"](1, q=4))
+### r9n8_r4
+class C:
+    def do_add(self, name, qty="1"): print("add", name, qty)
+    def do_drop(self, name): print("drop", name)
+def main():
+    c = C()
+    cmds = {"add": c.do_add, "drop": c.do_drop}
+    for line in ["add name=x qty=3", "add name=y", "drop name=q", "drop nme=q", "add qty=2", "zap"]:
+        v, *ps = line.split()
+        kw = dict(p.split("=") for p in ps)
+        h = cmds.get(v)
+        if not h: print("unknown", v); continue
+        try: h(**kw)
+        except TypeError as e: print("usage", e)
+main()
+### r9n8_r5
+from functools import wraps
+def needs(n):
+    def deco(m):
+        @wraps(m)
+        def w(self, *args):
+            if len(args) < n: raise ValueError(f"{m.__name__} needs {n}")
+            return m(self, *args)
+        return w
+    return deco
+class C:
+    def __init__(self): self.t = 0
+    @needs(1)
+    def do_add(self, k): self.t += int(k); return self.t
+    @needs(0)
+    def do_show(self): return f"t={self.t}"
+    @needs(2)
+    def do_two(self, a, b="z"): return a + b
+    def run(self, line):
+        v, *a = line.split()
+        h = getattr(self, "do_" + v, None)
+        if h is None: return "unknown"
+        return h(*a)
+c = C()
+for l in ["add 3", "add", "show", "two a b", "two a", "zap", "add 1 2", "show 1", "add x"]:
+    try: print(c.run(l))
+    except (ValueError, TypeError) as e: print("err", e)
+### r9n8_r6
+class C:
+    def __init__(self, a, b=1): self.a = a
+    def m(self, x, y, z=0): return x + y + z
+    @staticmethod
+    def s(x, y): return x * y
+    @classmethod
+    def k(cls, x, y): return x - y
+    @property
+    def q(self): return 1
+def f(a, b, *c): return a + b + len(c)
+c = C(1)
+for a in ([], [1], [1, 2], [1, 2, 3], [1, 2, 3, 4], [1, 2, 3, 4, 5]):
+    try: print(c.m(*a))
+    except TypeError as e: print(e)
+    try: print(c.m(9, *a))
+    except TypeError as e: print(e)
+    try: print(C.s(*a))
+    except TypeError as e: print(e)
+    try: print(C.k(*a))
+    except TypeError as e: print(e)
+    try: print(f(*a))
+    except TypeError as e: print(e)
+    try: print(f(1, *a))
+    except TypeError as e: print(e)
+    try: print(C(*a).a)
+    except TypeError as e: print(e)
+    try: print(C(*[x for x in a if x < 9]).a)
+    except TypeError as e: print(e)
+### r9n9_t1
+from collections import defaultdict
+from typing import NamedTuple
+class Clock(NamedTuple):
+    minutes: int
+class Days(NamedTuple):
+    mask: int
+    def shifted(self, n): return self.mask + n
+class Stop(NamedTuple):
+    code: str
+    depart: Clock
+class Train:
+    def __init__(self, id, stops, days): self.id, self.stops, self.days = id, stops, days
+class T:
+    def __init__(self): self.calls = defaultdict(list)
+    def add(self, t):
+        for i, s in enumerate(t.stops[:-1]): self.calls[s.code].append((t, i))
+    def deps(self, code, day):
+        for train, index in self.calls[code]:
+            late, minutes = divmod(train.stops[index].depart.minutes, 1440)
+            for offset in range(2):
+                if day.shifted(offset - late) in train.days:
+                    yield Clock(offset * 1440 + minutes), train, index
+t = T(); t.add(Train("a", [Stop("x", Clock(5)), Stop("y", Clock(9))], {1, 2}))
+for c, tr, i in sorted(t.deps("x", Days(1)), key=lambda o: (o[0], o[1].id)): print(c.minutes, tr.id, i)
+### r9n9_t2
+from enum import IntFlag, Flag, auto
+from functools import reduce
+from operator import or_
+class Days(IntFlag):
+    M = auto()
+    T = auto()
+    W = auto()
+    ALL = M | T | W
+    @classmethod
+    def parse(cls, text):
+        if text in ("all",): return cls[text.upper()]
+        return reduce(or_, (cls[l] for l in text))
+    def shifted(self, days):
+        value = int(self)
+        for _ in range(days % 3): value = (value << 1 | value >> 2) & int(Days.ALL)
+        return Days(value)
+d = Days.parse("MT")
+print(d, d.shifted(1), Days.M in d, Days.W in d, Days.parse("all") == Days.ALL, d.shifted(1) in Days.ALL, bool(d & Days.W))
+def f(day, xs):
+    for i, x in enumerate(xs):
+        if day.shifted(i) in x: yield i
+print(list(f(Days.M, [d, d, Days.ALL])))
+### r9n9_g1
+from itertools import groupby
+rows = [("a", 1), ("a", 2), ("b", 3)]
+firsts = [next(g) for _, g in groupby(rows, key=lambda r: r[0])]
+print(firsts)
+for k, g in groupby(rows, key=lambda r: r[0]):
+    head = next(g)
+    print(k, head, [r[1] for r in g], next(g, None))
+print({k: next(g)[1] for k, g in groupby(rows, key=lambda r: r[0])})
+### r9n9_g2
+from itertools import groupby
+rows = [("a", 1), ("a", 2), ("b", 3)]
+print([(k, next(g), len(list(g))) for k, g in groupby(rows, key=lambda r: r[0]) if k])
+def runs(xs):
+    for is_even, group in groupby(xs, key=lambda x: x % 2 == 0):
+        first = last = next(group)
+        for last in group: pass
+        yield is_even, first, last
+print(list(runs([2, 4, 6, 1, 3, 8])))
+### r9n9_k1
+from functools import wraps
+class K:
+    def __init__(self): self.n = 0
+    def price(self, name, cost): self.n += int(cost); print(name, cost)
+    def end(self): print("end", self.n)
+    def begin(self, name): self.n = 1; print("begin", name)
+def inside(expected):
+    def decorate(method):
+        @wraps(method)
+        def check(k, *args):
+            if (k.n > 0) != expected:
+                raise ValueError(f"'{method.__name__}' only works {expected}")
+            method(k, *args)
+        return check
+    return decorate
+D = {"price": inside(True)(K.price), "end": inside(True)(K.end), "begin": inside(False)(K.begin)}
+k = K()
+for line in ["begin a", "price x 4", "end", "begin b", "end now", "zz"]:
+    w, *rest = line.split()
+    try: D[w](k, *rest)
+    except (ValueError, TypeError, KeyError) as e: print(type(e).__name__, e)
+### r9n9_nx
+class Count:
+    def __init__(self, n): self.n = n
+    def __iter__(self): return self
+    def __next__(self):
+        if self.n == 0: raise StopIteration
+        self.n -= 1
+        return self.n
+c = Count(2)
+print(next(c, "z"), next(c, None), next(c, "z"), next(c, None))
+while (v := next(c, -1)) != -1: print(v)
+### r9fa_f1
+def tb(label):
+    def attach(func):
+        func.label = label
+        return func
+    return attach
+@tb("BH")
+def buch(p): return p * 2
+@tb("SB")
+def sonn(p): return p + 1
+class O:
+    def __init__(self, label): self.label = label
+T = [buch, sonn]
+print("".join(f"{t.label:>7}" for t in T), [t(3) for t in T], O("z").label, buch.label)
+### r9fa_f2
+def opt(v, default=None):
+    def check(raw): return v(raw)
+    check.default = default
+    return check
+def word(raw): return raw.upper()
+def validate(schema, raw):
+    out = {}
+    for name, v in schema.items():
+        if name not in raw:
+            if not hasattr(v, "default"): raise KeyError(name)
+            out[name] = v.default
+            continue
+        out[name] = v(raw[name])
+    return out
+S = {"a": word, "b": opt(word, "none"), "c": opt(word)}
+for r in ({"a": "x"}, {"a": "x", "b": "y"}, {"b": "q"}):
+    try: print(validate(S, r))
+    except KeyError as e: print("missing", e)
+### r9fa_f4
+def memo(x):
+    if x in memo.cache: return memo.cache[x]
+    memo.cache[x] = r = x * 2
+    return r
+memo.cache = {}
+print(memo(3), memo(3), memo.cache)
+### r9sw2_s1
+class Ev:
+    def __init__(self): self.busy = False; self.ps = []
+    def add_raw(self, n): self.ps.append(n); print(self.ps)
+    def add(self, *args):
+        if self.busy: raise ValueError(f"cannot")
+        return self.add_raw(*args)
+    def pair_raw(self): print("pairs", self.ps); self.busy = True
+    def pair(self, *args):
+        if self.busy: raise ValueError(f"cannot")
+        return self.pair_raw(*args)
+    def show(self): print("show")
+def main():
+    e = Ev()
+    cs = {"add": e.add, "pair": e.pair, "show": e.show}
+    for l in ["add x", "add", "add y", "pair", "pair", "add 1 2", "show", "add z", "show 1"]:
+        v, *a = l.split()
+        try: cs[v](*a)
+        except ValueError as x: print(x)
+        except TypeError as x: print("args", v, x)
+main()
+### r9sw2_s2
+def f(a, b): return a + b
+def g(a, b=2, *c): return a, b, c
+class K:
+    def __init__(self, a, b=1): self.a = a
+    def m(self, x, y=3): return x, y
+    def n(self): return 1
+k = K(1)
+for a in ([], [1], [1, 2], [1, 2, 3], [1, 2, 3, 4]):
+    for name, h in (("f", lambda *z: f(*z)), ("K", lambda *z: K(*z).a), ("m", lambda *z: k.m(*z)), ("n", lambda *z: k.n(*z)), ("km", k.m), ("kn", k.n), ("ff", f)):
+        try: print(name, h(*a))
+        except TypeError as e: print(name, "type", e)
+        except ValueError as e: print(name, "value", e)
+### r9sw2_s3
+def f(a, b): return a, b
+def it(k):
+    for i in range(k): yield i
+print(f(*it(2)), f(*(x for x in "ab")), f(*map(int, "12")), f(1, *[2]), f(*"xy"))
+t = (1, "z"); print(f(*t))
+try: f(*it(3))
+except (TypeError, ValueError): print("bad")
+def g(a, b=2): return a, b
+for a in ([], [1], [1, 2], [1, 2, 3]):
+    try: print(g(*a))
+    except TypeError as e: print(e)
+### r9o1_o1
+class V:
+    def __init__(self, n): self.n = n
+    def __add__(self, o): print("add", self.n); return V(self.n + o.n)
+    def __sub__(self, o): print("sub", self.n); return V(self.n - o.n)
+    def __str__(self): print("str", self.n); return f"V{self.n}"
+    def __lt__(self, o): print("lt", self.n); return self.n < o.n
+    def __eq__(self, o): print("eq", self.n); return self.n == o.n
+    def __getitem__(self, i): print("get", i); return self.n + i
+    def __len__(self): return self.n
+    def __contains__(self, x): print("in", x); return x == self.n
+    def __neg__(self): print("neg", self.n); return V(-self.n)
+    def __bool__(self): print("bool", self.n); return self.n > 0
+    def __iter__(self): print("iter", self.n); return iter([self.n])
+    @property
+    def p(self): print("p", self.n); return self.n
+a, b = V(1), V(2)
+print((a + b).n, (a - b).n)
+def show(*xs): print(xs)
+def two(x, y): print("two", x, y)
+two(a.p, b.p)
+two(a < b, b < a)
+two(a == b, b == a)
+two(a[1], b[2])
+two(len(a), len(b))
+two(1 in a, 2 in b)
+two(f"{a}", f"{b}")
+two(str(a), str(b))
+two((-a).n, (-b).n)
+two(not a, not b)
+two(1 if a else 0, 1 if b else 0)
+two(list(a), list(b))
+two([x for x in a], [x for x in b])
+two(sum(a), sum(b))
+two(a.p + b.p, (a.p, b.p))
+two({a.p: b.p}, [a.p, b.p])
+two("%s %s" % (a, b), a.p * b.p)
+two(a.p < b.p, a.p == b.p)
+two(min(a, b).n, max(a, b).n)
+two(sorted([b, a])[0].n, bool(a))
+x = [a.p, b.p][b.p - 1]; print(x)
+two(a and 1, b or 2)
+### r9o1_o2
+class M:
+    def __init__(self, n): self.n = n
+    def __matmul__(self, o): print("mat", self.n, o.n); return M(self.n * o.n)
+    def __mul__(self, o): print("mul", self.n); return M(self.n * 2)
+    def __rmul__(self, o): print("rmul", o); return M(self.n * o)
+    def __iadd__(self, o): print("iadd"); self.n += o; return self
+    def __call__(self, x): print("call", x); return x
+    def __hash__(self): return hash(self.n)
+    def __eq__(self, o): print("eq", self.n, o.n); return self.n == o.n
+    def __repr__(self): print("repr", self.n); return f"M{self.n}"
+    def __float__(self): print("float", self.n); return float(self.n)
+    def __int__(self): print("int", self.n); return self.n
+    def __abs__(self): print("abs", self.n); return abs(self.n)
+    def __enter__(self): print("enter"); return self
+    def __exit__(self, *a): print("exit")
+    def __setitem__(self, k, v): print("set", k, v)
+    def __getitem__(self, k): print("get", k); return k
+def pr(*x): print("pr", x)
+a, b, c = M(2), M(3), M(4)
+pr((a @ b).n, (b @ c).n)
+pr((a * b).n + (3 * c).n, abs(a), abs(b))
+pr(a(1), b(2), a(3) + b(4))
+d = {a: 1, b: 2}
+pr(d[a], d[b], c in d)
+pr(repr([a, b]), str(c))
+pr(int(a), float(b), int(c))
+a[b(1)] = b(2)
+a[c[5]] = c[6]
+pr([a, b] == [a, b], [a, c].index(c))
+pr({a: b(1), c: b(2)}.get(c), len({a, b}))
+x = a[1] + b[2] * c[3]; pr(x)
+pr(*[a[1], b[2]], k := c[9])
+print(f"{a!r} {b[1]} {c}")
+print("%r %s" % (a, b[2]), "{} {}".format(a, b[3]))
+i, j = a[1], b[2]
+a[i], b[j] = c[7], c[8]
+pr(a[1] < b[2] < c[3], a[5] if b[0] else c[6])
+pr(max(a[3], b[1]), min([a[2], b[4]]), sum([a[1], b[1]]))
+### r9td_td
+from datetime import timedelta
+import random
+random.seed(4)
+for i in range(300):
+    a = [random.choice([0, 1, 7, 0.5, 1.5, 0.1, 1e-6, 2.5e-6, 5e-7, 1.0000005, -0.3, -2.75, random.random(), random.uniform(-5, 5)]) for _ in range(7)]
+    print(timedelta(a[0], a[1], a[2], a[3], a[4], a[5], a[6]), timedelta(seconds=a[0], hours=a[1]), timedelta(microseconds=a[2] * 3))
+for f in (float("inf"), float("nan"), 1e300, 1e10):
+    try: print(timedelta(days=f))
+    except (OverflowError, ValueError) as e: print(type(e).__name__, e)
+### r9x_a
+from enum import IntFlag, auto
+class Days(IntFlag):
+    M = auto()
+    T = auto()
+d = Days.M | Days.T
+print(Days.M in d)
+### r9x_b
+from enum import IntFlag, auto
+class Days(IntFlag):
+    M = auto()
+    T = auto()
+print(Days(3), Days(1), int(Days.T))
+### r9x_c
+from enum import IntFlag, auto
+from functools import reduce
+from operator import or_
+class Days(IntFlag):
+    M = auto()
+    T = auto()
+print(reduce(or_, (Days[l] for l in "MT")))
+### r9x_d
+from enum import IntFlag, auto
+class Days(IntFlag):
+    M = auto()
+    T = auto()
+    A = M | T
+    def sh(self): return Days(int(self) << 1 & int(Days.A))
+def f(day, xs):
+    for i, x in enumerate(xs):
+        if day.sh() in x: yield i
+print(list(f(Days.M, [Days.A, Days.M])))
+### r9x_e
+from enum import Flag, auto
+class Days(Flag):
+    M = auto()
+    T = auto()
+    A = M | T
+def f(day, xs):
+    return [i for i, x in enumerate(xs) if day in x]
+print(f(Days.M, [Days.A, Days.T]))
+for p in Days: print(p)
+print(list(Days.A), len(Days), len(Days.A))
+### r9x_f
+from enum import IntFlag, IntEnum, auto
+class P(IntFlag):
+    R = 4
+    W = 2
+    X = 1
+class L(IntEnum):
+    LOW = 1
+    HIGH = 6
+p = P.R | P.W
+print(p, repr(p), p == 6, 6 == p, p & 4, (p & 4) is P.R, 1 | p, p + 1, p > 3, P(5), repr(P(0)), int(p), f"{p:03d}", f"{p:b}")
+print(L.HIGH & 2, L.HIGH | 1, 1 << L.LOW, L.HIGH >> 1, L.HIGH ^ L.LOW)
+print([x for x in P], ~P.R, p ^ P.R, P.X in p, P.W in p, {p: 1}[6], sorted([P.R, P.X]))
+mode = 0
+for m in "rwx": mode |= {"r": P.R, "w": P.W, "x": P.X}[m]
+print(mode, "%o" % mode, oct(mode), bin(P.R))
+def chk(m): return "".join(c if m & b else "-" for c, b in zip("rwx", (P.R, P.W, P.X)))
+print(chk(6), chk(P.R), chk(P.R | P.X), sum([P.R, P.W]), max(P.R, P.W), P.R.name, P.R.value, p.name)
+### r9x_k2
+from functools import wraps
+def g1(a, b): print("g1", a, b); return a + b
+def g2(a): print("g2", a); return a
+def inside(exp):
+    def decorate(m):
+        @wraps(m)
+        def check(*args):
+            print(m.__name__, exp)
+            return m(*args)
+        return check
+    return decorate
+D = {"x": inside(1)(g1), "y": inside(2)(g2)}
+for line in ["x 1 2", "y 4", "y 1 2"]:
+    w, *r = line.split()
+    try: print(D[w](*r))
+    except TypeError as e: print(e)
+### r9x_k3
+def g1(a, b): print("g1", a, b); return a + b
+def g2(a): print("g2", a); return a
+def inside(exp):
+    def decorate(m):
+        def check(*args):
+            print(exp)
+            return m(*args)
+        return check
+    return decorate
+D = {"x": inside(1)(g1), "y": inside(2)(g2)}
+for line in ["x 1 2", "y 4", "y 1 2"]:
+    w, *r = line.split()
+    try: print(D[w](*r))
+    except TypeError as e: print(e)
+### r9x_k4
+class K:
+    def __init__(self): self.n = 1
+    def a(self, x): print("a", x, self.n)
+    def b(self): print("b", self.n)
+def once(m):
+    def check(k, *args):
+        print("in"); m(k, *args)
+    return check
+D = {"x": once(K.a), "y": once(K.b)}
+k = K()
+for line in ["x 1", "y"]:
+    w, *r = line.split()
+    D[w](k, *r)
+### r9x_k5
+from functools import wraps
+def tag(t):
+    def deco(f):
+        @wraps(f)
+        def inner(x):
+            return t + f(x) + f.__name__
+        return inner
+    return deco
+def a(x): return x
+def b(x): return x * 2
+fs = [tag("<")(a), tag(">")(b), tag("!")(tag("?")(a)), a]
+for f in fs: print(f("q"), f.__name__)
+### r9p9_v1
+import re
+ps = [(re.compile(p + r"\s*", re.VERBOSE), n) for p, n in ((r"a \s+ (\d+)", 1), (r'b \s+ "([^"]+)" # c', 2))]
+for line in ["a  12", 'b "x y"', "a \\s+ 12"]:
+    for p, n in ps:
+        if m := p.fullmatch(line): print(n, m.groups())
+### r9p9_v2
+import re
+ps = [(re.compile(p, re.VERBOSE | re.I), n) for p, n in ((r"a \s+ (\d+)", 1), (r'b \s+ "([^"]+)" # c', 2))]
+for line in ["A  12", 'b "x y"']:
+    for p, n in ps:
+        if m := p.fullmatch(line): print(n, m.groups())
+### r9p9_v3
+import re
+class S:
+    def __init__(self):
+        self.st = [(re.compile(p + r"\s*", re.VERBOSE), a) for p, a in ((r"a \s+ (\d+)", self.one), (r"b \s+ (\w+) \s+ (\w+)", self.two), (r"c", self.none))]
+    def one(self, x): return [int(x)]
+    def two(self, x, y): yield x; yield y
+    def none(self): print("none")
+    def run(self, line):
+        for p, a in self.st:
+            if m := p.fullmatch(line): return a(*m.groups()) or ()
+        raise ValueError(line)
+s = S()
+for l in ["a 1", "b  x y ", "c", "d"]:
+    try: print(list(s.run(l)))
+    except ValueError as e: print("bad", e)
+### r9p9_j1
+from enum import Enum, StrEnum
+class St(StrEnum):
+    A = "a"
+    B = "b"
+def need(*xs: St):
+    print(" or ".join(xs), ", ".join([St.A]), ",".join(sorted({St.B, St.A})), "-".join(x for x in xs))
+need(St.A); need(St.A, St.B)
+### r9p9_o1
+from operator import add, eq, truediv, mod
+from statistics import mean, median
+def num(x):
+    try: return float(x)
+    except ValueError: return x
+AG = {"sum": sum, "avg": mean, "med": median, "min": min, "max": max, "n": len}
+for k, f in AG.items(): print(k, f([1.0, 2.0, 4.5]))
+### r9p9_d1
+def make(rules=None):
+    R = {"a": 1}
+    return {"w": 3, "g": [[0] * 2 for _ in range(2)], "b": {}, "rules": dict(rules or R), "wx": ("fair", 0)}
+s = make(); s["rules"]["b"] = 2; s["b"][1, 2] = "x"; s["g"][0][1] = 5
+print(s, make({"z": 9})["rules"])
+for k, v in sorted(s["rules"].items()): print(k, v)
+### r9p9_h1
+from abc import ABC, abstractmethod
+from typing import ClassVar
+class P(ABC):
+    name: ClassVar[str]
+    registry: ClassVar[dict[str, type["P"]]] = {}
+    def __init_subclass__(cls) -> None:
+        if hasattr(cls, "name"): P.registry[cls.name] = cls
+    @abstractmethod
+    def pick(self, xs): ...
+class F(P):
+    name = "f"
+    def pick(self, xs): return xs[0]
+class M(P):
+    def pick(self, xs): return None
+class L(F):
+    name = "l"
+    def pick(self, xs): return xs[-1]
+for n, c in P.registry.items(): print(n, c().pick([1, 2, 3]), c.name, c.__name__)
+### r9p9_e1
+from enum import Enum, auto
+class S(Enum):
+    A = auto(); B = auto(); C = auto()
+T = {}
+def on(ev, *states):
+    def deco(f):
+        for s in states: T[s, ev] = f
+        return f
+    return deco
+@on("jam", *S)
+def jam(m): return f"jam {m}"
+@on("go", S.A, S.B)
+def go(m): return "go"
+for (s, e), f in T.items(): print(s.name, e, f(1))
+### r9p9_i1
+def pw(a, b):
+    r = a ** b
+    if isinstance(r, complex): raise ValueError("complex result")
+    return r
+print(pw(2.0, 3), pw(-8.0, 2.0))
+### r9p9_v4
+import re, sys
+def f(p): return re.compile(p + "", re.VERBOSE)
+for p in ["a + b", "a\\ b", "[ ]x", "a # c\n b", "( a | b ) {2}", "a ? ?", "# only", "a {2} {3}", "\\#a"]:
+    try:
+        r = f(p)
+        print(p.encode(), [bool(r.fullmatch(s)) for s in ("aab", "a b", " x", "ab", "ba", "", "#a", "a")])
+    except re.error as e: print(p.encode(), "error", e)
+### r9p9_f1
+import csv
+def rd(lines):
+    r = csv.DictReader(lines, skipinitialspace=True)
+    if r.fieldnames != ["a", "b"]: raise ValueError(f"bad header {r.fieldnames}")
+    for row in r:
+        print(row["a"], row.get("b"), len(row), row)
+rd(["a, b", "1, 2", "", "3", '"x, y", z'])
+try: rd(["a,c", "1"])
+except ValueError as e: print(e)
+### r9p9_c2
+import cmd, sys
+class Sh(cmd.Cmd):
+    intro = "Hi"
+    prompt = "> "
+    def do_add(self, arg):
+        """add N
+        Adds."""
+        print("add", arg)
+    def do_x(self, arg): print("x", arg)
+    def do_quit(self, arg):
+        "quit it"
+        print("bye"); return True
+    def help_topic(self): print("about topic")
+    def do_shell(self, s): print("sh", s)
+    def onecmd(self, line):
+        try: return super().onecmd(line)
+        except ValueError as e: print("bad", e)
+    def default(self, line):
+        if line == "EOF": return True
+        super().default(line)
+sh = Sh()
+for l in ["add 3", "", "help", "help add", "help x", "help topic", "help nope", "?add", "!ls -l", "foo bar", "x"]: sh.onecmd(l)
+sh.cmdloop()
+### r9p9_co
+class A:
+    def cmd_add(self, a, b=1): return f"{a}+{b}"
+    def cmd_no(self): return "no"
+    def cmd_three(self, x, y, z): return x + y + z
+    def run(self, words):
+        name, *args = words
+        handler = getattr(self, f"cmd_{name}", None)
+        if handler is None: raise ValueError("unknown")
+        code = handler.__func__.__code__
+        params = code.co_varnames[1:code.co_argcount]
+        most = code.co_argcount - 1
+        least = most - len(handler.__func__.__defaults__ or ())
+        if not least <= len(args) <= most: raise ValueError("usage " + " ".join(p.upper() for p in params))
+        return handler(*args)
+a = A()
+for l in ["add 1", "add 1 2", "add", "no", "no 1", "three 1 2", "three 1 2 3", "x"]:
+    try: print(a.run(l.split()))
+    except ValueError as e: print("bad", e)
+### r9p9_nt
+from collections import namedtuple
+F = ["a", "b"]
+P = namedtuple("P", F)
+Q = namedtuple("Q", "x y".split())
+print(P(1, 2), Q(3, 4).y, F, P._fields)
+### r9p9_cd
+class Sh:
+    def usage(text, low, high):
+        def mark(m):
+            m.usage = (text, low, high)
+            return m
+        return mark
+    @usage("none", 0, 0)
+    def do_a(self): print("a")
+    @usage("X [Y]", 1, 2)
+    def do_b(self, *xs): print("b", xs)
+    def run(self, line):
+        w, *r = line.split()
+        m = getattr(self, "do_" + w, None)
+        if m is None: print("no", w); return
+        t, lo, hi = m.usage
+        if not lo <= len(r) <= hi: print("usage", w, t)
+        else: m(*r)
+s = Sh()
+for l in ["a", "a 1", "b", "b 1", "b 1 2", "c"]: s.run(l)
+### r9p9_pt
+from functools import partial
+import textwrap, sys, json
+fill = partial(textwrap.fill, width=20, initial_indent="  ")
+print(fill("the quick brown fox jumps over"))
+err = partial(print, "x", sep="-")
+err(1, 2)
+dump = partial(json.dumps, sort_keys=True)
+print(dump({"b": 1, "a": [2]}))
+srt = partial(sorted, key=len, reverse=True)
+print(srt(["a", "bbb", "cc"]))
+### r9q_g1
+CH = []
+def reg(f): CH.append(f); return f
+@reg
+def a(x): print("a", x); return None
+@reg
+def b(x): print("b", x); return x * 2 if x > 1 else None
+@reg
+def c(x): print("c", x); return 0
+class R:
+    def __init__(self, x): print("R", x)
+def decide(x):
+    outs = (f(x) for f in CH)
+    return next((o for o in outs if o is not None), None) or R(x)
+print(decide(5)); decide(1)
+### r9q_s1
+class Fs:
+    def __init__(self): self.n = 3
+    @staticmethod
+    def has(a, b): return a in b
+    def go(self): return self.has(1, [1])
+class Sh:
+    def __init__(self): self.fs = Fs()
+    def run(self):
+        fs = self.fs
+        if fs.has(2, [1]): print("no")
+        print(fs.has(1, [1]), fs.go(), self.fs.has("a", "abc"))
+Sh().run()
+### r9q_t1
+import re
+def table(a, b, c, d): print(a, b, c, d)
+def rd(x): return x + "!"
+m = re.fullmatch(r"t (\w+) (\w+) (\w+) (\w+)", "t a b c d")
+table(m[1], *(rd(g) for g in m.groups()[1:]))
+class T:
+    def tab(self, a, b, c, d): return [a, b, c, d]
+    def go(self, line):
+        if m := re.fullmatch(r"t (\w+) (\w+) (\w+) (\w+)", line):
+            return self.tab(m[1], *(rd(g) for g in m.groups()[1:]))
+print(T().go("t 1 2 3 4"))
+### r9q_z1
+cols = ("a", "bb")
+rows = [["1", "2"], ["333", "4"]]
+print([max(map(len, c)) for c in zip(cols, *rows)])
+print(list(zip(cols, *rows)))
+class T:
+    def __init__(self, c, r): self.c = c; self.r = r
+t = T(tuple("xy"), rows)
+print([max(map(len, c)) for c in zip(t.c, *t.r)])
+### r9q_p1
+from functools import partial
+import textwrap
+class A:
+    def __init__(self, n): self.n = n
+    def show(self, body):
+        fill = partial(textwrap.fill, width=20, initial_indent="  ", subsequent_indent="  ")
+        print(f"Dear {self.n},", fill(body), sep="\n")
+A("x").show("the quick brown fox jumps over the lazy dog")
+### r9q_e2
+R = {"a": 1, "b": 2}
+def mk(w, h, seed=1, rules=None):
+    return {"w": w, "g": [[0] * w for _ in range(h)], "beings": {}, "rules": dict(rules or R), "wx": ("fair", 0), "seed": seed}
+def need(c, m):
+    if not c: raise ValueError(m)
+w = mk(2, 2)
+w["rules"]["a"] = 7
+w["beings"][0, 1] = {"kind": "fox", "e": 3}
+v = mk(3, 1, rules=w["rules"])
+for n, x in v["rules"].items(): print(n, x, "" if x == R[n] else "changed")
+v["seed"] = 5
+print(v["w"], v["g"], w["beings"])
+### r9q2_s2
+class Fs:
+    @staticmethod
+    def has(a, b): return a in b
+class Sh:
+    def __init__(self): self.fs = Fs()
+    def run(self):
+        fs = self.fs
+        print(fs.has(1, [1]))
+Sh().run()
+### r9q2_s3
+class Fs:
+    @staticmethod
+    def has(a, b): return a in b
+f = Fs()
+print(f.has(1, [1]))
+### r9q2_s4
+class Fs:
+    @staticmethod
+    def has(a, b): return a in b
+    def go(self): return self.has(1, [1])
+class Sh:
+    def __init__(self): self.fs = Fs()
+    def run(self): print(self.fs.has(1, [1]), self.fs.go())
+Sh().run()
+### r9q2_w1
+class P:
+    def __init__(self): self.q = []; self.name = "p"
+class C:
+    def __init__(self, day, cause): self.day, self.cause = day, cause; self.part = p
+p = P()
+GD = 3
+class U:
+    def __init__(self): self.claims = []; self.sold = 1; self.until = 5
+    def honoured(self): return [c for c in self.claims if c.day < 5]
+u = U()
+def h(c):
+    if c.day < u.sold: return "early"
+    if u.claims and c.day < u.claims[-1].day: return "before"
+    if any(x.part is c.part and x in x.part.q for x in u.claims): return "waiting"
+def per(c):
+    late = c.day - u.until
+    if late > GD: return "ended"
+    if late > 0:
+        if u.honoured(): return "good"
+        return "gw"
+def lem(c):
+    same = sum(x.part is c.part for x in u.honoured()) + 1
+    if same >= 3: return "lemon %d" % same
+L = [h, per, lem]
+def dec(c):
+    o = (f(c) for f in L)
+    return next((x for x in o if x is not None), None) or "repair"
+for d in [0, 2, 1, 3, 4, 6, 9]:
+    c = C(d, "x"); print(d, dec(c)); u.claims.append(c)
+    if d == 4: p.q.append(c)
+### r9q2_s5
+class A:
+    k = 2
+    @staticmethod
+    def st(a, b=3, *c): return (a, b, c)
+    @classmethod
+    def mk(cls, n=1): return cls(n)
+    def __init__(self, n=0): self.n = n
+    @classmethod
+    def nm(cls): return cls.__name__
+class B(A):
+    @staticmethod
+    def st(a, b=4, *c): return [a, b, c]
+x, y = A(5), B()
+print(x.st(1), x.st(1, 2, 3, 4), x.mk(8).n, x.mk().n, x.nm())
+print(y.st(1), y.mk(2).n, type(y.mk()).__name__, y.nm())
+xs = [A(1), A(2)]
+print([z.st(0)[1] for z in xs], xs[0].mk(3).n)
+### r9q3_h1
+from abc import ABC, abstractmethod
+class O(ABC):
+    hon = True
+    pays = 0
+    @abstractmethod
+    def d(self): ...
+class Ref(O):
+    hon = False
+    def __init__(self, r): self.r = r
+    def d(self): return "ref " + self.r
+class Rep(O):
+    label = "rep"
+    def __init__(self, c): self.pays = c
+    def d(self): return self.label
+class Good(Rep):
+    label = "good"
+    def __init__(self, c): self.pays = c + 1
+class C:
+    def __init__(self): self.out = None
+def pick(i):
+    if i == 0: return Ref("x")
+    if i == 1: return Good(4)
+L = [pick]
+def dec(i):
+    o = (f(i) for f in L)
+    return next((x for x in o if x is not None), None) or Rep(i)
+for i in range(3):
+    c = C(); c.out = dec(i)
+    print(c.out.d(), c.out.hon, c.out.pays)
+    if isinstance(c.out, Good): print("good")
+    elif c.out.hon: print("hon")
+### r9q3_mm
+class U:
+    def __init__(self): self.c = []
+    def hon(self): return [x for x in self.c if x.hon]
+class O:
+    hon = True
+class R(O):
+    hon = False
+u = U(); u.c = [O(), R(), O()]
+print(len(u.hon()), [x.hon for x in u.c], sum(not x.hon for x in u.c))
+if R().hon: print("wrong")
+f = u.hon
+print(len(f()))
+### r9pc_a
+def say(text, *values): print(text % values if values else text)
+say("%s and %5d|%-6s|%06.2f%%", "a", 3, "x", 2.5); say("plain %"); say("%r %x %X %#o %+d % d", "q", 255, 255, 8, 5, 6); say("%5s|%-5s|%05d|%.3s", None, True, -42, "abcdef"); say("%d", 3.9); say("%e %g %G", 12345.678, 0.00001, 3)
+### r9pc_b
+def f(t, v):
+    try: print(t % v)
+    except (TypeError, ValueError) as e: print(type(e).__name__, e)
+for t in ["%d", "%s", "%s %s", "none", "%y", "%", "%5", "%x", "%f", "%.1f", "%(a)s", "%i", "100%%"]:
+    f(t, 5); f(t, "s"); f(t, 2.5); f(t, (1, 2)); f(t, None)
+### r9pc_c
+FMT = {"a": "%-10s%7s", "b": "%s=%s", "c": "%(x)s:%(y)03d"}
+def g(k, a, b): return FMT[k] % (a, b)
+print(g("a", "x", "1"), g("b", 1, 2.0))
+print(FMT["c"] % {"x": "q", "y": 7})
+rows = [("a", 1), ("b", 22)]
+line = "%-4s|%4d"
+w = max(len(r[0]) for r in rows)
+fmt = "%" + str(w + 3) + "s %d"
+for r in rows: print(line % r, fmt % r)
+### r9y_s1
+import sys
+class A:
+    def __init__(self, i=None, o=None):
+        self.i = i if i is not None else sys.stdin
+        self.o = o if o is not None else sys.stdout
+    def go(self):
+        while line := self.i.readline(): self.o.write(line.upper())
+A(sys.stdin, sys.stdout).go()
+### r9y_s3
+import sys, io
+class A:
+    def __init__(self, i, o): self.i = i; self.out = o
+    def go(self):
+        for line in self.i: self.out.write(line.upper())
+        print("z", file=self.out)
+A(sys.stdin, sys.stdout).go()
+b = io.StringIO()
+A(["x\n"], b).go()
+print(repr(b.getvalue()))
+### r9p10_a1
+import json
+class M:
+    def __init__(self): self.layers = {"a": {"x": 1, "y": "q"}, "b": {"x": 2}}
+    def merged(self, n): return dict(self.layers[n])
+    def go(self, names):
+        old, new = map(self.merged, names)
+        for p in sorted(old.keys() | new.keys()):
+            b, a = (json.dumps(s[p]) if p in s else None for s in (old, new))
+            print(p, b, a)
+M().go(["a", "b"])
+### r9p10_a2
+from fractions import Fraction
+F = {"K": 1, "F": -1}
+def st(atoms, ch):
+    s = {x: Fraction(v) for x, v in F.items() if x in atoms}
+    if "H" in atoms:
+        hy = all(a in "KN" for a in atoms if a != "H")
+        s["H"] = Fraction(-1 if hy else 1)
+    if "O" in atoms: s["O"] = Fraction(-2)
+    un = [a for a in atoms if a not in s]
+    tot = sum(s[a] * atoms[a] for a in s)
+    if len(un) == 1: s[un[0]] = (ch - tot) / atoms[un[0]]
+    return s
+print(st({"H": 2, "S": 1, "O": 4}, 0), st({"K": 1, "H": 1}, 0), st({"X": 2}, 1))
+### r9p10_a3
+import math
+from typing import NamedTuple
+class V(NamedTuple):
+    x: float
+    y: float
+    def __add__(self, o): return V(self.x + o.x, self.y + o.y)
+    def dist(self, o): return math.dist(self, o)
+    @property
+    def radius(self): return math.hypot(*self)
+    def ang(self): return math.atan2(self.y, self.x)
+a = V(3.0, 4.0); print(a.radius, a.dist(V(0, 0)), (a + a).radius, math.hypot(*a), a.ang())
+### r9p10_a4
+class S:
+    def __init__(self, n, cells): self.n = n; self.cells = cells
+class G:
+    def __init__(self, ss):
+        self.cr = {}
+        for s in ss:
+            for c in s.cells: self.cr.setdefault(c, []).append(s)
+    def full(self, s): return s.n > 1
+    def blank(self, cs): print(cs)
+class D:
+    def __init__(self, g): self.g = g
+    def erase(self, slot):
+        def needed(cell):
+            others = (o for o in self.g.cr[cell] if o != slot)
+            return any(self.g.full(o) for o in others)
+        self.g.blank([c for c in slot.cells if not needed(c)])
+a, b = S(1, [1, 2]), S(2, [2, 3])
+d = D(G([a, b])); d.erase(a); d.erase(b)
+### r9p10_a5
+import re
+E = re.compile(r"(?P<s>[^=]+?)\s*=\s*(?P<t>.+)")
+def ph(ws):
+    body = "|".join(re.escape(w) for w in sorted(ws, key=len, reverse=True))
+    return re.compile(rf"(?<!\w)(?:{body})(?!\w)")
+m = E.fullmatch("a = b c")
+print(m["s"], m["t"])
+p = ph(["cat", "cat fish"])
+print(len(p.findall("a cat fish cat concat")), p.sub("X", "cat, cats"), [x.group() for x in p.finditer("cat cat fish")])
+### r9p10_a6
+from fractions import Fraction
+from decimal import Decimal
+def t(xs, s=0):
+    try: return sum(xs, s)
+    except TypeError as e: return str(e)
+F = Fraction
+for xs in ([1, F(1, 2)], [0.1] * 10, [F(1, 2), 0.1, 0.1, 0.1], [1, 0.1, 0.2, F(1, 3), 0.1], [], [3, True], [0.1, 0.2, 0.3, 1, 10**30]): print(t(xs), t(xs, 1))
+### r9p10_a7
+class M:
+    def __init__(self): self.f = 2
+    def up(self, x, k=3): return x * k + self.f
+    def two(self, x, y, z=1): return x + y + z
+    def go(self): return list(map(self.up, [1, 2])), sorted([3, 1, 2], key=self.up), list(map(self.two, [1, 2], [3, 4]))
+print(M().go())
+### r9p10_b1
+from dataclasses import dataclass
+@dataclass(frozen=True)
+class S:
+    n: int
+    cells: tuple
+    def __len__(self): return len(self.cells)
+class G:
+    def __init__(self, ss):
+        self.cr = {}
+        for s in ss:
+            for c in s.cells: self.cr.setdefault(c, []).append(s)
+    def full(self, s): return s.n > 1
+    def blank(self, cs): print(cs)
+class D:
+    def __init__(self, g): self.g = g
+    def erase(self, slot):
+        def needed(cell):
+            others = (o for o in self.g.cr[cell] if o != slot)
+            return any(self.g.full(o) for o in others)
+        self.g.blank([c for c in slot.cells if not needed(c)])
+a, b = S(1, (1, 2)), S(2, (2, 3))
+d = D(G([a, b])); d.erase(a); d.erase(b)
+### r9p10_b2
+import re
+A = re.compile(r"(\d+)-(\d+)")
+def f(name):
+    pat = rf"({name})=(\w+)|{name}!"
+    return re.findall(pat, "ab=1 cd=2 ab! ab=x")
+print(f("ab"), f("cd"), f("a(b"[0:1]))
+def g(ws): return re.compile("|".join(map(re.escape, ws)))
+print(g(["a", "b."]).findall("a b. ab"), A.findall("1-2 3-4"))
+def h(sep, s): return re.split(r"\s*" + sep + r"\s*", s)
+print(h(",", "a , b,c"), h(";", "a;b"))
+def k(n, s):
+    m = re.search(r"(?P<key>" + n + r")\s*:\s*(?P<v>\d+)", s)
+    return (m["key"], int(m["v"]), m.groupdict()) if m else None
+print(k("x", "x: 12"), k("y+", "yy :3"), k("z", "q"))
+### r9p10_b3
+import re
+def t(p, s):
+    r = re.compile(p + "")
+    print(p, [m.span() for m in r.finditer(s)])
+for p in [r"(?<!\w)ab", r"(?<=é)b", r"(?<=ab|cd)x", r"(?<!a{2})b", r"(?<=\bq)u(?!i)"]: t(p, "ab éb abx cdx aab qu qui xab")
+### r9r1_k0
+import re
+T = re.compile(r"(?P<rep>rep last (?P<last>\d+)?)|(?P<x>x (?P<count>\d+))|(?P<mark>[\[\]*])|(?P<number>\d+)|(?P<word>\w+)|\s+")
+def tok(text):
+    p = 0
+    while p < len(text):
+        m = T.match(text, p)
+        if not m: raise ValueError(text[p:])
+        k = m.lastgroup
+        if m["last"]: yield "fit", int(m["last"])
+        elif m["x"]: yield "times", int(m["count"])
+        elif m["mark"]: yield m["mark"], None
+        elif k: yield k, m[k]
+        p = m.end()
+def steps(ts, closing=None):
+    out = []
+    while ts:
+        k, v = ts.pop(0)
+        if k == closing: return out
+        if k == "word": out.append(one(v, ts))
+        elif k == "[":
+            g = steps(ts, "]")
+            out.append(("times", g, ts.pop(0)[1]))
+        elif k == "*":
+            g = steps(ts, "rep")
+            left = ts.pop(0)[1] if ts and ts[0][0] == "fit" else 0
+            out.append(("fit", g, left))
+        else: raise ValueError(f"{v if v is not None else k}")
+    if closing: raise ValueError("missing " + closing)
+    return out
+def one(w, ts):
+    c = None
+    if ts and c is None:
+        k, v = ts[0]
+        if k == "number": c = int(v); ts.pop(0)
+        elif k == "fit": ts.pop(0); return "fit", [("work", w, 1)], v
+    return "work", w, c or 1
+def run(ss):
+    for k, a, n in ss:
+        if k == "work": yield from [a] * n
+        elif k == "times":
+            for _ in range(n): yield from run(a)
+        else: yield from run(a); yield str(n)
+for t in ["k 2 [ p yo 3 ] x 2", "* k p", "q rep last 3", "* a rep last 2"]:
+    try: s = steps(list(tok(t))); print(s, list(run(s)))
+    except ValueError as e: print("bad", e)
+### r9r2_a
+def run(ss):
+    for k, a, n in ss:
+        if k == "work": yield from [a] * n
+        elif k == "times":
+            for _ in range(n): yield from run(a)
+        else: yield from run(a); yield str(n)
+s = [("times", [("work", "p", 1), ("work", "yo", 3)], 2)]
+s.append(("fit", [("work", "z", 1)], 0))
+print(list(run(s)))
+### r9r2_b
+def one(w, ts):
+    c = None
+    if ts and c is None:
+        k, v = ts[0]
+        if k == "number": c = int(v); ts.pop(0)
+        elif k == "fit": ts.pop(0); return "fit", [("work", w, 1)], v
+    return "work", w, c or 1
+print(one("k", [("number", "2"), ("[", None)]), one("p", [("fit", 3)]), one("z", []))
+### r9r2_hm
+import heapq
+from itertools import count, takewhile, islice
+def ev(k, n):
+    for i in count(1): yield (i * k, n)
+print(list(takewhile(lambda e: e[0] < 12, heapq.merge(ev(2, "a"), ev(3, "b")))))
+print(list(takewhile(lambda e: e[0] < 9, heapq.merge(*(ev(k, "x") for k in (4, 5, 6))))))
+print(list(heapq.merge([1, 4], [2, 3], [])), list(heapq.merge([3, 1], [2], key=lambda x: -x)), list(islice(heapq.merge(count(1), count(5)), 7)))
+### r9r2_a1
+def run(ss):
+    for k, a, n in ss:
+        if k == "work": yield from [a] * n
+        else: yield from run(a)
+print(list(run([("times", [("work", "p", 1), ("work", "yo", 3)], 2)])))
+### r9r2_blake
+import hashlib
+from hashlib import blake2b, blake2s
+for n in (0, 1, 63, 64, 65, 127, 128, 129, 300):
+    d = bytes(i * 7 % 256 for i in range(n))
+    print(n, blake2b(d).hexdigest(), blake2s(d).hexdigest(), blake2b(d, digest_size=8).hexdigest(), blake2s(d, digest_size=5, key=b"abc").hexdigest())
+h = hashlib.blake2b(digest_size=16)
+h.update(b"hello"); g = h.copy(); h.update(b" world")
+print(h.hexdigest(), g.digest(), h.digest_size, h.block_size, h.name)
+print(hashlib.sha256(b"x").hexdigest())
+try: blake2b(b"", digest_size=65)
+except ValueError as e: print(e)
+### r9r3_isect
+a = [{1, 2, 3}, {2, 3, 4}, {3, 2, 9}]
+print(sorted(a[0].intersection(*a[1:])), sorted(a[0].union(*a[1:])), sorted(a[0].difference(*a[1:])), sorted(set().union(*a)), sorted(set.intersection(*a)))
+b = [x for x in [{"a", "b"}, {"b"}]]
+print(sorted(b[0].intersection(*b[1:], ["b", "c"])), sorted(b[0].intersection(*[])))
+c = {1}
+c.update(*a); print(sorted(c))
+c.intersection_update(*a); print(sorted(c))
+c.difference_update(*a); print(sorted(c))
+def f(xs):
+    return xs[0].intersection(*xs[1:]) if xs else set()
+print(sorted(f(a)), f([]))

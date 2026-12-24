@@ -68,6 +68,25 @@ def sum_from(xs, total):
         total = total + x
     return total
 
+def sum_mix(xs, start):
+    ys, n, i, total = list(xs), 0, 0, start
+    if isinstance(total, int):
+        while i < len(ys) and isinstance(ys[i], int): i += 1
+        n = total + sum([y for y in ys[:i] if isinstance(y, int)])
+        if i == len(ys): return n
+        total = n + ys[i]
+        i += 1
+    if isinstance(total, float):
+        run = [total]
+        while i < len(ys) and isinstance(ys[i], (int, float)):
+            y = ys[i]
+            if isinstance(y, (int, float)): run.append(float(y))
+            i += 1
+        total = sum(run)
+    while i < len(ys):
+        total = total + ys[i]
+        i += 1
+    return total
 def sum_objects(xs):
     first = True
     for x in xs:
@@ -516,7 +535,27 @@ class Desugar(ast.NodeTransformer):
                 continue
             kinds = {ast.unparse(d) for d in getattr(s, "decorator_list", [])}
             if isinstance(s, ast.FunctionDef) and kinds & {"staticmethod", "classmethod"} and len(kinds) == 1:
+                m, a = s.name, copy.deepcopy(s.args)
                 c.after.append(self.unbind(c, s, "classmethod" in kinds))
+                if m in self.through_objects() and not a.kwarg:
+                    # Also called through an object, as in fs.contains(a, b).
+                    a.args = a.posonlyargs + a.args
+                    a.posonlyargs = []
+                    if "classmethod" in kinds:
+                        a.args.pop(0)
+                    for p in [*a.args, *a.kwonlyargs, *([a.vararg] if a.vararg else [])]:
+                        p.annotation = None
+                    given = [p.arg for p in a.args] + (["*" + a.vararg.arg] if a.vararg else []) + [f"{p.arg}={p.arg}" for p in a.kwonlyargs]
+                    a.args.insert(0, ast.arg("self_"))
+                    f = ast.parse(f"def {m}(): return F({', '.join(given)})").body[0]
+                    f.body[0].value.func = ast.Name(s.name, ast.Load())
+                    f.args = a
+                    for n in ast.walk(f):
+                        if not hasattr(n, "lineno") and isinstance(n, (ast.stmt, ast.expr, ast.arg, ast.keyword)) or n in f.body or n is f:
+                            n.lineno = s.lineno
+                        if isinstance(n, (ast.stmt, ast.expr, ast.arg, ast.keyword)):
+                            n.lineno, n.col_offset = s.lineno, getattr(n, "col_offset", 0)
+                    body.append(f)
                 continue
             if not isinstance(s, (ast.FunctionDef, ast.AnnAssign, ast.Assign, ast.Pass)) and not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)) or isinstance(target, ast.Subscript):
                 # A statement in the class body, such as TABLE["add"] = add.
@@ -528,6 +567,13 @@ class Desugar(ast.NodeTransformer):
                     continue
             body.append(s)
         c.body = body or [ast.copy_location(ast.Pass(), c)]
+
+    def through_objects(self):
+        """The names asked of something that is not self, cls, a class or a module."""
+        if not hasattr(self, "through"):
+            known = {"self", "cls", *self.classes, *(a.asname or a.name for s in ast.walk(self.module) if isinstance(s, (ast.Import, ast.ImportFrom)) for a in s.names)}
+            self.through = {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and not (isinstance(n.value, ast.Name) and n.value.id in known)}
+        return self.through
 
     def unbind(self, c, f, has_class):
         """A static or class method becomes a function of the module."""
@@ -1055,6 +1101,8 @@ def __invert__(self):
             return self.template("dict_of_pairs", e, a)
         if m == "sum" and ("sum of members", *place(e)) in getattr(self.module, "hints", ()):
             return ast.copy_location(ast.Call(e.func, [expr("(m_.value for m_ in xs_)", e, xs_=a[0]), *a[1:]], e.keywords), e)
+        if m == "sum" and ("sum of a mix", *place(e)) in getattr(self.module, "hints", ()):
+            return self.template("sum_mix", e, [a[0], (a[1:] + [*kw.values()] or [ast.copy_location(ast.Constant(0), e)])[0]])
         if m == "sum" and ("sum of objects", *place(e)) in getattr(self.module, "hints", ()):
             return self.template("sum_from" if len(a) + len(kw) > 1 else "sum_objects", e, [*a, *kw.values()])
         new = self.more(e, m, a, kw)
@@ -1137,7 +1185,7 @@ def __invert__(self):
         const = lambda x: ast.copy_location(ast.Constant(x), e)
         opts = lambda names, *defaults: [kw.get(n) or const(d) for n, d in zip(names.split(), defaults)] if not set(kw) - set(names.split()) else None
         native = lambda f, *xs: ast.copy_location(ast.Call(name(f, e), list(xs), []), e)
-        if any(isinstance(x, ast.Starred) for x in a) and m not in ("heapq.merge",) and not (isinstance(e.func, ast.Attribute) and e.func.attr in ("union", "intersection")):
+        if any(isinstance(x, ast.Starred) for x in a) and m not in ("heapq.merge",) and not (isinstance(e.func, ast.Attribute) and e.func.attr in ("union", "intersection", "difference", "update", "difference_update", "intersection_update")):
             return None
         if m in ("math.gcd", "math.lcm") and len(a) > 2 and not kw:
             out = a[0]
@@ -1310,8 +1358,8 @@ def __invert__(self):
             return native("native_maketrans", *a, *([const("")] if len(a) == 2 else [])) if len(a) in (2, 3) else self.template("maketrans_dict", e, a)
         if ast.unparse(f) == "sys.stdout.writelines" and len(a) == 1:
             return expr("sys_write(''.join(x))", e, sys_write=ast.copy_location(ast.Attribute(f.value, "write", ast.Load()), e), x=a[0])
-        if f.attr in ("union", "intersection") and not kw and not any(isinstance(g, ast.FunctionDef) and g.name == f.attr for c in self.classes.values() for g in c.body):
-            if isinstance(f.value, ast.Name) and f.value.id in ("set", "frozenset") and f.value.id not in self.bound:
+        if f.attr in ("union", "intersection", "difference") and not kw and not any(isinstance(g, ast.FunctionDef) and g.name == f.attr for c in self.classes.values() for g in c.body):
+            if f.attr != "difference" and isinstance(f.value, ast.Name) and f.value.id in ("set", "frozenset") and f.value.id not in self.bound:
                 xs = a[0].value if len(a) == 1 and isinstance(a[0], ast.Starred) else ast.copy_location(ast.List(a, ast.Load()), e) if not any(isinstance(x, ast.Starred) for x in a) else None
                 if xs is not None:
                     made = self.template("intersection", e, [xs]) if f.attr == "intersection" else self.template("union", e, [ast.copy_location(ast.List([], ast.Load()), e), xs])
@@ -1320,6 +1368,16 @@ def __invert__(self):
                 xs = a[0].value if len(a) == 1 else ast.copy_location(ast.List(a, ast.Load()), e) if not any(isinstance(x, ast.Starred) for x in a) else None
                 if xs is not None:
                     return self.template("union_like", e, [f.value, xs])
+            if f.attr != "union" or len(a) > 1:  # x.intersection(*xs, y): one step after the other
+                made, plain = f.value, []
+                if any(isinstance(x, ast.Starred) for x in a):
+                    for x in a:
+                        made = self.template(f.attr + "_like", e, [made, x.value]) if isinstance(x, ast.Starred) else ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(made, f.attr, ast.Load()), e), [x], []), e)
+                    return made
+                if not a and f.attr != "union":
+                    return ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(f.value, "copy", ast.Load()), e), [], []), e)
+        if f.attr in ("update", "difference_update", "intersection_update") and not kw and len(a) == 1 and isinstance(a[0], ast.Starred) and not any(isinstance(g, ast.FunctionDef) and g.name == f.attr for c in self.classes.values() for g in c.body):
+            return self.template("each_" + f.attr, e, [f.value, a[0].value])
         if (f.attr, len(a)) in (("elements", 0), ("subtract", 1)) and not kw and not any(f.attr in [x.name for x in c.body if isinstance(x, ast.FunctionDef)] for c in self.classes.values()):
             return self.template(f.attr, e, [f.value, *a])
         w = self.writers.get(f.value.id) if isinstance(f.value, ast.Name) else None

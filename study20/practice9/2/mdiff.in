@@ -1,0 +1,76 @@
+# one recipe, edited by two people
+<<< base
+Pancakes
+2 eggs
+200 g flour
+300 ml milk
+pinch of salt
+
+Whisk everything together.
+Rest the batter.
+Fry in butter.
+Serve warm.
+>>>
+<<< ann
+Pancakes
+3 eggs
+200 g flour
+300 ml milk
+pinch of salt
+
+Whisk everything together.
+Rest the batter for 30 minutes.
+Fry in butter.
+Serve warm.
+>>>
+<<< bob
+Fluffy pancakes
+2 eggs
+200 g flour
+300 ml milk
+pinch of salt
+
+Whisk everything together.
+Rest the batter overnight.
+Fry in butter.
+Serve warm.
+With syrup.
+>>>
+stat base ann
+diff base ann 1
+diff base base
+diff base bob 0
+words base bob
+save p base ann
+apply p bob bob2
+show bob2
+revert p ann back
+same back base
+merge base ann bob merged
+show merged
+apply p merged nope
+<<< shifted
+Note: from grandma.
+Scale as needed.
+Pancakes
+2 eggs
+200 g flour
+300 ml milk
+pinch of salt
+
+Whisk everything together.
+Rest the batter.
+Fry in butter.
+Serve warm.
+>>>
+apply p shifted shifted2
+diff base ghost
+apply q base x
+diff base ann many
+merge base ann
+frobnicate base
+<<< 
+orphan
+>>>
+<<< unfinished
+text

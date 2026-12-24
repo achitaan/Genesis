@@ -1,0 +1,63 @@
+-- The tariff
+tariff 09 "Coffee, tea and spices" duty 10%
+tariff 0901 "Coffee" duty 8%
+tariff 0901.21 "Roasted coffee" duty 7.5% + 2.10/kg
+tariff 2208 "Spirits" duty max(5%, 0.60/kg)
+tariff 6403 "Leather footwear" duty 12% + 0.35/unit
+tariff 6403.91 "Boots" duty min(17%, 9/unit)
+tariff 49 "Printed books" duty 0
+tariff 7 "Bad" duty 1%
+tariff 7100 "Pearls" duty 5% +
+tariff 7100 Pearls duty 5%
+tariff 7100 "Pearls" duty 5 $ value
+
+-- Rules run in this order
+rule gsp on 09 when origin in {KE, TZ, ET} set duty = duty / 2
+rule quota on 0901 when kg > 1000 and not origin = KE set duty = duty + 0.25 * (kg - 1000)
+rule spirit on 2208 set excise = 11.50 * kg * 40%
+rule boots on 6403.91 when units >= 100 or value > 10000 set fee = 25
+rule small on * when value <= 135 and origin <> 'US' set duty = 0
+rule average on 6403 when value / units > 200 set excise = 4% * value
+rule vat on * set vat = 20% * (value + duty + excise)
+rule books on 49 set vat = -5
+rule vat on * set vat = 0
+rule odd on * set price = 1
+rule odd on * when origin set duty = 1
+rule odd2 on 09 when kgs > 1 set duty = 1
+rule odd2 on 09 when kg > (1 set duty = 1
+rule odd2 on 09 when origin in {} set duty = 1
+rule odd2 on 09 set duty = sqrt(value)
+rule odd2 whatever
+
+-- Entries
+entry E1 code 0901.21 origin KE value 1200 kg 300
+entry E2 code 0901.11.00 origin BR value 9000.50 kg 2400
+entry E3 code 2208.30 origin GB value 640 kg 50
+entry E4 code 6403.91 origin IT value 12000 units 90
+entry E5 code 6403.19 origin IT value 500
+entry E6 code 4901 origin US value 80 kg 12
+entry E7 code 9999 origin US value 80
+entry E8 code 0902 origin CN value 100
+entry E9 origin CN value 100
+entry E9 code 0902 origin CN value -3
+entry E9 code 0902 origin
+assess E1
+drop odd
+drop odd
+assess E1
+explain E1
+explain E2
+explain E3
+explain E4
+assess E5
+entry E5 code 6403.19 origin IT value 500 units 2
+explain E5
+assess E6
+assess E7
+explain E8
+assess E9
+list 64
+list 0901
+list 33
+export E1
+totals

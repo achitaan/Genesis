@@ -494,6 +494,9 @@ class Rewrites:
             looped = {id(x) for n in nodes if isinstance(n, (ast.For, ast.While, ast.ListComp, ast.SetComp, ast.DictComp)) for x in ast.walk(n)}
             moving = {n.id for n in nodes if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) and id(n) in looped} | {v for v in stores if stores.count(v) > 1}
             moving |= {v for n in nodes if isinstance(n, (ast.Nonlocal, ast.Global)) for v in n.names}
+            outer = [v for g in funs if g is not f and any(x is f for x in ast.walk(g)) for v in [n.id for n in inside(g.body) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)] + [a.arg for a in ast.walk(g.args) if isinstance(a, ast.arg)] + [s.name for s in inside(g.body) if isinstance(s, ast.FunctionDef)] if v not in stores]
+            stores += outer
+            moving |= {v for v in outer if outer.count(v) > 1}
             used_now = {id(a) for n in nodes if isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", None)) in eager for a in n.args}
             used_now |= {id(n.iter) for n in nodes if isinstance(n, (ast.For, ast.comprehension))} | {id(n.value) for n in nodes if isinstance(n, (ast.Starred, ast.YieldFrom, ast.Return))}
             this = self
@@ -1286,7 +1289,7 @@ class Rewrites:
                 if isinstance(m, ast.FunctionDef):
                     methods.setdefault(m.name, []).append(m)
         methods = {k: v[0] for k, v in methods.items() if len(v) == 1 and not v[0].decorator_list and not v[0].args.kwonlyargs and k not in {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}}
-        fields = {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign)} | {w for n in ast.walk(self.module) if isinstance(n, ast.Call) and "namedtuple" in ast.unparse(n.func) for x in ast.walk(n) if isinstance(x, ast.Constant) and isinstance(x.value, str) for w in x.value.replace(",", " ").split()}
+        fields = getattr(self.module, "class_values", set()) | {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign)} | {w for n in ast.walk(self.module) if isinstance(n, ast.Call) and "namedtuple" in ast.unparse(n.func) for x in ast.walk(n) if isinstance(x, ast.Constant) and isinstance(x.value, str) for w in x.value.replace(",", " ").split()}
         for n in ast.walk(self.module):
             if isinstance(n, ast.Attribute):
                 skip.add(id(n.value))
@@ -1854,6 +1857,12 @@ class Rewrites:
                         f = this.d.fresh("spread")
                         lead = [f"x{i}" for i in range(len(n.args) - len(star))]
                         if star:
+                            def listed(x):
+                                if isinstance(x, ast.GeneratorExp):
+                                    return at(ast.ListComp(x.elt, x.generators), x)
+                                if isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id in ("map", "filter", "zip", "reversed", "iter", "enumerate"):
+                                    return at(ast.Call(ast.Name("list", ast.Load()), [x], []), x)
+                                return x
                             # x.method(1, *rest, a=2, **options), where rest can have any length that fits
                             every, title = [q.arg for q in a.args[own:] + a.kwonlyargs], f"{c.name}.{g.name}" if own else g.name
                             text = f"def {f}({', '.join(['o_'] * own + lead + ['rest_'] + [k + '_' for k in given] + ['row_'] * len(spread))}):\n"
@@ -1875,7 +1884,7 @@ class Rewrites:
                                 text += f" arity_({title!r}, {[p for p in every if p not in opt]!r}, {len(every)}, {int(own)}, {len(lead)} + len(rest_))"
                             late.extend(stmts(text, n))
                             named = {k.arg: k.value for k in n.keywords if k.arg}
-                            return at(ast.Call(ast.Name(f, ast.Load()), [*[n.func.value for _ in range(own)], *n.args[:-1], star[0].value, *(named[k] for k in given), *(k.value for k in spread)], []), n)
+                            return at(ast.Call(ast.Name(f, ast.Load()), [*[n.func.value for _ in range(own)], *n.args[:-1], listed(star[0].value), *(named[k] for k in given), *(k.value for k in spread)], []), n)
                         text = f"def {f}({', '.join(['o_'] * own + lead + [k + '_' for k in given] + ['row_'])}):\n" + checks(f"{c.name}.{g.name}" if own else g.name, free, [p for p in free if p not in opt], [p for p in [q.arg for q in a.args[own:] + a.kwonlyargs] if p not in free], [q.arg for q in a.args + a.kwonlyargs])
                         value = lambda p: f"{p}_" if p in given else f"row_[{p!r}]" if p not in opt else f"row_[{p!r}] if {p!r} in row_ else {ast.unparse(opt[p])}"
                         late.extend(stmts(text + f" return {'o_.' * own}{g.name}({', '.join(lead + [f'{p}={value(p)}' for p in [*free, *given]])})", n))

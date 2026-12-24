@@ -1,0 +1,46 @@
+# December purchasing run
+stray record before any section
+[tolerance]
+price 2
+quantity 1
+weight 5
+
+[orders]
+PO-100 | Northwind Paper | A4-REAM | 50 | 4.20
+PO-100 | Northwind Paper | ENVELOPE | 200 | 0.08
+PO-101 | Kestrel Tools | DRILL | 4 | 89.99
+PO-101 | Kestrel Tools | BIT-SET | 10 | 12.50
+PO-102 | Harbor Foods | COFFEE | 30 | 7.75
+PO-102 | Someone Else | TEA | 5 | 3.00
+PO-100 | Northwind Paper | A4-REAM | 10 | 4.20
+PO-103 | Harbor Foods | SUGAR | zero | 1.10
+PO-103 | Harbor Foods | SUGAR | 12 | 1.105
+PO-103 | Harbor Foods | SUGAR | 12
+
+[receipts]
+PO-100 | A4-REAM | 30 | 2026-12-01
+PO-100 | A4-REAM | 20 | 2026-12-04
+PO-100 | ENVELOPE | 150 | 2026-12-04
+PO-101 | DRILL | 4 | 2026-12-05
+PO-101 | BIT-SET | 12 | 2026-12-05
+PO-102 | COFFEE | 18 | 2026-12-08
+PO-999 | COFFEE | 1 | 2026-12-08
+PO-102 | MILK | 1 | 2026-12-08
+PO-102 | COFFEE | 2 | 2026-13-08
+
+[freight]
+ignored | line
+
+[invoices]
+NW-7001 | Northwind Paper | PO-100 | A4-REAM | 50 | 4.25 | 2026-12-06
+NW-7001 | Northwind Paper | PO-100 | ENVELOPE | 151 | 0.08 | 2026-12-06
+NW-7001 | Northwind Paper | PO-100 | ENVELOPE | 1 | 0.08 | 2026-12-06
+NW-7001 | Northwind Paper | PO-100 | STAPLES | 1 | 1.00 | 2026-12-07
+KT-55 | Kestrel Tools | PO-101 | DRILL | 4 | 95.00 | 2026-12-07
+KT-55 | Kestrel Tools | PO-101 | BIT-SET | 10 | 12.50 | 2026-12-07
+HF-9 | Harbor Foods | PO-102 | COFFEE | 25 | 7.75 | 2026-12-09
+HF-10 | Harbor Foods | PO-101 | DRILL | 1 | 89.99 | 2026-12-10
+HF-11 | Harbor Foods | PO-102 | BISCUIT | 3 | 2.00 | 2026-12-10
+HF-12 | Harbor Foods | PO-102 | COFFEE | 10 | 7.75 | 2026-12-11
+HF-13 | Harbor Foods | PO-102 | COFFEE | 1 | -7.75 | 2026-12-11
+NW-7002 | Northwind Paper | PO-100 | A4-REAM | 5 | 4.20 | 2026-12-12

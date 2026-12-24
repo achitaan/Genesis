@@ -1,0 +1,80 @@
+report life
+report months
+species ROBIN | European Robin | Chats
+species WREN | Eurasian Wren | Wrens | common
+species MALL | Mallard | Wildfowl
+species TEAL | Eurasian Teal | Wildfowl | scarce
+species SMEW | Smew | Wildfowl | rare
+species LAPW | Northern Lapwing | Waders | scarce
+species DUNL | Dunlin | Waders
+species BITT | Eurasian Bittern | Herons | rare
+species HERO | Grey Heron | Herons
+species wren | Another Wren | Wrens
+species EAGL | Eagle | Raptors | mythical
+species EAGL | Eagle
+site marsh | Hollow Marsh | reedbed
+site wood | Beech Wood | woodland
+site bay | Sandy Bay
+site old bay | Old Bay
+site wood | Pine Wood
+
+visit 2024-01-06 08:30 90 marsh
+  MALL 45
+  TEAL 12+  mostly near the sluice
+  HERO 1
+  LAPW 120
+  WREN x    calling
+visit 2024-01-20 09:00 60 wood
+  ROBIN 6
+  WREN 3
+  robin 2
+  FINCH 9
+  MALL
+  HERO none
+visit 2024-02-30 09:00 60 wood
+  ROBIN 1
+visit 2023-12-28 10:15 150 bay   # entered late
+  DUNL 300+ big flock at the far end of the beach, flying at high tide
+  LAPW 80
+  MALL 4
+visit 2024-03-02 07:05 120 marsh
+  MALL 20
+  BITT 1    booming at dawn
+  HERO 2
+  LAPW 35
+  WREN 2
+visit 2024-03-02 08:45 30 wood
+visit 2024-03-03 08:45 0 wood
+visit 2024-03-03 08:45 30 lake
+visit 2024-03-03 08:45
+visit 2024-03-03 08:45 45 wood
+  ROBIN 9   singing
+  WREN 5    singing
+  BITT 0
+report totals
+report life
+report species LAPW
+report species wren
+report species DUNL
+report species SMEW
+report species OWL
+report site marsh
+report site wood
+report site lake
+report months
+report frequency 4
+report frequency none
+report compare marsh bay
+report compare wood bay
+report compare wood
+report effort
+report gaps
+report find family=waders min=100
+report find site=marsh month=1 status=scarce
+report find note=sing year=2024
+report find colour=red
+report find month=May
+report find marsh
+report weather
+  ROBIN 1
+count everything

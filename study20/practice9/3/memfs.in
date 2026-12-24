@@ -1,0 +1,76 @@
+# build a small tree
+help
+mkdir home etc
+mkdir -p home/ann/notes home/bob
+write etc/motd "Welcome to memfs"
+write -a etc/motd "second line"
+cat etc/motd
+mkdir home
+mkdir x/y/z
+write home/ann/notes/a.txt alpha
+write home/ann/notes/b.txt "beta one\nbeta two"
+write home/ann/notes/c.log log
+cd home/ann/notes
+pwd
+ls
+ls *.txt
+cat ?.txt
+cat *.pdf
+cd ../../..
+# links
+ln etc/motd home/motd
+ln -s /etc/motd home/ann/link
+ln -s loop2 loop1
+ln -s loop1 loop2
+cat loop1
+write -a home/ann/link "through the link"
+cat home/motd
+ls -l home/ann
+ls -l etc
+ln etc etc2
+rm etc/motd
+cat home/ann/link
+cat home/motd
+rm loop1 loop2
+# moving and copying
+cp home/ann/notes backup
+cp -r home/ann/notes backup
+cp -r home home/bob
+mv backup home/bob
+mv home/bob home/bob/backup
+mv home/bob/backup/c.log home/bob/old.log
+tree
+# permissions
+su ann
+write home/ann/diary "dear diary"
+chmod 70 home/ann
+su root
+mkdir tmp
+chmod 77 tmp
+su ann
+write tmp/diary "dear diary"
+chmod 60 tmp/diary
+su bob
+cat tmp/diary
+chmod 77 tmp/diary
+write etc/evil x
+su root
+# space
+df
+du home
+write tmp/big "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+ls -l tmp
+find / *.txt
+cd home/bob
+rm -r ../bob
+cd
+rm home
+rm -r home etc
+ls -z
+frobnicate
+cat "unclosed
+chmod 9 tmp
+cat
+rm /
+tree
+df

@@ -1,0 +1,74 @@
+stray line before any section
+[source gear]
+every = 9
+first = 0
+
+[source axle]
+every = 14
+first = 3
+limit = 12
+
+[source ghost]
+first = 2
+
+[station saw]
+time = gear 4, axle 6
+buffer = 3
+
+[station mill]
+time = gear 7, axle 5     # needs a changeover
+setup = 2
+buffer = 2
+colour = green
+
+[station paint]
+time = 11
+workers = 2
+buffer = 4
+
+[station paint]
+time = 1
+
+[station test]
+time = 3
+reject = 4
+
+[station polish]
+buffer = 2
+
+[station drill]
+time = gear four
+
+[conveyor belt]
+speed = 3
+
+[script]
+report bottleneck
+trace on
+run 40
+trace off
+report output
+run 200
+report
+# a long breakdown fills the buffers upstream
+break paint for 60 in 10
+break mill for 5
+trace on
+run 12
+trace off
+run 60
+report stations
+report downtime
+run 400
+report
+report slowest
+# mistakes
+break oven for 5
+break saw for 0
+break saw for 5 after 3
+break saw for ten
+run 0
+run
+trace maybe
+report weather
+stop

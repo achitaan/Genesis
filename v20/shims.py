@@ -9,8 +9,9 @@ import string
 import sys
 
 from library import placed
-from idioms import LIBRARY
+from idioms import LIBRARY, partials
 from arguments import arguments
+from consoles import consoles, readers
 from files import files
 from mixins import mixins
 from rewrites import DID_YOU_MEAN
@@ -517,10 +518,18 @@ class Shims:
         for s in ast.walk(self.module):
             if isinstance(s, (ast.Import, ast.ImportFrom)) and (s.module if isinstance(s, ast.ImportFrom) else "") not in ("__future__", "this") and not getattr(s, "level", 0):
                 s.names = [a for a in s.names if (a.asname or a.name.split(".")[0]) in names or a.name in ("*", "this", "antigravity") or (s.module if isinstance(s, ast.ImportFrom) else a.name).split(".")[0] not in sys.stdlib_module_names]
+        self.module.class_values = {t.id for c in ast.walk(self.module) if isinstance(c, ast.ClassDef) for s in c.body if isinstance(s, ast.Assign) and not isinstance(s.value, ast.Name) for t in s.targets if isinstance(t, ast.Name)}
         self.aliases()
         self.plain_bodies()
+        partials(self.module)
         self.group_heads()
         self.written_tables()
+        self.field_names()
+        self.optional_parameters()
+        self.class_helpers()
+        self.code_objects()
+        consoles(self)
+        readers(self)
         arguments(self, getattr(self.module, "path", "program.py"))
         files(self)
         mixins(self.module, self.full)
@@ -567,7 +576,7 @@ class Shims:
         self.unused_types()
         self.by_class()
         self.walk()
-        done = {"inspect", "struct"} | ({"zlib"} if not any(isinstance(n, (ast.Name, ast.Attribute)) and (self.full(n) or "").startswith("zlib.") for n in ast.walk(self.module)) else set())
+        done = {"inspect", "struct", "cmd"} | ({"zlib"} if not any(isinstance(n, (ast.Name, ast.Attribute)) and (self.full(n) or "").startswith("zlib.") for n in ast.walk(self.module)) else set())
         if not any(isinstance(n, (ast.Name, ast.Attribute)) and (self.full(n) or "").startswith("difflib.") for n in ast.walk(self.module)):
             done.add("difflib")
         for s in ast.walk(self.module):
@@ -614,6 +623,109 @@ class Shims:
         for n in ast.walk(self.module):
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "format_map" and len(n.args) == 1 and not n.keywords:
                 n.func.attr, n.args, n.keywords = "format", [], [ast.keyword(None, n.args[0])]
+
+    def optional_parameters(self):
+        """map(self.merged, names), where merged has more parameters with a default value: it gets a function of one parameter."""
+        many = {f.name for c in ast.walk(self.module) if isinstance(c, ast.ClassDef) for f in c.body if isinstance(f, ast.FunctionDef) and f.args.defaults}
+        called = {id(n.func) for n in ast.walk(self.module) if isinstance(n, ast.Call)}
+        for n in ast.walk(self.module):
+            for name, x in list(ast.iter_fields(n)):
+                for i, f in enumerate(x) if isinstance(x, list) else [(None, x)]:
+                    if isinstance(f, (ast.Name, ast.Attribute)) and id(f) not in called and isinstance(f.ctx, ast.Load) and self.full(f) == "re.escape":
+                        new = placed(ast.parse("lambda a_: F(a_)", mode="eval").body, f)
+                        new.body.func = f
+                        called.add(id(f))
+                        if i is None:
+                            setattr(n, name, new)
+                        else:
+                            x[i] = new
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.Call):
+                uses = [(n.keywords[i], "value", 1) for i, k in enumerate(n.keywords) if k.arg == "key"]
+                if isinstance(n.func, ast.Name) and n.func.id in ("map", "filter") and len(n.args) > 1 and not any(isinstance(a, ast.Starred) for a in n.args):
+                    uses.append((n, None, len(n.args) - 1))
+                for x, name, k in uses:
+                    f = x.value if name else n.args[0]
+                    if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.attr in many:
+                        ps = ", ".join(f"a{i}_" for i in range(k))
+                        new = placed(ast.parse(f"lambda {ps}: F({ps})", mode="eval").body, f)
+                        new.body.func = f
+                        if name:
+                            x.value = new
+                        else:
+                            n.args[0] = new
+
+    def field_names(self):
+        """namedtuple("P", FIELDS), where FIELDS is a constant, and *Color, where Color is an enumeration, are written out."""
+        kinds = ("enum.Enum", "enum.IntEnum", "enum.StrEnum")
+        members = {}
+        for c in self.module.body:
+            if isinstance(c, ast.ClassDef) and any(self.full(b) in kinds for b in c.bases):
+                rows = [(s.targets[0].id, s.value) for s in c.body if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and not s.targets[0].id.startswith("_")]
+                values = [ast.unparse(v) for _, v in rows if not (isinstance(v, ast.Call) and self.full(v.func) == "enum.auto")]
+                if len(set(values)) == len(values) and len(values) in (0, len(rows)):
+                    members[c.name] = [k for k, _ in rows]
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.Call) and self.full(n.func) == "collections.namedtuple" and len(n.args) == 2:
+                x = n.args[1]
+                if isinstance(x, ast.Name):
+                    same = [t for t in ast.walk(self.module) if isinstance(t, ast.Name) and t.id == x.id and not isinstance(t.ctx, ast.Load)]
+                    x = next((copy.deepcopy(t.value) for t in self.module.body if isinstance(t, ast.Assign) and len(same) == 1 and t.targets == same), x)
+                if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr == "split" and isinstance(x.func.value, ast.Constant) and not x.args:
+                    x = x.func.value
+                if not (isinstance(x, ast.Constant) or isinstance(x, (ast.Tuple, ast.List)) and all(isinstance(y, ast.Constant) for y in x.elts)):
+                    raise Refused(n.lineno, "the fields of this namedtuple are not supported yet")
+                n.args[1] = placed(x, n)
+            for xs in (n.args if isinstance(n, ast.Call) else n.elts if isinstance(n, (ast.List, ast.Tuple, ast.Set)) else (),):
+                for i, x in reversed(list(enumerate(xs))):
+                    if isinstance(x, ast.Starred) and isinstance(x.value, ast.Name) and x.value.id in members:
+                        xs[i:i + 1] = [placed(ast.parse(f"{x.value.id}.{k}", mode="eval").body, x) for k in members[x.value.id]]
+
+    def class_helpers(self):
+        """A plain function in a class that only decorates the methods below it moves in front of the class."""
+        for home in [self.module.body]:
+            for c in [s for s in home if isinstance(s, ast.ClassDef)]:
+                for f in [s for s in c.body if isinstance(s, ast.FunctionDef) and not s.decorator_list]:
+                    uses = [n for n in ast.walk(c) if isinstance(n, ast.Name) and n.id == f.name]
+                    within = {id(n) for g in c.body if isinstance(g, ast.FunctionDef) for d in g.decorator_list for n in ast.walk(d)}
+                    if uses and all(id(n) in within for n in uses) and not any(isinstance(n, ast.Attribute) and n.attr == f.name and (not kept or isinstance(n.value, ast.Name) and n.value.id == c.name) for kept in [any(isinstance(n, ast.Attribute) and n.attr == f.name and isinstance(n.ctx, ast.Store) for n in ast.walk(self.module))] for n in ast.walk(self.module)):
+                        if any(isinstance(n, ast.Name) and n.id == f.name for s in home if s is not c for n in ast.walk(s)) or any(getattr(s, "name", None) == f.name for s in home):
+                            continue
+                        c.body.remove(f)
+                        home.insert(home.index(c), f)
+
+    def code_objects(self):
+        """code = f.__func__.__code__, and what the program asks of it."""
+        for f in ast.walk(self.module):
+            if not isinstance(f, ast.FunctionDef):
+                continue
+            named = {}
+            stores = [n.id for n in ast.walk(f) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)]
+            for b in ast.walk(f):
+                for part in ("body", "orelse"):
+                    for s in list(getattr(b, part, None) or ()) if isinstance(getattr(b, part, None), list) else ():
+                        if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Attribute) and s.value.attr == "__code__" and stores.count(s.targets[0].id) == 1:
+                            root = s.value.value.value if isinstance(s.value.value, ast.Attribute) and s.value.value.attr == "__func__" else s.value.value
+                            if isinstance(root, ast.Name) and stores.count(root.id) <= 1:
+                                named[s.targets[0].id] = s.value
+                                getattr(b, part)[getattr(b, part).index(s)] = placed(ast.Pass(), s)
+
+            class Do(ast.NodeTransformer):
+                def visit_Name(self, n):
+                    return placed(copy.deepcopy(named[n.id]), n) if n.id in named and isinstance(n.ctx, ast.Load) else n
+            if named:
+                Do().visit(f)
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.Attribute) and n.attr in ("__code__", "__defaults__") and isinstance(n.value, ast.Attribute) and n.value.attr == "__func__":
+                n.value = n.value.value
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.Subscript) and isinstance(n.value, ast.Attribute) and n.value.attr == "co_varnames" and isinstance(n.slice, ast.Slice) and n.slice.step is None and n.slice.upper is not None and ast.unparse(n.slice.upper) == ast.unparse(n.value.value) + ".co_argcount":
+                n.value.attr, n.slice.upper = "co_varnames_", None  # the parameters alone
+                if n.slice.lower is None:
+                    n.slice.lower = placed(ast.Constant(0), n)
+            if isinstance(n, ast.Call) and ast.unparse(n.func) == "len" and len(n.args) == 1 and isinstance(x := n.args[0], ast.BoolOp) and isinstance(x.op, ast.Or) and len(x.values) == 2 and isinstance(x.values[0], ast.Attribute) and x.values[0].attr == "__defaults__" and ast.unparse(x.values[1]) in ("()", "[]"):
+                a = ast.copy_location(ast.Attribute(x.values[0].value, "__defaults_count_", ast.Load()), n)
+                n.__class__, n._fields, n.value, n.attr, n.ctx = ast.Attribute, ast.Attribute._fields, a.value, a.attr, a.ctx
 
     def written_tables(self):
         """{n: getattr(Class, n) for n in ("a", "b")} is written out, since each attribute has a type of its own."""
@@ -687,6 +799,8 @@ class Shims:
                 if not (isinstance(f, ast.AnnAssign) and isinstance(f.value, ast.Call) and self.full(f.value.func) in ("dataclasses.field", "field")):
                     continue
                 for k in f.value.keywords:
+                    if k.arg == "default_factory" and self.full(k.value) in ("bytearray", "bytes"):
+                        k.value = placed(ast.parse(f"lambda: {k.value.id}()", mode="eval").body, k.value)
                     if k.arg == "default_factory" and isinstance(k.value, ast.Lambda):
                         simple = (ast.Constant, ast.List, ast.Dict, ast.Set, ast.Tuple, ast.expr_context, ast.UnaryOp, ast.unaryop, ast.BinOp, ast.operator)
                         if not all(isinstance(n, simple) for n in ast.walk(k.value.body)):
@@ -1642,6 +1756,12 @@ def {name}(f_, {'lead_, ' * lead}row_):
                 self.generic_visit(n)
                 if whole in TEXT and whole != "dataclasses.fields":
                     return me.put(whole, n)
+                if n.attr == "co_varnames_" and isinstance(n.value, ast.Attribute) and n.value.attr == "__code__":
+                    me.table(n, "VARNAMES_", lambda v: ["self"] * (v[3] - len(v[2])) + [*v[2]])
+                    return me.lookup("VARNAMES_", n, n.value.value)
+                if n.attr == "__defaults_count_":
+                    me.table(n, "DEFAULTS_", lambda v: len(v[2]) - v[0])
+                    return me.lookup("DEFAULTS_", n, n.value)
                 if n.attr == "co_argcount" and isinstance(n.value, ast.Attribute) and n.value.attr == "__code__":
                     me.table(n, "COUNTS_", lambda v: v[3])
                     return me.lookup("COUNTS_", n, n.value.value)

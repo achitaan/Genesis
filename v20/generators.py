@@ -64,8 +64,12 @@ def generators(module):
             nodes = list(own(f))
             if any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in nodes):
                 funs[f] = nodes
+    if any(h[0] == "send() on any generator" for h in getattr(module, "hints", ())):
+        picked = {f: nodes for f, nodes in funs.items() if not f.decorator_list}  # one name holds generators of several kinds
+    else:
+        picked = {}
     used = lambda nodes, kind: {id(s.value) for n in nodes for s in [n] if isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Return)) and isinstance(n.value, kind)}
-    picked, names = {}, set()
+    names = {f.name for f in picked}
     while True:
         before = len(picked)
         for f, nodes in funs.items():

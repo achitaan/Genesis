@@ -1,0 +1,71 @@
+.\" a short field guide
+.ll 52
+.ds bird European robin
+.nr seen 4
+.ce 2
+FIELD NOTES
+a very small guide
+.sp
+.sh 1 "Getting started"
+The \*[bird] is a small and confident garden bird that will often follow a
+person who is digging, waiting for worms to appear in the freshly turned soil.
+.ix robin
+.fn "Observed over one winter."
+We saw it \n[seen] times this week.
+.nr seen +2
+.af seen i
+Later the count reached \n[seen] in~all.
+.sh 2 Equipment
+.de item
+.li - \$1: \$2
+..
+.de bullet
+.li \$1 "\$2"
+..
+.in 4
+.bullet o "Binoculars, preferably light ones that can be carried all day without strain"
+.bullet 2) "A notebook"
+.item Gloves optional
+.in
+.hr =
+.ad l
+.ti +4
+Ragged-right text begins with a temporary indent and then returns to the margin for the rest of the paragraph.
+.br
+.ad r
+Set flush right.
+.ad c
+Set in the middle.
+.ad
+.nf
+    species    count
+    robin          6
+.fi
+.sh 1 "Songs & calls"
+.ls 2
+.in +6
+An indented, double spaced passage about song, song and more song.
+.ix song
+.ix Robin
+.br
+.ls
+.in -6
+supercalifragilisticexpialidocioussupercalifragilisticexpialidocious
+.sh 3 "Too deep"
+.sh one Title
+.ll 5
+.ad x
+.ti
+.nr lonely
+.zz what
+.de br
+..
+.de again
+.again
+..
+.again
+Missing \*[nothing] and \n[ghost] here.
+.fn
+.in 99
+.de unfinished
+text that is swallowed

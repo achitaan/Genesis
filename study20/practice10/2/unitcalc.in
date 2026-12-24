@@ -1,0 +1,65 @@
+# kinematics
+let d = 120 km
+let t = 1.5 h
+let v = d / t
+v
+v -> m/s
+v -> mile/h
+6 m / 2 s
+2 m + 30 cm -> inch
+# energy
+let m = 1200 kg
+let E = 0.5 * m * v^2
+E -> kJ
+E -> cal
+digits 4
+E -> eV
+m * g0 * 10 m -> kJ
+digits 6
+# user units
+unit furlong = 660 ft
+unit fortnight = 14 day
+3 furlong / fortnight -> mm/s
+# gas law
+let n = 2 mol
+let T = degC(25)
+T
+n * R * T / (24.79 L) -> kPa
+n * R * T / (1 atm) -> L
+# electricity
+let U = 12 V
+let Rload = 4.7 kohm
+U / Rload -> mA
+U^2 / Rload -> mW
+1 / (2 * pi * Rload * 100 nF) -> Hz
+# functions
+sqrt(2 * g0 * 20 m)
+sin(30 deg)
+cos(pi)
+max(3 ft, 1 m, 30 inch) -> cm
+min(2 h, 90 min) -> min
+abs(-3 J)
+exp(1)
+log10(1000)
+dim 1 ohm
+dim sqrt(4 m^2)
+dim (1 s)^(1/2)
+assert 1 J == 1 W * s
+assert c0 == 3e8 m/s
+assert 1 L == 1000 cm^3
+# bad input
+3 m + 2 s
+5 kg -> s
+let pi = 3
+let 2x = 4
+unit m = 2 m
+foo * 2
+sin(3 m)
+1 / 0
+(2 + 3
+4 $ 5
+digits 99
+2 ^ (1 m)
+sqrt(-4)
+log(-1)
+vars

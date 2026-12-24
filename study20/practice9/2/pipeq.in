@@ -1,0 +1,49 @@
+# a small company
+table staff
+name,team,salary,years,boss
+Ines,ops,61000,4,Mara
+Bo,dev,72000,2,Lin
+"Okafor, C.",dev,83500,7,Lin
+Mara,ops,90000,11,
+Lin,dev,99000,9,
+Tariq,design,58000,1,Mara
+Zed,dev,,3,Lin
+broken,row
+Yuki,design,64000,5,Mara
+end
+table teams
+team,floor,budget
+ops,1,200000
+dev,3,300000
+design,2,100000
+sales,4,50000
+end
+
+from staff
+from staff | where salary > 60000 and team != "ops" | sort -salary
+from staff | select name, salary / 12 as monthly, years * 2 + 1 | take 4
+from staff | sort team, -years | select team, name, years
+from staff | group team: count(), sum(salary) as payroll, avg(years), med(salary)
+from staff | group : count() as people, min(salary), max(salary)
+from staff | join teams on team=team | where floor >= 2 | select name, floor, budget
+from staff | group team: sum(salary) as spent | join teams on team=team | select team, budget - spent as left | sort left
+from staff | where name ~ "a" or not (years < 5) | select name, -years
+from staff | where salary % 7000 == 6000 | select name, salary
+from staff | select name, salary / (years - years) as nothing | take 2
+from teams | join staff on team=team | group floor: count() | sort -floor
+from staff | where team == "none"
+from nowhere
+from staff | where height > 2
+from staff | where name > 3
+from staff | select name + 1
+from staff | frobnicate
+from staff | take 1.5
+from staff | group team: mode(salary)
+from staff | group team: sum(name)
+from staff | where (salary > 1
+from staff extra
+from staff | where name == "Bo" @
+from staff | select name, name
+table open
+a,b
+1,2

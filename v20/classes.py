@@ -518,6 +518,9 @@ class Classes:
             if changed:
                 g.body.insert(0, at(ast.Global(sorted(changed)), g))
             g.name, g.decorator_list = f.name, []
+            if hasattr(g, "wraps"):
+                g._fields = tuple(x for x in g._fields if x != "wraps")
+                del g.wraps
             target.name = raw
             new = [g]
         for s in lift + new + late:

@@ -490,6 +490,63 @@ def octets_sha2(xs, bits, size):
         h = [x + y & M for x, y in zip(h, [a, b, c, d, e, f, g, q])]
     return [x >> k & 255 for x in h for k in range(bits - 8, -1, -8)][:size]
 ''', ["bytes", "octets_int", "octets_number"]),
+    "octets_blake": ('''
+class OctetsBlake:
+    def __init__(self, name, data, digest_size=None, key=None):
+        self.name = name
+        self.block_size = 128 if name == 'blake2b' else 64
+        top = self.block_size // 2
+        self.digest_size = top if digest_size is None else digest_size
+        self.keyed = len(key.xs) if key is not None else 0
+        if not 1 <= self.digest_size <= top: raise ValueError(f"digest_size must be between 1 and {top} bytes")
+        if self.keyed > top: raise ValueError(f"maximum key length is {top} bytes")
+        self.xs = data.xs[:]
+        if key is not None and self.keyed: self.xs = key.xs + [0] * (self.block_size - self.keyed) + self.xs
+    def update(self, data): self.xs.extend(data.xs)
+    def copy(self):
+        other = OctetsBlake(self.name, self, self.digest_size)
+        other.keyed = self.keyed
+        return other
+    def digest(self): return bytes(octets_blake2(self.xs, self.block_size // 2, self.digest_size, self.keyed))
+    def hexdigest(self): return self.digest().hex()
+def octets_blake2(xs, bits, size, keyed):
+    M = (1 << bits) - 1
+    step = bits // 8
+    r1, r2, r3, r4 = (32, 24, 16, 63) if bits == 64 else (16, 12, 8, 7)
+    begin = [octets_root(p << 2 * bits, 2) & M for p in octets_primes(8)]
+    h = begin[:]
+    h[0] ^= 16842752 ^ keyed << 8 ^ size
+    order = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], [14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3], [11, 8, 12, 0, 5, 2, 15, 13, 10, 14, 3, 6, 7, 1, 9, 4], [7, 9, 3, 1, 13, 12, 11, 14, 2, 6, 5, 10, 4, 0, 15, 8], [9, 0, 5, 7, 2, 4, 10, 15, 14, 1, 11, 12, 6, 8, 3, 13], [2, 12, 6, 10, 0, 11, 8, 3, 4, 13, 7, 5, 15, 14, 1, 9], [12, 5, 1, 15, 14, 13, 4, 10, 0, 7, 6, 3, 9, 2, 8, 11], [13, 11, 7, 14, 12, 1, 3, 9, 5, 0, 15, 4, 8, 6, 2, 10], [6, 15, 14, 9, 11, 3, 0, 8, 12, 2, 13, 7, 1, 4, 10, 5], [10, 2, 8, 4, 7, 6, 1, 5, 15, 11, 9, 14, 3, 12, 13, 0]]
+    mixes = [[0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15], [0, 5, 10, 15], [1, 6, 11, 12], [2, 7, 8, 13], [3, 4, 9, 14]]
+    whole = 2 * bits
+    n = max(1, -(-len(xs) // whole))
+    for k in range(n):
+        done = min(len(xs), (k + 1) * whole)
+        part = xs[k * whole:done] + [0] * ((k + 1) * whole - done)
+        m = [octets_number(part[i:i + step], 'little') for i in range(0, whole, step)]
+        v = h + begin
+        v[12] ^= done & M
+        v[13] ^= done >> bits
+        if k == n - 1: v[14] ^= M
+        for i in range(12 if bits == 64 else 10):
+            s = order[i % 10]
+            for j in range(8):
+                a, b, c, d = mixes[j]
+                v[a] = v[a] + v[b] + m[s[2 * j]] & M
+                x = v[d] ^ v[a]
+                v[d] = (x >> r1 | x << bits - r1) & M
+                v[c] = v[c] + v[d] & M
+                x = v[b] ^ v[c]
+                v[b] = (x >> r2 | x << bits - r2) & M
+                v[a] = v[a] + v[b] + m[s[2 * j + 1]] & M
+                x = v[d] ^ v[a]
+                v[d] = (x >> r3 | x << bits - r3) & M
+                v[c] = v[c] + v[d] & M
+                x = v[b] ^ v[c]
+                v[b] = (x >> r4 | x << bits - r4) & M
+        h = [h[i] ^ v[i] ^ v[i + 8] for i in range(8)]
+    return [x >> k & 255 for x in h for k in range(0, bits, 8)][:size]
+''', ["bytes", "octets_hash", "octets_number"]),
 }
 
 
@@ -528,7 +585,7 @@ class Octets:
     def call(self, f, n, *args, keywords=()):
         if f not in self.need:
             self.need.append(f)
-        f = "OctetsHash" if f == "octets_hash" else f
+        f = {"octets_hash": "OctetsHash", "octets_blake": "OctetsBlake"}.get(f, f)
         return at(ast.Call(ast.Name(f, ast.Load()), list(args), list(keywords)), n)
 
     def run(self):
@@ -591,6 +648,8 @@ class Octets:
                     if name == "new":
                         name, a = a[0].value, a[1:]
                     return this.call("octets_hash", n, at(ast.Constant(name), n), *(a or [this.call("bytes", n, at(ast.List([], ast.Load()), n))]))
+                if f in ("hashlib.blake2b", "hashlib.blake2s") and len(a) < 2 and all(k.arg in ("digest_size", "key", "usedforsecurity") for k in n.keywords):
+                    return this.call("octets_blake", n, at(ast.Constant(f[8:]), n), *(a or [this.call("bytes", n, at(ast.List([], ast.Load()), n))]), keywords=[k for k in n.keywords if k.arg != "usedforsecurity"])
                 if isinstance(n.func, ast.Attribute):
                     m = n.func.attr
                     if m == "encode" and ("encode" not in this.stored or spot in hints):
@@ -614,7 +673,7 @@ class Octets:
             if isinstance(s, ast.Import):
                 s.names = [a for a in s.names if a.name not in ("hashlib", "zlib", "base64", "binascii")]
             elif isinstance(s, ast.ImportFrom) and s.module in ("hashlib", "zlib", "base64", "binascii"):
-                s.names = [a for a in s.names if f"{s.module}.{a.name}" not in ("zlib.crc32", "zlib.adler32", "base64.b64encode", "base64.b64decode", *(f"hashlib.{h}" for h in HASHES))]
+                s.names = [a for a in s.names if f"{s.module}.{a.name}" not in ("zlib.crc32", "zlib.adler32", "base64.b64encode", "base64.b64decode", *(f"hashlib.{h}" for h in (*HASHES, "blake2b", "blake2s")))]
         for n in ast.walk(self.module):
             for field in ("body", "orelse", "finalbody"):
                 b = getattr(n, field, None)

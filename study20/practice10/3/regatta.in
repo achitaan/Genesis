@@ -1,0 +1,76 @@
+; club handicap series
+K12, Curlew, Solo, 1140
+[series]
+name, "Autumn Series, 2024"
+discards, 3, 3
+discards, 3, 6
+minimum, 2
+colour, blue
+[boats]
+K12, Curlew, Solo, 1140
+K7, Petrel, Solo, 1140
+G3, Merlin, Laser, 1100
+G8, Osprey, Laser, 1100
+F1, Kestrel, Finn, 1050
+K12, Copy, Solo, 1140
+F2, Slow, Finn, 99
+F3, Nameless
+[report]
+boat, K7
+standings
+race, 1
+[race 1 14:00:00]
+K12, 14:57:00
+K7, 14:57:00
+G3, 14:52:15
+G8, 14:58:40, 20%
+F1, DNF
+F1, 14:59:00
+Z9, 14:59:00
+[race 2 14:05:30]
+G3, 15:01:10
+F1, 14:55:12
+K12, 15:03:44
+G8, OCS
+G8, 14:01:00
+K7, 14:01:00
+K7, 25:00:00
+[report]
+race, 1
+race, 2
+standings
+[race 2 15:00:00]
+K7, 15:50:00
+[race 3 10:00:00]
+K12, 10:48:20
+K7, 10:49:01
+G3, RDG
+G8, 10:45:30
+F1, 10:44:44
+[race 4 11:30:00]
+K12, DNE
+K7, 12:20:00
+G3, 12:21:00
+G8, DSQ, 10%
+G8, 12:18:30, 0%
+G8, 12:18:30
+F1, RET
+F1
+[boats]
+L1, Late, Solo, 1140
+[report]
+race, 4
+standings
+standings, Solo
+standings, Moth
+boat, K12
+boat, G3
+boat, X1
+duel, K12, K7
+duel, G3, F1
+duel, G3, G3
+duel, G3
+weather
+race, 9
+[prizes]
+K12, cup

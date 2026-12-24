@@ -98,6 +98,7 @@ def proxies(tree):
 def partials(tree):
     """report = partial(print, "line", 3), where report is only called: each call names print and the values, kept from here."""
     names = {a.asname or a.name for s in ast.walk(tree) if isinstance(s, ast.ImportFrom) and s.module == "functools" for a in s.names if a.name == "partial"}
+    modules = {a.asname or a.name for s in ast.walk(tree) if isinstance(s, ast.Import) for a in s.names}
     stores = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)] + [n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)] + [n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
     calls = {id(n.func): n for n in ast.walk(tree) if isinstance(n, ast.Call)}
     for body in [b for n in ast.walk(tree) for f in ("body", "orelse", "finalbody") if isinstance(b := getattr(n, f, None), list)]:
@@ -106,6 +107,7 @@ def partials(tree):
                 continue
             k, f = s.targets[0].id, p.args[0]
             uses = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == k and isinstance(n.ctx, ast.Load)]
+            f, whole = (f.value, f) if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in modules else (f, f)
             if stores.count(k) != 1 or not isinstance(f, ast.Name) or stores.count(f.id) > 1 or any(id(n) not in calls for n in uses) or any(isinstance(a, ast.Starred) for a in p.args) or any(w.arg is None for w in p.keywords):
                 continue
             if any(isinstance(n, ast.Name) and n.id == f.id and not isinstance(n.ctx, ast.Load) or isinstance(n, ast.arg) and n.arg == f.id for n in ast.walk(tree)):
@@ -121,7 +123,7 @@ def partials(tree):
             named = [ast.keyword(w.arg, keep(w.value, f"_{w.arg}")) for w in p.keywords]
             for n in uses:
                 c = calls[id(n)]
-                c.func = at(ast.Name(f.id, ast.Load()), n)
+                c.func = at(copy.deepcopy(whole), n)
                 c.args = [at(copy.deepcopy(x), n) for x in args] + c.args
                 c.keywords = [at(copy.deepcopy(w), n) for w in named if w.arg not in {v.arg for v in c.keywords}] + c.keywords
             i = next(i for i, x in enumerate(body) if x is s)

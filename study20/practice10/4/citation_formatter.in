@@ -1,0 +1,65 @@
+% reading list
+@book knuth
+author: Knuth, Donald Ervin
+title: The Art of Computer Programming
+year: 1997
+edition: 3rd
+publisher: Addison-Wesley
+end
+@article lamport
+author: Lamport, Leslie
+title: Time, clocks, and the ordering of events
+journal: Communications of the ACM
+volume: 21
+issue: 7
+pages: 558-565
+year: 1978
+doi: 10.1145/359545.359563
+end
+@chapter ostrom
+author: Östrom, Åsa; Brown, Mary-Jane; Lee, Kim
+title: Why ledgers matter
+editor: Diaz, Ana; Cho, Min
+book: Essays on Record Keeping
+pages: 10-31
+publisher: Meridian Press
+year: 2011
+end
+@web iso
+author: International Organization for Standardization
+title: Date and time format
+url: https://example.org/iso-8601
+accessed: 2026-12-01
+end
+@book lamport2
+author: Lamport, Leslie
+title: Notes on Logical Time
+year: 1978
+publisher: Example House
+end
+@article broken
+author: Nobody, N.
+title: Missing things
+year: 78
+end
+cite knuth 12
+cite lamport 559-560; ostrom
+cite iso; nobody
+cite knuth 20-3
+bibliography
+style fancy
+style numeric
+width 60
+cite ostrom 12; lamport2; knuth
+bibliography all
+@poster p1
+author: Someone, A
+title: T
+end
+@book oops
+this line has no colon
+end
+width 5
+index all
+@book unfinished
+author: Gray, Jim

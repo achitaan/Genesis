@@ -1,0 +1,70 @@
+  split id on:10
+segment adults = age >= 18
+segment benelux = country in (nl, be, lu)
+segment staff = email endswith "@corp.example" or id startswith root
+segment testers = segment(staff) and not segment(benelux)
+segment staff = age > 1
+segment broken = age >=
+segment broken = (age > 1
+segment broken = segment(ghosts)
+segment broken = age 18
+segment broken = age > 18 country
+segment broken = age ? 18
+
+flag new-ui variants off,on default off
+  when segment(testers) serve on
+  when segment(adults) and plan != free serve on
+  split id on:25
+flag checkout test variants old,short,long default old
+  requires new-ui is on
+  when has company serve long
+  split id short:50 long:50
+flag banner ops variants none,red,blue default none
+  off
+  when country = nl serve red
+flag search test variants a,b default a
+  when browser contains fire serve b
+  when browser contains fire serve a
+flag empty variants x default x
+
+flag new-ui variants a default a
+flag odd fancy variants a default a
+flag odd variants a,a default a
+flag odd variants a,b default c
+flag odd
+flag strict variants no,yes default no
+  requires strict is yes
+  requires ghost is on
+  requires new-ui is maybe
+  when age > 9 serve maybe
+  when age > 9
+  split id yes:70 no:40
+  split id yes:lots
+  explode
+  when age > 9 and age < 100 serve yes
+
+user ann age=34 country=nl plan=pro browser=firefox
+user bob age=9 country=de plan=pro email=bob@corp.example
+user cat age=52 country=be plan=free company=acme
+user root1 country=us
+user dan age=old plan=pro
+user ann age=1
+user eve age
+eval new-ui ann
+eval new-ui bob
+eval new-ui cat
+eval new-ui dan
+eval checkout ann
+eval checkout cat
+eval banner ann
+eval strict bob
+eval nothing ann
+eval new-ui zed
+table
+set cat plan=pro
+set zed plan=pro
+eval checkout cat
+spread new-ui id 2000
+spread checkout id 0
+lint
+launch new-ui

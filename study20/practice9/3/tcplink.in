@@ -1,0 +1,62 @@
+# two hosts, one with a sequence number about to wrap
+host alpha isn=1000
+host beta isn=4294967290
+host gamma
+host alpha
+host delta isn=x
+listen beta:80
+listen beta:80
+listen nowhere:1
+connect alpha:5000 beta:80
+send alpha:5000 hello there, beta
+tick 2
+status
+run
+send beta:80 a reply that needs several segments to arrive
+run
+status
+# lose data and recover
+drop 1
+send alpha:5000 0123456789abcdef
+run
+status
+# orderly close, active side alpha
+close alpha:5000
+close alpha:5000
+send alpha:5000 too late
+tick 3
+status
+close beta:80
+run
+status
+# connection refused
+connect gamma:7 beta:81
+run
+# lost handshake until it gives up
+drop 4
+connect gamma:7 beta:80
+run
+status
+# simultaneous close
+connect gamma:7 beta:80
+run
+close gamma:7
+close beta:80
+run
+# abort
+connect gamma:8 beta:80
+tick 3
+abort gamma:8
+run
+# bad commands
+connect gamma:9 omega:80
+connect gamma:9 gamma:9
+connect gamma:99999 beta:80
+send gamma:9 hi
+send gamma:9
+tick zero
+drop 0
+fly away
+close beta
+close beta:80
+status

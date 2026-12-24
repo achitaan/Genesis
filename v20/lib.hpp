@@ -651,3 +651,65 @@ inline Str exc_arg(const PyErr &e, int L) {
   else { size_t miss = n - given; o += "missing " + std::to_string(miss) + " required positional argument" + (miss == 1 ? "" : "s") + ": "; size_t i = 0; for (auto p : params) { if (i >= given) { size_t k = i - given; if (k) o += miss == 2 ? " and " : k + 1 == miss ? ", and " : ", "; o += std::string("'") + p + "'"; } ++i; } }
   fail(E_Type, mkstr(o), L);
 }
+// text % values, where the text is only known at run time.
+using PctArg = std::function<Str(char, const std::string &)>;
+template <class T> Str pct_one(const T &x, char k, const std::string &spec, int L) {
+  auto put = [&](auto &&v, char c) -> Str { return str_(fmt_(v, mkstr(spec + c), L)); };
+  if constexpr (is_un<T>::value) return std::visit([&](auto &&y) { return pct_one(y, k, spec, L); }, x.v);
+  else if (k == 's' || k == 'r') {
+    size_t from = spec.find_first_not_of("0=<>+ #"); std::string rest = from == std::string::npos ? "" : spec.substr(from);
+    if (!rest.empty() && rest[0] != '.') rest = (spec.find('<') != std::string::npos ? "<" : ">") + rest;
+    Str s = k == 's' ? str_(str_(x)) : str_(repr_(x)); return rest.empty() ? s : str_(fmt_(s, mkstr(rest + "s"), L));
+  } else if constexpr (is_num<T>) {
+    if (strchr("diu", k)) {
+      if (spec.find('.') != std::string::npos) stop("this % format is not supported by the experiment", L);
+      if constexpr (std::is_same_v<T, double>) return put(int_(x, L), 'd'); else if constexpr (std::is_same_v<T, Int>) return put(x, 'd'); else return put(Int((long)(bool)x), 'd');
+    }
+    if (strchr("xXo", k)) {
+      if constexpr (std::is_same_v<T, double>) fail(E_Type, concat(T_("%"), mkstr(std::string(1, k)), T_(" format: an integer is required, not float")), L);
+      else if constexpr (std::is_same_v<T, Int>) return put(x, k); else return put(Int((long)(bool)x), k);
+    }
+    if (strchr("eEfFgG", k)) { if constexpr (std::is_same_v<T, Int> || std::is_same_v<T, double>) return put(x, k); else return put(Int((long)(bool)x), k); }
+  } else if constexpr (std::is_same_v<T, Str> || std::is_same_v<T, None>) {
+    if (strchr("diuxXo", k)) fail(E_Type, concat(T_("%"), mkstr(std::string(1, k)), strchr("diu", k) ? T_(" format: a real number is required, not ") : T_(" format: an integer is required, not "), tpname_(x)), L);
+    if (strchr("eEfFgG", k)) fail(E_Type, concat(T_("must be real number, not "), tpname_(x)), L);
+  }
+  stop("this value in a % format is not supported by the experiment", L);
+}
+template <class T> PctArg pct_arg(const T &x, int L) { return [x, L](char k, const std::string &spec) { return pct_one(x, k, spec, L); }; }
+inline Str pct_run(const Str &text, const std::vector<PctArg> &args, const std::function<PctArg(const Str &)> &named, bool loose, int L) {
+  std::string t(text.p, text.n), o, spec; size_t i = 0, used = 0;
+  while (i < t.size()) {
+    if (t[i] != '%') { o += t[i++]; continue; }
+    size_t from = i++; PctArg one; bool by_name = false;
+    if (i < t.size() && t[i] == '(') { size_t end = t.find(')', i); if (end == std::string::npos) fail(E_Value, "incomplete format key", L); if (!named) fail(E_Type, "format requires a mapping", L); one = named(mkstr(t.substr(i + 1, end - i - 1))); by_name = true; i = end + 1; }
+    std::string flags, width, prec; bool dot = false;
+    while (i < t.size() && strchr("-+ 0#", t[i])) flags += t[i++];
+    while (i < t.size() && isdigit((unsigned char)t[i])) width += t[i++];
+    if (i < t.size() && t[i] == '.') { dot = true; ++i; while (i < t.size() && isdigit((unsigned char)t[i])) prec += t[i++]; if (prec.empty()) prec = "0"; }
+    if (i < t.size() && t[i] == '*') stop("this % format is not supported by the experiment", L);
+    while (i < t.size() && strchr("hlL", t[i])) ++i;
+    if (i >= t.size()) fail(E_Value, "incomplete format", L);
+    char k = t[i++]; if (k == '%') { if (i - from > 2) stop("this % format is not supported by the experiment", L); o += '%'; continue; }
+    if (!by_name) { if (used >= args.size()) fail(E_Type, "not enough arguments for format string", L); one = args[used++]; }
+    if (k == 'a' || k == 'c') stop("this % format is not supported by the experiment", L);
+    if (!strchr("srdiuxXoeEfFgG", k)) { char b[80]; snprintf(b, sizeof b, "unsupported format character '%c' (0x%x) at index %zu", k, (unsigned char)k, i - 1); fail(E_Value, mkstr(b, strlen(b)), L); }
+    auto has = [&](char c) { return flags.find(c) != std::string::npos; };
+    spec = width.empty() ? "" : has('-') ? "<" : has('0') && k != 's' && k != 'r' ? "0=" : ">";
+    spec += has('+') ? "+" : has(' ') ? " " : ""; if (has('#')) spec += '#';
+    o += one(k, spec + width + (dot ? "." + prec : "")).s();
+  }
+  if (used < args.size() && !loose) fail(E_Type, "not all arguments converted during string formatting", L);
+  return mkstr(o);
+}
+template <class A> Str percent_(const Str &t, const A &v, int L) {
+  std::vector<PctArg> args;
+  if constexpr (is_un<A>::value) return std::visit([&](auto &&y) { return percent_(t, y, L); }, v.v);
+  else if constexpr (is_tup<A>::value) { std::apply([&](auto &...x) { (args.push_back(pct_arg(x, L)), ...); }, v); return pct_run(t, args, {}, false, L); }
+  else if constexpr (is_vt<A>::value) { for (auto &x : v.r->v) args.push_back(pct_arg(x, L)); return pct_run(t, args, {}, false, L); }
+  else if constexpr (tup_of<A>::ok) stop("this value in a % format is not supported by the experiment", L);
+  else { args.push_back(pct_arg(v, L));
+    if constexpr (is_dict<A>) return pct_run(t, args, [&](const Str &k) -> PctArg {
+      if constexpr (requires { v->find(k); }) { auto j = v->find(k); if (j >= 0) return pct_arg(v->e[j].v, L); fail(E_Key, str_(repr_(k)), L); } else stop("this mapping in a % format is not supported by the experiment", L); }, true, L);
+    else return pct_run(t, args, {}, seq_of<A>::ok, L); }
+}

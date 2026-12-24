@@ -1,0 +1,41 @@
+# office calendar, first quarter
+window 2027-01-01 2027-02-28
+window 2027-03-01 2027-02-01
+holiday 2027-01-01 New Year's Day
+holiday 2027-01-18 Founders' Day
+holiday 2027-02-30 Nothing
+event "Standup" from 2027-01-04 at 09:30 for 15 every week on mon,wed,fri until 2027-01-29 skip-holidays
+event "Planning" from 2027-01-04 at 09:30 for 60 every 2 weeks
+event "Payroll" from 2027-01-31 every month next-workday
+event "Board" from 2027-01-01 at 14:00 for 90 every month on last thu
+event "Review" from 2027-01-01 at 14:30 for 45 every month on 4th thu count 3
+event "Backup check" from 2027-01-02 every 10 days next-workday count 4
+event "Offsite" from 2027-02-12 once
+event "Rent" from 2027-01-01 every 1 month on day 1 next-workday
+event "Audit" from 2026-02-15 every year
+event "Fire drill" from 2027-01-31 every month on day 31
+event "Gym" from 2027-02-01 at 18:00 for 60 every 3 days until 2027-02-10
+event "Standup" from 2027-01-04 once
+event "Night" from 2027-01-04 at 23:00 for 120 once
+event "X" from 2027-01-04 every fortnight
+event "Y" from 2027-01-04 every week on monday
+event "Z" from 2027-01-04 at 9:00 for 5 once
+event "W" from 2027-01-04 every day count 2 until 2027-02-01
+event "V" from 2027-01-04 every year on day 3
+event "Unclosed from 2027-01-04 once
+cancel "Standup" 2027-01-06
+cancel "Standup" 2027-01-07
+cancel "Yoga" 2027-01-07
+move "Planning" 2027-02-01 to 2027-02-02 13:00
+move "Board" 2027-01-28 to 2027-01-28 16:00
+move "Offsite" 2027-02-12 to 2027-02-19 10:00
+move "Offsite" 2027-02-12 to 2027-02-19
+move "Gym" 2027-02-04 until 2027-02-05
+remind "Standup"
+event "Lunch talk" from 2027-02-25 at 14:15 for 30 once
+
+# late additions
+event "Retro" from 2027-01-05 at 16:00 for 45 every 2 weeks on tue,thu count 6
+cancel "Retro" 2027-01-07
+event "Stocktake" from 2027-01-01 every 1 month on 1st mon skip-holidays
+event "Cleaner" from 2027-01-08 at 07:00 for 90 every week until 2027-01-29

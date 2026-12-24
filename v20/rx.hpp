@@ -63,7 +63,7 @@ struct RxProg {
     case RxN::At: {
       bool ok = n.a == '^' ? i == 0 || (n.flag && s.p[i - 1] == 10) : n.a == '$' ? i == s.n || (s.p[i] == 10 && (n.flag || i + 1 == s.n)) : n.a == 'Z' ? i == s.n : s.n && (n.lo ? rx_bound<true>(s, i) : rx_bound<false>(s, i)) == (n.a == 'b');  // in empty text \\B fails too, as in Python 3.13
       return ok && go(n.next, s, i); }
-    case RxN::Look: { RxS o = s; bool yes = go(n.a, s, i); if (n.flag) { s = o; return !yes && go(n.next, s, i); } if (!yes) return false; if (go(n.next, s, i)) return true; s = o; return false; }
+    case RxN::Look: { RxS o = s; size_t from = i; bool room = true; for (int64_t k = 0; k < n.lo && room; ++k) { if (!from) room = false; else do --from; while (from && (s.p[from] & 0xc0) == 0x80); } bool yes = room && go(n.a, s, from); if (n.flag) { s = o; return !yes && go(n.next, s, i); } if (!yes) return false; if (go(n.next, s, i)) return true; s = o; return false; }
     case RxN::Ref: return (n.lo == 2 ? rx_ref_any<false>(s, n.a, i) : n.lo ? rx_ref_any<true>(s, n.a, i) : rx_ref(s, n.a, i)) && go(n.next, s, i);
     case RxN::Yes: return true;
     default: return rx_end(s, i);
@@ -133,10 +133,11 @@ struct RxRead {
       if (c >= '1' && c <= '9') { Tree r{REF, {}, {}}; r.lo = !(f & 2) ? 0 : f & 256 ? 1 : 2; r.g = c - '0'; if (i < t.size() && isdigit((unsigned char)t[i])) bad(); if (r.g > groups) wrong("invalid group reference " + std::to_string(r.g), i - 1); if (!closed[r.g]) wrong("cannot refer to an open group", open); return r; }
       c = escaped(c);
     } else if (c == '(') {
-      int g = 0; bool look = false, neg = false;
+      int g = 0; bool look = false, neg = false, behind = false;
       if (eat('?')) {
         if (eat(':')) {}
         else if (is('=') || is('!')) { look = true; neg = t[i++] == '!'; }
+        else if (i + 1 < t.size() && t[i] == '<' && (t[i + 1] == '=' || t[i + 1] == '!')) { ++i; look = behind = true; neg = t[i++] == '!'; }
         else if (i + 1 < t.size() && t[i] == 'P' && t[i + 1] == '<') {
           i += 2; std::string n; while (!is('>')) { unsigned char d = i < t.size() ? t[i] : 0; if (!(isalpha(d) || d == '_' || (isdigit(d) && !n.empty()))) bad(); n += d; ++i; }
           ++i; if (n.empty() || std::find(names.begin(), names.end(), n) != names.end()) bad();
@@ -147,10 +148,24 @@ struct RxRead {
       Tree r{look ? LOOK : GROUP, {}, {}}; r.g = g; r.flag = neg; r.kids.push_back(alt());
       if (!eat(')')) wrong("missing ), unterminated subpattern", open);
       if (g) closed[g] = true;
+      if (behind) r.lo = width(r.kids[0]);
       return r;
     } else if (c == '*' || c == '+' || c == '?') wrong("nothing to repeat", open);
     else if (c == '{') { --i; int64_t lo, hi; if (times(lo, hi)) wrong("nothing to repeat", open); ++i; }
     plain_case(c); return {ONE, fold([c](uint32_t d) { return d == c; }), {}};
+  }
+  // How many characters x always matches, for a look-behind.
+  int64_t width(const Tree &x) {
+    int64_t w = 0;
+    switch (x.kind) {
+    case ONE: return 1;
+    case SEQ: for (auto &y : x.kids) w += width(y); return w;
+    case ALT: w = width(x.kids[0]); for (auto &y : x.kids) if (width(y) != w) bad(); return w;
+    case GROUP: return width(x.kids[0]);
+    case REP: if (x.lo != x.hi) bad(); return x.lo * width(x.kids[0]);
+    case AT: case LOOK: return 0;
+    default: bad();
+    }
   }
   bool times(int64_t &lo, int64_t &hi) {
     const int64_t many = int64_t(1) << 62;
@@ -167,15 +182,17 @@ struct RxRead {
     if (hi < lo) wrong("min repeat greater than max repeat", i + 1);
     i = j + 1; return true;
   }
+  // With re.VERBOSE, spaces and comments between the parts mean nothing.
+  void blank() { while ((f & 64) && i < t.size() && strchr(" \t\n\r\v\f#", t[i])) { if (t[i] == '#') while (i < t.size() && t[i] != '\n') ++i; else ++i; } }
   Tree seq() {
     Tree r{SEQ, {}, {}};
-    while (i < t.size() && t[i] != '|' && t[i] != ')') {
-      Tree x = atom(); int64_t lo, hi; size_t from = i;
+    for (blank(); i < t.size() && t[i] != '|' && t[i] != ')'; blank()) {
+      Tree x = atom(); int64_t lo, hi; blank(); size_t from = i;
       if (times(lo, hi)) {
         if (x.kind == AT) wrong("nothing to repeat", from);
         Tree y{REP, {}, {std::move(x)}}; y.lo = lo; y.hi = hi; y.flag = eat('?');
         if (!y.flag && is('+')) bad();
-        from = i; int64_t l2, h2; if (times(l2, h2)) wrong("multiple repeat", from);
+        blank(); from = i; int64_t l2, h2; if (times(l2, h2)) wrong("multiple repeat", from);
         x = std::move(y);
       }
       r.kids.push_back(std::move(x));
@@ -194,7 +211,7 @@ struct RxRead {
     case GROUP: { if (!x.g) return build(x.kids[0], k); n.op = RxN::Close; n.a = x.g; int c = add(n); n.next = build(x.kids[0], c); n.op = RxN::Open; return add(n); }
     case AT: n.op = RxN::At; n.a = x.g; n.lo = x.lo; return add(n);
     case REF: n.op = RxN::Ref; n.a = x.g; n.lo = x.lo; return add(n);
-    case LOOK: { RxN y{}; y.op = RxN::Yes; n.op = RxN::Look; n.a = build(x.kids[0], add(y)); return add(n); }
+    case LOOK: { RxN y{}; y.op = RxN::Yes; n.op = RxN::Look; n.lo = x.lo; n.a = build(x.kids[0], add(y)); return add(n); }
     default:
       n.lo = x.lo; n.hi = x.hi;
       if (x.kids[0].kind == ONE) { n.op = RxN::Many; n.one = x.kids[0].one; return add(n); }
@@ -208,7 +225,7 @@ struct RxRead {
 inline RxP rx_pick(const Str &s, const std::unordered_map<std::string, RxP> &known, bool other, int groups, int flags, int L) {
   std::string t(s.p, s.n); auto it = known.find(t); if (it != known.end()) return it->second;
   static std::unordered_map<std::string, RxP> made; std::string key = t + char(0) + std::to_string(flags); if (auto m = made.find(key); m != made.end() && other) return m->second;
-  auto p = new RxProg; RxRead r{t, L, *p, flags}; auto tree = r.alt(); if (r.i < t.size()) r.wrong("unbalanced parenthesis", r.i); if (r.i != t.size() || !other || (groups >= 0 && r.groups != groups)) r.bad();
+  auto p = new RxProg; RxRead r{t, L, *p, flags}; if (flags & ~(2 | 8 | 16 | 32 | 64 | 256)) r.bad(); auto tree = r.alt(); if (r.i < t.size()) r.wrong("unbalanced parenthesis", r.i); if (r.i != t.size() || !other || (groups >= 0 && r.groups != groups)) r.bad();
   RxN end{}; end.op = RxN::End; int last = r.add(end); p->start = r.build(tree, last);
   auto x = new Rx{r.groups, rx_run, {}, p, strdup(t.c_str())}; for (int g = 1; g <= r.groups; ++g) if (!r.names[g].empty()) x->names[g] = strdup(r.names[g].c_str());
   return made[key] = x;
@@ -385,10 +402,12 @@ template <class T> T st_mode(const Ref<List<T>> &x, int L) { if (x->v.empty()) s
 
 // zip(*rows)
 template <class T> struct StarCur { Ref<List<Ref<Iter<T>>>> r; int L; Vt<T> v; bool next() { v.r = mk<List<T>>(); if (r->v.empty()) return false; for (auto &c : r->v) { T x; if (!c->f(&x)) return false; v.r->v.push_back(x); } return true; } Vt<T> &get() { return v; } };
-template <class T, class X> StarCur<T> star_zip(X &&x, int L) { auto r = mk<List<Ref<Iter<T>>>>(); each(x, L, [&](auto &&y) {
-    if constexpr (tup_of<D<decltype(y)>>::ok) { auto l = mk<List<T>>(); std::apply([&](auto &...z) { (l->v.push_back(co<T>(z)), ...); }, tup_of<D<decltype(y)>>::get(y)); r->v.push_back(iter_<T>(l, L)); }
-    else r->v.push_back(iter_<T>(y, L));
-    return true; }); return {r, L}; }
+template <class T, class X> StarCur<T> star_zip(X &&x, int L) { auto r = mk<List<Ref<Iter<T>>>>(); auto row = [&](auto &&self, auto &&y) -> void {
+    if constexpr (is_un<D<decltype(y)>>::value) std::visit([&](auto &&z) { self(self, z); }, y.v);
+    else if constexpr (std::is_same_v<D<decltype(y)>, None>) fail(E_Type, "'NoneType' object is not iterable", L);
+    else if constexpr (tup_of<D<decltype(y)>>::ok) { auto l = mk<List<T>>(); std::apply([&](auto &...z) { (l->v.push_back(co<T>(z)), ...); }, tup_of<D<decltype(y)>>::get(y)); r->v.push_back(iter_<T>(l, L)); }
+    else r->v.push_back(iter_<T>(y, L)); };
+  each(x, L, [&](auto &&y) { row(row, y); return true; }); return {r, L}; }
 
 inline Int best_of(Int n) { return n.v < 0 ? Int(0) : n; }
 inline Int bit_length(Int a) { return a.v == 0 ? Int(0) : Int((int64_t)mpz_sizeinbase(a.z().get_mpz_t(), 2)); }

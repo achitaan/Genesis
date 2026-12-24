@@ -362,11 +362,13 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
     else return std::apply([&](auto... t) { To r; bool hit = false; ((void)([&] { using C = typename decltype(t)::type;
       if constexpr (same_plain<C, F>) { r.v = C(plain(x)); hit = true; }
       else if constexpr (is_tup<C>::value && is_tup<F>::value) { if constexpr (std::tuple_size_v<C> == std::tuple_size_v<F>) { r.v = co<C>(x); hit = true; } }
+      else if constexpr (is_tup<C>::value && wrapped<F>) { using B = D<decltype(plain(x))>; if constexpr (is_tup<B>::value) if constexpr (std::tuple_size_v<C> == std::tuple_size_v<B>) { r.v = co<C>(plain(x)); hit = true; } }
       else if constexpr (is_vt<C>::value && (is_tup<F>::value || is_vt<F>::value)) { r.v = co<C>(x); hit = true; }
       else if constexpr (is_fn<C>::value && std::is_class_v<F> && std::is_constructible_v<C, F>) { r.v = C(x); hit = true; } }()), ...); if (!hit) stop("a value of an unexpected type is not supported by the experiment", 0); return r; },
       []<class... C>(std::type_identity<Un<C...>>) { return std::tuple<std::type_identity<C>...>{}; }(std::type_identity<typename un_of<To>::type>{}));
   } else if constexpr (is_tup<To>::value && is_tup<F>::value)
     return [&]<size_t... I>(std::index_sequence<I...>) { return To(co<std::tuple_element_t<I, To>>(std::get<I>(x))...); }(std::make_index_sequence<std::tuple_size_v<To>>{});
+  else if constexpr (is_tup<To>::value && wrapped<F> && is_tup<D<decltype(plain(x))>>::value) return co<To>(plain(x));
   else if constexpr (is_vt<To>::value && is_tup<F>::value) {
     auto l = mk<List<typename To::E>>(); std::apply([&](auto &&...a) { (l->v.push_back(co<typename To::E>(a)), ...); }, x); return To{l};
   } else if constexpr (is_vt<To>::value && is_vt<F>::value) {
@@ -863,6 +865,7 @@ inline RangeCur rev_range(RangeCur r) {
 // Feed every item to a sink that returns false to stop.
 template <class X, class F> HOT void each(X &&x, int L, F &&f) {
   if constexpr (is_push<D<X>>::value) x.f(f);
+  else if constexpr (is_un<D<X>>::value) std::visit([&](auto &&y) { if constexpr (std::is_same_v<D<decltype(y)>, None>) fail(E_Type, "'NoneType' object is not iterable", L); else each(y, L, f); }, x.v);
   else { auto c = cur(std::forward<X>(x), L); while (c.next()) if (!f(c.get())) return; }
 }
 template <class T, class X> Ref<List<T>> list_(X &&x, int L) { auto r = mk<List<T>>(); if constexpr (std::is_same_v<D<X>, Ref<List<T>>>) r->v = x->v; else if constexpr (std::is_same_v<D<X>, Str> && std::is_same_v<T, Str>) { r->v.reserve(x.n); for (size_t i = 0, k; i < x.n; i += k) { k = u8len(x.p[i]); r->v.push_back(one(x, i, k)); } } else each(x, L, [&](auto &&y) { r->v.push_back(co<T>(y)); return true; }); return r; }
@@ -957,7 +960,7 @@ template <class A, class B> bool in_(const A &a, const B &b, int L) {
     else if constexpr (in_un<A, K>::value) return b->has(co<K>(a));
     else { if (!b->live) return false; bool r = false; for (auto &x : b->e) if (x.on && eq(a, x.k)) { r = true; break; } return r; }
   } else if constexpr (std::is_same_v<B, Str>) {
-    if constexpr (std::is_same_v<A, Str>) return a.n == 0 || (a.n <= b.n && memmem(b.p, b.n, a.p, a.n)); else fail(E_Type, concat(T_("'in <string>' requires string as left operand, not "), tpname_(a)), L);
+    if constexpr (std::is_same_v<A, Str>) return a.n == 0 || (a.n <= b.n && memmem(b.p, b.n, a.p, a.n)); else if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return in_(x, b, L); }, a.v); else fail(E_Type, concat(T_("'in <string>' requires string as left operand, not "), tpname_(a)), L);
   } else if constexpr (tup_of<B>::ok) return std::apply([&](auto &&...x) { return (eq(a, x) || ...); }, tup_of<B>::get(b));
   else if constexpr (std::is_same_v<B, RangeCur>) { if constexpr (std::is_same_v<A, double>) return a == std::floor(a) && std::fabs(a) < 1e300 && in_range(fromq(mpq_class(a)).n, b); else if constexpr (is_num<A>) return in_range(num(a), b); else if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return in_(x, b, L); }, a.v); else return false; }
   else { bool r = false; each(b, L, [&](auto &&y) { return !(r = eq(a, y)); }); return r; }

@@ -1524,6 +1524,11 @@ class Infer:
         if c is not None:
             e.cg = lambda: f"Int({c}L)" if abs(c) < 1 << 62 else f"norm(mpz_class(\"{c}\"))"
             return T("int")
+        if op == "Mod" and a.kinds == {"str"} and b.kinds and not any(k.startswith("obj:") and "astuple_" in b.p(k).cls.methods for k in b.kinds):
+            # The text is only known at run time, and so is what it needs.
+            self.ob(e, "format", False, "TypeError", f"{ast.unparse(e.left)[:60]} fits its values")
+            e.cg = lambda: self.seq([e.left, e.right], [self.g(e.left), self.g(e.right)], lambda p, q: f"percent_({p}, {q}, {e.lineno})")
+            return T("str")
         if any(k.startswith("obj:") for k in a.kinds | b.kinds):
             if op not in ("BitAnd", "BitOr", "BitXor") or not self.flagged(a, b):
                 self.plain_member(e.left, a), self.plain_member(e.right, b)
@@ -2019,6 +2024,16 @@ class Infer:
         return f"set_<{ctype(e.ty.p('iter').e)}>({self.g(e)}, {e.lineno})" if getattr(e, "as_set", False) else self.g(e)
 
     def orderable(self, a, b):
+        busy = self.__dict__.setdefault("ordering", set())
+        if (a, b) in busy:
+            return True  # a type that contains itself
+        busy.add((a, b))
+        try:
+            return self.orderable_(a, b)
+        finally:
+            busy.discard((a, b))
+
+    def orderable_(self, a, b):
         x, y = a.kinds, b.kinds
         if len(x) == 1 and x == y and x <= TIMES:
             return x != {"dtm"} or not getattr(self.module, "aware", False)

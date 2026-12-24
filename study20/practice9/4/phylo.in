@@ -1,0 +1,52 @@
+# primate example
+tree apes ((((Human:6.6,Chimp:6.6)HC:2.4,Gorilla:9)HCG:7,Orangutan:16)great:4,Gibbon:20)apes;
+tree alt ((((Human:6,Gorilla:6):3,Chimp:9):7,Orangutan:16):4,Gibbon:20);
+show apes
+stats apes
+leaves apes
+mrca apes Human Gorilla
+mrca apes Chimp Orangutan Human
+dist apes Human Chimp
+dist apes Human Gibbon
+matrix apes
+rf apes alt
+rf apes apes
+reroot rooted apes Gibbon
+show rooted
+rf apes rooted
+prune small apes Gorilla Gibbon
+stats small
+tree birds [a comment] (
+  ('Gallus gallus':1.5, Meleagris_gallopavo:1.5):2,
+  'O''Brien finch':3.5,
+  Struthio:8 );
+stats birds
+leaves birds
+dist birds Gallus_gallus Struthio
+upgma clust
+  A 0 2 4 6 6 8
+  B 2 0 4 6 6 8
+  C 4 4 0 6 6 8
+  D 6 6 6 0 4 8
+  E 6 6 6 4 0 8
+  F 8 8 8 8 8 0
+end
+show clust
+matrix clust
+upgma wrong
+  X 0 1
+  Y 2 0
+end
+tree broken ((A,B),C
+;
+tree twins (A,(B,A));
+tree neg (A:-1,B);
+tree hole (A,);
+show broken
+mrca apes Human
+mrca apes Human Yeti
+rf apes birds
+prune tiny birds Struthio Gallus_gallus Meleagris_gallopavo
+draw apes
+dist apes Human
+tree open (A,B

@@ -1,0 +1,76 @@
+// a tiny meadow worked by hand
+size 6 4
+seed 7
+rules
+grow 40
+put rabbit 1 1
+put fox 4 3
+put rock 0 0
+put fox 1 1
+look 1 1
+look 0 0
+look 5 0
+chart
+show
+step
+show
+step 3
+show
+census
+// a bigger run
+size 24 10
+seed 2024
+set grass_max 6
+set fox_meal 4
+set fox_breed 24
+set rabbit_breed 12
+rules
+grow 70
+scatter rock 8
+scatter rabbit 30
+scatter fox 6
+census
+step 5
+show
+step 10
+census
+rain 6
+step 5
+step 5
+show
+until rabbit < 40
+drought 12
+step 1
+step 14
+show
+census
+until fox = 0
+show
+chart
+step 40
+census
+chart
+until rabbit > 5000
+// bad input
+size 2 2
+size 10
+size ten 4
+set fox_wings 2
+set fox_age 0
+put badger 1 1
+put rabbit 24 0
+put rabbit -1 0
+scatter rabbit 1000
+grow 150
+step 0
+step many
+until rabbit ~ 3
+until dragon = 3
+look 3
+plough
+rain
+size 5 3
+scatter rock 15
+scatter fox 1
+show
+step 2

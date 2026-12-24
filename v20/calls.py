@@ -976,7 +976,7 @@ def b_sum(s, e):
     start = s.only(init, init.ty, NUM, "sum").kinds if init is not None else start
     kinds = (el.kinds & NUM | start) - {"bool"}
     if len(kinds - {"int"}) > 1:
-        raise Refused(e.lineno, "summing this mix of numbers is not supported yet")
+        raise Again(e, "sum of a mix")
     # An empty or all-integer sum stays an integer in Python.
     r = T(*kinds, "int") if start & {"int", "bool"} or not kinds else T(*(kinds - {"int"}))
     L = s.lenterm(a) if not s.lazy(a) else None
@@ -1291,7 +1291,7 @@ def b_next(s, e):
     return res
 
 
-BUILTIN_KINDS = {"date$": {"date", "dtm"}, "datetime$": {"dtm"}, "timedelta$": {"delta"}, "Decimal": {"dec"}, "Fraction": {"frac"}, "int": {"int", "bool"}, "str": {"str"}, "bool": {"bool"}, "float": {"float"}, "list": {"list"}, "tuple": {"tuple"}, "dict": {"dict"}, "set": {"set"}}
+BUILTIN_KINDS = {"complex": {"complex"}, "date$": {"date", "dtm"}, "datetime$": {"dtm"}, "timedelta$": {"delta"}, "Decimal": {"dec"}, "Fraction": {"frac"}, "int": {"int", "bool"}, "str": {"str"}, "bool": {"bool"}, "float": {"float"}, "list": {"list"}, "tuple": {"tuple"}, "dict": {"dict"}, "set": {"set"}}
 
 
 def b_type(s, e):
@@ -2180,12 +2180,10 @@ def statistic(s, e, n):
         el = k = {"int"}
         el = T("int")
     x = lambda: f"list_<{ctype(el)}>({s.itcode(a)}, {L})"
-    if n != "mode" and k & {"none", "str"} and k & NUM:
+    if n != "mode" and k - NUM and k & NUM and not any(x.startswith("obj:") for x in k):
         # Something that is not a number stops the function, as in Python.
         full, el = el, T(*(k & NUM))
         k = el.kinds
-        if full.kinds - k - {"none", "str"}:
-            raise Refused(L, f"statistics.{n} is not supported on these values")
         s.ob(e, "numbers", False, "TypeError", f"{ast.unparse(a)[:60]} has only numbers")
         x = lambda: f"list_<{ctype(el)}>(map_([](auto&& x) {{ return want<{ctype(el)}>(x, {L}, E_Type, \"can't convert this type to numerator/denominator\"); }}, cur({s.itcode(a)}, {L})), {L})"
     known = s.lenterm(a) if not s.lazy(a) else None
@@ -2270,6 +2268,22 @@ def spans(s):
     return s.maybe
 
 
+def pieces_of(s, x):
+    """The parts of a pattern that is put together: known text, or None for a part that is only known at run time."""
+    if isinstance(x, ast.Name):
+        found = [n for n in ast.walk(s.module) if isinstance(n, (ast.Name, ast.arg)) and (n.id if isinstance(n, ast.Name) else n.arg) == x.id and not (isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load))]
+        value = next((n.value for n in ast.walk(s.module) if isinstance(n, ast.Assign) and n.targets == found), None)
+        if value is None or any(isinstance(n, ast.Name) and n.id == x.id for n in ast.walk(value)):
+            return [None]
+        x = value
+    if isinstance(x, ast.JoinedStr):
+        return [y for v in x.values for y in ([v.value] if isinstance(v, ast.Constant) else [None])] or [None]
+    if isinstance(x, ast.BinOp) and isinstance(x.op, ast.Add):
+        return pieces_of(s, x.left) + pieces_of(s, x.right)
+    text = constant(s, x)
+    return [text if isinstance(text, str) else None]
+
+
 def rx_value(s, e, pat, flags):
     """A pattern object built from constant text, or from text that the program picks at run time."""
     if not hasattr(e, "rxp"):
@@ -2282,10 +2296,24 @@ def rx_value(s, e, pat, flags):
             texts = [text]
         else:
             # One of the texts in the program, or a text that is only known at run time.
-            texts, e.picked = ["$plain", *spans(s)], {}
+            parts = pieces_of(s, pat)
+            head, tail = parts[0] or "", parts[-1] or ""
+            texts, e.picked = ["$plain", *(t for t in spans(s) if t.startswith(head) and t.endswith(tail))], {}
+            if isinstance(pat, ast.Call) and isinstance(pat.func, ast.Attribute) and pat.func.attr in ("join", "escape", "format", "replace"):
+                texts = ["$plain"]  # made here, so it is none of the texts in the program
+            like = "".join("a" if p is None else p for p in parts) if any(parts) else ""
         rxp = P("pat")
         for text in texts:
             key = text, int(f)
+            if text == "$plain" and like:
+                # The groups that the known parts of the text have. The program checks their number when it runs.
+                try:
+                    r = Regex(like, int(f), e.lineno)
+                    r.sure, r.digits, r.always_last = set(), set(), False
+                    key = "$plain" + like, int(f)
+                    s.rx.setdefault(key, r)
+                except Refused:
+                    pass
             if key not in s.rx:
                 try:
                     s.rx[key] = Regex(text if text != "$plain" else "", int(f), e.lineno)
@@ -2918,6 +2946,8 @@ def method(s, e):
     if s.lazy(fn.value):
         raise Refused(L, "methods on iterators are not supported")
     if any(k in real_ and any(m in vars(c) for c in real_[k].__mro__[:-1]) for k in b.kinds - good) or any(k == "cls" or k in other_ and hasattr(other_[k], m) for k in b.kinds - good):
+        if m == "send" and "iter" in b.kinds and all(k == "iter" or k.startswith("obj:Generator_") for k in b.kinds):
+            raise Again(e, "send() on any generator")
         raise Refused(L, f".{m}() on {' or '.join(sorted(b.kinds))} is not supported yet")
     b = s.only(fn.value, b, good, f".{m}()", "AttributeError")
     if len(good) > 1:
@@ -3009,6 +3039,8 @@ def m_str(s, e, b, m, L):
         el = s.elem(a, s.only(a, a.ty, {"list", "tuple", "deque", "dict", "set", "str", "range", "iter", "obj"}, ".join()"))
         if el.kinds - {"str"}:
             if not el.kinds & {"str"}:
+                if len(el.kinds) == 1 and (k := next(iter(el.kinds))).startswith("obj:") and getattr(el.p(k).cls.node, "plain", None) == "str":
+                    raise Again(a, "members of an enumeration that are text")
                 raise Refused(L, f"join() needs text, not {'/'.join(sorted(el.kinds))}")
             s.ob(e, "type", False, "TypeError", f"every item of {ast.unparse(a)[:60]} is text")
         e.cg = lambda: s.seq([fn.value, a], [s.g(fn.value), s.itcode(a)], lambda x, y: f"m_join({x}, {y}, {L})")

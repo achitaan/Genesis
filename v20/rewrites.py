@@ -505,6 +505,16 @@ class Rewrites:
 
     def setattrs(self):
         """setattr(x, name, value) with a name computed by the program: one of the fields that the function names."""
+        class Plain(ast.NodeTransformer):
+            """object.__setattr__(x, "name", v), which also works on a frozen object."""
+            def visit_Expr(self, n):
+                c = n.value
+                if isinstance(c, ast.Call) and ast.unparse(c.func) == "object.__setattr__" and len(c.args) == 3 and isinstance(c.args[1], ast.Constant) and str(c.args[1].value).isidentifier():
+                    out = stmts("o_.f_ = v_", n)[0]
+                    out.targets[0].value, out.targets[0].attr, out.targets[0].made, out.value = c.args[0], c.args[1].value, True, c.args[2]
+                    return out
+                return n
+        Plain().visit(self.module)
         # Only names that some class of the program sets; any other name stops the program with an error.
         every = {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)} | {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign)}
         this = self
@@ -983,6 +993,11 @@ class Rewrites:
                 if (full(n.func) or "").startswith("csv."):
                     skip |= {id(a) for a in n.args}
 
+        # The program's own method of that name does not have to be meant: date.day, Fraction.numerator.
+        known = {"year", "month", "day", "hour", "minute", "second", "microsecond", "days", "seconds", "microseconds", "numerator", "denominator", "real", "imag", "args", "start", "stop", "step", "maxlen", "pattern", "string", "groups"}
+        if any("Enum" in ast.unparse(b) or "Flag" in ast.unparse(b) for c in self.classes for b in c.bases):
+            known |= {"name", "value"}
+
         class Do(ast.NodeTransformer):
             def visit_Attribute(self, n):
                 self.generic_visit(n)
@@ -1005,7 +1020,7 @@ class Rewrites:
                     this.d.extra += stmts(f"def {f}(o_):\n def call_({ps}): return o_.{n.attr}({ps})\n return call_", n)
                     this.d.extra[-1].body[0].bound = n.attr
                     return at(ast.Call(ast.Name(f, ast.Load()), [n.value], []), n)
-                if n.attr in methods and n.attr not in fields and ast.unparse(n.value) not in modules and not full(n) and not (isinstance(n.value, ast.Name) and (n.value.id == "self" or n.value.id in kinds)):
+                if n.attr in methods and n.attr not in fields and n.attr not in known and ast.unparse(n.value) not in modules and not full(n) and not (isinstance(n.value, ast.Name) and (n.value.id == "self" or n.value.id in kinds)):
                     a = methods[n.attr].args
                     ps = ", ".join(f"{x.arg}_" for x in a.args[1:len(a.args) - len(a.defaults)])
                     f = this.d.fresh("bound")
@@ -1143,8 +1158,10 @@ class Rewrites:
 
     def getattrs(self):
         """getattr(x, name) with a name computed by the program: a method of the class of x, or a field that some text in the program names."""
-        texts = {n.value for n in ast.walk(self.module) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
         plain = {n.attr for c in self.classes for n in ast.walk(c) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)} | {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)}
+        texts = {n.value for n in ast.walk(self.module) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+        # Also "a b c".split() and a loop over "xyz", when every part names a field.
+        texts |= {w for t in texts for ws in (t.replace(",", " ").split(), [*t]) if len(ws) > 1 and plain.issuperset(ws) for w in ws}
         this = self
         by = {c.name: c for c in self.classes}
         up = lambda c: [c] + [y for b in c.bases if isinstance(b, ast.Name) and b.id in by for y in up(by[b.id])]
@@ -1187,7 +1204,7 @@ class Rewrites:
                 if (len(cs) != 1 or cs[0] is None or id(n) not in called and named) and named and n.func.id == "getattr" and len(n.args) == 2:
                     out = stmts(f"missing_attribute(K)", n, K=key)[0].value
                     if not any(isinstance(s, ast.FunctionDef) and s.name == "missing_attribute" for s in this.d.extra):
-                        this.d.extra += stmts("def missing_attribute(k):\n raise AttributeError('object has no attribute ' + repr(k))", n)
+                        this.d.extra += stmts(f"def missing_attribute(k):\n if k in {(*sorted(plain), '')!r}: raise NotImplementedError('getattr is not supported yet for ' + k)\n raise AttributeError('object has no attribute ' + repr(k))", n)
                     for k in named:
                         out = stmts(f"X.{k} if K == {k!r} else R", n, X=x, K=key, R=out)[0].value
                     return out
@@ -1337,6 +1354,18 @@ class Rewrites:
                 fields = [s for s in c.body if isinstance(s, ast.AnnAssign)]
                 some[c.name] = sum(not s.value for s in fields), len(fields)
         this = self
+        late = []  # they name classes, whose methods are still to be moved
+        by_name = {}  # what can be called with **options: its parameters and their default values
+        for home in [self.module, *self.classes]:
+            for f in home.body:
+                if isinstance(f, ast.FunctionDef) and not f.args.vararg and not f.args.kwarg and not f.args.posonlyargs:
+                    static = [ast.unparse(x) for x in f.decorator_list]
+                    if home is not self.module and static not in (["classmethod"], ["staticmethod"]) and f.name != "__init__" or home is self.module and static:
+                        continue
+                    ps = [p.arg for p in f.args.args[home is not self.module and static != ["staticmethod"]:]]
+                    opt = dict(zip(ps[len(ps) - len(f.args.defaults):], f.args.defaults))
+                    if not f.args.kwonlyargs:
+                        by_name[f.name if home is self.module else home.name if f.name == "__init__" else f"{home.name}.{f.name}"] = ps, opt
 
         class Do(ast.NodeTransformer):
             def visit_Call(self, n):
@@ -1356,6 +1385,22 @@ class Rewrites:
                             text += f" if len(y_) == {k}: return {n.func.id}({', '.join(lead + [f'y_[{i}]' for i in range(k)])})\n"
                         this.d.extra += stmts(text + f" raise TypeError('{n.func.id}() got the wrong number of arguments')", n)
                         return at(ast.Call(ast.Name(f, ast.Load()), [*n.args[:-1], n.args[-1].value], []), n)
+                spread = [k for k in n.keywords if k.arg is None]
+                if len(spread) == 1 and not any(isinstance(x, ast.Starred) for x in n.args) and (m := by_name.get(ast.unparse(n.func))) is not None and (m[1] or len(n.keywords) > 1):
+                    # f(1, a=2, **options), where some parameters have default values
+                    ps, given = m[0][len(n.args):], {k.arg for k in n.keywords if k.arg}
+                    free = [p for p in ps if p not in given]
+                    if given <= set(ps) and all(isinstance(m[1].get(p, ast.Constant(0)), ast.Constant) for p in free):
+                        f = this.d.fresh("spread")
+                        lead = [f"x{i}" for i in range(len(n.args))]
+                        text = f"def {f}({', '.join(lead + [k + '_' for k in given] + ['row_'])}):\n for k_ in row_:\n  if k_ not in {tuple(free)!r}: raise TypeError(f\"{ast.unparse(n.func)}() got an unexpected keyword argument '{{k_}}'\")\n"
+                        for p in free:
+                            if p not in m[1]:
+                                text += f" if {p!r} not in row_: raise TypeError(\"{ast.unparse(n.func)}() missing 1 required positional argument: '{p}'\")\n"
+                        value = lambda p: f"{p}_" if p in given else f"row_[{p!r}]" if p not in m[1] else f"row_[{p!r}] if {p!r} in row_ else {ast.unparse(m[1][p])}"
+                        late.extend(stmts(text + f" return {ast.unparse(n.func)}({', '.join(lead + [value(p) for p in ps])})", n))
+                        named = {k.arg: k.value for k in n.keywords if k.arg}
+                        return at(ast.Call(ast.Name(f, ast.Load()), [*n.args, *(named[k] for k in given), spread[0].value], []), n)
                 if not isinstance(n.func, ast.Name) or n.func.id not in fs:
                     return n
                 ps = fs[n.func.id]
@@ -1376,3 +1421,6 @@ class Rewrites:
                         return at(ast.Call(ast.Name(f, ast.Load()), [*n.args[:-1], n.args[-1].value, *(k.value for k in n.keywords)], []), n)
                 return n
         Do().visit(self.module)
+        if late:
+            i = next((i for i, x in enumerate(self.module.body) if isinstance(x, (ast.FunctionDef, ast.ClassDef))), 0)
+            self.module.body[i:i] = late

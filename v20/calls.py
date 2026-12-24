@@ -1,5 +1,6 @@
 """Types, proof obligations and C++ for calls to builtins, methods and library functions."""
 import ast
+import datetime
 import re
 
 import types_ as ty
@@ -481,9 +482,9 @@ def b_int(s, e):
     t = s.only(a, ts[0], NUM | {"str"}, "int")
     base = e.args[1] if len(e.args) > 1 else kwargs(e).get("base")
     if base is not None:
-        s.ev(base)
+        s.only(base, s.ev(base), {"int", "bool"}, "rounding")
         s.ob(e, "int", False, "ValueError", f"{ast.unparse(a)} is a number")
-        e.cg = lambda: s.seq([a, base], [s.g(a), s.g(base)], lambda x, y: f"int_slow({x}, {y}, {e.lineno})")
+        e.cg = lambda: s.seq([a, base], [s.g(a), s.g(base)], lambda x, y: f"int_slow({x}, num({y}), {e.lineno})")
         return T("int")
     if "str" in t.kinds:
         s.ob(e, "int", s.decimal(a) or (isinstance(a, ast.BoolOp) and all(s.decimal(x) or const_int(x) is not None for x in a.values)), "ValueError", f"{ast.unparse(a)} is a whole number")
@@ -582,6 +583,10 @@ def b_round(s, e):
         return r
     if len(ts) > 1 and ts[1].kinds == {"none"}:
         e.args, ts = e.args[:1], ts[:1]
+    if len(ts) > 1 and "none" in ts[1].kinds:
+        raise Refused(e.lineno, "round() to a number of digits that may be None is not supported yet")
+    if len(ts) > 1:
+        s.only(e.args[1], ts[1], {"int", "bool"}, "rounding")
     t = s.only(e.args[0], ts[0], NUM, "round")
     if t.kinds & EXACT and len(t.kinds) > 1:
         raise Refused(e.lineno, "rounding this mix of values is not supported yet")
@@ -600,8 +605,10 @@ def b_round(s, e):
 
 def b_pow(s, e):
     ts = plain(s, e, 2, 3)
-    if any(t.kinds - {"int", "bool"} for t in ts):
-        raise Refused(e.lineno, "pow() is only supported on integers")
+    for a, t in zip(e.args, ts):
+        if not t.kinds & {"int", "bool"} and t.kinds:
+            raise Refused(e.lineno, "pow() is only supported on integers")
+        s.only(a, t, {"int", "bool"}, "pow()")
     s.ob(e, "pow", s.rng(e.args[1])[0] >= 0 and (len(ts) < 3 or s.rng(e.args[2])[0] > 0), "ValueError", "pow() arguments are in range")
     e.cg = lambda: s.seq(e.args, [f"num({s.g(a)})" for a in e.args], lambda *q: f"ipow{'3' if len(ts) > 2 else ''}({', '.join(q)}, {e.lineno})")
     return T("int")
@@ -617,12 +624,17 @@ def b_divmod(s, e):
         s.ob(e, "zero", False, "ZeroDivisionError", f"{ast.unparse(e.args[1])} is not zero")
         e.cg = lambda: f"({{ Delta a = {s.g(e.args[0])}, b = {s.g(e.args[1])}; Tup<Int, Delta>(t_fdiv(a, b, {e.lineno}), t_mod(a, b, {e.lineno})); }})"
         return tup(s, e, [T("int"), T("delta")])
+    if {"float"} in (a.kinds, b.kinds) and a.kinds | b.kinds <= {"int", "bool", "float"}:
+        s.ob(e, "zero", False, "ZeroDivisionError", f"{ast.unparse(e.args[1])} is not zero")
+        e.cg = lambda: s.seq(e.args, [f"dbl({s.g(x)})" for x in e.args], lambda p, q: f"divmod_({p}, {q}, {e.lineno})")
+        return tup(s, e, [T("float"), T("float")])
     if (a.kinds | b.kinds) - {"int", "bool"}:
         x, y = e.args
         if s.impure(x) or s.impure(y):
             raise Refused(e.lineno, "divmod() of calls is only supported on integers")
         if not hasattr(e, "alias"):
             e.alias = ast.Tuple([ast.BinOp(x, op, y) for op in (ast.FloorDiv(), ast.Mod())], ast.Load())
+            e.alias.elts[0].sign = e.alias.elts[1].sign = "divmod()"
             for n in (e.alias, *e.alias.elts):
                 ast.copy_location(n, e)
         t = s.ev(e.alias)
@@ -635,7 +647,7 @@ def b_divmod(s, e):
     if p.items is None:
         p.items = [T("int"), T("int")]
         ty.bump()
-    e.cg = lambda: f"({{ Int a = num({s.g(e.args[0])}); Int b = num({s.g(e.args[1])}); Tup<Int, Int>(floordiv<false>(a, b, {e.lineno}), mod<false>(a, b, {e.lineno})); }})"
+    e.cg = lambda: f"({{ Int a = num({s.g(e.args[0])}); Int b = num({s.g(e.args[1])}); Int q = floordiv<false>(a, b, {e.lineno}); Tup<Int, Int>(q, mod<false>(a, b, {e.lineno})); }})"
     return r
 
 
@@ -809,6 +821,7 @@ def b_reversed(s, e):
         return r
     if s.lazy(a) and not getattr(a, "is_view", None):
         raise Refused(e.lineno, "reversing an iterator is not supported")
+    t = s.only(a, t, {"list", "tuple", "deque", "dict", "str", "range", "iter"}, "reversed")
     el = s.elem(a, t)
     if t.kinds == {"range"}:
         e.cg = lambda: f"rev_range({s.g(a)})"
@@ -1721,7 +1734,7 @@ def default(s, e, n, d):
         if set(kw) not in ({"default"}, {"default_factory"}):
             raise Refused(e.lineno, "these field options are not supported yet")
         name = f.id if isinstance(f, ast.Name) else None
-        d = kw.get("default") or {"list": ast.List([], ast.Load()), "dict": ast.Dict([], []), "set": ast.Call(ast.Name("set", ast.Load()), [], [])}.get(name) or getattr(f, "body", None)
+        d = kw.get("default") or {"list": ast.List([], ast.Load()), "dict": ast.Dict([], []), "set": ast.Call(ast.Name("set", ast.Load()), [], []), "tuple": ast.Tuple([], ast.Load()), "int": ast.Constant(0), "str": ast.Constant(""), "float": ast.Constant(0.0), "bool": ast.Constant(False)}.get(name) or getattr(f, "body", None)
         if d is None and f is not None and s.modname(f if isinstance(f, ast.Name) else f.value) == ("collections." + f.id if isinstance(f, ast.Name) else "collections"):
             d = ast.Call(f, [], [])
     if d is None or any(isinstance(x, ast.Name) and getattr(x, "d", None) is not None and x.d.find().var.owner is not s.main for x in ast.walk(d)):
@@ -2280,7 +2293,7 @@ def m_float(s, e, b, m, L):
 
 
 # ----- methods -----
-real_ = {"int": int, "str": str, "bool": bool, "float": float, "list": list, "dict": dict, "set": set, "tuple": tuple}
+real_ = {"int": int, "str": str, "bool": bool, "float": float, "list": list, "dict": dict, "set": set, "tuple": tuple, "date": datetime.date, "dtm": datetime.datetime, "delta": datetime.timedelta}
 other_ = {"func": lambda: 0, "iter": (x for x in ()), "exc": BaseException(), "match": __import__("re").match("", ""), "pat": re.compile("")}
 
 
@@ -2422,7 +2435,7 @@ def m_str(s, e, b, m, L):
     def simple(name, want=None):
         want = want or ["str"] * len(args)
         for a, w in zip(args, want):
-            s.only(a, a.ty, {w, "bool"} if w == "int" else {w}, f".{m}()")
+            s.only(a, a.ty, {w, "bool"} if w == "int" else {w}, f".{m}()" if m != "replace" or a is args[0] else ".replace() 2")
         e.cg = lambda: s.seq([fn.value, *args], [s.g(fn.value)] + [f"num({s.g(a)})" if w == "int" else s.g(a) for a, w in zip(args, want)], lambda *q: f"{name}({', '.join(q)}, {L})")
     if m in ("split", "rsplit"):
         t, p = s.fresh(e, "list")
@@ -2438,9 +2451,10 @@ def m_str(s, e, b, m, L):
                 raise Refused(L, "rsplit on whitespace with a limit is not supported yet")
             e.cg = lambda: f"m_split({s.g(fn.value)}, {L})" if lim is None else s.seq([fn.value, lim], [s.g(fn.value), s.g(lim)], lambda x, y: f"m_split({x}, None(), {y}, {L})")
         else:
-            s.only(sep, sep.ty, {"str"}, ".split()")
+            free = "none" in sep.ty.kinds and m == "split"
+            s.only(sep, sep.ty, {"str", "none"} if free else {"str"}, ".split()")
             s.ob(e, "sep", isinstance(sep, ast.Constant) and bool(sep.value), "ValueError", f"{ast.unparse(sep)} is not empty")
-            e.cg = lambda: s.seq([fn.value, sep] + [lim] * (lim is not None), [s.g(q) for q in (fn.value, sep, lim) if q is not None], lambda x, y, z="Int(-1)": f"m_{m}({x}, {y}, {z}, {L})")
+            e.cg = lambda: s.seq([fn.value, sep] + [lim] * (lim is not None), [s.g(q) for q in (fn.value, sep, lim) if q is not None], lambda x, y, z="Int(-1)": f"m_{m}({x}, {y}, {z}, {L})" if not free else f"split_any({x}, {y}, {z}, {'true' if lim is not None else 'false'}, {L})")
             if s.final:
                 s.after = None
         return t
@@ -2460,7 +2474,7 @@ def m_str(s, e, b, m, L):
         return t
     if m == "join":
         a = args[0]
-        el = s.elem(a, a.ty)
+        el = s.elem(a, s.only(a, a.ty, {"list", "tuple", "deque", "dict", "set", "str", "range", "iter", "obj"}, ".join()"))
         if el.kinds - {"str"}:
             if not el.kinds & {"str"}:
                 raise Refused(L, f"join() needs text, not {'/'.join(sorted(el.kinds))}")

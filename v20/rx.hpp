@@ -8,7 +8,7 @@ struct RxS {  // state of one match attempt; positions are byte offsets
 };
 struct Rx { int ng; bool (*go)(RxS &, size_t); const char *names[32]; const struct RxProg *prog = nullptr; const char *text = ""; };
 using RxP = const Rx *;
-struct RxDeep { RxS &s; RxDeep(RxS &t) : s(t) { if (++s.depth > 20000) fail(E_Runtime, "this text needs too much backtracking", 0); } ~RxDeep() { --s.depth; } };
+struct RxDeep { RxS &s; RxDeep(RxS &t) : s(t) { if (++s.depth > 20000) stop("this text needs too much backtracking", 0); } ~RxDeep() { --s.depth; } };
 HOT uint32_t rx_ch(const RxS &s, size_t &j) { unsigned char c = s.p[j]; if (c < 0x80) { ++j; return c; } return u8get(s.p, j); }
 HOT size_t rx_back(const RxS &s, size_t j) { do --j; while ((s.p[j] & 0xc0) == 0x80); return j; }
 inline bool rx_end(RxS &s, size_t i) { if ((s.full && i != s.n) || (s.must && i == s.from)) return false; s.end = i; return true; }
@@ -69,7 +69,7 @@ struct RxRead {
   // What was read, before it is known what follows.
   struct Tree { int kind; std::function<bool(uint32_t)> one; std::vector<Tree> kids; int64_t lo = 0, hi = 0; int g = 0; bool flag = false; };
   enum { ONE, SEQ, ALT, GROUP, REP, AT, LOOK, REF };
-  [[noreturn]] void bad() { std::string m = "the regular expression " + t + ", built at run time, is not supported by the experiment"; fail(E_Runtime, mkstr(m.data(), m.size()), L); }
+  [[noreturn]] void bad() { std::string m = "the regular expression " + t + ", built at run time, is not supported by the experiment"; stop(mkstr(m.data(), m.size()), L); }
   // The error that Python's re gives, with the position in characters.
   [[noreturn]] void wrong(std::string m, size_t at) {
     size_t col = 0, line = 1, n = 0; for (size_t j = 0; j < at && j < t.size(); ++j) if ((t[j] & 0xc0) != 0x80) { ++n; ++col; if (t[j] == 10) { ++line; col = 0; } }
@@ -333,7 +333,7 @@ template <class T> void sums(const Vec<T> &v, mpq_class &a, mpq_class *b) {
     Int s, t; for (Int x : v) { s = add(s, x); if (b) t = add(t, mul(x, x)); } a = toq(s); if (b) *b = toq(t);
   } else for (auto &x : v) { mpq_class q = toqv(x); a += q; if (b) *b += q * q; }
 }
-template <class T> bool finite_(const Vec<T> &v, int L) { if constexpr (std::is_same_v<T, double>) for (double x : v) if (!std::isfinite(x)) fail(E_Runtime, "statistics of infinite or NaN values are not supported by the experiment", L); return true; }
+template <class T> bool finite_(const Vec<T> &v, int L) { if constexpr (std::is_same_v<T, double>) for (double x : v) if (!std::isfinite(x)) stop("statistics of infinite or NaN values are not supported by the experiment", L); return true; }
 template <class R> R fromq_(const mpq_class &q, int L) {
   if constexpr (std::is_same_v<R, double>) return q2d(q, L); else if constexpr (std::is_same_v<R, Frac>) return fromq(q);
   else if constexpr (std::is_same_v<R, Dec>) return d_div(dec_(norm(q.get_num())), dec_(norm(q.get_den())), L);
@@ -354,7 +354,7 @@ inline double sqrt_q(const mpq_class &q) {
 template <class R, class T> R st_median(const Ref<List<T>> &x, int side, int L) {
   Vec<T> v = x->v; size_t n = v.size(); if (!n) st_fail("no median for empty data", L); sort_vec(v, Id(), false, L);
   if (n % 2 || side) return co<R>(v[n % 2 || side > 0 ? n / 2 : n / 2 - 1]);
-  if constexpr (is_num<T> || is_ex<T>) return co<R>(o_div(o_add(v[n / 2 - 1], v[n / 2], L), Int(2), L)); else fail(E_Type, "median of mixed values", L);
+  if constexpr (is_num<T> || is_ex<T>) return co<R>(o_div(o_add(v[n / 2 - 1], v[n / 2], L), Int(2), L)); else stop("the median of mixed values is not supported by the experiment", L);
 }
 inline double fsum_(const Ref<List<double>> &x, int L) { for (double d : x->v) if (!std::isfinite(d)) { double s = 0; for (double y : x->v) s += y; return s; } mpq_class a; sums(x->v, a, nullptr); return q2d(a, L); }
 template <class T> T st_mode(const Ref<List<T>> &x, int L) { if (x->v.empty()) st_fail("no mode for empty data", L); return std::get<0>(m_most_common(counter_<T>(x, L), OI(Int(1)), L)->v[0]); }

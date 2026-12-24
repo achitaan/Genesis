@@ -12,20 +12,20 @@ from types_ import again, Again, EXACT, NUM, P, TIMES, Refused, T, align, collap
 
 EXC = {"BaseException": "E_Base", "Exception": "E_Exception", "ArithmeticError": "E_Arith", "ZeroDivisionError": "E_ZeroDiv",
        "LookupError": "E_Lookup", "KeyError": "E_Key", "IndexError": "E_Index", "ValueError": "E_Value", "TypeError": "E_Type",
-       "AttributeError": "E_Attr", "RuntimeError": "E_Runtime", "RecursionError": "E_Recursion", "StopIteration": "E_StopIter",
+       "AttributeError": "E_Attr", "FrozenInstanceError": "E_Frozen", "RuntimeError": "E_Runtime", "RecursionError": "E_Recursion", "StopIteration": "E_StopIter",
        "NameError": "E_Name", "UnboundLocalError": "E_Unbound", "OverflowError": "E_Overflow", "UnicodeDecodeError": "E_Unicode",
        "AssertionError": "E_Assert", "OSError": "E_OS", "EOFError": "E_EOF", "SystemExit": "E_Exit",
        "SyntaxError": "E_Syntax", "NotImplementedError": "E_NotImpl", "InvalidOperation": "E_InvalidOp", "DivisionByZero": "E_DivZero",
        "DecimalException": "E_DecimalEx", "StatisticsError": "E_Stats", "FileNotFoundError": "E_NoFile", "KeyboardInterrupt": "E_Interrupt", "csv.Error": "E_Csv", "re.error": "E_Re", "json.JSONDecodeError": "E_Json",
-       "PermissionError": "E_Perm", "FileExistsError": "E_Exists", "IsADirectoryError": "E_IsDir", "NotADirectoryError": "E_NotDir", "TimeoutError": "E_Timeout", "ConnectionError": "E_Conn", "ImportError": "E_Import", "ModuleNotFoundError": "E_NoMod", "FloatingPointError": "E_Float", "MemoryError": "E_Memory", "BufferError": "E_Buffer", "UnicodeError": "E_Uni", "UnicodeEncodeError": "E_UniEnc", "Warning": "E_Warn", "UserWarning": "E_UserWarn", "DeprecationWarning": "E_DepWarn", "RuntimeWarning": "E_RunWarn", "GeneratorExit": "E_GenExit"}
+       "PermissionError": "E_Perm", "FileExistsError": "E_Exists", "IsADirectoryError": "E_IsDir", "NotADirectoryError": "E_NotDir", "TimeoutError": "E_Timeout", "ConnectionError": "E_Conn", "ImportError": "E_Import", "ModuleNotFoundError": "E_NoMod", "FloatingPointError": "E_Float", "MemoryError": "E_Memory", "BufferError": "E_Buffer", "UnicodeError": "E_Uni", "UnicodeEncodeError": "E_UniEnc", "Warning": "E_Warn", "UserWarning": "E_UserWarn", "DeprecationWarning": "E_DepWarn", "RuntimeWarning": "E_RunWarn", "GeneratorExit": "E_GenExit", "?": "E_Dead"}
 PARENT = {"Exception": "BaseException", "ArithmeticError": "Exception", "ZeroDivisionError": "ArithmeticError", "LookupError": "Exception",
           "KeyError": "LookupError", "IndexError": "LookupError", "ValueError": "Exception", "TypeError": "Exception", "AttributeError": "Exception",
           "RuntimeError": "Exception", "RecursionError": "RuntimeError", "StopIteration": "Exception", "NameError": "Exception",
           "UnboundLocalError": "NameError", "OverflowError": "ArithmeticError", "UnicodeDecodeError": "UnicodeError", "AssertionError": "Exception",
           "OSError": "Exception", "EOFError": "Exception", "SystemExit": "BaseException", "SyntaxError": "Exception", "NotImplementedError": "RuntimeError",
-          "DecimalException": "ArithmeticError", "InvalidOperation": "DecimalException", "DivisionByZero": "ZeroDivisionError", "StatisticsError": "ValueError",
+          "DecimalException": "ArithmeticError", "InvalidOperation": "DecimalException", "DivisionByZero": "ZeroDivisionError", "StatisticsError": "ValueError", "FrozenInstanceError": "AttributeError",
           "FileNotFoundError": "OSError", "KeyboardInterrupt": "BaseException", "csv.Error": "Exception", "re.error": "Exception", "json.JSONDecodeError": "ValueError",
-          "PermissionError": "OSError", "FileExistsError": "OSError", "IsADirectoryError": "OSError", "NotADirectoryError": "OSError", "TimeoutError": "OSError", "ConnectionError": "OSError", "ImportError": "Exception", "ModuleNotFoundError": "ImportError", "FloatingPointError": "ArithmeticError", "MemoryError": "Exception", "BufferError": "Exception", "UnicodeError": "ValueError", "UnicodeEncodeError": "UnicodeError", "Warning": "Exception", "UserWarning": "Warning", "DeprecationWarning": "Warning", "RuntimeWarning": "Warning", "GeneratorExit": "BaseException"}
+          "PermissionError": "OSError", "FileExistsError": "OSError", "IsADirectoryError": "OSError", "NotADirectoryError": "OSError", "TimeoutError": "OSError", "ConnectionError": "OSError", "ImportError": "Exception", "ModuleNotFoundError": "ImportError", "FloatingPointError": "ArithmeticError", "MemoryError": "Exception", "BufferError": "Exception", "UnicodeError": "ValueError", "UnicodeEncodeError": "UnicodeError", "Warning": "Exception", "UserWarning": "Warning", "DeprecationWarning": "Warning", "RuntimeWarning": "Warning", "GeneratorExit": "BaseException", "?": "Exception"}
 SEQ = {"list", "deque"}
 STR_BOOL = {"isidentifier", "isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii", "isupper", "islower", "startswith", "endswith"}
 STR_STR = {"swapcase", "casefold", "expandtabs", "strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix", "removesuffix", "ljust", "rjust", "center", "zfill"}
@@ -35,15 +35,28 @@ NEEDS = {"iteration": ["__iter__"], "indexing": ["__getitem__"], "len": ["__len_
 STR_INT = {"find", "rfind", "index", "rindex", "count"}
 DUNDER = {f"__{n}__" for n in ("init lt gt le ge str repr eq hash post_init add sub mul truediv floordiv mod pow divmod matmul and or xor lshift rshift radd rsub rmul rtruediv rfloordiv rmod rpow rand ror rxor "
                                "iadd isub imul itruediv ifloordiv imod ipow iand ior ixor ilshift irshift float int round reversed delitem index neg pos invert abs len bool contains getitem setitem call iter next enter exit format").split()}
-NONE_ERRORS = {"iteration": "'NoneType' object is not iterable", "indexing": "'NoneType' object is not subscriptable",
-               "int": "int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
-               "float": "float() argument must be a string or a real number, not 'NoneType'",
-               "decimal.Decimal": "conversion from NoneType to Decimal is not supported"}
+# What Python says when a value has the wrong type; @ stands for the name of its type.
+WRONG = {"iteration": "'@' object is not iterable", "indexing": "'@' object is not subscriptable", "len": "object of type '@' has no len()",
+         "int": "int() argument must be a string, a bytes-like object or a real number, not '@'", "float": "float() argument must be a string or a real number, not '@'",
+         "decimal.Decimal": "conversion from @ to Decimal is not supported", "-": "bad operand type for unary -: '@'", "+": "bad operand type for unary +: '@'", "~": "bad operand type for unary ~: '@'",
+         "abs": "bad operand type for abs(): '@'", "round": "type @ doesn't define __round__ method", "ord": "ord() expected string of length 1, but @ found", "'in'": "argument of type '@' is not iterable",
+         "'in' on text": "'in <string>' requires string as left operand, not @", "slicing": "slice indices must be integers or None or have an __index__ method", "item assignment": "'@' object does not support item assignment",
+         "del": "'@' object doesn't support item deletion", "this call": "'@' object is not callable", ".split()": "must be str or None, not @", "sum": "unsupported operand type(s) for +: 'int' and '@'", ".join()": "can only join an iterable",
+         "text of the index": "string indices must be integers, not '@'", "reversed": "'@' object is not reversible", "% values": "not all arguments converted during string formatting",
+         "% d": "%d format: a real number is required, not @", "% i": "%i format: a real number is required, not @", "% x": "%x format: an integer is required, not @", "% X": "%X format: an integer is required, not @", "% o": "%o format: an integer is required, not @",
+         "% f": "must be real number, not @", "% c": "%c requires int or char"}
+WRONG |= {".replace()": "replace() argument 1 must be str, not @", ".replace() 2": "replace() argument 2 must be str, not @"}
+WRONG |= dict.fromkeys(["chr", "this conversion", "range", ".ljust()", ".rjust()", ".center()", ".zfill()", "maxsplit", "rounding"], "'@' object cannot be interpreted as an integer")
+WRONG |= {f"{k} index": f"{k} indices must be integers or slices, not @" for k in ("list", "tuple", "range")}
+WRONG |= {f".{m}()": f"{m}() argument 1 must be str, not @" for m in ("count", "find", "index", "rfind", "rindex")} | {f".{m}()": f"{m} first arg must be str or a tuple of str, not @" for m in ("startswith", "endswith")}
+
+
+SIGN = {"Add": "+", "Sub": "-", "Mult": "*", "Div": "/", "FloorDiv": "//", "Mod": "%", "Pow": "** or pow()", "BitAnd": "&", "BitOr": "|", "BitXor": "^", "LShift": "<<", "RShift": ">>", "MatMult": "@"}
 MODULES = {"json", "textwrap", "shlex", "calendar", "copy", "time", "contextlib", "abc", "sys", "heapq", "math", "bisect", "collections", "functools", "itertools", "dataclasses", "typing", "__future__",
            "html", "re", "decimal", "fractions", "statistics", "operator", "string", "enum", "datetime", "csv", "io", "os", "os.path"}
 
 
-QUALIFIED = {"json.JSONDecodeError": "json.decoder.JSONDecodeError", "csv.Error": "_csv.Error", "re.error": "re.PatternError", "InvalidOperation": "decimal.InvalidOperation", "DivisionByZero": "decimal.DivisionByZero", "StatisticsError": "statistics.StatisticsError"}
+QUALIFIED = {"json.JSONDecodeError": "json.decoder.JSONDecodeError", "csv.Error": "_csv.Error", "re.error": "re.PatternError", "InvalidOperation": "decimal.InvalidOperation", "FrozenInstanceError": "dataclasses.FrozenInstanceError", "DivisionByZero": "decimal.DivisionByZero", "StatisticsError": "statistics.StatisticsError"}
 
 
 class Dead(Exception):
@@ -256,6 +269,8 @@ class Infer:
         if getattr(e, "nar", None) is t and getattr(e, "empty_ok", False):
             return t
         good = frozenset(k for k in t.kinds if k in allowed or (k.startswith("obj:") and "obj" in allowed))
+        if good == t.kinds and getattr(e, "nar", None) is t:
+            return t  # restricted before, by the same operation
         e.nar = None
         if good != t.kinds:
             bad = ", ".join(sorted(t.kinds - good))
@@ -272,7 +287,7 @@ class Infer:
                 raise Dead(f"{ast.unparse(e)} is always {bad} here, so {what} fails")
             e.nar, e.empty_ok, e.nar_exc = t.view(good), False, self.excs[exc]
             name = what[1:].removesuffix("()")
-            e.nar_msg = f"'NoneType' object has no attribute '{name}'" if exc == "AttributeError" and what[0] == "." and name.isidentifier() else NONE_ERRORS.get(what)
+            e.nar_msg = f"'@' object has no attribute '{name}'" if exc == "AttributeError" and what[0] == "." and name.isidentifier() else WRONG.get(what)
             self.ob(e, "type", False, exc, f"{ast.unparse(e)} may be {bad}")
             v = self.var_of(e)
             if v and not any(k.startswith("obj:") and getattr(t.p(k).cls.node, "plain", None) for k in t.kinds - good):  # whose value passes too
@@ -596,6 +611,10 @@ class Infer:
         elif isinstance(t, ast.Attribute):
             b = self.ev(t.value)
             objs = {k for k in b.kinds if k.startswith("obj:")}
+            if any(b.p(k).cls.frozen and t.attr.removesuffix("_kept") + "_make" not in b.p(k).cls.methods for k in objs) and getattr(self.f.node, "name", "") != "__init__" and not hasattr(t, "made"):
+                if len(objs) > 1:
+                    raise Refused(t.lineno, "setting a field of one of several classes, some frozen, is not supported yet")
+                raise Again(t, "a field of a frozen class")
             if len(objs) > 1:
                 # One of several classes, each with its own field.
                 b = self.only(t.value, b, objs, f".{t.attr}", "AttributeError")
@@ -736,7 +755,7 @@ class Infer:
         if isinstance(t, ast.Attribute) and getattr(t, "several", None):
             self.n += 1
             q = f"o{self.n}"
-            parts = " else ".join(f"if constexpr (std::is_same_v<D<decltype({q})>, {ctype(one)}>) " + (f"{q}->m_{t.attr} = co<{ctype(f)}>(v{q});" if f else f"fail(E_Runtime, str_(S_(\"setting {t.attr} on this class is not supported by the experiment\")), {t.lineno});") for one, f in t.several)
+            parts = " else ".join(f"if constexpr (std::is_same_v<D<decltype({q})>, {ctype(one)}>) " + (f"{q}->m_{t.attr} = co<{ctype(f)}>(v{q});" if f else f"stop(str_(S_(\"setting {t.attr} on this class is not supported by the experiment\")), {t.lineno});") for one, f in t.several)
             return f"{{ auto v{q} = {code}; std::visit([&](auto&& {q}) {{ {parts} }}, ({self.g(t.value)}).v); }}"
         if isinstance(t, ast.Attribute):
             return f"{self.g(t.value)}->m_{t.attr} = co<{ctype(t.fld)}>({code});"
@@ -824,7 +843,7 @@ class Infer:
         else:
             p = collapse(p)
             t.at = None
-            self.only(t.slice, i, {"int", "bool"}, "an index")
+            self.only(t.slice, i, {"int", "bool"}, f"{k} index")
             flow(src, p.e)
             self.ob(t, "index", self.in_range(t.value, t.slice), "IndexError", f"{ast.unparse(t.slice)} is a valid index of {ast.unparse(t.value)}")
         self.mutate(p, "set")
@@ -1258,13 +1277,12 @@ class Infer:
             raise Again(e, "the negative counts")
         if r is not None:
             return r
-        t = self.only(e.operand, t, NUM, "arithmetic")
+        t = self.only(e.operand, t, NUM if not isinstance(e.op, ast.Invert) else {"int", "bool"}, {"USub": "-", "UAdd": "+", "Invert": "~"}[type(e.op).__name__])
         c = const_int(e)
         if c is not None:
             e.cg = lambda: f"Int({c}L)" if abs(c) < 1 << 62 else f"neg({self.g(e.operand)})"
             return T("int")
         if isinstance(e.op, ast.Invert):
-            self.only(e.operand, t, {"int", "bool"}, "~")
             e.cg = lambda: f"inv(num({self.g(e.operand)}))"
             return T("int")
         r = T(*((EXACT | {"float"}) & t.kinds), *({"int"} if t.kinds & {"int", "bool"} else ()))
@@ -1291,6 +1309,29 @@ class Infer:
     CATS = {"add": [NUM, {"str"}, {"list"}, {"tuple"}], "sub": [NUM, {"set"}], "mul": [NUM], "bit": [{"int", "bool"}, {"set"}, {"dict"}], "num": [NUM]}
 
     def e_BinOp(self, e):
+        t = self.binary(e)
+        op, inner, x, y = type(e.op).__name__, e.cg, e.left, e.right
+        if op == "Mod" and isinstance(x, ast.Constant) or not any(getattr(z, "nar", None) is not None and not getattr(z, "empty_ok", False) for z in (x, y)):
+            return t
+
+        def cg():
+            # Both sides are computed before their types are checked, and the message names both types.
+            p, q, tests = f"l{id(e) % 9999991}", f"r{id(e) % 9999991}", []
+            keep, code = (x.cg, y.cg), ""
+            for z, n in ((x, p), (y, q)):
+                code += f"{'auto&&' if isinstance(z, ast.Name) and not self.impure(y) else 'auto'} {n} = {z.cg()}; "
+                if getattr(z, "nar", None) is not None and not getattr(z, "empty_ok", False):
+                    tests.append(f"!fits<{ctype(z.nar)}>({n})")
+            x.cg, y.cg = (lambda: p), (lambda: q)
+            try:
+                rest = inner()
+            finally:
+                x.cg, y.cg = keep
+            return f"({{ {code}if (UNLIKELY({' || '.join(tests)})) bad_op(\"{getattr(e, 'sign', SIGN[op])}\", {p}, {q}, {e.lineno}); {rest}; }})"
+        e.cg = cg
+        return t
+
+    def binary(self, e):
         op = type(e.op).__name__
         a = self.ev(e.left)
         c = const_int(e)
@@ -1314,6 +1355,9 @@ class Infer:
             return self.pairs(e, op, a, b)
         if op == "Mult" and ("list" in a.kinds or "str" in a.kinds or "list" in b.kinds or "str" in b.kinds or "tuple" in a.kinds | b.kinds):
             return self.repeat(e, a, b)
+        if (a.kinds | b.kinds) & TIMES and not (a.kinds & TIMES and b.kinds & TIMES) and op in ("Add", "Sub") and a.kinds & {"int", "bool", "float"} and b.kinds & {"int", "bool", "float"}:
+            # Only numbers can go with the other side.
+            a, b = self.only(e.left, a, a.kinds - TIMES, "this operation"), self.only(e.right, b, b.kinds - TIMES, "this operation")
         if (a.kinds | b.kinds) & TIMES:
             return self.time_op(e, op, a, b)
         if self.counters(a, b) and op in ("Add", "Sub"):
@@ -1398,12 +1442,17 @@ class Infer:
 
     def time_op(self, e, op, a, b):
         a, b = self.only(e.left, a, TIMES | {"int"}, "this operation"), self.only(e.right, b, TIMES | {"int"}, "this operation")
-        if len(a.kinds) > 1 or len(b.kinds) > 1:
-            raise Refused(e.lineno, "this mix of times is not supported yet")
-        (x,), (y,) = a.kinds, b.kinds
         d = "delta"
-        r = {"Add": {(d, d): d, ("date", d): "date", ("dtm", d): "dtm", (d, "date"): "date", (d, "dtm"): "dtm"}, "Sub": {(d, d): d, ("date", d): "date", ("dtm", d): "dtm", ("date", "date"): d, ("dtm", "dtm"): d},
-             "Mult": {(d, "int"): d, ("int", d): d}, "FloorDiv": {(d, "int"): d, (d, d): "int"}, "Mod": {(d, d): d}, "Div": {(d, "int"): d, (d, d): "float"}}.get(op, {}).get((x, y))
+        table = {"Add": {(d, d): d, ("date", d): "date", ("dtm", d): "dtm", (d, "date"): "date", (d, "dtm"): "dtm"}, "Sub": {(d, d): d, ("date", d): "date", ("dtm", d): "dtm", ("date", "date"): d, ("dtm", "dtm"): d},
+             "Mult": {(d, "int"): d, ("int", d): d}, "FloorDiv": {(d, "int"): d, (d, d): "int"}, "Mod": {(d, d): d}, "Div": {(d, "int"): d, (d, d): "float"}}.get(op, {})
+        if len(a.kinds) > 1 or len(b.kinds) > 1:
+            fit = [(x, y) for x, y in table if x in a.kinds and y in b.kinds]
+            if len(fit) > 1:
+                return self.pairs(e, op, a, b)
+            if fit:
+                a, b = self.only(e.left, a, {fit[0][0]}, "this operation"), self.only(e.right, b, {fit[0][1]}, "this operation")
+        x, y = min(a.kinds), min(b.kinds)
+        r = table.get((x, y))
         if r is None:
             raise Dead(f"{ast.unparse(e)} mixes {x} and {y}")
         if op in ("Div", "FloorDiv", "Mod"):
@@ -1449,7 +1498,7 @@ class Infer:
         if out is None:
             raise Dead(f"{ast.unparse(e)} mixes {'/'.join(sorted(a.kinds))} and {'/'.join(sorted(b.kinds))}")
         st.become(out)
-        sign = {"Add": "+", "Sub": "-", "Mult": "*", "Div": "/", "FloorDiv": "//", "Mod": "%", "Pow": "** or pow()", "BitAnd": "&", "BitOr": "|", "BitXor": "^", "LShift": "<<", "RShift": ">>"}.get(op, op)
+        sign = getattr(e, "sign", SIGN.get(op, op))
 
         def cg():
             r, live = ctype(res), [c for c in (e.pair[x, y] for x in sorted(a.kinds) for y in sorted(b.kinds)) if not c[2].dead]
@@ -1569,7 +1618,10 @@ class Infer:
             self.ev(x)
         if args[0:1] == [e.right] and "tuple" in e.right.ty.kinds and len(e.right.ty.kinds) > 1:
             # A tuple would supply several values.
-            self.only(e.right, e.right.ty, e.right.ty.kinds - {"tuple"}, "% formatting")
+            items = e.right.ty.p("tuple").items
+            self.only(e.right, e.right.ty, e.right.ty.kinds - {"tuple"}, "% values")
+            if items is None or len(items) < 2:
+                e.right.nar_exc, e.right.nar_msg = "-1", "% formatting with a tuple of one value is not supported here by the experiment"
         i = 0
         for m in re.finditer(r"%([-+ 0#]*)(\d*)(?:\.(\d+))?([sdrifxXoegc%])", text):
             if "%" in text[at:m.start()]:
@@ -1588,14 +1640,15 @@ class Infer:
                 self.ob(e, "one", isinstance(x, ast.Constant) and len(x.value) == 1, "TypeError", f"{ast.unparse(x)} is one character")
                 k = "s"
             if k in "di" and not x.ty.kinds <= NUM or k in "xXofegc" and not x.ty.kinds <= NUM:
-                self.only(x, x.ty, NUM, "% formatting")
+                self.only(x, x.ty, NUM, "% " + (k if k in "dixXoc" else "f"))
             if k in "di" and "float" in x.ty.kinds:
                 from calls import Native
                 e.whole = getattr(e, "whole", {})
                 if i not in e.whole:
                     e.whole[i] = ast.copy_location(ast.Call(ast.copy_location(Native("int", ast.Load()), e), [x], []), e)
+                known = {id(x): x.nar} if getattr(x, "nar", None) is not None else {}
                 args[i - 1] = x = e.whole[i]
-                self.ev(x)
+                self.given(known, lambda: self.ev(x))
             left = "-" in flags
             al = "<" if left else "=" if "0" in flags and k not in "sr" and width else ">"
             spec = (("0" if al == "=" else "") + al if width else "") + ("+" if "+" in flags else " " if " " in flags else "") + ("#" if "#" in flags else "") + width
@@ -1682,7 +1735,13 @@ class Infer:
             own = [k for k in t.kinds if k.startswith("obj:") and "__format__" in t.p(k).cls.methods]
             if own and conv == "":
                 if len(t.kinds) != 1:
-                    raise Refused(e.lineno, "__format__ on one of several types is not supported yet")
+                    if not hasattr(v, "cases"):
+                        v.cases = ast.copy_location(FormatCases(ast.Name("format", ast.Load()), [v.value], []), e)
+                        v.cases.made = lambda x, v=v: ast.JoinedStr([ast.copy_location(ast.FormattedValue(x, -1, v.format_spec and again([v.format_spec])[0]), e)])
+                    self.ev(v.cases)
+                    args[-1] = v.cases
+                    parts.append((v.cases, "", None))
+                    continue
                 if not hasattr(v, "own"):
                     v.own = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(v.value, "__format__", ast.Load()), e), [v.format_spec or ast.copy_location(ast.Constant(""), e)], []), e)
                 self.ev(v.own)
@@ -1830,7 +1889,8 @@ class Infer:
                     return alone(code)
                 return alone(lambda: f"({'!' if n == 'NotIn' else ''}truth({self.g(node)}))")
             if m in ("__le__", "__ge__") and all(k.startswith("obj:") for k in a.kinds):
-                raise Dead(f"{ast.unparse(e)} compares objects without {m}")
+                self.ob(e, f"order{id(op)}", False, "TypeError", f"{ast.unparse(x)} and {ast.unparse(y)} can be ordered")
+                return lambda p, q: f"([&]() -> bool {{ no_order({p}, {q}, {L} | LE_); }}())" if n == "LtE" else f"([&]() -> bool {{ no_order({q}, {p}, {L} | GE_); }}())"
         if n in ("In", "NotIn"):
             b = self.only(y, self.no_empty(y, b), {"list", "dict", "set", "deque", "tuple", "str", "iter", "range"}, "'in'") if not getattr(y, "as_set", False) else b
             neg = "!" if n == "NotIn" else ""
@@ -1864,11 +1924,9 @@ class Infer:
         align(a, b)
         self.call_lt(a)
         ok = self.orderable(a, b)
-        if not ok and not (a.kinds & b.kinds or (a.kinds & NUM and b.kinds & NUM)):
-            raise Dead(f"{ast.unparse(x)} and {ast.unparse(y)} cannot be ordered")
         self.ob(e, f"order{id(op)}", ok, "TypeError", f"{ast.unparse(x)} and {ast.unparse(y)} can be ordered")
-        return {"Lt": lambda p, q: f"lt({p}, {q}, {L})", "Gt": lambda p, q: f"lt({q}, {p}, {L})",
-                "LtE": lambda p, q: f"le({p}, {q}, {L})", "GtE": lambda p, q: f"le({q}, {p}, {L})"}[n]
+        return {"Lt": lambda p, q: f"lt({p}, {q}, {L})", "Gt": lambda p, q: f"lt({q}, {p}, {L} | GT_)",
+                "LtE": lambda p, q: f"le({p}, {q}, {L} | LE_)", "GtE": lambda p, q: f"le({q}, {p}, {L} | GE_)"}[n]
 
     def e_Compare(self, e):
         xs = [e.left] + e.comparators
@@ -2260,13 +2318,11 @@ class Infer:
             e.cg = lambda: self.g(e.plain)
             return r
         b = self.no_empty(e.value, b, True)
-        ok = {"list", "dict", "str", "tuple", "deque", "match"} | (set() if isinstance(e.slice, ast.Slice) else {"range"})
+        ok = {"list", "dict", "str", "tuple", "deque", "match", "range"}
         if len(b.kinds & ok) > 1:
             # The index can rule out some of the types.
             i = {"slice"} if isinstance(e.slice, ast.Slice) else self.ev(e.slice).kinds
             ok = {k for k in b.kinds & ok if k == "match" or (b.p(k).k.kinds & i or not b.p(k).k.kinds if k == "dict" else i & {"int", "bool", "slice"})} or ok
-            if "range" in b.kinds and "slice" in i:
-                raise Refused(L, "slicing a value that may be a range is not supported yet")
         if e.value.nar is None or b.kinds - ok:
             e.value.empty_ok = False
             b = self.only(e.value, b, ok, "indexing")
@@ -2281,8 +2337,12 @@ class Infer:
             raise Refused(L, f"indexing a value that may be {' or '.join(sorted(b.kinds))} is not supported yet")
         k = next(iter(b.kinds))
         e.k, e.at = k, None
+        if k == "range" and isinstance(e.slice, ast.Slice):
+            self.slice_parts(e.slice)
+            e.cg = lambda: self.hoist([e.value, e.slice.lower, e.slice.upper, e.slice.step], lambda: f"slice({self.g(e.value)}, {self.slice_code(e.slice)}, {L})")
+            return T("range")
         if k == "range":
-            self.only(e.slice, self.ev(e.slice), {"int", "bool"}, "an index")
+            self.only(e.slice, self.ev(e.slice), {"int", "bool"}, "range index")
             self.ob(e, "index", False, "IndexError", f"{ast.unparse(e.slice)} is a valid index of {ast.unparse(e.value)}")
             e.cg = lambda: self.seq([e.value, e.slice], [self.g(e.value), self.g(e.slice)], lambda x, y: f"range_at({x}, num({y}), {L})")
             return T("int")
@@ -2335,7 +2395,7 @@ class Infer:
                 return code if ctype(r) == ctype(p.vals) else f"co<{ctype(r)}>({code})"
             e.cg = cg
             return r
-        self.only(e.slice, i, {"int", "bool"}, "an index")
+        self.only(e.slice, i, {"int", "bool"}, "text of the index" if k == "str" else f"{k} index")
         c = const_int(e.slice)
         items = p and (p.items if k == "tuple" else p.shape if k == "list" else None)
         if items is not None and c is not None:
@@ -2417,7 +2477,9 @@ class Infer:
             return T("int")
         if b.kinds & TIMES:
             import calls
-            return calls.time_attr(self, e, b)
+            if any(hasattr(calls.real_[k], e.attr) for k in b.kinds & TIMES) or not b.kinds - TIMES:
+                return calls.time_attr(self, e, b)
+            b = self.only(e.value, b, b.kinds - TIMES, f".{e.attr}", "AttributeError")
         if "match" in b.kinds or "pat" in b.kinds:
             import calls
             return calls.rx_attr(self, e, b)
@@ -2445,6 +2507,8 @@ class Infer:
                 t = self.ev(e.alias)
                 e.cg = lambda: self.g(e.alias)
                 return t
+        if "tuple" in b.kinds and (b.p("tuple").lost or b.p("tuple").names):
+            raise Refused(e.lineno, f"{e.attr} of a value that may be a named tuple or something else is not supported yet")
         objs = {k for k in b.kinds if k.startswith("obj:")}
         if len(objs) > 1 or objs and len(b.kinds - {"none"}) > 1 and e.attr in b.p(next(iter(objs))).cls.props:
             b = self.only(e.value, b, objs, f".{e.attr}", "AttributeError")
@@ -2830,6 +2894,9 @@ class Infer:
         import calls
         return calls.compiled(self, e)
 
+    def e_FormatCases(self, e):
+        return self.arms(e, e.args[0], self.ev(e.args[0]), e.made)
+
     def e_Slot(self, e):
         e.cg = lambda: f"co<{ctype(e.fixed)}>({e.id})"
         return e.fixed
@@ -3165,6 +3232,7 @@ class Infer:
         # Reuse the binary operator rules on a synthetic expression.
         if not hasattr(s, "bin"):
             s.bin = ast.copy_location(ast.BinOp(src, s.op, s.value), s)
+            s.bin.sign = SIGN[op] + "="
         s.bin.left = src
         r = self.ev_bin(s, src, cur, val)
         s.bin.ty = r
@@ -3470,7 +3538,7 @@ class Infer:
                 self.ob(t, "key", c and kt and ("in", kt, c) in self.st.f, "KeyError", f"{ast.unparse(t.slice)} is a key of {ast.unparse(t.value)}")
             else:
                 p = resized(p)
-                self.only(t.slice, self.ev(t.slice), {"int", "bool"}, "an index")
+                self.only(t.slice, self.ev(t.slice), {"int", "bool"}, "list index")
                 self.ob(t, "index", self.in_range(t.value, t.slice), "IndexError", f"{ast.unparse(t.slice)} is a valid index of {ast.unparse(t.value)}")
             self.mutate(p, "any")
         return self.st
@@ -3489,6 +3557,10 @@ def alone(code):
     f = lambda p, q: code()
     f.alone = True
     return f
+
+
+class FormatCases(ast.Call):
+    """format(x) where x has one of several types."""
 
 
 class Slot(ast.Name):

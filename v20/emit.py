@@ -24,7 +24,7 @@ class Emit:
         order = ["E_Base", "E_Exception", "E_Arith", "E_ZeroDiv", "E_Lookup", "E_Key", "E_Index", "E_Value", "E_Type", "E_Attr", "E_Runtime",
                  "E_Recursion", "E_StopIter", "E_Name", "E_Unbound", "E_Overflow", "E_Unicode", "E_Assert", "E_OS", "E_EOF", "E_Exit",
                  "E_Syntax", "E_NotImpl", "E_InvalidOp", "E_DivZero", "E_DecimalEx", "E_Stats", "E_NoFile", "E_Interrupt", "E_Csv", "E_Re", "E_Json",
-                 "E_Perm", "E_Exists", "E_IsDir", "E_NotDir", "E_Timeout", "E_Conn", "E_Import", "E_NoMod", "E_Float", "E_Memory", "E_Buffer", "E_Uni", "E_Warn", "E_UserWarn", "E_DepWarn", "E_RunWarn", "E_GenExit", "E_UniEnc"]
+                 "E_Perm", "E_Exists", "E_IsDir", "E_NotDir", "E_Timeout", "E_Conn", "E_Import", "E_NoMod", "E_Float", "E_Memory", "E_Buffer", "E_Uni", "E_Warn", "E_UserWarn", "E_DepWarn", "E_RunWarn", "E_GenExit", "E_UniEnc", "E_Frozen", "E_Dead"]
         back = {v: k for k, v in EXC.items()}
         known = [back[o] for o in order]
         table = known + users
@@ -70,7 +70,7 @@ static void run_() {
     flush_out();
     if (e.kind == E_Exit) { std::string m = e.msg.s(); if (e.line < 0) code = atoi(m.c_str()) & 255; else { fprintf(stderr, "%%s\\n", m.c_str()); code = 1; } }
     else { fprintf(stderr, "%s:%%d: %%s%%s%%s\\n", e.line, err_name[e.kind], e.msg.n ? ": " : "", e.msg.s().c_str()); code = 1; }
-  }
+  } catch (Stop &e) { flush_out(); fprintf(stderr, "%s:%%d: %%s\\n", e.line, e.msg.s().c_str()); code = 70; }
   flush_out();
   _exit(code);
 }
@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < argc; ++i) args_->v.push_back(mkstr(argv[i], strlen(argv[i])));
   on_big_stack(run_);
 }
-""" % (s.main.c, s.file.replace("\\", "").replace('"', "").replace("%", "%%"), "" if (d := getattr(s.module, "max_digits", None)) is None else f" max_digits = {d};")
+""" % (s.main.c, *[s.file.replace("\\", "").replace('"', "").replace("%", "%%")] * 2, "" if (d := getattr(s.module, "max_digits", None)) is None else f" max_digits = {d};")
         return "\n".join(head + bodies) + tail
 
     def special(self, c):
@@ -101,8 +101,9 @@ int main(int argc, char **argv) {
         fields = [n for n, _ in c.order if c.fields[n].kinds]
         if len(fields) != len(c.order):
             return out
-        use("__str__", "Str m_str()", lambda f, me: f"return {f}({me});")
-        if not use("__repr__", "Str m_repr()", lambda f, me: f"return {f}({me});") and c.data:
+        text = lambda m: (lambda f, me: f"return {f}({me});" if c.methods[m].ret.kinds <= {"str"} else f"return want<Str>({f}({me}), {c.methods[m].node.lineno}, E_Type, \"{m} returned non-string\");")
+        use("__str__", "Str m_str()", text("__str__"))
+        if not use("__repr__", "Str m_repr()", text("__repr__")) and c.data:
             parts = ", ".join(f"T_(\"{', ' if i else ''}{n}=\"), repr_(m_{n})" for i, n in enumerate(n for n in fields if n not in c.hide["repr"]))
             out.append(("Str m_repr()", f"return concat(T_(\"{c.name}(\"), {parts}{', ' if parts else ''}T_(\")\"));"))
         if "astuple_" in c.methods and "__eq__" not in c.methods and "__hash__" not in c.methods:
@@ -170,7 +171,7 @@ int main(int argc, char **argv) {
             return self.s.g(s.value) + "; __builtin_unreachable();"
         if not s.why and self.f is not self.s.main and any(not v.t.kinds for v in self.f.params):
             # A function that is kept in a table but never called with a value: nothing says what its parameters are.
-            return f'fail(E_Runtime, "this function is called in a way that the experiment did not foresee", {s.lineno}); __builtin_unreachable();'
+            return f'stop("this function is called in a way that the experiment did not foresee", {s.lineno}); __builtin_unreachable();'
         raise Refused(s.lineno, s.why or "this statement can never succeed with the types found here")
 
     def s_Expr(self, s):

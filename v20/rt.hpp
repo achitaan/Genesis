@@ -124,17 +124,30 @@ inline Str mkstr(const char *p, size_t n) {
 }
 inline Str mkstr(const std::string &s) { return mkstr(s.data(), s.size()); }
 #define S_(x) Str(x, sizeof(x) - 1)
+struct Lit { const char *p; size_t n; };
+#define T_(x) Lit{x, sizeof(x) - 1}
 
 // ---------- errors ----------
 struct PyErr { int kind; Str msg; int line; };
 struct Cls { Str name; bool operator==(const Cls &o) const { return name.n == o.name.n && !memcmp(name.p, o.name.p, name.n); } };  // a class used as a value
 enum { E_Base, E_Exception, E_Arith, E_ZeroDiv, E_Lookup, E_Key, E_Index, E_Value, E_Type, E_Attr, E_Runtime,
-       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_Re, E_Json, E_Perm, E_Exists, E_IsDir, E_NotDir, E_Timeout, E_Conn, E_Import, E_NoMod, E_Float, E_Memory, E_Buffer, E_Uni, E_Warn, E_UserWarn, E_DepWarn, E_RunWarn, E_GenExit, E_UniEnc, E_User };
+       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_Re, E_Json, E_Perm, E_Exists, E_IsDir, E_NotDir, E_Timeout, E_Conn, E_Import, E_NoMod, E_Float, E_Memory, E_Buffer, E_Uni, E_Warn, E_UserWarn, E_DepWarn, E_RunWarn, E_GenExit, E_UniEnc, E_Frozen, E_Dead, E_User };
 extern const int err_parent[];
 extern const char *const err_name[];
-inline bool err_is(int k, int want) { while (k != want) { if (k == E_Base) return false; k = err_parent[k]; } return true; }
-[[noreturn]] COLD inline void fail(int k, const char *m, int L) { throw PyErr{k, mkstr(m, strlen(m)), L}; }
-[[noreturn]] COLD inline void fail(int k, Str m, int L) { throw PyErr{k, m, L}; }
+struct Stop { Str msg; int line; };
+// An operation that always fails here, with an error that was not worked out: only "except Exception" may take it.
+[[noreturn]] COLD inline void unknown_error(int L = 0) { throw Stop{S_("the kind of this error is not known to the experiment"), L}; }
+inline bool err_is(int k, int want) {
+  if (UNLIKELY(k == E_Dead)) { if (want == E_Exception || want == E_Base) return true; unknown_error(); } while (k != want) { if (k == E_Base) return false; k = err_parent[k]; } return true; }
+// A comparison keeps the operator that the program wrote above its line number, for the error message: < > <= >=.
+enum { GT_ = 1 << 28, LE_ = 2 << 28, GE_ = 3 << 28 };
+inline int line_(int L) { return L < 0 ? L : L & (GT_ - 1); }
+template <class A, class B> [[noreturn]] void no_order(const A &a, const B &b, int L);
+// What the experiment does not support ends the program: no except clause of the program may take it for one of its own errors.
+[[noreturn]] COLD inline void stop(const char *m, int L) { throw Stop{mkstr(m, strlen(m)), line_(L)}; }
+[[noreturn]] COLD inline void stop(Str m, int L) { throw Stop{m, line_(L)}; }
+[[noreturn]] COLD inline void fail(int k, const char *m, int L) { throw PyErr{k, mkstr(m, strlen(m)), line_(L)}; }
+[[noreturn]] COLD inline void fail(int k, Str m, int L) { throw PyErr{k, m, line_(L)}; }
 
 // ---------- integers: 63-bit inline, GMP beyond that ----------
 struct Int {
@@ -185,7 +198,8 @@ template <bool P = false> HOT Int mod(Int a, Int b, int L) {
   return Int(r);
 }
 inline Int ipow(Int a, Int b, int L) {
-  if (b.v < 0) fail(E_Value, "negative integer powers are not supported", L);
+  if (b.v < 0 && a.v == 0) fail(E_ZeroDiv, "0.0 cannot be raised to a negative power", L);
+  if (b.v < 0) stop("negative integer powers are not supported", L);
   if (!b.small()) fail(E_Overflow, "exponent too large", L);
   mpz_class r; mpz_pow_ui(r.get_mpz_t(), a.z().get_mpz_t(), b.i()); return norm(r);
 }
@@ -315,14 +329,26 @@ template <class To, class From> HOT decltype(auto) co(From &&x) {
 }
 inline Str fn_name(const char *s) { return mkstr(s, strlen(s)); }
 // Narrow to a subset of the possible types, or raise TypeError.
-template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type, const char *none = "unsupported operation on None") {
+template <class T> Str tpname_(const T &x);
+template <class A, class B> [[noreturn]] void bad_op(const char *op, const A &a, const B &b, int L);
+template <class Y> [[noreturn]] void wrong_(int kind, const char *m, const Y &y, int L);
+template <class To, class F> HOT bool fits(const F &x) {
+  if constexpr (std::is_same_v<To, F>) return true;
+  else if constexpr (std::is_same_v<F, None>) return false;
+  else return std::visit([&](auto &&y) -> bool {
+    using Y = D<decltype(y)>;
+    if constexpr (std::is_same_v<Y, To> || in_un<Y, To>::value) return true;
+    else return requires { requires D<decltype(*y)>::also_plain; requires std::is_same_v<D<decltype(y->m_value)>, To> || in_un<D<decltype(y->m_value)>, To>::value; };
+  }, x.v);
+}
+template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type, const char *why = "unsupported operand type") {
   if constexpr (std::is_same_v<To, F>) return x;
-  else if constexpr (std::is_same_v<F, None>) fail(kind, none, L);
+  else if constexpr (std::is_same_v<F, None>) wrong_(kind, why, x, L);
   else return std::visit([&](auto &&y) -> To {
     using Y = D<decltype(y)>;
     if constexpr (std::is_same_v<Y, To> || in_un<Y, To>::value) return co<To>(y);
     else if constexpr (requires { requires D<decltype(*y)>::also_plain; requires std::is_same_v<D<decltype(y->m_value)>, To> || in_un<D<decltype(y->m_value)>, To>::value; }) return co<To>(y->m_value);
-    else fail(kind, std::is_same_v<Y, None> ? none : "unsupported operand type", L);
+    else wrong_(kind, why, y, L);
   }, x.v);
 }
 
@@ -371,6 +397,8 @@ template <class... T> struct tup_of<std::tuple<T...>> { static constexpr bool ok
 template <class... T> struct tup_of<Ref<Rec<T...>>> { static constexpr bool ok = true; static constexpr size_t n = sizeof...(T); static auto &get(const Ref<Rec<T...>> &t) { return t->v; } };
 template <class T> struct is_table : std::false_type {};
 template <class K, class V> struct is_table<Ref<Dict<K, V>>> : std::true_type {};
+template <class T> constexpr bool is_dict = false;
+template <class K, class V> constexpr bool is_dict<Ref<Dict<K, V>>> = !std::is_same_v<V, Unit>;
 template <class T> constexpr bool is_counter = false;
 template <class K, class V> constexpr bool is_counter<Ref<Dict<K, V>>> = std::is_constructible_v<V, Int>;
 template <class T> bool cnt_le(const T &a, const T &b, int L);
@@ -434,7 +462,7 @@ template <class A, class B> HOT bool lt(const A &a, const B &b, int L) {
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return lt(x, b, L); }, a.v);
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return lt(a, x, L); }, b.v);
   else if constexpr (is_time<A> && std::is_same_v<A, B>) return tkey(a) < tkey(b);
-  else if constexpr (is_ex<A> || is_ex<B>) { if constexpr ((is_ex<A> || is_num<A>) && (is_ex<B> || is_num<B>)) return cmpx(a, b) == -1; else fail(E_Type, "'<' not supported between these types", L); }
+  else if constexpr (is_ex<A> || is_ex<B>) { if constexpr ((is_ex<A> || is_num<A>) && (is_ex<B> || is_num<B>)) return cmpx(a, b) == -1; else no_order(a, b, L); }
   else if constexpr (is_num<A> && is_num<B>) {
     if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) < dbl(b);
     else return cmp(num(a), num(b)) < 0;
@@ -447,21 +475,23 @@ template <class A, class B> HOT bool lt(const A &a, const B &b, int L) {
     return x.size() < y.size();
   } else if constexpr (is_table<A>::value && std::is_same_v<A, B>) {
     if constexpr (is_counter<A>) if (a->mode == 2) return cnt_le(a, b, L) && !cnt_le(b, a, L);
-    return a->live < b->live && a->subset(*b);
+    if constexpr (is_dict<A>) no_order(a, b, L);
+    else return a->live < b->live && a->subset(*b);
   }
   else if constexpr (requires { a->m_lt(b); }) return a->m_lt(b);
-  else fail(E_Type, "'<' not supported between these types", L);
+  else no_order(a, b, L);
 }
 template <class A, class B> HOT bool le(const A &a, const B &b, int L) {
   if constexpr (enumish<A> || enumish<B>) return le(bare(a), bare(b), L); else
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return le(x, b, L); }, a.v);
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return le(a, x, L); }, b.v);
-  else if constexpr (std::is_same_v<A, None> || std::is_same_v<B, None> || std::is_same_v<A, Cls>) fail(E_Type, "'<=' not supported between these types", L);
+  else if constexpr (std::is_same_v<A, None> || std::is_same_v<B, None> || std::is_same_v<A, Cls>) no_order(a, b, L);
   else if constexpr (is_num<A> && is_num<B>) {
     if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) <= dbl(b); else return cmp(num(a), num(b)) <= 0;
   } else if constexpr (is_table<A>::value && std::is_same_v<A, B>) {
     if constexpr (is_counter<A>) if (a->mode == 2) return cnt_le(a, b, L);
-    return a->subset(*b);
+    if constexpr (is_dict<A>) no_order(a, b, L);
+    else return a->subset(*b);
   }
   else return eq(a, b) || lt(a, b, L);
 }
@@ -493,7 +523,7 @@ template <class T> uint64_t hash_(const Ref<T> &r) { if constexpr (enumish<Ref<T
     } else fail(E_Type, "unhashable type: 'dict'", 0); }
   else if constexpr (is_list<Ref<T>>::value) fail(E_Type, "unhashable type: 'list'", 0);
   else if constexpr (requires { r->cap; }) fail(E_Type, "unhashable type: 'collections.deque'", 0);
-  else if constexpr (requires { std::tuple_size<D<decltype(r->v)>>::value; }) return hash_(r->v);
+  else if constexpr (requires { std::tuple_size<D<decltype(r->v)>>::value; }) fail(E_Type, "unhashable type: 'list'", 0);  // a list whose length is known
   else return mix((uint64_t)r.p); }
 template <class... T> HOT uint64_t hash_(const std::tuple<T...> &t) {
   uint64_t h = 7; std::apply([&](auto &&...a) { ((h = h * 0x9e3779b97f4a7c15ull + hash_(a)), ...); }, t); return mix(h);
@@ -698,6 +728,13 @@ inline Int range_at(const RangeCur &r, Int i, int L) {
   if (cmp(i, Int(0)) < 0 || cmp(i, n) >= 0) fail(E_Index, "range object index out of range", L);
   return add(r.a, mul(i, r.c));
 }
+inline RangeCur slice(const RangeCur &r, OI a, OI b, OI c, int L) {
+  Int n = range_len(r), step = c ? *c : Int(1); if (cmp(step, Int(0)) == 0) fail(E_Value, "slice step cannot be zero", L);
+  bool up = cmp(step, Int(0)) > 0; Int lo = up ? Int(0) : Int(-1), hi = up ? n : sub(n, Int(1));
+  auto at = [&](OI x, Int none) { if (!x) return none; Int i = cmp(*x, Int(0)) < 0 ? add(*x, n) : *x; return cmp(i, lo) < 0 ? lo : cmp(i, hi) > 0 ? hi : i; };
+  Int i = at(a, up ? lo : hi), j = at(b, up ? hi : lo);
+  return RangeCur{add(r.a, mul(i, r.c)), add(r.a, mul(j, r.c)), mul(r.c, step)};
+}
 inline uint64_t hash_(const RangeCur &r) { Int n = range_len(r); return n.v == 0 ? 5 : cmp(n, Int(1)) == 0 ? hash_(r.a) + 1 : mix(hash_(n) ^ hash_(r.a) * 3 ^ hash_(r.c) * 5); }
 struct StrCur { Str s; size_t i = 0, k = 0; bool next() { i += k; if (i >= s.n) return false; k = u8len(s.p[i]); return true; } Str get() { return s.sub(i, k); } };
 template <class T> struct IterCur { Ref<Iter<T>> r; T v; bool next() { return r->f(&v); } T &get() { return v; } };
@@ -759,7 +796,7 @@ template <class T, class C> Ref<Iter<T>> iter_(C c, int L) {
   if constexpr (requires { s->lines; }) r->lines = s->lines;
   r->f = [s](T *o) { if (!s->next()) return false; *o = co<T>(s->get()); return true; }; return r;
 }
-template <class K, class V, class X> None update_pairs(const Ref<Dict<K, V>> &d, X &&x, int L) { each(x, L, [&](auto &&y) { if constexpr (std::is_same_v<D<decltype(y)>, None>) fail(E_Runtime, "unreachable code reached", L); else d->set(co<K>(at<0>(y)), co<V>(at<1>(y))); return true; }); return {}; }
+template <class K, class V, class X> None update_pairs(const Ref<Dict<K, V>> &d, X &&x, int L) { each(x, L, [&](auto &&y) { if constexpr (std::is_same_v<D<decltype(y)>, None>) stop("unreachable code reached", L); else d->set(co<K>(at<0>(y)), co<V>(at<1>(y))); return true; }); return {}; }
 template <class K, class V, class X> Ref<Dict<K, V>> dict_(X &&x, int L) {
   auto d = mk<Dict<K, V>>();
   if constexpr (is_table<D<X>>::value) { for (auto &e : x->e) if (e.on) d->set(co<K>(e.k), co<V>(e.v)); } else update_pairs(d, x, L);
@@ -780,7 +817,7 @@ template <class R, class X, class I> R sum_(X &&x, I init, int L) {
       if constexpr (std::is_same_v<V, double>) { if (!fl) { fl = true; hi = todbl(i); } double t = hi + v; if (std::fabs(hi) >= std::fabs(v)) lo += (hi - t) + v; else lo += (v - t) + hi; hi = t; }
       else if constexpr (is_ex<V>) { if constexpr (std::is_same_v<V, E>) ex = o_add(ex ? *ex : conv(i), v, L); }
       else if constexpr (is_num<V>) { if (fl) hi += dbl(v); else if constexpr (dec || frac) { if (ex) ex = o_add(*ex, num(v), L); else i = add(i, num(v)); } else i = add(i, num(v)); }
-      else fail(E_Type, "unsupported operand type(s) for +", L);
+      else fail(E_Type, concat(T_("unsupported operand type(s) for +: '"), fl ? S_("float") : S_("int"), T_("' and '"), tpname_(v), T_("'")), L);
     };
     auto put2 = [&](auto &&v) { if constexpr (is_un<D<decltype(v)>>::value) std::visit(put1, v.v); else put1(v); };
     if constexpr (std::is_same_v<D<I>, double>) { fl = true; hi = init; } else put2(init);
@@ -795,17 +832,36 @@ template <class X> bool all_(X &&x, int L) { bool r = true; each(x, L, [&](auto 
 struct Id { template <class T> HOT const T &operator()(const T &x) const { return x; } };
 template <bool MAX, class T, class X, class F> std::optional<T> best(X &&x, F key, int L) {
   std::optional<T> r;
-  if constexpr (std::is_same_v<F, Id>) each(x, L, [&](auto &&y) { if (!r || (MAX ? lt(*r, y, L) : lt(y, *r, L))) r = co<T>(y); return true; });
-  else { std::optional<D<decltype(key(std::declval<T>()))>> k; each(x, L, [&](auto &&y) { auto q = key(y); if (!r || (MAX ? lt(*k, q, L) : lt(q, *k, L))) { r = co<T>(y); k = q; } return true; }); }
+  if constexpr (std::is_same_v<F, Id>) each(x, L, [&](auto &&y) { if (!r || (MAX ? lt(*r, y, L | GT_) : lt(y, *r, L))) r = co<T>(y); return true; });
+  else { std::optional<D<decltype(key(std::declval<T>()))>> k; each(x, L, [&](auto &&y) { auto q = key(y); if (!r || (MAX ? lt(*k, q, L | GT_) : lt(q, *k, L))) { r = co<T>(y); k = q; } return true; }); }
   return r;
 }
 template <class T> T some(std::optional<T> x, const char *m, int k, int L) { if (!x) fail(k, m, L); return *std::move(x); }
 template <class T, class X> std::optional<T> next_(X &&x, int L) { std::optional<T> r; if constexpr (is_ref<D<X>>::value) { T v; if (x->f(&v)) r = v; } else each(x, L, [&](auto &&y) { r = co<T>(y); return false; }); return r; }
+template <class T> struct mixed_ { static constexpr bool v = is_un<T>::value; };
+template <class... T> struct mixed_<std::tuple<T...>> { static constexpr bool v = (mixed_<T>::v || ...); };
+// Values of several types: compare in the order CPython does on its first 64 items, so that the same pair is reported.
+template <class V, class G> void try_order(const V &v, G get, bool rev, int L) {
+  if constexpr (mixed_<D<decltype(get(v[0]))>>::v) {
+    size_t n = v.size(), k = 1; if (n < 2) return;
+    std::vector<const D<decltype(v[0])> *> p(n); for (size_t i = 0; i < n; ++i) p[i] = &v[rev ? n - 1 - i : i];
+    auto less = [&](auto *a, auto *b) { return lt(get(*a), get(*b), L); };
+    while (k < n && !less(p[k], p[k - 1])) ++k;
+    if (k == n) return;
+    if (k == 1 || !less(p[0], p[k - 1])) { for (++k; k < n; ++k) if (!less(p[k], p[k - 1]) && less(p[k - 1], p[k])) break; std::reverse(p.begin(), p.begin() + k); }
+    size_t m = n, odd = 0; while (m >= 64) { odd |= m & 1; m >>= 1; }
+    for (m += odd; k < m; ++k) {
+      auto *x = p[k]; size_t l = 0, r = k; while (l < r) { size_t c = l + (r - l) / 2; if (less(x, p[c])) r = c; else l = c + 1; }
+      p.erase(p.begin() + k); p.insert(p.begin() + l, x);
+    }
+  }
+}
 template <class T, class F> void sort_vec(Vec<T> &v, F key, bool rev, int L) {
-  if constexpr (std::is_same_v<F, Id>) { auto w = v; if (rev) std::stable_sort(w.begin(), w.end(), [&](auto &a, auto &b) { return lt(b, a, L); }); else std::stable_sort(w.begin(), w.end(), [&](auto &a, auto &b) { return lt(a, b, L); }); v = std::move(w); }
+  if constexpr (std::is_same_v<F, Id>) { auto w = v; try_order(w, [](auto &x) -> auto & { return x; }, rev, L); if (rev) std::stable_sort(w.begin(), w.end(), [&](auto &a, auto &b) { return lt(b, a, L); }); else std::stable_sort(w.begin(), w.end(), [&](auto &a, auto &b) { return lt(a, b, L); }); v = std::move(w); }
   else {
     using K = D<decltype(key(v[0]))>; Vec<std::pair<K, size_t>> k; k.reserve(v.size());
     for (size_t i = 0; i < v.size(); ++i) k.emplace_back(key(v[i]), i);
+    try_order(k, [](auto &x) -> auto & { return x.first; }, rev, L);
     if (rev) std::stable_sort(k.begin(), k.end(), [&](auto &a, auto &b) { return lt(b.first, a.first, L); }); else std::stable_sort(k.begin(), k.end(), [&](auto &a, auto &b) { return lt(a.first, b.first, L); });
     Vec<T> w; w.reserve(v.size()); for (auto &x : k) w.push_back(v[x.second]); v = std::move(w);
   }
@@ -822,7 +878,7 @@ template <class A, class B> bool in_(const A &a, const B &b, int L) {
     else if constexpr (in_un<A, K>::value) return b->has(co<K>(a));
     else { if (!b->live) return false; bool r = false; for (auto &x : b->e) if (x.on && eq(a, x.k)) { r = true; break; } return r; }
   } else if constexpr (std::is_same_v<B, Str>) {
-    if constexpr (std::is_same_v<A, Str>) return a.n == 0 || (a.n <= b.n && memmem(b.p, b.n, a.p, a.n)); else fail(E_Type, "'in <string>' requires string as left operand", L);
+    if constexpr (std::is_same_v<A, Str>) return a.n == 0 || (a.n <= b.n && memmem(b.p, b.n, a.p, a.n)); else fail(E_Type, concat(T_("'in <string>' requires string as left operand, not "), tpname_(a)), L);
   } else if constexpr (tup_of<B>::ok) return std::apply([&](auto &&...x) { return (eq(a, x) || ...); }, tup_of<B>::get(b));
   else if constexpr (std::is_same_v<B, RangeCur>) { if constexpr (std::is_same_v<A, double>) return a == std::floor(a) && std::fabs(a) < 1e300 && in_range(fromq(mpq_class(a)).n, b); else if constexpr (is_num<A>) return in_range(num(a), b); else if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return in_(x, b, L); }, a.v); else return false; }
   else { bool r = false; each(b, L, [&](auto &&y) { return !(r = eq(a, y)); }); return r; }
@@ -840,7 +896,7 @@ template <bool P = false, class T> HOT T m_pop(const Ref<Deque<T>> &x, int L) { 
 template <bool P = false, class T> HOT T m_popleft(const Ref<Deque<T>> &x, int L) { if (CHECK(P, x->v.empty())) fail(E_Index, "pop from an empty deque", L); T r = std::move(x->v.front()); x->v.pop_front(); return r; }
 template <bool P = false, class T> T m_pop(const Ref<List<T>> &x, Int i, int L) { if (CHECK(P, x->v.empty())) fail(E_Index, "pop from empty list", L); size_t k = norm_idx<P>(i, x->v.size(), L, "pop index out of range"); T r = std::move(x->v[k]); x->v.erase(x->v.begin() + k); return r; }
 template <class T, class U> None m_remove(const Ref<List<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) { x->v.erase(x->v.begin() + i); return {}; } fail(E_Value, "list.remove(x): x not in list", L); }
-template <class T, class U> None m_remove(const Ref<Deque<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) { x->v.erase(x->v.begin() + i); return {}; } fail(E_Value, "deque.remove(x): x not in deque", L); }
+template <class T, class U> None m_remove(const Ref<Deque<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) { x->v.erase(x->v.begin() + i); return {}; } fail(E_Value, concat(repr_(y), T_(" is not in deque")), L); }
 template <bool P = false, class T> None del_(const Ref<List<T>> &x, Int i, int L) { x->v.erase(x->v.begin() + norm_idx<P>(i, x->v.size(), L, "list assignment index out of range")); return {}; }
 template <bool P = false, class K, class V> None del_(const Ref<Dict<K, V>> &x, const K &k, int L) { if (!x->erase(k)) key_fail(k, L); return {}; }
 template <class T, class U> Int m_index(const Ref<List<T>> &x, const U &y, int L) { for (size_t i = 0; i < x->v.size(); ++i) if (eq(x->v[i], y)) return Int(i); fail(E_Value, cat(repr_(y), mkstr(" is not in list", 15)), L); }
@@ -860,7 +916,7 @@ template <bool P = false, class K, class V> V m_pop(const Ref<Dict<K, V>> &x, co
 template <class R, class K, class V, class Q> R m_popd(const Ref<Dict<K, V>> &x, const K &k, const Q &d, int) { int64_t i = x->find(k); if (i < 0) return co<R>(d); R r = co<R>(x->e[i].v); x->drop(i); return r; }
 template <class K, class V> std::tuple<K, V> m_popitem(const Ref<Dict<K, V>> &x, int L) { if (!x->live) fail(E_Key, "'popitem(): dictionary is empty'", L); size_t i = x->e.size() - 1; while (!x->e[i].on) --i; std::tuple<K, V> r(x->e[i].k, x->e[i].v); x->drop(i); return r; }
 template <class T> T m_spop(const Ref<Set<T>> &x, int L) { if (!x->live) fail(E_Key, "'pop from an empty set'", L); T r = x->e[x->first].k; x->drop(x->first); return r; }
-template <class T> void thaw(const Ref<Set<T>> &x, int L) { if (x->mode == 4) fail(E_Runtime, "changing a frozenset in place is not supported by the experiment", L); }
+template <class T> void thaw(const Ref<Set<T>> &x, int L) { if (x->mode == 4) stop("changing a frozenset in place is not supported by the experiment", L); }
 template <class T, class U> HOT None m_add(const Ref<Set<T>> &x, const U &y, int) { x->set(co<T>(y), Unit()); return {}; }
 template <class T, class U> None m_discard(const Ref<Set<T>> &x, const U &y, int) { x->erase(co<T>(y)); return {}; }
 template <class T> None m_remove(const Ref<Set<T>> &x, const T &y, int L) { if (!x->erase(y)) key_fail(y, L); return {}; }
@@ -939,7 +995,7 @@ template <class T> HOT void put(std::string &o, const T &x) {
   else if constexpr (is_time<T>) put_time(o, x, ' ');
   else if constexpr (std::is_same_v<T, Dec>) put_dec(o, x);
   else if constexpr (std::is_same_v<T, Frac>) put_frac(o, x);
-  else if constexpr (std::is_same_v<T, PyErr>) o.append(x.msg.p, x.msg.n);
+  else if constexpr (std::is_same_v<T, PyErr>) { if (x.kind == E_Dead) unknown_error(x.line); o.append(x.msg.p, x.msg.n); }
   else if constexpr (is_un<T>::value) std::visit([&](auto &&y) { put(o, y); }, x.v);
   else if constexpr (requires { x->m_str(); }) put(o, x->m_str());
   else put_repr(o, x);
@@ -947,7 +1003,7 @@ template <class T> HOT void put(std::string &o, const T &x) {
 template <class C> void put_seq(std::string &o, const C &c, char a, char b) { o += a; bool f = true; for (auto &x : c) { if (!f) o += ", "; f = false; put_repr(o, x); } o += b; }
 template <class K, class V> void put_tab(std::string &o, const Ref<Dict<K, V>> &d) {
   if constexpr (std::is_same_v<V, Unit>) { if (d->mode == 4) o += "frozenset("; if (!d->live) { o += d->mode == 4 ? ")" : "set()"; return; } }
-  if (d->mode == 2) o += "Counter("; if (d->mode == 3) o += "OrderedDict("; if (d->mode == 3 && !d->live) { o += ')'; return; } if (d->mode == 1) fail(E_Type, "printing a defaultdict is not supported", 0);
+  if (d->mode == 2) o += "Counter("; if (d->mode == 3) o += "OrderedDict("; if (d->mode == 3 && !d->live) { o += ')'; return; } if (d->mode == 1) stop("printing a defaultdict is not supported", 0);
   o += '{'; bool f = true; Vec<const typename Dict<K, V>::Ent *> es; for (auto &e : d->e) if (e.on) es.push_back(&e);
   if constexpr (!std::is_same_v<V, Unit> && std::is_constructible_v<V, Int>) if (d->mode == 2) std::stable_sort(es.begin(), es.end(), [](auto *a, auto *b) { return lt(b->v, a->v, 0); });
   for (auto *p : es) { auto &e = *p; if (!f) o += ", "; f = false; put_repr(o, e.k); if constexpr (!std::is_same_v<V, Unit>) { o += ": "; put_repr(o, e.v); } }
@@ -971,10 +1027,10 @@ template <class T> void put_repr(std::string &o, const T &x) {
   else if constexpr (requires { x->cap; }) { o += "deque("; put_seq(o, x->v, '[', ']'); if (x->cap) { o += ", maxlen="; put_int(o, *x->cap); } o += ')'; }
   else if constexpr (requires { x->m_repr(); }) put(o, x->m_repr());
   else if constexpr (seq_of<T>::ok) put_seq(o, x->v, '[', ']');
-  else if constexpr (std::is_same_v<T, PyErr>) { Str n = tyname_(x); o.append(n.p, n.n); o += '('; if (x.kind == E_Key) o.append(x.msg.p, x.msg.n); else if (x.msg.n) put_repr(o, x.msg); o += ')'; }
+  else if constexpr (std::is_same_v<T, PyErr>) { Str n = tyname_(x); o.append(n.p, n.n); o += '('; if (x.kind == E_Overflow && x.msg.n > 3 && !memcmp(x.msg.p, "(34", 3)) o.append(x.msg.p + 1, x.msg.n - 2); else if (x.kind == E_Key || (x.kind == E_InvalidOp || x.kind == E_DivZero) && x.msg.n && x.msg.p[0] == '[') o.append(x.msg.p, x.msg.n); else if (x.msg.n) put_repr(o, x.msg); o += ')'; }
   else if constexpr (std::is_same_v<T, RangeCur>) { o += "range("; put_int(o, x.a); o += ", "; put_int(o, x.b); if (cmp(x.c, Int(1)) != 0) { o += ", "; put_int(o, x.c); } o += ')'; }
   else if constexpr (requires { x->rx; x->last; }) { o += "<re.Match object; span=("; put_int(o, rx_off(x, 0)); o += ", "; put_int(o, rx_off(x, 1)); o += "), match="; put_quoted(o, rx_part(x->s, x->g.data(), 0)); o += '>'; }
-  else fail(E_Type, "this value cannot be printed", 0);
+  else stop("this value cannot be printed", 0);
 }
 template <class T> Str repr_(const T &x) { std::string o; put_repr(o, x); return mkstr(o); }
 template <class T> HOT Str str_(const T &x) { if constexpr (std::is_same_v<T, Str>) return x; else { char b[24]; if constexpr (std::is_same_v<T, Int>) if (x.small()) { auto r = std::to_chars(b, b + 24, x.i()); return mkstr(b, r.ptr - b); } std::string o; put(o, x); return mkstr(o); } }
@@ -992,9 +1048,7 @@ inline void append_str(Str &a, const Str &t) {
   if (a.b && a.b->rc == 1 && a.p == a.b->d && a.n + t.n <= a.b->cap && t.b != a.b) { memcpy(a.b->d + a.n, t.p, t.n); a.n += t.n; a.b->ascii = as; return; }
   Buf *q = newbuf((a.n + t.n) * 2); memcpy(q->d, a.p, a.n); memcpy(q->d + a.n, t.p, t.n); q->ascii = as; size_t n = a.n + t.n; a = Str(q, q->d, n);
 }
-struct Lit { const char *p; size_t n; };
 inline void put(std::string &o, const Lit &x) { o.append(x.p, x.n); }
-#define T_(x) Lit{x, sizeof(x) - 1}
 #include "exact.hpp"
 // Decimal and Fraction in fixed notation.
 inline Int scaled(const Dec &x, long pr, int L) { return rescale(x, -pr, R_EVEN, L).c; }
@@ -1003,7 +1057,7 @@ template <class T> void fmt_exact(T x, char ty, long pr, std::string &sg, std::s
   constexpr bool isd = std::is_same_v<T, Dec>;
   if constexpr (isd) { if (x.neg) sg = "-"; x.neg = false; } else if (cmp(x.n, Int(0)) < 0) { sg = "-"; x = f_neg(x); }
   if (!ty && pr < 0) { if constexpr (isd) put_dec(body, x); else put_frac(body, x); return; }
-  if (ty != 'f' && ty != 'F' && ty != '%') fail(E_Value, "this format is not supported for decimals and fractions yet", L);
+  if (ty != 'f' && ty != 'F' && ty != '%') stop("this format is not supported for decimals and fractions yet", L);
   if constexpr (isd) { if (ty == '%') x.e += 2; if (pr < 0) pr = std::max<int64_t>(0, -x.e); } else { if (ty == '%') x = f_mul(x, frac_(Int(100)), L); if (pr < 0) pr = 6; }
   std::string s; put_int(s, scaled(x, pr, L)); if ((long)s.size() <= pr) s.insert(0, pr + 1 - s.size(), '0');
   body = s.substr(0, s.size() - pr); if (pr) body += "." + s.substr(s.size() - pr); if (ty == '%') body += '%';
@@ -1011,6 +1065,15 @@ template <class T> void fmt_exact(T x, char ty, long pr, std::string &sg, std::s
 // Format specs: [[fill]align][sign][#][0][width][,|_][.precision][type]
 struct Fv { std::string s; };
 inline void put(std::string &o, const Fv &x) { o += x.s; }
+// A precision without a letter: that many digits, and at least one of them after the point.
+inline std::string short_(double d, long pr) {
+  if (pr < 1) pr = 1; char b[512]; snprintf(b, 512, "%.*e", (int)std::min(pr - 1, 400L), d); int x = atoi(strchr(b, 'e') + 1) + 1; std::string s;
+  auto trim = [](std::string t) { if (t.find('.') != std::string::npos) { while (t.back() == '0') t.pop_back(); if (t.back() == '.') t.pop_back(); } return t; };
+
+  if (x <= -4 || x > pr - 1) { std::string t(b); size_t e = t.find('e'); return trim(t.substr(0, e)) + t.substr(e); }
+  char c[900]; snprintf(c, 900, "%.*f", (int)std::max(pr - x, 0L), d); s = trim(c); return s.find('.') == std::string::npos ? s + ".0" : s;
+}
+template <class T> Str tyname_(const T &x);
 template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
   if constexpr (wrapped<T>) return fmt_(plain(x0), spec, L); else
   if constexpr (enumish<T>) return fmt_(bare(x0), spec, L); else
@@ -1018,29 +1081,37 @@ template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
   else {
     if (!spec.n) { Fv r; put(r.s, x0); return r; }
     if constexpr (std::is_same_v<T, Date> || std::is_same_v<T, Dtm>) return Fv{strftime_(x0, spec, L).s()};
-    std::string sp0 = spec.s(), fill = " "; size_t i = 0; char al = 0, sign = '-', ty = 0, grp = 0; bool alt = false; long w = 0, pr = -1;
+    std::string sp0 = spec.s(), fill = " "; size_t i = 0; char al = 0, sign = '-', ty = 0, grp = 0; bool alt = false, given = false; long w = 0, pr = -1;
     auto isal = [](char c) { return c == '<' || c == '>' || c == '^' || c == '='; };
     size_t f = sp0.empty() ? 0 : u8len(sp0[0]);
     if (f < sp0.size() && isal(sp0[f])) { fill = sp0.substr(0, f); al = sp0[f]; i = f + 1; } else if (isal(sp0[0])) { al = sp0[0]; i = 1; }
-    if (i < sp0.size() && (sp0[i] == '+' || sp0[i] == '-' || sp0[i] == ' ')) sign = sp0[i++];
+    if (i < sp0.size() && (sp0[i] == '+' || sp0[i] == '-' || sp0[i] == ' ')) { sign = sp0[i++]; given = true; }
+    bool nz = false; if (i < sp0.size() && sp0[i] == 'z') { nz = true; ++i; }
     if (i < sp0.size() && sp0[i] == '#') { alt = true; ++i; }
     bool zero = false; if (i < sp0.size() && sp0[i] == '0') { zero = true; ++i; }
     while (i < sp0.size() && isdigit(sp0[i])) w = w * 10 + sp0[i++] - '0';
     if (i < sp0.size() && (sp0[i] == ',' || sp0[i] == '_')) grp = sp0[i++];
-    if (i < sp0.size() && sp0[i] == '.') { ++i; pr = 0; while (i < sp0.size() && isdigit(sp0[i])) pr = pr * 10 + sp0[i++] - '0'; }
-    if (i < sp0.size()) ty = sp0[i++];
-    if (i != sp0.size()) fail(E_Value, "Invalid format specifier", L);
+    if (i < sp0.size() && sp0[i] == '.') { ++i; pr = 0; if (i >= sp0.size() || !isdigit(sp0[i])) fail(E_Value, "Format specifier missing precision", L); while (i < sp0.size() && isdigit(sp0[i])) pr = pr * 10 + sp0[i++] - '0'; }
+    if constexpr (!is_num<T> && !is_ex<T> && !std::is_same_v<T, Str>) fail(E_Type, concat(T_("unsupported format string passed to "), tyname_(x0), T_(".__format__")), L);
+    size_t tl = i < sp0.size() ? u8len(sp0[i]) : 0; std::string tn = sp0.substr(i, tl); if (tl == 1) ty = sp0[i]; else if (tl) ty = 1; i += tl;
+    if (i != sp0.size()) fail(E_Value, concat(T_("Invalid format specifier '"), spec, T_("' for object of type '"), tyname_(x0), T_("'")), L);
+    if (std::is_same_v<T, Str> && !ty) tn = "s";
+    if (grp && !tn.empty() && !strchr("defgEG%F", tn[0]) && !(grp == '_' && strchr("boxX", tn[0]))) fail(E_Value, mkstr("Cannot specify '" + std::string(1, grp) + "' with '" + tn + "'."), L);
+    char uni_x[16] = ""; if (tl > 1) { size_t j = i - tl; snprintf(uni_x, 16, "\\x%x", (unsigned)u8get(sp0.data(), j)); }
+    auto unknown = [&]() { fail(E_Value, concat(T_("Unknown format code '"), tl > 1 ? mkstr(std::string(uni_x)) : mkstr(tn), T_("' for object of type '"), tyname_(x0), T_("'")), L); };
+    if (nz) stop("the format option z is not supported by the experiment", L);
     std::string body, sg; bool number = false;
     if constexpr (is_num<T> || is_ex<T>) {
       number = true;
-      if (ty == 's') fail(E_Value, "Unknown format code 's' for a number", L);
+      if (ty && (is_ex<T> || std::is_same_v<T, double> ? !strchr("eEfFgGn%", ty) : !strchr("eEfFgG%bcdoxXn", ty))) unknown();
       constexpr bool isf = std::is_same_v<T, double>;
       if constexpr (is_ex<T>) fmt_exact(x0, ty, pr, sg, body, L);
-      else if (isf || ty == 'f' || ty == 'F' || ty == 'e' || ty == 'g' || ty == '%') {
+      else if (isf || ty == 'f' || ty == 'F' || ty == 'e' || ty == 'g' || ty == 'E' || ty == 'G' || ty == '%') {
         double d = dbl(x0); if (ty == '%') d *= 100;
         if (std::signbit(d) && !std::isnan(d)) { sg = "-"; d = -d; }
         if (!ty && pr < 0) body = fstr(d);
-        else { if (!ty) fail(E_Value, "this float format is not supported", L); char pat[16]; snprintf(pat, 16, "%%.%ld%c", pr < 0 ? 6 : pr, ty == '%' ? 'f' : ty); char b[512]; int k = snprintf(b, 512, pat, d); if (k >= 512) { body.resize(k + 1); snprintf(body.data(), k + 1, pat, d); body.resize(k); } else body.assign(b, k); if (ty == '%') body += '%'; }
+        else if (!ty) body = std::isfinite(d) ? short_(d, pr) : fstr(d);
+        else { if (alt) stop("the format option # on this number is not supported by the experiment", L); if (ty == 'n') ty = 'g'; char pat[16]; snprintf(pat, 16, "%%.%ld%c", pr < 0 ? 6 : pr, ty == '%' ? 'f' : ty); char b[512]; int k = snprintf(b, 512, pat, d); if (k >= 512) { body.resize(k + 1); snprintf(body.data(), k + 1, pat, d); body.resize(k); } else body.assign(b, k); if (ty == '%') body += '%'; }
       } else {
         if constexpr (!isf) {
           if (pr >= 0) fail(E_Value, "Precision not allowed in integer format specifier", L);
@@ -1049,7 +1120,7 @@ template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
           if (!ty || ty == 'd' || ty == 'n') put_int(body, a);
           else if (ty == 'x' || ty == 'X' || ty == 'o' || ty == 'b') { body = a.z().get_str(ty == 'b' ? 2 : ty == 'o' ? 8 : 16); if (ty == 'X') for (auto &c : body) c = toupper(c); if (alt) { sg += '0'; sg += ty; } }
           else if (ty == 'c') { u8put(body, a.i()); number = false; }
-          else fail(E_Value, "Unknown format code", L);
+          else unknown();
         }
       }
       if (sg.empty() || sg[0] != '-') { if (sign != '-') sg = sign + sg; }
@@ -1059,9 +1130,10 @@ template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
         for (size_t k = 0; k < in.size(); ++k) { if (k && (in.size() - k) % g == 0) out += grp; out += in[k]; } body = out + body.substr(ip);
       }
     } else {
-      if constexpr (!std::is_same_v<T, Str>) fail(E_Type, "unsupported format string for this type", L);
-      if (ty && ty != 's') fail(E_Value, "Unknown format code for object of type 'str'", L);
-      if (al == '=' || sign != '-') fail(E_Value, "sign or '=' alignment not allowed in string format specifier", L);
+      if (ty && ty != 's') unknown();
+      if (given) fail(E_Value, sign == ' ' ? "Space not allowed in string format specifier" : "Sign not allowed in string format specifier", L);
+      if (alt) fail(E_Value, "Alternate form (#) not allowed in string format specifier", L);
+      if (al == '=') fail(E_Value, "'=' alignment not allowed in string format specifier", L);
       put(body, x0);
       if (pr >= 0) { size_t k = 0; while (pr-- > 0 && k < body.size()) k += u8len(body[k]); body.resize(k); }
     }
@@ -1092,7 +1164,12 @@ inline Ref<List<Str>> m_split(const Str &s, const Str &d, Int m, int L) {
   while (c-- > 0) { const char *q = d.n == 1 ? (const char *)memchr(s.p + i, d.p[0], s.n - i) : (const char *)memmem(s.p + i, s.n - i, d.p, d.n); if (!q) break; r->v.push_back(s.sub(i, q - s.p - i)); i = q - s.p + d.n; }
   r->v.push_back(s.sub(i, s.n - i)); return r;
 }
+template <class T> bool is_none(const T &x);
 inline Ref<List<Str>> m_split(const Str &s, const Str &d, int L) { return m_split(s, d, Int(-1), L); }
+template <class S> Ref<List<Str>> split_any(const Str &s, const S &d, Int m, bool limited, int L) {
+  if (is_none(d)) return limited ? m_split(s, None(), m, L) : m_split(s, L);
+  return m_split(s, want<Str>(d, L), m, L);
+}
 inline int64_t bfind(const Str &s, const Str &d, size_t from = 0) { if (from > s.n) return -1; if (!d.n) return from; auto q = (const char *)memmem(s.p + from, s.n - from, d.p, d.n); return q ? q - s.p : -1; }
 inline int64_t brfind(const Str &s, const Str &d) { for (int64_t i = (int64_t)s.n - (int64_t)d.n; i >= 0; --i) if (!memcmp(s.p + i, d.p, d.n)) return i; return -1; }
 inline Ref<List<Str>> m_rsplit(const Str &s, const Str &d, Int m, int L) {
@@ -1130,7 +1207,7 @@ CLS(m_isalpha, isalpha(c), uni_alpha)
 CLS(m_isalnum, isalnum(c), uni_alnum)
 CLS(m_isspace, sp(c), uni_space)
 inline bool m_isascii(const Str &s, int) { return s.ascii(); }
-inline void need_ascii(const Str &s, int L) { if (!s.ascii()) fail(E_Value, "changing case of non-ASCII text is not supported by this experiment", L); }
+inline void need_ascii(const Str &s, int L) { if (!s.ascii()) stop("changing case of non-ASCII text is not supported by this experiment", L); }
 inline bool m_isupper(const Str &s, int L) { need_ascii(s, L); bool r = false; for (size_t i = 0; i < s.n; ++i) { if (islower(s.p[i])) return false; r |= !!isupper(s.p[i]); } return r; }
 inline bool m_islower(const Str &s, int L) { need_ascii(s, L); bool r = false; for (size_t i = 0; i < s.n; ++i) { if (isupper(s.p[i])) return false; r |= !!islower(s.p[i]); } return r; }
 template <class M, size_t N> void put_mapped(std::string &o, const M (&m)[N], uint32_t c, const char *p, size_t n) {
@@ -1177,6 +1254,7 @@ template <class X> Str m_join(const Str &s, X &&x, int L) {
   return mkstr(o);
 }
 COLD inline Int int_slow(const Str &s, Int base, int L) {
+  if (base.v != 0 && (cmp(base, Int(2)) < 0 || cmp(base, Int(36)) > 0)) fail(E_Value, "int() base must be >= 2 and <= 36, or 0", L);
   Str t = m_strip(s, L); std::string o; bool dig = false, ok = t.n > 0; size_t i = 0; int b = base.i();
   if (i < t.n && (t.p[i] == '-' || t.p[i] == '+')) { if (t.p[i] == '-') o = "-"; ++i; }
   if (i + 1 < t.n && t.p[i] == '0') { char c = t.p[i + 1] | 32; int w = c == 'x' ? 16 : c == 'b' ? 2 : c == 'o' ? 8 : 0; if (w && (b == w || b == 0)) { i += 2; b = w; if (i < t.n && t.p[i] == '_') ++i; } }
@@ -1214,7 +1292,8 @@ template <class A, class B> double truediv(A a, B b, int L) {
 }
 inline double fmod_(double a, double b, int L) { if (b == 0) fail(E_ZeroDiv, "float modulo by zero", L); double r = std::fmod(a, b); if (r != 0) { if ((b < 0) != (r < 0)) r += b; } else r = std::copysign(0.0, b); return r; }
 inline double ffloor(double a, double b, int L) { if (b == 0) fail(E_ZeroDiv, "float floor division by zero", L); double m = std::fmod(a, b), q = (a - m) / b; if (m != 0 && ((b < 0) != (m < 0))) q -= 1; if (q != 0) { double f = std::floor(q); if (q - f > 0.5) f += 1; return f; } return std::copysign(0.0, a / b); }
-inline double fpow(double a, double b, int L) { if (a == 0 && b < 0) fail(E_ZeroDiv, "zero to a negative power", L); if (a < 0 && b != std::floor(b)) fail(E_Value, "complex results are not supported", L); double r = std::pow(a, b); if (std::isinf(r) && !std::isinf(a) && !std::isinf(b)) fail(E_Overflow, "Result too large", L); return r; }
+inline std::tuple<double, double> divmod_(double a, double b, int L) { if (b == 0) fail(E_ZeroDiv, "float divmod()", L); return {ffloor(a, b, L), fmod_(a, b, L)}; }
+inline double fpow(double a, double b, int L) { if (a == 0 && b < 0) fail(E_ZeroDiv, "0.0 cannot be raised to a negative power", L); if (a < 0 && b != std::floor(b)) stop("complex results are not supported", L); double r = std::pow(a, b); if (std::isinf(r) && !std::isinf(a) && !std::isinf(b)) fail(E_Overflow, "(34, 'Numerical result out of range')", L); return r; }
 inline Int round_(double d, int L) { return int_(std::nearbyint(d), L); }
 inline double round_(double d, Int n, int) { if (std::isnan(d) || std::isinf(d) || n.i() > 300) return d; if (n.v < 0) { double p = std::pow(10.0, (double)-n.i()); return std::nearbyint(d / p) * p; } char b[700]; snprintf(b, 700, "%.*f", (int)n.i(), d); return strtod(b, nullptr); }
 inline Int round_(Int a, int) { return a; }
@@ -1223,7 +1302,7 @@ inline Int round_(Int a, Int n, int L) {
   Int p = ipow(Int(10), neg(n), L), q = floordiv(a, p, L), r = mul(mod(a, p, L), Int(2));
   if (lt(p, r, L) || (eq(p, r) && eq(mod(q, Int(2), L), Int(1)))) q = add(q, Int(1));
   return mul(q, p); }
-inline Int ord_(const Str &s, int L) { if (slen(s) != 1) fail(E_Type, "ord() expected a character", L); size_t i = 0; return Int((int64_t)u8get(s.p, i)); }
+inline Int ord_(const Str &s, int L) { if (slen(s) != 1) fail(E_Type, concat(T_("ord() expected a character, but string of length "), Int((int64_t)slen(s)), T_(" found")), L); size_t i = 0; return Int((int64_t)u8get(s.p, i)); }
 inline Str chr_(Int a, int L) { if (a.v < 0 || !a.small() || a.i() > 0x10ffff) fail(E_Value, "chr() arg not in range(0x110000)", L); std::string o; u8put(o, a.i()); return mkstr(o); }
 
 
@@ -1285,7 +1364,7 @@ inline None set_limit(Int n, int L) { if (n.v < 2) fail(E_Value, "recursion limi
 template <class A, class... K> HOT bool isk(const A &x) {
   if constexpr (is_un<A>::value) return std::visit([](auto &&y) { return (std::is_same_v<D<decltype(y)>, K> || ...); }, x.v); else return (std::is_same_v<A, K> || ...); }
 template <class... T> Int int_(const Un<T...> &u, int L) { return std::visit([&](auto &&y) -> Int { if constexpr (requires { int_(y, L); }) return int_(y, L); else fail(E_Type, "int() argument must be a string or a number", L); }, u.v); }
-template <class T> [[noreturn]] T dead(int L) { fail(E_Runtime, "unreachable code reached", L); }
+template <class T> [[noreturn]] T dead(int L) { fail(E_Dead, "an operation that always fails", L); }
 // Numeric operators on values that may be int or float.
 #define EXOP(N, FD, FF) inline Dec N##_d(const Dec &a, const Dec &b, int L) { return FD(a, b, L); } inline auto N##_f(const Frac &a, const Frac &b, int L) { return FF(a, b, L); }
 EXOP(x_add, d_add, f_add) EXOP(x_sub, d_sub, f_sub) EXOP(x_mul, d_mul, f_mul) EXOP(x_fdiv, d_fdiv, f_fdiv) EXOP(x_mod, d_mod, f_mod) EXOP(x_div, d_div, f_div)
@@ -1295,11 +1374,11 @@ NUMOP(o_fdiv, x_fdiv, floordiv<>(x, y, L), ffloor(p, q, L)) NUMOP(o_mod, x_mod, 
 template <class R, class A, class B, class F> R bin(const A &a, const B &b, F f) {
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return bin<R>(x, b, f); }, a.v); else if constexpr (is_un<B>::value) return std::visit([&](auto &&y) { return bin<R>(a, y, f); }, b.v); else return co<R>(f(a, b)); }
 template <class R, class A, class F> R una(const A &a, F f) { if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return una<R>(x, f); }, a.v); else return co<R>(f(a)); }
-template <class R, class A, class B> R c_add(const A &a, const B &b) { if constexpr (std::is_same_v<A, Int> && std::is_same_v<B, Int>) return co<R>(add(a, b)); else return bin<R>(a, b, [](auto &x, auto &y) { if constexpr (requires { num(x); num(y); }) return o_add(x, y, 0); else { fail(E_Type, "unsupported operand types", 0); return Int(0); } }); }
-template <class R, class A, class B> R c_sub(const A &a, const B &b) { if constexpr (std::is_same_v<A, Int> && std::is_same_v<B, Int>) return co<R>(sub(a, b)); else return bin<R>(a, b, [](auto &x, auto &y) { if constexpr (requires { num(x); num(y); }) return o_sub(x, y, 0); else { fail(E_Type, "unsupported operand types", 0); return Int(0); } }); }
+template <class R, class A, class B> R c_add(const A &a, const B &b) { if constexpr (std::is_same_v<A, Int> && std::is_same_v<B, Int>) return co<R>(add(a, b)); else return bin<R>(a, b, [](auto &x, auto &y) { if constexpr (requires { num(x); num(y); }) return o_add(x, y, 0); else { bad_op("+", x, y, 0); return Int(0); } }); }
+template <class R, class A, class B> R c_sub(const A &a, const B &b) { if constexpr (std::is_same_v<A, Int> && std::is_same_v<B, Int>) return co<R>(sub(a, b)); else return bin<R>(a, b, [](auto &x, auto &y) { if constexpr (requires { num(x); num(y); }) return o_sub(x, y, 0); else { bad_op("-", x, y, 0); return Int(0); } }); }
 #define DYN(NAME, STR1, STR2) template <class R, class A, class B> R NAME(const A &a, const B &b, int L) { \
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return NAME<R>(x, b, L); }, a.v); else if constexpr (is_un<B>::value) return std::visit([&](auto &&y) { return NAME<R>(a, y, L); }, b.v); \
-  else if constexpr (is_num<A> && is_num<B>) return co<R>(NAME##_n(num(a), num(b))); STR1 STR2 else fail(E_Type, "unsupported operand types", L); }
+  else if constexpr (is_num<A> && is_num<B>) return co<R>(NAME##_n(num(a), num(b))); STR1 STR2 else bad_op(#NAME[4] == 'a' ? "+" : "*", a, b, L); }
 HOT Int dyn_add_n(Int a, Int b) { return add(a, b); } HOT Int dyn_mul_n(Int a, Int b) { return mul(a, b); }
 DYN(dyn_add, else if constexpr (std::is_same_v<A, Str> && std::is_same_v<B, Str>) return co<R>(cat(a, b));, )
 DYN(dyn_mul, else if constexpr (std::is_same_v<A, Str> && is_num<B>) return co<R>(rep(a, num(b), L));, else if constexpr (is_num<A> && std::is_same_v<B, Str>) return co<R>(rep(b, num(a), L));)
@@ -1330,12 +1409,40 @@ template <class T> Str tyname_(const T &x) {
   else {
     const char *n = "";
     if constexpr (std::is_same_v<T, None>) n = "NoneType"; else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) n = "bool"; else if constexpr (std::is_same_v<T, Int>) n = "int"; else if constexpr (std::is_same_v<T, double>) n = "float"; else if constexpr (std::is_same_v<T, Str>) n = "str";
-    else if constexpr (std::is_same_v<T, PyErr>) { n = err_name[x.kind]; if (auto d = strrchr(n, '.')) n = d + 1; } else if constexpr (std::is_same_v<T, Dec>) n = "Decimal"; else if constexpr (std::is_same_v<T, Frac>) n = "Fraction"; else if constexpr (std::is_same_v<T, Date>) n = "date"; else if constexpr (std::is_same_v<T, Dtm>) n = "datetime"; else if constexpr (std::is_same_v<T, Delta>) n = "timedelta";
+    else if constexpr (std::is_same_v<T, PyErr>) { if (x.kind == E_Dead) unknown_error(x.line); n = err_name[x.kind]; if (auto d = strrchr(n, '.')) n = d + 1; } else if constexpr (std::is_same_v<T, Dec>) n = "Decimal"; else if constexpr (std::is_same_v<T, Frac>) n = "Fraction"; else if constexpr (std::is_same_v<T, Date>) n = "date"; else if constexpr (std::is_same_v<T, Dtm>) n = "datetime"; else if constexpr (std::is_same_v<T, Delta>) n = "timedelta";
     else if constexpr (is_tup<T>::value || is_vt<T>::value) n = "tuple"; else if constexpr (requires { x->cls; }) n = x->cls;
     else if constexpr (requires { x->mode; x->live; }) { if constexpr (requires { requires std::is_same_v<D<decltype(x->e[0].v)>, Unit>; }) n = x->mode == 4 ? "frozenset" : "set"; else n = x->mode == 1 ? "defaultdict" : x->mode == 2 ? "Counter" : x->mode == 3 ? "OrderedDict" : "dict"; }
     else if constexpr (requires { x->cap; }) n = "deque"; else n = "list";
     return mkstr(n, strlen(n));
   }
+}
+// The name in error messages, where types written in C carry their module.
+template <class T> Str tpname_(const T &x) {
+  if constexpr (is_un<T>::value) return std::visit([](auto &&y) { return tpname_(y); }, x.v);
+  else {
+    Str n = tyname_(x); std::string s = n.s();
+    const char *m = std::is_same_v<T, Date> || std::is_same_v<T, Dtm> || std::is_same_v<T, Delta> ? "datetime." : std::is_same_v<T, Dec> ? "decimal." : s == "deque" || s == "defaultdict" || s == "OrderedDict" ? "collections." : "";
+    return *m ? mkstr(m + s) : n;
+  }
+}
+template <class Y> [[noreturn]] COLD void wrong_(int kind, const char *m, const Y &y, int L) {
+  constexpr bool list = is_list<Y>::value || tup_of<Y>::ok && !is_tup<Y>::value, tuple = is_tup<Y>::value || is_vt<Y>::value;
+  if (strstr(m, "not subscriptable")) {  // the index does not fit this type
+    if constexpr (std::is_same_v<Y, Str>) fail(E_Type, "string indices must be integers, not 'str'", L);
+    else if constexpr (list || tuple) fail(E_Type, concat(tpname_(y), T_(" indices must be integers or slices, not str")), L);
+    else if constexpr (is_table<Y>::value) if constexpr (is_dict<Y>) stop("a key of another type than the keys of this dictionary is not supported here by the experiment", L);
+  }
+  if constexpr (tuple) {
+    if (strstr(m, "first arg must be str")) stop("a tuple of prefixes is not supported here by the experiment", L);
+    if (*m == '%' || strstr(m, "must be real number")) { if constexpr (is_tup<Y>::value) if constexpr (std::tuple_size_v<Y> > 1) fail(E_Type, "not all arguments converted during string formatting", L); stop("% formatting with a tuple is not supported here by the experiment", L); }
+  }
+  if constexpr (std::is_same_v<Y, None>) if (strstr(m, " argument 1") || strstr(m, " argument 2")) { std::string s = m; s.replace(s.find('@'), 1, "None"); fail(kind, mkstr(s), L); }
+  std::string s; for (const char *p = m; *p; ++p) if (*p == '@') s += tpname_(y).s(); else s += *p;
+  if (kind < 0) stop(mkstr(s), L); else fail(kind, mkstr(s), L);
+}
+template <class A, class B> [[noreturn]] void no_order(const A &a, const B &b, int L) {
+  int op = L < 0 ? 0 : L >> 28; Str x = tpname_(a), y = tpname_(b); if (op & 1) std::swap(x, y);
+  fail(E_Type, concat(T_("'"), op == 0 ? S_("<") : op == 1 ? S_(">") : op == 2 ? S_("<=") : S_(">="), T_("' not supported between instances of '"), x, T_("' and '"), y, T_("'")), L);
 }
 template <class... K, class A> HOT bool isof(const A &x) { return isk<A, K...>(x); }
 #include "rx.hpp"

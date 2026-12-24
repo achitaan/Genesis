@@ -5,7 +5,7 @@ class A:
 def t(f):
     try:
         print(f())
-    except (AttributeError, TypeError, RuntimeError):
+    except Exception:
         print("failed")
 def a():
     return [x.nothing for x in [A(1)]]

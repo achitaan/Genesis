@@ -323,8 +323,23 @@ class Extras:
                     return this.at(ast.Call(ast.Name("set", ast.Load()), [ast.List(n.elts, ast.Load())], []), n)
                 return n
 
+            def frozen(self, n, targets, before):
+                for t in targets:
+                    if isinstance(t, ast.Attribute) and ("a field of a frozen class", *place(t)) in hints:
+                        if len(targets) > 1:
+                            raise Refused(n.lineno, "several targets, one in a frozen class, are not supported yet")
+                        return [this.at(x, n) for x in [*(ast.Expr(b) for b in before if not isinstance(b, ast.Constant)), ast.Expr(t.value), *ast.parse('raise FrozenInstanceError("cannot assign to field ' + repr(t.attr) + '")').body]]
+                return n
+
+            def visit_AugAssign(self, n):
+                self.generic_visit(n)
+                t = n.target
+                return self.frozen(n, [t], [ast.BinOp(ast.Attribute(t.value, t.attr, ast.Load()), n.op, n.value)] if isinstance(t, ast.Attribute) else [])
+
             def visit_Assign(self, n):
                 self.generic_visit(n)
+                if isinstance(made := self.frozen(n, n.targets, [n.value]), list):
+                    return made
                 if any(isinstance(t, ast.Subscript) and ("assigning to a slice", *place(t)) in hints for t in n.targets):
                     n.value = this.at(ast.Call(ast.Name("list", ast.Load()), [n.value], []), n)
                 return n

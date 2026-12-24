@@ -75,6 +75,8 @@ def pairwise(xs):
         first = False
 
 def islice(xs, stop):
+    if stop < 0:
+        raise ValueError('Stop argument for islice() must be None or an integer: 0 <= x <= sys.maxsize.')
     n = 0
     if stop > 0:
         for x in xs:
@@ -228,7 +230,7 @@ def reduce_3(f, xs, total):
 TEMPLATES = {f.name: f for f in ast.parse(TEMPLATES + MORE).body}
 BUILTINS = {"max": "max(a, b)", "min": "min(a, b)", "pow": "pow(a, b)", "divmod": "divmod(a, b)"} | {f: "{}(a)" for f in ("int", "str", "float", "bool", "len", "abs", "sum", "any", "all", "print", "hash", "bin", "hex", "sorted", "list", "tuple", "set", "ord", "chr", "round", "repr")}
 CALENDAR = {"day_name": list(calendar.day_name), "day_abbr": list(calendar.day_abbr), "month_name": list(calendar.month_name), "month_abbr": list(calendar.month_abbr)}
-ERRORS = {"decimal": {"InvalidOperation", "DivisionByZero", "DecimalException"}, "statistics": {"StatisticsError"}}
+ERRORS = {"decimal": {"InvalidOperation", "DivisionByZero", "DecimalException"}, "statistics": {"StatisticsError"}, "dataclasses": {"FrozenInstanceError"}}
 
 
 def name(n, at, ctx=None):

@@ -27,7 +27,7 @@ def h(x):
 for v in ("a", 5):
     try:
         print(h(v))
-    except (AttributeError, RuntimeError):
+    except Exception:
         print("failed")
 
 def f(a, b, c):

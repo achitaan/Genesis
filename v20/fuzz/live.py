@@ -33,8 +33,6 @@ for line in sys.stdin.read().split("\\n"):
             print(tell(pattern, text))
         except re.error as error:
             print("error", error)
-        except RuntimeError:
-            print("refused")
 '''
 
 
@@ -69,9 +67,12 @@ def main():
         path = Path(folder) / "live.py"
         path.write_text(PROGRAM)
         subprocess.run([sys.executable, HERE.parent / "genesis.py", "build", path, "-o", path.with_suffix("")], check=True)
-        p = subprocess.run([path.with_suffix("")], input="\n".join(lines).encode(), capture_output=True)
-    got = p.stdout.decode().split("\n")
-    assert p.returncode == 0 and len(got) == len(lines) + 1, p.stderr.decode()[-500:]
+        # An unsupported pattern stops the program: note it and go on with the next line.
+        got = []
+        while len(got) < len(lines):
+            p = subprocess.run([path.with_suffix("")], input="\n".join(lines[len(got):]).encode(), capture_output=True)
+            assert p.returncode in (0, 70), p.stderr.decode()[-500:]
+            got += p.stdout.decode().split("\n")[:-1] + ["refused"] * (p.returncode == 70)
     space = {}
     warnings.simplefilter("ignore")
     exec(PROGRAM.split("for line in")[0], space)

@@ -32,7 +32,8 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | [Second set of longer programs](../study20/longer2/tasks.txt), compiler 04add5c | 0 of 16 | 16 | 1,124 | 0 |
 | [Third set of longer programs](../study20/longer3/tasks.txt), compiler be1f38f | 5 of 16, 4 of them correct | 16 | 1,088 | 0 |
 | [Fourth set of longer programs](../study20/longer4/tasks.txt), compiler 7d53e89 | 1 of 16 | 16 | 1,088 | 0 |
-| 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 2 |
+| [Fifth set of longer programs](../study20/longer5/tasks.txt), compiler b32da97 | 8 of 16 | 16 | 1,072 | 0 |
+| 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 0 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
 
@@ -56,7 +57,11 @@ The fourth set is a memory manager, a family register, a tool for regular langua
 
 With `--fallback` added to the compiler that was frozen for this set, all 16 programs run and match CPython in 1,088 runs. Only one of them is native, so this makes the tool usable on any program but says nothing about the compiler. The table counts native builds only. [Cython](https://cython.org) 3.3.2 was tried as a faster fallback. It builds all 16 unchanged with no differences, but without type declarations 12 of the 16 run slower than CPython (0.35 to 1.6 times its speed, median 0.5), so it is not used.
 
-New in general form after it: regular expressions chosen or put together at run time, `getattr` and `setattr` with field names, `cached_property` on dataclasses, methods taken from their class such as `frozenset.union`, and `index` and `count` on a value that may be a tuple or text.
+For the fifth set the method changed. New sessions first wrote a practice set of 48 varied programs ([practice5](../study20/practice5), 14,917 lines). The compiler built 18 of them unchanged and 16 were correct. After the missing features were added in general form, 40 of the 48 build and match CPython on their sample inputs. The other 8 need features left out for now, such as `ipaddress`, `cmd.Cmd`, `inspect.signature` and using the value of `yield`.
+
+Then came the unseen test: a repeating calendar, polynomial algebra, ranked-choice elections and a word-tile game, 265 to 486 lines each and 5,393 in all. They are shorter than the earlier sets, so the comparison over time is not exact. **Eight of the 16 built at the first attempt and all 8 match CPython.** The version from before the practice set (014ab73) builds 5 of the same 16, all correct, so the practice set accounts for 3 more and the rest of the rise from 1 comes from the tasks. The other 8 needed `datetime.time` and `datetime.combine`, a method of the program named `day` next to dates, keyword arguments from a dictionary for a class method, and `pow()` on values of several types. The four sessions' programs agree on all 100 inputs in [inputs.py](../study20/longer5/inputs.py).
+
+New in general form after the fourth set: regular expressions chosen or put together at run time, `getattr` and `setattr` with field names, `cached_property` on dataclasses, methods taken from their class such as `frozenset.union`, and `index` and `count` on a value that may be a tuple or text.
 
 ### Wrong output without an error
 
@@ -84,7 +89,17 @@ Later random programs, and the third longer set, found more:
 
 The fourth longer set led to one more: `\B` matched in an empty text, which Python 3.13 does not do.
 
-None of the earlier comparisons had hit them. Programs in [programs](programs) guard them, and [fuzz/programs.py](fuzz/programs.py) writes random typed programs, compares them with CPython, and also checks the order in which steps run. Its last batches, 373 and 157 random tests, had no differences. More faults of this kind may remain, in combinations that neither the programs nor the random tests reach.
+The practice set and a search after the fifth set found the most yet, again all in earlier versions:
+
+- **A parameter with the same name as a function of the program could make a call run that function instead.** For example `def t(f, *a): f(*a)` always called the global `f`. Local names that hide a function, class or import now get a name of their own first.
+- `==` between objects of two different classes, `Counter` comparisons, `IntEnum` numbers in some operations, some repeats in regular expressions, and printing an object whose `__repr__` prints or fails.
+- `<` between two dictionaries gave an answer instead of a `TypeError`, a short list was accepted as a dictionary key, and fields of a frozen dataclass could be changed.
+- Formatting a `float` with an integer format such as `:d` printed zeros.
+- Unpacking a list failed when the variable could also hold other types.
+- A step that the experiment does not support could be caught by the program's own `except` as if it were an error of the program. It now always stops the program.
+- The text of many errors differed from Python's, which matters when a program prints it. [errors.txt](programs/errors.txt) and [wrong_types.txt](programs/wrong_types.txt) hold 228 cases that now match. The names of set items in an unsorted set, the arguments inside `repr()` of a Unicode error and the text of a few rare type errors still differ.
+
+None of the earlier comparisons had hit them. Programs in [programs](programs) guard them, and [fuzz/programs.py](fuzz/programs.py) writes random typed programs, compares them with CPython, and also checks the order in which steps run. Its last batches had no differences. More faults of this kind may remain, in combinations that neither the programs nor the random tests reach.
 
 ### Other details
 
@@ -94,11 +109,11 @@ None of the earlier comparisons had hit them. Programs in [programs](programs) g
 - Second group: `OrderedDict`, `datetime`, `csv` and `os.path.commonprefix` (4 each).
 - Third group: `divmod` of fractions (2) and the `utf-8-sig` encoding (1).
 
-Runs use the trial inputs and randomly damaged copies, and compare output, exit code and error text. In the first two groups, the programs that built at the first attempt also matched CPython on every run. In the third, 12 of 1,441 runs of those 29 programs differed, all on damaged input that makes both versions stop with the same type of error. In 10 the wording differed, which is fixed. In 2, and in the few that remain, the program loops over a set and meets a different missing key first. The two differences in the 112 programs are the wording of one `TypeError`. In the 112 programs 2,048 steps were proved, 1,134 are checked at run time and 47 loops are not proved to end. None of the 112 would build with `--strict`.
+Runs use the trial inputs and randomly damaged copies, and compare output, exit code and error text. In the first two groups, the programs that built at the first attempt also matched CPython on every run. In the third, 12 of 1,441 runs of those 29 programs differed, all on damaged input that makes both versions stop with the same type of error. In 10 the wording differed, which is fixed. In 2, and in the few that remain, the program loops over a set and meets a different missing key first. In the 112 programs 2,048 steps were proved, 1,134 are checked at run time and 47 loops are not proved to end. None of the 112 would build with `--strict`.
 
 The second group exposed a serious bug. When the compiler looked at one operation twice, as in `units[region][row["product"]] += n`, it could prove the second look from the success of the first and drop the check, and a missing key then read invalid memory. All proofs now have to hold on every look, and operands are evaluated in Python's order whenever one may fail. Four of the 2,052 proofs counted earlier for the 112 programs relied on this and are run-time checks again. No earlier comparison run had hit the bug.
 
-The longer programs run 1.6 to 7.5 times as fast as CPython. Median over the four programs for each task, from [bench.py](../study20/longer/bench.py): harbor 5.2x, vault 3.0x, wick 2.0x, folio 1.7x. The scripting language gains little because its values can be of any type, so most steps still test the type at run time. The second set runs 2.1 to 5.0 times as fast, from [its bench.py](../study20/longer2/bench.py): chess 3.7x, firewall 3.5x, exchange 2.6x, sheet 2.6x. The third set runs 1.4 to 5.8 times as fast, from [its bench.py](../study20/longer3/bench.py): reagent 5.5x, gates 3.6x (short runs, mostly startup), dialer 2.8x, siphon 2.3x. The fourth set, from [its bench.py](../study20/longer4/bench.py): automata 3.1x, soundlaw 3.0x, heap 2.2x, kinship 1.5x. One of the kinship programs is slower than CPython, at 0.7x. About 80% of the lines in that input are errors, and raising and catching an exception costs more in the native build than in CPython. That program also passes numbers, text and objects through the same variables, so most of its steps test the type.
+The longer programs run 1.6 to 7.5 times as fast as CPython. Median over the four programs for each task, from [bench.py](../study20/longer/bench.py): harbor 5.2x, vault 3.0x, wick 2.0x, folio 1.7x. The scripting language gains little because its values can be of any type, so most steps still test the type at run time. The second set runs 2.1 to 5.0 times as fast, from [its bench.py](../study20/longer2/bench.py): chess 3.7x, firewall 3.5x, exchange 2.6x, sheet 2.6x. The third set runs 1.4 to 5.8 times as fast, from [its bench.py](../study20/longer3/bench.py): reagent 5.5x, gates 3.6x (short runs, mostly startup), dialer 2.8x, siphon 2.3x. The fourth set, from [its bench.py](../study20/longer4/bench.py): automata 3.1x, soundlaw 3.0x, heap 2.2x, kinship 1.5x. The fifth set, from [its bench.py](../study20/longer5/bench.py): poly 4.2x, ballot 3.0x, almanac 2.2x and tiles only 1.0x. Two of the four tile programs are slower than CPython, at 0.7x and 0.8x. They try thousands of moves and raise an exception for each one that is not allowed, and unwinding those exceptions takes about 85% of the time. One of the kinship programs is slower than CPython, at 0.7x. About 80% of the lines in that input are errors, and raising and catching an exception costs more in the native build than in CPython. That program also passes numbers, text and objects through the same variables, so most of its steps test the type.
 
 Mean time per task over the four earlier programs for it, with 200,000 input lines and process startup included:
 
@@ -120,8 +135,8 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 
 ## Limits
 
-- Not supported: files, `bytes`, `complex`, `random`, `hashlib`, `argparse`, `struct`, most other modules, classes with several bases, decorators that are not known or defined in the program, and `yield` inside `try` with `finally`.
-- Supported in part: `re` (a pattern put together at run time can't have flags, look back, or a number of groups that no pattern in the program has), `datetime` (no time zones or separate times), `csv` (default quoting), `json` (no hooks, and no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), `Enum` (no aliases or flags), and `with` (`__exit__` can't use its arguments).
+- Not supported: files, `complex`, `random`, `argparse`, `struct`, most other modules, classes with several bases, decorators that are not known or defined in the program, and `yield` inside `try` with `finally`.
+- Supported in part: `re` (a pattern put together at run time can't have flags, look back, or a number of groups that no pattern in the program has), `datetime` (no time zones), `bytes`, `bytearray`, `hashlib` (MD5 and SHA only), `base64` and `zlib` checksums (written in Python over lists of numbers, so slow), `csv` (default quoting), `json` (no hooks, and no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), `Enum` (no aliases or flags), and `with` (`__exit__` can't use its arguments).
 - Printing a `defaultdict` stops the program with an error.
 - Functions passed around with keyword arguments, and dictionaries built from tuples of unknown length, are often refused.
 - Sets keep insertion order, so a program that prints an unsorted set can differ from CPython.
@@ -130,7 +145,6 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 - Fields must be set at the top level of `__init__`. Threads only work when they are started and joined to run one function.
 - A variable that may hold text or a list can't be changed with `+=`.
 - `is` between two equal strings can answer differently from CPython, which does not specify it.
-- `int()` has no 4,300-digit limit.
 - The compiler is written in Python and uses GCC, not the LLVM backend of 1.6.
 
 ## Code
@@ -141,6 +155,9 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 | Rewrites into simpler Python | [desugar.py](desugar.py), [extras.py](extras.py), [methods.py](methods.py) |
 | Rewrites for classes and for `with`, setters and keyword arguments | [classes.py](classes.py), [rewrites.py](rewrites.py) |
 | Library functions and classes written in Python, classes based on collections, copies of functions | [templates.py](templates.py), [library.py](library.py) |
+| Table dispatch, partial functions and other idioms | [idioms.py](idioms.py) |
+| Bytes, hashes and `datetime.time`, written in Python | [octets.py](octets.py), [clock.py](clock.py) |
+| Names that hide a function of the program | [shadow.py](shadow.py) |
 | Faster search of the syntax tree | [fast.py](fast.py) |
 | Name resolution | [scope.py](scope.py) |
 | Types | [types_.py](types_.py) |
@@ -151,10 +168,10 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 | Decimals and fractions | [exact.hpp](exact.hpp) |
 | Dates, CSV, JSON and text helpers | [lib.hpp](lib.hpp) |
 
-Run `python3 v20/test.py` for the tests, and `python3 v20/fuzz/fuzz.py SEED` to compare the library functions with CPython on random inputs. `python3 v20/fuzz/programs.py SEED COUNT` compares random programs, and `python3 v20/fuzz/live.py SEED COUNT` compares random regular expressions that are only known at run time. To repeat the comparisons:
+Run `python3 v20/test.py` for the tests, and `python3 v20/fuzz/fuzz.py SEED` to compare the library functions with CPython on random inputs. `python3 v20/fuzz/programs.py SEED COUNT` compares random programs, and `python3 v20/fuzz/live.py SEED COUNT` compares random regular expressions that are only known at run time. `python3 v20/fuzz/snippets.py v20/programs/errors.txt v20/programs/wrong_types.txt` compares the text of errors. To repeat the comparisons:
 
 ```sh
-python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer,longer2,longer3,longer4}/programs/*/*.py
+python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer,longer2,longer3,longer4,longer5}/programs/*/*.py
 python3 study20/compare.py OUT
 python3 study20/bench.py OUT SUBMISSIONS    # needs the earlier trial submissions built into OUT
 ```

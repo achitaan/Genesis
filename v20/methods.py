@@ -134,7 +134,7 @@ def escape(s, quote=True):
         s = s.replace('"', '&quot;').replace("'", '&#x27;')
     return s""",
     "math.dist": "def dist(a, b):\n    return math.sqrt(math.fsum([(x - y) * (x - y) for x, y in zip(a, b)]))",
-    "math.pow": "def pow_(x, y):\n    return float(x) ** float(y)",
+    "math.pow": "def pow_(x, y):\n    a, b = float(x), float(y)\n    if a < 0 and b % 1 != 0 or a == 0 and b < 0:\n        raise ValueError('math domain error')\n    try:\n        return a ** b\n    except OverflowError:\n        raise OverflowError('math range error') from None",
     "math.modf": "def modf(x):\n    if x - x != 0:\n        return (math.copysign(0.0, x), float(x)) if x == x else (x, x)\n    w = float(int(x))\n    return (math.copysign(x - w, x), math.copysign(w, x))",
     "math.remainder": "def remainder(x, y):\n    q = x / y\n    n = round(q)\n    return float(x - n * y)",
     "math.exp2": "def exp2(x):\n    return 2.0 ** x",

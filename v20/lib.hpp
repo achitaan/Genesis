@@ -72,7 +72,7 @@ template <class T> Str strftime_(const T &x, const Str &f, int L) {
       case 'H': n("%02ld", s / 3600); break; case 'I': n("%02ld", (s / 3600 + 11) % 12 + 1); break; case 'M': n("%02ld", s / 60 % 60); break; case 'S': n("%02ld", s % 60); break; case 'f': n("%06ld", us_of(x) % 1000000); break; case 'p': o += s < 43200 ? "AM" : "PM"; break;
       case 'A': o += DAYS[(x.d + 6) % 7]; break; case 'a': o.append(DAYS[(x.d + 6) % 7], 3); break; case 'B': o += MONTHS[c.m - 1]; break; case 'b': o.append(MONTHS[c.m - 1], 3); break;
       case 'j': n("%03ld", x.d - days_from(c.y, 1, 1) + 1); break; case 'F': n("%ld", c.y); n("-%02ld", c.m); n("-%02ld", c.d); break; case 'T': n("%02ld", s / 3600); n(":%02ld", s / 60 % 60); n(":%02ld", s % 60); break; case '%': o += '%'; break;
-      default: fail(E_Value, "this strftime code is not supported by the experiment", L);
+      default: stop("this strftime code is not supported by the experiment", L);
     }
   }
   return mkstr(o);
@@ -178,7 +178,7 @@ template <class V, class C> struct CsvDict {
   bool next() {
     if (!on) { on = true; if (!c.next()) return false; names = c.row; }
     do if (!c.next()) return false; while (c.row->v.empty());
-    d = mk<Dict<Str, V>>(); auto &n = names->v; auto &r = c.row->v; if (!fixed && r.size() > n.size()) fail(E_Runtime, "a CSV row with more fields than the header is not supported by the experiment", c.L);
+    d = mk<Dict<Str, V>>(); auto &n = names->v; auto &r = c.row->v; if (!fixed && r.size() > n.size()) stop("a CSV row with more fields than the header is not supported by the experiment", c.L);
     for (size_t i = 0; i < n.size(); ++i) if (i < r.size()) d->set(n[i], co<V>(r[i])); else if (!d->has(n[i])) d->set(n[i], co<V>(None())); else d->set(n[i], co<V>(None())); return true;
   }
   Ref<Dict<Str, V>> &get() { return d; }
@@ -370,7 +370,7 @@ template <class R> struct JsonIn {
       if (i + 1 >= s.n) bad("Unterminated string starting at", open); char e = s.p[i + 1];
       if (e == 'u') {
         uint32_t v = hex(i + 2); i += 6; if (v >= 0xd800 && v < 0xdc00 && i + 1 < s.n && s.p[i] == '\\' && s.p[i + 1] == 'u') { uint32_t w = hex(i + 2); if (w >= 0xdc00 && w < 0xe000) { v = 0x10000 + ((v - 0xd800) << 10) + (w - 0xdc00); i += 6; } }
-        if (v >= 0xd800 && v < 0xe000) fail(E_Runtime, "unpaired surrogates are not supported by the experiment", L); u8put(o, v); continue;
+        if (v >= 0xd800 && v < 0xe000) stop("unpaired surrogates are not supported by the experiment", L); u8put(o, v); continue;
       }
       const char *from = "\"\\/bfnrt", *to = "\"\\/\b\f\n\r\t", *q = strchr(from, e); if (!e || !q) bad("Invalid \\escape", i); o += to[q - from]; i += 2;
     }
@@ -421,7 +421,7 @@ template <class X> None only_empty(X &&x, int L) {
 }
 // sum() of values that are not numbers.
 template <class X> Int no_sum(X &&x, int L) {
-  auto c = cur(x, L); if (c.next()) fail(E_Type, concat(T_("unsupported operand type(s) for +: 'int' and '"), tyname_(c.get()), T_("'")), L);
+  auto c = cur(x, L); if (c.next()) fail(E_Type, concat(T_("unsupported operand type(s) for +: 'int' and '"), tpname_(c.get()), T_("'")), L);
   return Int(0);
 }
 // a, b = x, where x may be one of several collections.
@@ -432,12 +432,13 @@ template <class R, class U> R unpack_any(const U &u, int L) {
   else if constexpr (is_tup<U>::value) {
     if constexpr (std::tuple_size_v<U> == N) return [&]<size_t... I>(std::index_sequence<I...>) { return R(co<std::tuple_element_t<I, R>>(std::get<I>(u))...); }(std::make_index_sequence<N>());
     else unpack_fail(N, std::tuple_size_v<U>, L);
-  } else if constexpr (requires { cur(u, L); }) {
+  } else if constexpr (tup_of<U>::ok) return unpack_any<R>(u->v, L);  // a list whose length is known
+  else if constexpr (requires { cur(u, L); }) {
     auto c = cur(u, L); std::vector<D<decltype(c.get())>> v;
     while (v.size() <= N && c.next()) v.push_back(c.get());
     if (v.size() != N) unpack_fail(N, v.size(), L);
     return [&]<size_t... I>(std::index_sequence<I...>) { return R(co<std::tuple_element_t<I, R>>(v[I])...); }(std::make_index_sequence<N>());
-  } else fail(E_Type, concat(T_("cannot unpack non-iterable "), tyname_(u), T_(" object")), L);
+  } else fail(E_Type, concat(T_("cannot unpack non-iterable "), tpname_(u), T_(" object")), L);
 }
 // The same with a starred name at place S. Place K of the result gets x, or the starred list if K is past the end.
 template <size_t S, size_t K, class R, class X> void rest_at(R &r, const X &x) {
@@ -451,6 +452,7 @@ template <class R, size_t S, class U> R unpack_rest(const U &u, int L) {
   constexpr size_t N = std::tuple_size_v<R>, After = N - 1 - S;
   if constexpr (wrapped<U>) return unpack_rest<R, S>(plain(u), L);
   else if constexpr (is_un<U>::value) return std::visit([&](auto &&x) -> R { return unpack_rest<R, S>(x, L); }, u.v);
+  else if constexpr (tup_of<U>::ok && !is_tup<U>::value) return unpack_rest<R, S>(u->v, L);
   else {
     R r{}; auto &rest = std::get<S>(r); rest = mk<D<decltype(*rest)>>();
     using E = D<decltype(rest->v[0])>;
@@ -465,14 +467,22 @@ template <class R, size_t S, class U> R unpack_rest(const U &u, int L) {
       if (v.size() + 1 < N) few(v.size());
       for (size_t i = S; i < v.size() - After; ++i) rest->v.push_back(co<E>(v[i]));
       [&]<size_t... I>(std::index_sequence<I...>) { (rest_set<S, I>(r, v), ...); }(std::make_index_sequence<N>());
-    } else fail(E_Type, concat(T_("cannot unpack non-iterable "), tyname_(u), T_(" object")), L);
+    } else fail(E_Type, concat(T_("cannot unpack non-iterable "), tpname_(u), T_(" object")), L);
     return r;
   }
 }
-template <class A, class B> [[noreturn]] void bad_op(const char *op, const A &a, const B &b, int L) {
-  if constexpr (std::is_same_v<A, Str> || is_list<A>::value) if (!strcmp(op, "+")) fail(E_Type, concat(T_("can only concatenate "), tyname_(a), T_(" (not \""), tyname_(b), T_("\") to "), tyname_(a)), L);
-  if constexpr (std::is_same_v<A, Str> || is_list<A>::value || std::is_same_v<B, Str> || is_list<B>::value) if (!strcmp(op, "*")) { constexpr bool l = std::is_same_v<A, Str> || is_list<A>::value; if constexpr (l) fail(E_Type, concat(T_("can't multiply sequence by non-int of type '"), tyname_(b), T_("'")), L); else fail(E_Type, concat(T_("can't multiply sequence by non-int of type '"), tyname_(a), T_("'")), L); }
-  fail(E_Type, concat(T_("unsupported operand type(s) for "), mkstr(op, strlen(op)), T_(": '"), tyname_(a), T_("' and '"), tyname_(b), T_("'")), L);
+template <class T> constexpr bool is_seq_ = std::is_same_v<T, Str> || is_tup<T>::value || is_vt<T>::value || seq_of<T>::ok || tup_of<T>::ok;
+template <class A, class B> [[noreturn]] COLD void bad_op(const char *op, const A &a, const B &b, int L) {
+  if constexpr (is_un<A>::value) std::visit([&](auto &&x) { bad_op(op, x, b, L); }, a.v);
+  else if constexpr (is_un<B>::value) std::visit([&](auto &&x) { bad_op(op, a, x, L); }, b.v);
+  else {
+    if constexpr (is_list<A>::value || tup_of<A>::ok && !is_tup<A>::value) if (!strcmp(op, "+=")) fail(E_Type, concat(T_("'"), tpname_(b), T_("' object is not iterable")), L);
+    if constexpr (is_seq_<A>) if (op[0] == '+') fail(E_Type, concat(T_("can only concatenate "), tpname_(a), T_(" (not \""), tpname_(b), T_("\") to "), tpname_(a)), L);
+    if constexpr (is_seq_<A> || is_seq_<B>) if (!strcmp(op, "*") || !strcmp(op, "*=")) { constexpr bool l = is_seq_<A>; fail(E_Type, concat(T_("can't multiply sequence by non-int of type '"), l ? tpname_(b) : tpname_(a), T_("'")), L); }
+    if constexpr (std::is_same_v<A, Str>) if (op[0] == '%') { if (memchr(a.p, '%', a.n)) stop("% formatting with text that is only known at run time is not supported here by the experiment", L); fail(E_Type, "not all arguments converted during string formatting", L); }
+    fail(E_Type, concat(T_("unsupported operand type(s) for "), mkstr(op, strlen(op)), T_(": '"), tpname_(a), T_("' and '"), tpname_(b), T_("'")), L);
+  }
+  __builtin_unreachable();
 }
 template <class T> Str named_repr(const T &t, const char *name, std::initializer_list<const char *> fields) {
   std::string o = name; o += '('; auto f = fields.begin(); bool first = true;
@@ -482,7 +492,7 @@ template <class T> Str named_repr(const T &t, const char *name, std::initializer
 inline Str exc_arg(const PyErr &e, int L) {
   if (e.kind != E_Key) return e.msg;
   const Str &m = e.msg; if (m.n >= 2 && (m.p[0] == '\'' || m.p[0] == '"') && !memchr(m.p, '\\', m.n)) return m.sub(1, m.n - 2);
-  fail(E_Runtime, "args of this KeyError is not supported by the experiment", L);
+  stop("args of this KeyError is not supported by the experiment", L);
 }
 // params: the names that need a value; most: how many are named in all; own: 1 for a method, which also counts self.
 [[noreturn]] COLD void arity_fail(const char *name, std::initializer_list<const char *> params, size_t most, size_t own, size_t given, int L) {

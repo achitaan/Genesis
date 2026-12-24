@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 KITS = {"1.5": "study15/trials", "1.6": "study15/trials", "1.6-unseen": "study16/unseen", "1.6-round2": "study16/round2",
         "1.6-round3": "study16/round3", "1.6-loop": "study16/loop", "1.6-edit": "study16/edit",
         "fresh": "study20/fresh", "round2": "study20/round2", "round3": "study20/round3", "longer": "study20/longer", "longer2": "study20/longer2",
-        "longer3": "study20/longer3", "longer4": "study20/longer4"}
+        "longer3": "study20/longer3", "longer4": "study20/longer4", "longer5": "study20/longer5"}
 ENV = {**os.environ, "PYTHONHASHSEED": "0"}
 
 

@@ -8,7 +8,7 @@ inline int64_t digits_(Int c) {
 }
 inline Int p10(int64_t k, int L) {
   static std::vector<Int> t{Int(1)};
-  if (k > 100000) fail(E_Runtime, "this decimal exponent is too large for the experiment", L);
+  if (k > 100000) stop("this decimal exponent is too large for the experiment", L);
   while ((int64_t)t.size() <= k) t.push_back(mul(t.back(), Int(10)));
   return t[k];
 }
@@ -17,7 +17,7 @@ enum Rnd { R_EVEN, R_UP, R_DOWN5, R_TRUNC, R_AWAY, R_FLOOR, R_CEIL };
 inline Rnd rnd_(const Str &s, int L) {
   static const char *const names[] = {"ROUND_HALF_EVEN", "ROUND_HALF_UP", "ROUND_HALF_DOWN", "ROUND_DOWN", "ROUND_UP", "ROUND_FLOOR", "ROUND_CEILING"};
   for (int i = 0; i < 7; ++i) if (s.s() == names[i]) return (Rnd)i;
-  fail(E_Type, "unsupported rounding mode", L);
+  stop("this rounding mode is not supported by the experiment", L);
 }
 // Divide a nonnegative coefficient by 10**k and round.
 inline Int drop(Int c, int64_t k, bool neg, Rnd r, int L) {
@@ -128,7 +128,7 @@ inline Dec dec_(const Str &t, int L) {
   }
   if (!any || i != s.size()) {
     std::string w; for (char c : s) if (isalpha(c)) w += tolower(c);
-    if (w == "inf" || w == "infinity" || w == "nan" || w == "snan") fail(E_Runtime, "infinite and NaN decimals are not supported by the experiment", L);
+    if (w == "inf" || w == "infinity" || w == "nan" || w == "snan") stop("infinite and NaN decimals are not supported by the experiment", L);
     fail(E_InvalidOp, "[<class 'decimal.ConversionSyntax'>]", L);
   }
   r.c = d.size() < 18 ? Int(std::stoll(d)) : norm(mpz_class(d, 10)); r.e = ex - frac; return r;
@@ -137,7 +137,7 @@ inline Dec dec_(Int a, int) { return dec_(a); }
 inline Dec dec_(bool a, int) { return dec_(a); }
 inline Dec dec_(const Dec &a, int) { return a; }
 inline Dec dec_(double a, int L) {
-  if (!std::isfinite(a)) fail(E_Runtime, "infinite and NaN decimals are not supported by the experiment", L);
+  if (!std::isfinite(a)) stop("infinite and NaN decimals are not supported by the experiment", L);
   mpq_class q(a); int64_t k = mpz_sizeinbase(q.get_den_mpz_t(), 2) - 1; mpz_class p; mpz_ui_pow_ui(p.get_mpz_t(), 5, k);
   return {norm(abs(q.get_num()) * p), -k, std::signbit(a)};
 }

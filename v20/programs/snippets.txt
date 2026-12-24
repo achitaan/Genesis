@@ -1367,3 +1367,383 @@ class D3(IntEnum):
     MON = 0
     TUE = 1
 print([d.name for d in D3 if d > D3.MON])
+### e5_1a
+from datetime import date
+class Book:
+    def __init__(self): self.xs = [date(2024, 5, 17)]
+    def day(self, k): return self.xs[k]
+    def go(self):
+        d = self.xs[0]
+        return (d.day - 1) // 7
+b = Book()
+print(b.go(), b.day(0).day)
+### e5_1b
+from datetime import datetime, date, time
+print(datetime.combine(date(2024, 5, 1), time()), datetime.combine(date(2024, 5, 1), time(3, 4)), time(), time(5), time(hour=1, minute=2, second=3))
+t = time(9, 30)
+print(t.hour, t.minute, t.isoformat(), t < time(10), f"{t:%H:%M}", datetime(2024, 5, 1, 3, 4).time(), time.fromisoformat("07:08"), datetime.combine(date(2020, 1, 1), t).date(), datetime.min.time() == time())
+### e5_1c
+from typing import NamedTuple
+V = "xyz"
+class M(NamedTuple):
+    d: int
+    x: int
+    y: int
+    z: int
+    @classmethod
+    def of(cls, x: int = 0, y: int = 0, z: int = 0): return cls(x + y + z, x, y, z)
+    def e(self, v): return getattr(self, v)
+    def w(self, v, k): return M.of(**{u: self.e(u) for u in V} | {v: k})
+m = M.of(1, 2)
+print(m, m.w("z", 5), M.of(), M.of(**{"y": 3}))
+### e5_1d
+from typing import NamedTuple
+class Tile(NamedTuple):
+    letter: str
+    blank: bool = False
+    def __str__(self) -> str: return self.letter.upper() if self.blank else self.letter
+t = Tile("a", True)
+print(t, f"{t}", str(Tile("b")), "".join(map(str, [t, t])))
+b = {(0, 1): t}
+print(b[0, 1].letter, *b.values())
+### e5_1e
+terms = {(0, 0): 5}
+class P:
+    def __init__(self, t): self.t = {k: v for k, v in t.items() if v}
+    def p(self, n): return pow(self.t.get((0, 0), 0), n, 97)
+print(P(terms).p(3), P({}).p(2), pow(True, 2, 5))
+### e5_2a
+from datetime import date, time, datetime
+from dataclasses import dataclass
+@dataclass
+class R:
+    n: int
+def pt(w): return time.fromisoformat(w)
+def pd(w): return date.fromisoformat(w)
+def pn(w): return int(w)
+def pr(w): return R(int(w))
+def ps(w): return w
+T = {'t': pt, 'd': pd, 'n': pn, 'r': pr, 's': ps}
+def go(kind, words):
+    vals = [T[k](w) for k, w in zip(kind, words)]
+    print(vals)
+    return vals
+def add(a, d, t, n):
+    print(a, datetime.combine(d, t), n)
+add(*go('sdtn', ['x', '2020-01-02', '09:30', '4']))
+go('r', ['3'])
+### e5_2b
+from datetime import date
+def f(a, b): return a + b
+def one(*r): return sum(r)
+print(date(*map(int, ('2020', '3', '4'))).toordinal())
+print(f(*map(int, '12')), one(*map(int, '123')))
+try: date(*map(int, ('2020', '13', '4')))
+except ValueError as e: print(e)
+### e5_2c
+from datetime import date, datetime, timedelta
+E = datetime(2000, 1, 1)
+print((date(2020, 1, 1) - E.date()).days)
+def m(day): return (day - E.date()).days
+def at(n): return E + timedelta(minutes=n)
+print(m(at(100000).date()), m(date(2020, 3, 1)))
+### e5_2d
+from datetime import date, timedelta
+def pd(w): return date.fromisoformat(w)
+def pn(w): return int(w)
+def ps(w): return timedelta(days=int(w))
+T = {'d': pd, 'n': pn, 's': ps}
+def add(a, b): return (a - date(2000, 1, 1)).days * 3 + b
+def two(a, b): return a - b
+def go(kind, words): return [T[k](w) for k, w in zip(kind, words)]
+print(add(*go('dn', ['2020-01-02', '4'])))
+print(two(*go('dd', ['2020-01-02', '2019-01-01'])), two(*go('ds', ['2020-01-02', '7'])), two(*go('nn', '73')))
+try: print(two(*go('dn', ['2020-01-02', '7'])))
+except TypeError as e: print('bad', e)
+### e5_2e
+from datetime import date, time
+def pd(w): return date.fromisoformat(w)
+def pt(w): return time.fromisoformat(w)
+def pn(w): return int(w)
+class M:
+    def __format__(self, s): return '<' + s + '>'
+T = {'d': pd, 'n': pn, 't': pt, 'm': lambda w: M()}
+for q in ['d 2020-01-02', 't 09:30', 'm 1', 'n 5']:
+    k, w = q.split()
+    x = T[k](w)
+    try: print(f'{k} {x:%H}')
+    except ValueError: print('bad', k)
+    try: print(f'{k} {x}|') if k != 'm' else 0
+    except ValueError: print('bad', k)
+### e5_2f
+r = range(3, 50, 4)
+S = [None, -100, -5, -1, 0, 1, 3, 8, 12, 40]
+for a in S:
+    for b in S:
+        for c in [None, -7, -1, 1, 2, 5]:
+            print(r[a:b:c], list(r[a:b:c]))
+print(range(9)[:3], range(0)[::-1], range(10, 0, -3)[1:], len(range(9)[2:]), 5 in range(9)[:3])
+def g(n):
+    yield from range(n)[:2]
+print(list(g(9)), sum(range(9)[3:]))
+for i in range(5)[::-1]: print(i)
+try: range(4)[::0]
+except ValueError as e: print(e)
+### e5_3a
+from datetime import time, date
+a, b = time(9), time(10, 30, 5)
+print(a < b, a <= b, a > b, a >= b, a == b, a == 5, sorted([b, a]), max(a, b), {a: 1}[time(9)], repr(b), str(time(1,2,3,4)))
+P = {'t': lambda w: time.fromisoformat(w), 'd': lambda w: date.fromisoformat(w), 'n': lambda w: int(w)}
+def lo(k, x, y):
+    p, q = P[k](x), P[k](y)
+    return p <= q, p < q, p == q, max(p, q)
+print(lo('t', '09:30', '08:00'), lo('d', '2020-01-01', '2020-01-02'), lo('n', '3', '3'))
+print(a.strftime('%H.%M'), f'{b:%H:%M}', b.isoformat('minutes'), b.replace(minute=1), f'{a}')
+for w in ['25:00', '12:60', 'x', '9:30']:
+    try: print(time.fromisoformat(w))
+    except ValueError as e: print('bad')
+try: time(24)
+except ValueError as e: print('bad')
+### e5_4a
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from collections import deque, OrderedDict, defaultdict, Counter
+class K: pass
+V = [date(2020,1,1), datetime(2020,1,1), timedelta(1), Decimal(3), deque([1]), OrderedDict(), defaultdict(int), 'x', 4, K(), [2], (1,), {1}]
+W = {'a': 1}
+def f(x, y): return x - y
+def t(x): return type(x).__name__
+for x in V:
+    print(t(x))
+for x in [date(2020,1,1), 4, Decimal(1), 'q']:
+    for y in [date(2020,1,1), 4, timedelta(1), 'q']:
+        try: print(f(x, y))
+        except TypeError as e: print(e)
+### e5_5a
+V = [1, 'a', None, 2.5, [1], (1, 2), {1}, {2: 3}]
+def lt(a, b): return a < b
+def gt(a, b): return a > b
+def le(a, b): return a <= b
+def ge(a, b): return a >= b
+for f in (lt, gt, le, ge):
+    for x in V:
+        for y in V:
+            try: print(f(x, y))
+            except TypeError as e: print(e)
+for q in ([1, 'a'], ['a', 1], [None, 1], [(1, 'a'), (1, 2)]):
+    try: print(sorted(q))
+    except TypeError as e: print(e)
+    try: print(max(q))
+    except TypeError as e: print(e)
+    try: print(min(q))
+    except TypeError as e: print(e)
+### e5_5b
+S = [4]
+def rr(n):
+    S[0] = (S[0] * 1103515245 + 12345) % 2147483648
+    return (S[0] >> 8) % n
+def pick(q): return q[rr(len(q))]
+def key(r): return r[1]
+for i in range(3000):
+    n = 2 + rr(8)
+    q = [pick([1, 2, 3, 4, 5, 6, 7, 8, 'a', None][: pick([9, 10, 8])]) for _ in range(n)]
+    for f in (sorted, max, min):
+        try: print(i, f(q))
+        except TypeError as e: print(i, e)
+    try: print(i, sorted(q, reverse=True))
+    except TypeError as e: print(i, e)
+    try: print(i, sorted([(0, x) for x in q], key=key))
+    except TypeError as e: print(i, e)
+### e5_6a
+class K:
+    def __init__(self): self.a = 1
+class L:
+    def __lt__(self, o): return True
+def t(f):
+    try: print(f())
+    except TypeError as e: print(e)
+t(lambda: K() < K())
+t(lambda: K() >= K())
+t(lambda: K() < 5)
+t(lambda: L() <= L())
+t(lambda: 5 < K())
+t(lambda: None < 5)
+t(lambda: 1 > 'a')
+t(lambda: sorted([K(), K()]))
+t(lambda: max([K(), K()]))
+t(lambda: {1: 2} <= {1: 2})
+t(lambda: sorted([{1: 2}, {1: 2}]))
+t(lambda: max({1: 2}, {1: 3}))
+### e5_6b
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from fractions import Fraction
+V = [date(2020, 1, 1), timedelta(1), Decimal(1), Fraction(1, 2), 3, 'a', None]
+def t(f, a, b):
+    try: print(f(a, b))
+    except TypeError as e: print(e)
+for x in V:
+    for y in V:
+        t(lambda a, b: a < b, x, y)
+        t(lambda a, b: a >= b, x, y)
+### e5_8a
+from dataclasses import dataclass, FrozenInstanceError
+@dataclass(frozen=True)
+class P:
+    x: int
+    y: int = 2
+    def bad(self): self.x += 1
+    def worse(self, v): self.y = v
+p = P(1)
+try: p.x = 5
+except FrozenInstanceError as e: print(e)
+try: p.bad()
+except AttributeError as e: print(type(e).__name__, e, repr(e))
+try: p.worse(3)
+except Exception as e: print(e)
+def f(q, i):
+    if i: q.x = i
+    return q.x
+print(f(p, 0), p)
+try: print(f(p, 4))
+except FrozenInstanceError as e: print(e)
+print(p, {p: 1})
+### e5_8b
+from dataclasses import dataclass
+@dataclass(frozen=True)
+class V:
+    x: int
+    n: int = 0
+    def __post_init__(self): object.__setattr__(self, 'n', self.x * 2)
+print(V(4), V(4).n)
+### e5_8c
+from dataclasses import dataclass, field, replace
+@dataclass(frozen=True, order=True)
+class B:
+    x: int
+    items: tuple = field(default_factory=tuple)
+@dataclass(frozen=True)
+class C(B):
+    z: int = 3
+print(C(1, (2,)), replace(C(1), z=9), B(1) < B(2), sorted([B(3), B(2)]))
+### e5_9a
+def t(x, s):
+    try: print(s, '|', format(x, s), '|')
+    except (ValueError, TypeError) as e: print(s, type(e).__name__, e)
+for s in ['', '5', '.3', '.0', '.1', '+.3', 'e', '.2E', 'G', '.3g', 'n', ',.2f', '_', ',', '08.3', '%', 'd', 'x', 's', '=8', '.', ',d', ',x', '_x', '=+9.2f', 'é', 'q5', '10.4', ',.3']:
+    for x in [0.0, 1.0, 1234.5678, 0.00012345, 0.000012345, -1e20, 123456789.0, float('inf'), 99.96, 1e16]:
+        t(x, s)
+### e5_9b
+def t(x, s):
+    try: print(s, '|', format(x, s), '|')
+    except (ValueError, TypeError) as e: print(s, type(e).__name__, e)
+for s in ['', '5', '.3', 'e', '.2E', 'G', '.3g', 'n', ',.2f', '_', ',', '08', '%', 'd', 'x', '#x', '#b', 's', '=8', '.', ',d', ',x', '_x', '=+9.2f', 'é', 'q5', '_b', ',s', ',n', 'E', '+,', '^9', '*^9d']:
+    for x in [0, 1, -45, 123456789, 10**20]:
+        t(x, s)
+### e5_9c
+def t(x, s):
+    try: print(s, '|', format(x, s), '|')
+    except (ValueError, TypeError) as e: print(s, type(e).__name__, e)
+for s in ['', '5', '.3', 'e', 's', '=8', '08', '+5', ' 5', '#5', ',', '_', '5d', '^7', '*>7.2s', 'é', 'éé', '>>4', '.', '0', '-5', '5,s']:
+    for x in ['', 'ab', 'héllo']:
+        t(x, s)
+### e5_9d
+def t(x, s):
+    try: print(s, '|', format(x, s), '|')
+    except (ValueError, TypeError) as e: print(s, type(e).__name__, e)
+for s in ['', '5', 's']:
+    for x in [None, [1], (1, 2), {1: 2}, {1}, True]:
+        t(x, s)
+### e5_10a
+def f(a): return a + 1
+def g(a): return 1 - a
+def h(a): return a * a
+def s(a): return a + 'x'
+def k(a, b): return a + b
+def aug(a):
+    a += 2
+    return a
+class T:
+    n = None
+    def __init__(self): self.v = None
+    def bump(self): self.v += 1
+def t(f, *a):
+    try: print(f(*a))
+    except Exception as e: print(type(e).__name__, e)
+for x in [3, None]:
+    t(f, x); t(g, x); t(h, x); t(aug, x)
+for x in ['q', None]: t(s, x)
+for x in ['q', None, 4]:
+    for y in [2, None, 'z']: t(k, x, y)
+q = T()
+try: q.bump()
+except TypeError as e: print(e)
+q.v = 3
+q.bump()
+print(q.v)
+### e5_10b
+def u(v):
+    a, *b = v
+    return a, b
+def w(v):
+    a, b = v
+    return a
+for v in [[1, 2], 'xy', (1, 2), [1, 2, 3], {5: 6, 7: 8}]:
+    try: print(u(v), w(v))
+    except ValueError as e: print(e)
+### e5_11a
+import math
+from collections import Counter
+def f(a): return a + 1
+def g(a): return 1 - a
+def size(x): return len(x)
+class Box:
+    size = 3
+    def f(self, g): return g * 2 + self.size
+    def h(self): return f(4)
+def t(f, *a): return f(*a)
+def u(xs):
+    size = 0
+    for g in xs: size += g
+    return size
+def v(xs): return [f for f in xs if (g := f) > 1], [size(f) for f in ('ab', 'c')]
+def w(q):
+    try: return q[9]
+    except IndexError as f: return str(f)
+def x(m):
+    match m:
+        case [f, *g]: return f, g
+        case {'k': size, **math}: return size, math
+        case Counter: return Counter
+def y(math=2, *, Counter=5): return math * Counter
+def z():
+    def f(k): return k * 10
+    return f(2) + t(f, 3)
+def outer():
+    f = 1
+    def inner():
+        nonlocal f
+        f += 1
+        return f
+    return inner() + inner()
+total = 0
+def glob():
+    global total
+    total = f(1)
+print(t(f, 3), t(g, 3), Box().f(4), Box().h(), Box.size, u([1, 2]), v([1, 2, 3]), w([1]), w(list(range(12))), x([1, 2]), x({'k': 1, 'z': 2}), x(7), y(3), y(3, Counter=2), z(), outer(), sorted([3, 1], key=lambda f: -f))
+glob(); print(total, math.gcd(4, 6), Counter('aab'), {f: g for f, g in [(1, 2)]})
+### e5_11b
+from dataclasses import dataclass
+def area(s): return s.area
+@dataclass
+class S:
+    area: int
+    def scale(self, area): return S(area=self.area * area)
+print(area(S(area=2).scale(4)), [area.area for area in [S(1), S(2)]])
+### e5_13a
+def f(a): return a + 1
+def g(a): return 1 - a
+def t(f, *a): return f(*a)
+def u(a, f=None): return f(*a)
+def v(a, f): return [f(x) for x in a]
+print(t(f, 3), t(g, 3), u([3], f=g), u([3], f=f), v([1], f=g), v(f=f, a=[1]))

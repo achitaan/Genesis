@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+from clock import Clock  # noqa: E402
 from desugar import Desugar  # noqa: E402
 from emit import Emit  # noqa: E402
 import fast  # noqa: E402, F401
@@ -19,6 +20,7 @@ from infer import Infer  # noqa: E402
 from idioms import Idioms  # noqa: E402
 from library import Library, placed  # noqa: E402
 from octets import Octets  # noqa: E402
+from shadow import unshadow  # noqa: E402
 from types_ import Again, Refused  # noqa: E402
 
 CXX = os.environ.get("GENESIS_CXX", "g++-14")
@@ -48,8 +50,10 @@ def analyse(path):
                 tree = ast.parse(src, str(path))
                 tree.tuple_objects, tree.hints = objects, hints
                 placed.count = 0
+                unshadow(tree)
                 Idioms(tree).run()
                 Octets(tree).run()
+                Clock(tree).run()
                 Library(tree, generic).run()
                 s = Infer(Desugar(tree).run(), Path(path).name)
                 try:

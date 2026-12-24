@@ -12164,3 +12164,102 @@ class S:
     def zero(self):
         for n in self.__dict__: setattr(self, n, None)
 s = S(1, 2.5); print(s.show()); s.zero(); print(s.show())
+### r32_gsp
+class S:
+    def __init__(self): self.n = 0
+    def flip(self): self.n += 1
+    def turn(self, k): self.n += k
+    def view(self, a, b): return f"{a}{b}{self.n}"
+    def rows(self): return [str(self.n)] * 2
+def run(s, cmd, args):
+    if cmd in ("flip", "turn"):
+        getattr(s, cmd)(*args)
+        return []
+    r = getattr(s, cmd)(*args)
+    return [r] if isinstance(r, str) else r
+s = S()
+for l in ("flip", "turn 3", "view 1 2", "rows"):
+    if l not in ("view", "rows"): pass
+    c, *a = l.split(); print(run(s, c, [int(x) for x in a]))
+try: run(s, "turn", [])
+except TypeError as e: print(e)
+### r32_cit
+def f(n, front, xs):
+    cols = range(1, n + 1)
+    a = "".join(str(c) for c in (cols if front else reversed(cols)))
+    return a, [x for x in (xs if front else reversed(xs))]
+print(f(4, True, "abc"), f(4, False, "abc"))
+### r32_dup1
+class R:
+    D = {"a": 4, "b": "x"}
+    def __init__(self, v):
+        self.__dict__.update(self.D)
+        self.__dict__.update(v)
+    def go(self): return self.a * 2, self.b
+print(R({}).go(), R({"a": 7}).go(), R({"b": "yy", "a": 1}).go())
+### r32_dup2
+class G:
+    def __init__(self, rules):
+        self.__dict__.update(rules)
+        self.deck = list(range(self.n))
+    def go(self): return len(self.deck) + self.k, self.w
+def rules(ws):
+    r = {"n": 3, "k": 2, "w": "any"}
+    for w in ws:
+        a, b = w.split("="); r[a] = int(b) if b.isdigit() else b
+    return r
+print(G(rules([])).go(), G(rules(["n=5", "w=q"])).go())
+### r32_satt
+T = {"a": (4, (1, 4)), "b": (0, (0, 9)), "c": ("any", ["any", "x"])}
+class R:
+    def __init__(self, given):
+        for w, (d, _) in T.items():
+            setattr(self, w, given.get(w, d))
+    def go(self): return self.a + self.b, self.c
+print(R({}).go(), R({"b": 3, "c": "x"}).go())
+### r33_ndf
+def f(xs):
+    out = []
+    for s, t in xs:
+        def mv(p, side=s[0], k=t):
+            return p + side * k
+        a, b = mv(1), mv(2, 5)
+        out.append((a, b, mv(3, k=0)))
+    return out, [mv(i) for i in range(3)]
+print(f([([1, 2], 3), ([4], 5)]))
+### r33_ndg
+def g(n):
+    best = n * 2
+    def h(x, lim=best + 1):
+        return min(x, lim)
+    best = 0
+    return h(100), h(1), best
+print(g(4))
+### r34_tc
+def face(o): return "ab"[o[0]]
+def lay(stack):
+    return "%d layers: %s" % (len(stack), ", ".join(
+            "%d,%d %s" % (cell + (face(o),))
+            for cell, o in reversed(stack)))
+print(lay((((1, 2), (0, 0)), ((3, 4), (1, 1)))))
+### r34_tc2
+def f(c): return "%d,%d %s" % (c + ("x",))
+print(f((1, 2)))
+### r34_tc3
+F = {(0, 1): "p", (1, 0): "q"}
+def face(o): return F[o]
+def lay(stack): return ", ".join("%d,%d %s" % (cell + (face(o),)) for cell, o in reversed(stack))
+print(lay((((1, 2), (0, 1)), ((3, 4), (1, 0)))))
+### r34_tv
+def w(cell):
+    if cell not in {(1, 2): 1}: raise ValueError("no cell %d,%d" % cell)
+    return "%d,%d lies at %d, %s" % (cell + (cell[0] * 2, "up"))
+def ex(c, args):
+    if c == "w": return w(tuple(args))
+    return "%s-%s" % tuple(args)
+for c, a in (("w", [1, 2]), ("w", [1, 3]), ("x", ["a", "b"]), ("x", ["a"]), ("x", ["a", "b", "c"])):
+    try: print(ex(c, a))
+    except (ValueError, TypeError) as e: print(e)
+### r34_ts
+def f(x): return "%s %s" % x
+for x in (("a", 1), ("b", 2)): print(f(x))

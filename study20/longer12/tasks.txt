@@ -1,0 +1,587 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+In all four tasks input lines are numbered from 1, counting every line, and words are separated by one or more spaces. Spaces at the start and the end of a line have no meaning. Blank lines and lines whose first non-space character is # are ignored everywhere, also inside blocks. A "number" is one or more of the digits 0-9 (no sign); leading zeros are allowed and are not printed again, except where a message repeats a field or token as typed. Lines are at most 500 characters long. An error never stops the program: it is printed at its place in the output as "line N: MESSAGE", with N the number of the line at fault, and a command that fails changes nothing and prints nothing else. Where several errors apply to one command, only the first one in the stated order is printed. Output lines have no trailing spaces, and there are no blank lines in the output. The input is plain ASCII without tabs. Words such as "rows" and "cells" do not change for the number 1. The examples below are indented by four extra spaces, which belong neither to the input nor to the output.
+
+Some lines are cut into tokens. This is done from left to right, always taking the longest possible token; spaces between tokens are optional and ignored. Where no token starts, the error is "column C: unexpected character X". Then the tokens are parsed: "column C: unexpected TOKEN" at the first token that cannot continue a valid line, with the token as typed, or "column C: unexpected end of line" if the tokens end too early. C is the position in the input line, counted from 1, of the character or of the first character of the token; for the end of the line it is the position just after the last character that is not a space.
+
+juggle:
+Check, compare and connect juggling patterns. The two hands throw in turn, one beat after the other. What is thrown at one beat is a THROW, written as heights. A height is one of the characters 0-9 and a-f, which stand for 0 to 15. A ball thrown at beat T with height H lands at beat T + H and is thrown again at that beat. The THROW 0 means that no ball is there and none is thrown. Several heights in [ ] mean that so many balls are thrown at the same beat, one with each height.
+
+A PATTERN is one or more ITEMs, one after the other. An ITEM is one of the following, and after it there may be ^NUMBER, which means that the ITEM is done so many times:
+  HEIGHT                 one throw
+  [ HEIGHT HEIGHT ... ]  one or more balls at the same beat
+  NAME                   the pattern defined with this name
+  ( PATTERN )
+
+The tokens are: a height (always a single character), a NAME (a letter A-Z, then letters A-Z and digits), a ^ with a number directly after it (one token, such as ^12; a ^ without a digit after it is an unexpected character), and the signs [ ] ( ) , and =. After the syntax, these errors are looked for, and the one furthest to the left in the line is printed:
+  - "column C: unknown pattern NAME"
+  - "column C: ^NUMBER is out of range", with the token as typed: NUMBER must be from 1 to 60
+  - "column C: more than 5 balls at once", with C the column of the [
+  - "column C: 0 in brackets", with C the column of the 0
+Then, for the first PATTERN in the line for which it is true: "pattern longer than 60 throws". (A PATTERN is as long as the THROWs it stands for. A part of a PATTERN is never longer than the whole.)
+
+Commands, one per line. Everything after the command word, and for watch and swap everything after N or I and J, is cut into tokens:
+
+  define NAME = PATTERN     NAME stands for the THROWs of this PATTERN from now on; prints nothing
+  info PATTERN
+  orbits PATTERN
+  watch N PATTERN           N is from 1 to 200
+  reverse PATTERN
+  swap I J PATTERN          I and J are from 1 to 60
+  start PATTERN
+  go PATTERN , PATTERN
+  join PATTERN , PATTERN
+  find B P H                B is from 0 to 15, P from 1 to 6, H from 1 to 15 (in decimal digits)
+
+Errors in this order: "unknown command WORD", with WORD all up to the first space; "wrong number of fields", if there are fewer than one field after watch or two after swap, or not exactly three after find; "bad number FIELD" for the first field for N, I, J, B, P or H that is no number or out of its range; then the errors of the tokens, of the syntax and of the PATTERNs, as above. A NAME may be defined anew, also with a PATTERN that uses the old one; patterns defined earlier from the old one do not change. define also accepts patterns that cannot be juggled.
+
+For the other commands every PATTERN is repeated for ever. Its beats are counted from 1. It can be juggled if at every beat as many balls land as are thrown there. The errors now are, in this order, each for the first PATTERN in the line for which it is true:
+  - "not jugglable: beat K throws T, L land" for the first beat K where the numbers differ
+  - for orbits, swap, start, go and join: "only single throws allowed", if more than one ball is thrown at some beat
+and then those named with the commands.
+
+Where a pattern is printed, its THROWs follow each other without spaces; the heights in [ ] are written with the highest one first, and a single height without [ ].
+
+The state before a beat says when the balls that were thrown at earlier beats will land: its first number is the number of balls that land at this beat, the second one that at the next beat, and so on. (As the pattern is repeated for ever, it is also taken to have been going on for ever before beat 1.) A state is printed as these digits without spaces and without the zeros at its end, or as - if there are no balls. A state is the ground state if one ball lands at each of the next B beats, where B is the number of balls in the pattern, and none later. The state of a pattern is the one before its beat 1.
+
+info first cuts the pattern down to its shortest part, counted from beat 1, that gives the whole pattern when repeated. It prints "PATTERN: B balls, period P, height H, GROUND, PRIME" for this part: P is its length, H the greatest height in it (as a character), GROUND is "ground at beat K" with the first beat of the part that has the ground state before it, or "never in ground", and PRIME is "prime" if the states before the beats of the part are all different, else "not prime". Then it prints "states S S S": the states before all beats of the part.
+
+orbits cuts the pattern down in the same way. A ball that is thrown at a beat of the part is thrown again at another beat, or at the same one, of a later or the same repetition, and so on, until it comes back to the beat of the part where it began; these beats form an orbit. Every beat with a throw other than 0 belongs to exactly one orbit. For each orbit it prints "orbit K: beats A A A, heights H H H, N balls", beginning with the lowest beat, in the order in which the ball gets there. N is the number of balls that travel in this orbit. The orbits are numbered from 1, in the order of their lowest beats. If there are none, it prints "no orbits".
+
+watch prints the first N beats. "more than 26 balls" if the pattern has so many. The balls have the names A, B, C and so on, in the order in which they are first thrown. At every beat the balls that land there and already have names come first, in alphabetical order; then those without a name, which get the next free names. In this order the balls take the heights of the THROW, the highest one first. The lines are "beat 1 right: A5 B3", with the balls in this order, or "beat 2 left: -" if none is thrown. Beat 1 belongs to the right hand, the next to the left one and so on.
+
+reverse prints the pattern as it looks in a film that runs backwards. For a pattern of n THROWs, every ball that is thrown at beat i with height h, h not 0, gives a ball with height h at the beat k from 1 to n of the new pattern for which k + i + h - 1 is a multiple of n. Beats without a ball have the THROW 0. The new pattern is not cut down.
+
+swap changes the places where the balls of two beats land: with i the lower one of I and J, j the higher one, a the height at beat i and b that at beat j, the new height at beat i is b + (j - i), and that at beat j is a - (j - i). (Heights 0 are treated in the same way.) It prints the new pattern, which is not cut down. Errors in this order: "no beat I" (or J, as a plain number) for the first one of the two that is greater than the length of the pattern; "the same beat twice"; "throw i is too low" if the new height at j would be less than 0; "throw j is too high" if the new height at i would be greater than 15. (i and j are printed as numbers.)
+
+The way from one state to another is a sequence of single throws. At a beat at which a ball lands, it is thrown with a height from 1 to M, but not so that it lands at the same beat as another ball. At a beat at which none lands, the throw is 0. After the last throw the other state has been reached. The best way is the one with the fewest throws, and among these the one that comes first in ASCII order. It is empty if the states are the same.
+  - start prints two lines: "in WAY", the best way from the ground state with the same number of balls to the state of the pattern, and "out WAY", the best way from there back to the ground state. M is the greatest height in the pattern.
+  - go prints the best way from the state of the first pattern to that of the second one. M is the greatest height in both.
+  - join prints one pattern: the THROWs of the first pattern, the way that go prints, the THROWs of the second pattern, and the best way from its state back to that of the first one, with the same M. (It is not cut down.) "pattern longer than 60 throws" if it gets so long.
+An empty WAY is printed as - by start and go. For go and join there is the error "different numbers of balls: B and B" before all this.
+
+find looks for all patterns of exactly P single throws, with heights from 0 to H, that can be juggled with B balls and that are not a shorter pattern repeated. Of the patterns that differ only in the beat at which they begin, only the one that comes last in ASCII order counts. It prints "N patterns, M prime" (prime as for info), and then the patterns, one per line, the last one in ASCII order first, but not more than 10.
+
+Example input:
+
+    define SHOWER = 51
+    define TOWERS = (SHOWER^2 3^2)^2 [43]1
+    info 531
+    info 3 3 3
+    orbits 6451
+    watch 6 [43]23
+    reverse 6451
+    swap 2 3 5313
+    start 744
+    go 3, 51
+    join 3, SHOWER^2
+    find 3 3 6
+    info 5 4 3
+    info TOWERS
+    go 3, 4
+    define X = SHOWER ^3
+    info 5(3
+    info [40]3
+    info (3 LAMP)^61
+    watch 0 3
+    throw 3
+
+Output:
+
+    531: 3 balls, period 3, height 5, ground at beat 1, prime
+    states 111 11001 1011
+    3: 3 balls, period 1, height 3, ground at beat 1, prime
+    states 111
+    orbit 1: beats 1 3 4, heights 6 5 1, 3 balls
+    orbit 2: beats 2, heights 4, 1 balls
+    beat 1 right: A4 B3
+    beat 2 left: C2
+    beat 3 right: D3
+    beat 4 left: B4 C3
+    beat 5 right: A2
+    beat 6 left: D3
+    5641
+    5223
+    in -
+    out -
+    4
+    3451512
+    8 patterns, 7 prime
+    630
+    612
+    603
+    531
+    522
+    504
+    441
+    423
+    line 13: not jugglable: beat 1 throws 1, 0 land
+    line 14: not jugglable: beat 1 throws 1, 2 land
+    line 15: different numbers of balls: 3 and 4
+    line 17: column 9: unexpected end of line
+    line 18: column 8: 0 in brackets
+    line 19: column 9: unknown pattern LAMP
+    line 20: bad number 0
+    line 21: unknown command throw
+folds:
+Fold a sheet of paper, punch and cut it, and unfold it again.
+
+  sheet R C            a new sheet with R rows and C columns of cells, both from 1 to 30; it replaces the old one and everything done to it
+  fold SIDE K WAY      or: fold SIDE K WAY N
+  flip
+  turn
+  unfold N             or: unfold all
+  punch R C
+  cut R C SIDE
+  ink R C LETTER
+  press
+  view
+  thick
+  layers R C
+  where R C
+  show FACE
+  creases
+  pieces
+  meet R C R C N
+
+SIDE is left, right, up or down; WAY is over or under; LETTER is one letter A-Z; FACE is front or back. K, R and C are numbers from 1 to 99 (but see sheet), the N of fold and unfold is from 1 to 999, that of meet 1 or 2. Errors in this order: "unknown command WORD"; "wrong number of fields"; "bad field FIELD" for the first field from the left, as typed, that has a wrong form or is out of its range; "no sheet" for all commands but sheet; then the errors named with the commands.
+
+The sheet lies on a table, which is divided into places as large as the cells, and it is seen from above. In the beginning it is flat, with its front up, its row 1 at the top (up), and column 1 at the left. The cells of the sheet are always called by their row and column in this first position. After folding, several cells may lie on top of each other at the same place; they are the layers there. Cells that have been punched out are gone and are never counted as layers or as paper. The outline is the smallest rectangle of places that contains all the paper, and the places are counted in it: 1,1 is its top left corner. So the numbers of the places may change with every step. Rows and columns, of cells as well as of places, are printed as "R,C". If there is no paper at all any more, the error is "no paper left" for fold, flip, turn, punch, cut, ink, view, thick and layers.
+
+Two cells that are neighbours in the sheet (left and right, or above and below) are joined, unless the edge between them has been cut or one of them has been punched out.
+
+fold: The part of the outline that is folded are its K outermost columns (left, right) or rows (up, down) at this SIDE. "cannot fold K of S" if the outline does not have more than K columns (rows); S is their number. At every place in this part the layers that move are: all of them, if there is no N; the N uppermost ones, with over; the N lowest ones, with under; or all if there are not more than N. They are turned over around the line between this part and the rest, like the page of a book: they come to the place that lies equally far on the other side of the line (which may be outside the old outline), with their other face up and in reversed order, and with over they lie on top of what is there, with under below it. All other layers stay where they are. "the paper would tear" (and nothing is folded) if there are two joined cells of which one moves and the other does not, and both lie in the folded part before the fold. Nothing else about the paper is checked, such as whether other layers are in the way. fold prints nothing.
+
+flip turns everything over around a line from top to bottom: left becomes right, the lowest layer the uppermost one, and every layer shows its other face. turn turns everything clockwise by a quarter, as seen from above. Both print nothing.
+
+unfold N takes back the last N steps, which are the commands fold, flip and turn that were done and are not yet taken back; "only S steps to take back" if there are fewer. unfold all takes back all steps, even if there are none. All cells lie again as they did before these steps, but holes, cuts and ink remain. unfold prints nothing.
+
+For punch, cut, ink and layers, R,C is a place of the outline. Errors: "R,C is outside" (the outline), "R,C has no paper". The R,C of these errors, and of those below, are printed as plain numbers.
+  - punch punches out all layers at the place and prints "N layers punched".
+  - cut cuts through everything along the edge of the place at this SIDE. So it separates all pairs of joined cells whose common edge lies there. These may be two cells that lie on both sides of this edge, and also two cells that lie at the same place, on one side of it or the other, if the paper is folded there between them. It prints "N edges cut", with the number of pairs. Cut paper stays where it is.
+  - ink writes the LETTER on the face that is up of the uppermost layer. A letter that was there is replaced. It prints nothing.
+  - layers prints "N layers: R,C front, R,C back" with the cells at the place from the uppermost to the lowest one, and the face that is up.
+
+press makes wet ink print: wherever two layers lie directly on each other, two faces touch, the lower one of the upper layer and the upper one of the lower layer. If one of the two has a letter and the other has none, the other gets the same letter. All this happens at the same moment, so a letter that was just printed is not printed again in the same command. It prints "N prints", with N the number of new letters. (A face touches at most one other face. Letters are never mirrored.)
+
+view prints the outline row by row, with a character for each place: "-" without paper; else, for the uppermost layer, the letter on its face that is up, or without a letter "." if its front is up and ":" if its back is up. thick prints the number of layers for each place of the outline, right-aligned to the width of the greatest one, with a space between two places.
+
+where: R,C is a cell of the sheet. It prints "R,C lies at R,C, layer K, front up" (or "back up"), first the cell and then the place, with layers counted from the uppermost one, which is 1. Errors: "no cell R,C" and "R,C is punched".
+
+show prints the whole sheet, unfolded, seen from its front or back: "o" for a punched cell, the letter on this face, or "." without one. The back is seen as if the sheet had been turned over around a line from top to bottom, so column 1 is at the right there.
+
+creases prints the sheet, unfolded, seen from its front, in 2 * rows - 1 lines of 2 * columns - 1 characters: "#" for a cell, "o" for a punched one; between two neighbours "." if one of them is punched, else "x" if the edge was cut, else "." if the paper is flat there now, "V" if it is folded there now with the fronts of the two cells towards each other, "M" if it is folded with the backs towards each other; and "+" where four cells meet. (Two joined cells are folded if they lie at the same place.)
+
+pieces prints "N pieces: S S S": the number of pieces of paper that are left, joined cells being in the same piece, and the number of cells of each, the greatest first. Or "0 pieces".
+
+meet: both R,C are cells of the sheet. Errors: "no cell R,C" for the first one that is not there, then "R,C is punched" for the first one that is. If the two cells lie at the same place, it prints "already together". Otherwise it looks for the fewest folds of the form "fold SIDE K over", starting from how the paper lies now, after which they lie at the same place, and prints "meet: SIDE K" or "meet: SIDE K, SIDE K". Among several ways with equally few folds, the one counts whose first fold comes first, and then the one whose second fold does: left comes before right, then up, then down, and for the same SIDE the smaller K first. If N folds are not enough, it prints "cannot meet in N folds". The paper stays as it is.
+
+Example input:
+
+    sheet 4 6
+    ink 1 1 A
+    fold left 3 over
+    view
+    fold up 1 under
+    thick
+    layers 1 1
+    punch 2 2
+    cut 2 3 left
+    cut 2 1 up
+    creases
+    where 1 6
+    press
+    unfold 1
+    view
+    unfold all
+    show front
+    show back
+    pieces
+    sheet 3 5
+    fold right 2 over
+    fold left 1 over 1
+    fold right 1 over 1
+    meet 1 1 3 5 2
+    layers 1 2
+    unfold 9
+    fold up 3 over
+    punch 4 1
+    show side
+    folds
+
+Output:
+
+    :::
+    :::
+    :::
+    :::
+    4 4 4
+    2 2 2
+    2 2 2
+    4 layers: 2,3 back, 2,4 front, 1,4 back, 1,3 front
+    2 layers punched
+    0 edges cut
+    2 edges cut
+    #.#.#V#.#.#
+    V+V+V+M+M+M
+    #.#.#V#.#.#
+    .+.+x+x+.+.
+    #.o.#V#.o.#
+    .+.+.+.+.+.
+    #.#.#V#.#.#
+    1,6 lies at 1,3, layer 3, back up
+    1 prints
+    :::
+    :::
+    :-:
+    :::
+    A....A
+    ......
+    .o..o.
+    ......
+    ......
+    ......
+    .o..o.
+    ......
+    1 pieces: 22
+    line 23: the paper would tear
+    meet: up 1, up 1
+    2 layers: 1,4 back, 1,3 front
+    line 26: only 2 steps to take back
+    line 27: cannot fold 3 of 3
+    line 28: 4,1 is outside
+    line 29: bad field side
+    line 30: unknown command folds
+blazon:
+Read descriptions of coats of arms, draw them and compare them. The lines
+
+  arms NAME = ARMS
+
+define a coat of arms and print nothing. The whole line after the word arms is cut into tokens:
+  - a NAME: a letter A-Z, then letters A-Z and a-z
+  - a word: one or more letters a-z
+  - a number
+  - a sign: ( ) , =
+
+ARMS is one of
+  FIELD                        or FIELD , CHARGE , CHARGE ... with any number of CHARGEs
+  impale PART PART
+  quarter PART PART PART PART
+where a PART is a NAME, which stands for the arms it was given to earlier, or ( ARMS ). (Arms may be defined anew, also from the old ones; others that were made with the old ones do not change.)
+
+TINCTURE is one of or, argent, gules, azure, sable, vert, purpure, ermine. COLOUR is a TINCTURE or the word counterchanged.
+
+FIELD is one of
+  TINCTURE
+  per LINE TINCTURE and TINCTURE          LINE is pale, fess, bend, bend sinister, chevron or saltire
+  quarterly TINCTURE and TINCTURE
+  STRIPES of NUMBER TINCTURE and TINCTURE       STRIPES is paly, barry, bendy or chequy; NUMBER is from 2 to 20
+
+CHARGE is one of
+  a ORDINARY COLOUR
+  a ORDINARY COLOUR charged with GROUP
+  a ORDINARY COLOUR between MANY
+  a ORDINARY COLOUR charged with GROUP between MANY
+  GROUP
+  GROUP in WHERE               WHERE is chief, fess, base or pale
+ORDINARY is chief, base, pale, fess, bend, bend sinister, cross, saltire, chevron, bordure, canton or pile. GROUP is "a SHAPE COLOUR" or MANY. MANY is "NUMBER SHAPEs COLOUR", with an s directly after the shape and a NUMBER from 2 to 6. SHAPE is roundel, annulet, lozenge, mascle, billet or crosslet. (A comma always begins a new CHARGE.)
+
+After the syntax, these errors are looked for, and the one furthest to the left in the line is printed:
+  - "column C: NUMBER is out of range", with the NUMBER as typed
+  - "column C: unknown arms NAME" for a PART
+  - "column C: nothing to counterchange" at the word counterchanged, if the FIELD of these arms is only a TINCTURE
+  - "column C: a ORDINARY cannot be charged" at the word charged, for all but chief, base, pale, fess, bend and bend sinister
+  - "column C: nothing goes on both sides of a ORDINARY" at the word between, for all but fess, chevron and pale
+At last: "more than 16 parts". Arms that begin with a FIELD have one part; others have all the parts of their PARTs together.
+
+Drawing. Points in the arms have an x from 0 (left) to 1 (right) and a y from 0 (top) to 1 (bottom). A picture W wide and H high has H lines of W characters; the character in line r at position c, both counted from 1, shows the tincture at the point x = (2c - 1) / (2W), y = (2r - 1) / (2H). All comparisons below are exact. |x| is the absolute value.
+
+In "impale", the first PART fills the points with x < 1/2, the second one the others; the point x, y shows the point 2x, y of the first PART or 2x - 1, y of the second one. In "quarter", the PARTs fill the top left, top right, bottom left and bottom right quarter in this order, in the same way: x < 1/2 is left, y < 1/2 is top, and y becomes 2y or 2y - 1 as well.
+
+A FIELD has its first TINCTURE at the points where the following is true, and its second one at the others. rounddown(z) is the greatest whole number not above z, and N is the NUMBER:
+  per pale             x < 1/2
+  per fess             y < 1/2
+  per bend             y < x
+  per bend sinister    x + y < 1
+  per chevron          y - 1/2 < |x - 1/2|
+  per saltire          |y - 1/2| > |x - 1/2|
+  quarterly            x < 1/2 and y < 1/2, or neither of the two
+  paly                 rounddown(N * x) is even
+  barry                rounddown(N * y) is even
+  bendy                rounddown(N * (y + 1 - x) / 2) is even
+  chequy               rounddown(N * x) + rounddown(N * y) is even
+
+The CHARGEs lie on the FIELD in the order in which they are written, later ones over earlier ones. Within one CHARGE, first comes the ORDINARY, over it what it is charged with, and over that what it is between. counterchanged means at every point the other TINCTURE of the FIELD of these arms: the second one where the FIELD has the first one, and the other way round. An ORDINARY covers these points:
+  chief             y < 1/3
+  base              y >= 2/3
+  pale              1/3 <= x < 2/3
+  fess              1/3 <= y < 2/3
+  bend              |x - y| < 1/5
+  bend sinister     |x + y - 1| < 1/5
+  cross             |x - 1/2| < 1/8 or |y - 1/2| < 1/8
+  saltire           |x - y| < 1/8 or |x + y - 1| < 1/8
+  chevron           0 <= y - 1/4 - |x - 1/2| < 1/4
+  bordure           the least of x, y, 1 - x and 1 - y is less than 1/10
+  canton            x < 1/3 and y < 1/3
+  pile              |x - 1/2| < (1 - y) / 3
+
+Every SHAPE of a GROUP has a centre X, Y and a size S. With u = |x - X| / S and v = |y - Y| / S it covers these points:
+  roundel     u * u + v * v <= 1
+  annulet     1/4 <= u * u + v * v <= 1
+  lozenge     u + v <= 1
+  mascle      1/2 <= u + v <= 1
+  billet      u <= 1/2 and v <= 1
+  crosslet    u <= 1 and v <= 1, and at least one of the two is <= 1/3
+
+The centres and the size depend on the number n of shapes in the GROUP ("a" is 1). For a GROUP that is a CHARGE by itself, without in:
+  n = 1    1/2,1/2                                               size 1/4
+  n = 2    1/4,1/2  3/4,1/2                                      size 1/5
+  n = 3    1/4,1/4  3/4,1/4  1/2,3/4                             size 1/6
+  n = 4    1/4,1/4  3/4,1/4  1/4,3/4  3/4,3/4                    size 1/6
+  n = 5    1/4,1/4  3/4,1/4  1/2,1/2  1/4,3/4  3/4,3/4           size 1/8
+  n = 6    1/4,1/4  1/2,1/4  3/4,1/4  3/8,1/2  5/8,1/2  1/2,3/4  size 1/10
+In all other cases the size is 1 / (2n + 6), and the centres are as follows. Here a row of m shapes has them at t = (2i - 1) / (2m) for i from 1 to m.
+  in chief, or on a chief      a row of n with X = t, Y = 1/6
+  in fess, or on a fess        a row of n with X = t, Y = 1/2
+  in base, or on a base        a row of n with X = t, Y = 5/6
+  in pale, or on a pale        a row of n with X = 1/2, Y = t
+  on a bend                    a row of n with X = t, Y = t
+  on a bend sinister           a row of n with X = 1 - t, Y = t
+  fess or chevron between      two rows: the first one with n / 2 shapes, rounded up, X = t, Y = 1/6; the second one with the rest, X = t, Y = 5/6
+  pale between                 two rows: the first one with n / 2 shapes, rounded up, X = 1/6, Y = t; the second one with the rest, X = 5/6, Y = t
+
+The letters for the tinctures are O (or), A (argent), G (gules), B (azure), S (sable), V (vert), P (purpure) and E (ermine).
+
+All other commands are lines of words separated by spaces:
+
+  list                 prints "NAME: N parts" for all arms, or "no arms"
+  write NAME
+  draw NAME W H        prints the picture; W and H are from 1 to 80
+  area NAME
+  rule NAME
+  compare NAME NAME
+  nearest NAME
+  closest
+
+Errors in this order: "unknown command WORD"; "wrong number of fields"; "bad number FIELD" for the first of W and H that is no number or out of range; "unknown arms NAME" for the first field for a NAME that is not the NAME of defined arms, whatever it looks like. The order of arms, where it matters, is that in which their NAMEs were first defined; arms that are defined anew keep their place.
+
+write prints the ARMS as defined, without the NAME: all PARTs are written as ( ARMS ), those given by a NAME as well, numbers without leading zeros, one space between two tokens, but none before a comma. Such as "impale ( azure, a fess or ) ( per pale or and gules )".
+
+area, compare, nearest and closest use the picture 60 wide and 60 high, with its 3600 points. A PERCENT is a number of points as a percentage of 3600, with exactly two digits after the point, rounded to the nearest, a half upwards, and %.
+  - area prints "TINCTURE PERCENT, TINCTURE PERCENT" for all tinctures in the picture, the most frequent one first; equally frequent ones in the order in which the TINCTUREs are listed above.
+  - compare prints "NAME and NAME: N of 3600 points differ, PERCENT", with the names in the order given, for the number of points at which the two pictures have different tinctures.
+  - nearest prints the same line for the given NAME and that one of the other arms for which the N is least; the first one in the order of arms, if there are several. Error: "no other arms".
+  - closest prints the same line for the two arms with the least N, the earlier one first. Among several such pairs it takes the one whose first arms come first, then the one whose second arms do. Error: "fewer than two arms".
+
+rule checks the rule of tincture. or and argent are metals; ermine is neither metal nor colour; the other five are colours. No metal should lie on metal and no colour on colour. An ORDINARY, a GROUP that is a CHARGE by itself, and what an ORDINARY is between, all lie on the field. They break the rule if they are of metal and both TINCTUREs of the FIELD are metals, or of colour and both are colours. (A FIELD of only one TINCTURE has it twice.) What an ORDINARY is charged with lies only on this ORDINARY and breaks the rule if both are metals or both colours. Whatever is counterchanged, or lies on something counterchanged, does not break it. For everything that breaks the rule, in the order in which it is written (in all PARTs, from left to right), it prints a line such as "3 roundels or on a fess argent" or "a bend sinister vert on the field": GROUP and ORDINARY with their COLOUR, written as in write. If there is nothing, it prints "rule kept".
+
+Example input:
+
+    arms Oak = per pale azure and gules, a fess or charged with 3 roundels argent between 3 mascles counterchanged
+    arms Elm = quarterly or and vert, a bend sinister sable, a billet ermine in chief
+    arms Ash = impale Oak ( paly of 6 argent and gules, a bordure azure )
+    draw Oak 24 12
+    draw Ash 30 10
+    write Ash
+    area Elm
+    rule Oak
+    rule Ash
+    arms Fir = azure, a cross or charged with a lozenge gules
+    arms Fir = azure, 3 roundels counterchanged
+    arms Fir = azure, 7 roundels or, a bend green
+    arms Fir = quarter Oak Elm Ash Yew
+    arms Yew = azure, a chief or
+    compare Oak Elm
+    nearest Yew
+    closest
+    list
+    draw Yew 0 5
+    draw Fir 5 5
+
+Output:
+
+    BBBBBBBBBBBBGGGGGGGGGGGG
+    BBBBBGGBBBBBGGGGGBBGGGGG
+    BBBBBGGBBBBBGGGGGBBGGGGG
+    BBBBBBBBBBBBGGGGGGGGGGGG
+    OOOOOOOOOOOOOOOOOOOOOOOO
+    OOAAAAOOOOAAAAOOOOAAAAOO
+    OOAAAAOOOOAAAAOOOOAAAAOO
+    OOOOOOOOOOOOOOOOOOOOOOOO
+    BBBBBBBBBBBBGGGGGGGGGGGG
+    BBBBBBBBBBBGBGGGGGGGGGGG
+    BBBBBBBBBBBGBGGGGGGGGGGG
+    BBBBBBBBBBBBGGGGGGGGGGGG
+    BBBBBBBGGGGGGGGBBBBBBBBBBBBBBB
+    BBBBGBBGGGBGGGGBAGGGAAGGGAAGGB
+    BBBBBBBGGGGGGGGBAGGGAAGGGAAGGB
+    OOOOOOOOOOOOOOOBAGGGAAGGGAAGGB
+    OAAAOOAAAOOAAAOBAGGGAAGGGAAGGB
+    OAAAOOAAAOOAAAOBAGGGAAGGGAAGGB
+    OOOOOOOOOOOOOOOBAGGGAAGGGAAGGB
+    BBBBBBBBGGGGGGGBAGGGAAGGGAAGGB
+    BBBBBBGGBGGGGGGBAGGGAAGGGAAGGB
+    BBBBBBBGGGGGGGGBBBBBBBBBBBBBBB
+    impale ( per pale azure and gules, a fess or charged with 3 roundels argent between 3 mascles counterchanged ) ( paly of 6 argent and gules, a bordure azure )
+    or 44.56%, sable 34.50%, vert 17.39%, ermine 3.56%
+    3 roundels argent on a fess or
+    3 roundels argent on a fess or
+    line 10: column 30: a cross cannot be charged
+    line 11: column 30: nothing to counterchange
+    line 12: column 41: unexpected green
+    line 13: column 32: unknown arms Yew
+    Oak and Elm: 3210 of 3600 points differ, 89.17%
+    Yew and Ash: 2916 of 3600 points differ, 81.00%
+    Oak and Ash: 2147 of 3600 points differ, 59.64%
+    Oak: 1 parts
+    Elm: 1 parts
+    Ash: 2 parts
+    Yew: 1 parts
+    line 19: bad number 0
+    line 20: unknown arms Fir
+patience:
+Play and solve card games for one player. A card has a rank, in rising order A 2 3 4 5 6 7 8 9 T J Q K, and a suit, S, H, C or D, and is written as both, such as TH. S and C are black, H and D are red. The rules of the game are given in a block:
+
+  game
+  suits N         only the first N suits of S, H, C, D are used, 1 to 4
+  ranks N         only the N lowest ranks are used, 1 to 13
+  columns N       1 to 10
+  deal N          so many cards are dealt to the columns, 0 to 52
+  cells N         0 to 4
+  draw N          1 to 5
+  redeals N       0 to 9
+  build HOW       colour, suit or any
+  empty HOW       any, highest or none
+  group HOW       any, cells or one
+  end
+
+The rules can come in any order. A rule that is missing has the value from this list: suits 4, ranks 13, columns 7, deal 28, cells 0, draw 1, redeals 0, build colour, empty any, group any. A block always takes all lines up to a line "end" or, without one, up to the end of the input. Errors, only the first one is printed: with the number of the line game "wrong number of fields" (something follows the word game), then "missing end"; then, for each line in the block from the top, with its own number, "unknown rule WORD", "wrong number of fields" (there must be exactly one field after the first word), "rule WORD is there twice", "bad field FIELD" (a wrong word, no number, or out of range); at last, with the number of the line game, "cannot deal N of M cards" if the game has only M cards, fewer than N. After an error everything stays as it was. A valid block replaces the old rules, and no cards are on the table then.
+
+The cards lie in these places. The columns are numbered from 1; each is a row of cards, of which the last one is free. The cells, named a, b, c and d as far as there are any, hold one card or none each. The stock is a row of face-down cards. The waste, named w, is a row of cards of which the last one is free. Home has a pile for each suit, which begins with the A and goes up in rank. The game is solved when all cards are home. Cards never leave home.
+
+Commands on single lines:
+
+  shuffle SEED        SEED is from 0 to 999999
+  cards CARD CARD ...     gives all cards of the game in their order
+  show
+  move FROM TO        or: move FROM TO N
+  draw
+  undo N              N is from 1 to 999
+  moves
+  auto
+  solve
+  history
+
+FROM is a number from 1 to 10, one of the letters a to d, or w. TO is a number from 1 to 10, or cell or home. The N of move is from 1 to 52, and 1 if it is missing. Errors in this order: "unknown command WORD" (also for rules and the word end outside a block); "wrong number of fields" (cards needs 1 to 99); "bad field FIELD" for the first field from the left, as typed, that has a wrong form or is out of its range (but not for cards); "no game" before the first valid block; "no cards" for all but shuffle and cards, if no cards are on the table; then the errors named below.
+
+shuffle and cards take all cards of the game in a certain order and put them on the table anew: all places are empty, then the first cards of the order are dealt to the columns, the first card to column 1, the next to column 2 and so on, after the last column again to column 1, until as many are dealt as the rule deal says. The rest is the stock, of which the next card in the order is drawn first. The number of redeals left is that of the rule. Both print nothing.
+  - For shuffle, the order at first is: all cards of the suit S by rising rank, then H, C and D, as far as they are in the game. Let X be the SEED. For i from the number of cards down to 2: X becomes (X * 1103515245 + 12345) modulo 2147483648; then, with j = (X / 65536, rounded down) modulo i, plus 1, the cards at the positions i and j, counted from 1, change places (nothing changes if i = j).
+  - For cards, the errors are: for each field from the left "no card FIELD in this game" or "FIELD is there twice", then "N cards are missing" if N cards of the game are not there.
+
+move takes the N last cards of FROM and puts them on TO, in the same order. "cell" means the first empty cell. Errors in this order:
+  - "there is no FIELD" for FROM, then for TO, as typed, if the game does not have this column or cell
+  - "nothing at FROM" if there is no card
+  - "only K cards at FROM" if there are fewer than N
+  - "same place" if FROM and TO are the same column
+  - "already in a cell" if FROM is a cell and TO is cell
+  - "only one card can go there" if N is more than 1 and TO is home or cell
+  - "CARD and CARD are not in sequence" for the first two cards next to each other among those to be moved, from the first one on, of which the second one does not fit on the first one. A card fits on another one if its rank is exactly one lower and, for build colour, one of them is red and the other black; for build suit, both have the same suit; for build any, always.
+  - "only K cards can move together" if N is more than K, which is 1 for group one, and the number of empty cells plus 1 for group cells; for group any there is no limit
+  - for home: "CARD cannot go home" unless it is the next one of its suit there
+  - for cell: "no free cell"
+  - for a column with cards: "CARD does not go on CARD" if the first moved card does not fit on the last card there
+  - for an empty column: "CARD cannot go to an empty column" for the first moved card, if the rule empty is none, or if it is highest and the card does not have the highest rank of the game
+In "nothing at FROM" and "only K cards at FROM", a column is printed without leading zeros. move prints nothing else, but see below.
+
+draw moves the next N cards of the stock (N of the rule draw), or all if there are fewer, one after the other to the end of the waste. If the stock is empty, it does a redeal instead: the whole waste becomes the stock, so that the cards will be drawn in the same order as before, and there is one redeal less left. Nothing is drawn in this move. Errors: "no cards to draw" if stock and waste are empty; "no redeals left" if the stock is empty and there are none.
+
+Every move and every draw is one move. undo takes back the last N moves; "only K moves to take back" if there are not so many since the cards were put on the table (moves taken back do not count). It prints nothing. After a move, draw or auto that takes the last card home, a line "solved in K moves" is printed, with the number of all moves done since the cards were put on the table and not taken back.
+
+A move is written as "FROM TO", as "FROM TO N" if N is more than 1, or as "draw", such as "3 home", "w 5", "2 cell" or "4 1 3".
+
+show prints these lines:
+  - "home SA H3 C- DK": for every suit in the game the suit and the rank of the last card at home, - if there is none
+  - "cells 4S - KD": the cards in the cells, - for an empty one; no line if the game has no cells
+  - "stock N, waste CARD CARD, redeals R": the number of cards in the stock, the cards in the waste, the free one last, or - if there are none, and the number of redeals left
+  - "1: KS QH" for every column, or "1: -" if it is empty
+
+moves prints "moves: " and all moves that are possible now (without an error), with ", " between them, or "none". They are in this order: by FROM, first the columns, then the cells, then the waste; for the same FROM by TO, first home, then the columns, then cell; for the same TO by N, the smallest first. draw comes last.
+
+auto does the first possible move (in the order of moves) that takes a card home, again and again until there is none. It prints "auto: " and these moves with ", " between them, or "none". Every one of them counts as a move.
+
+history prints "history: " and all moves done and not taken back since the cards were put on the table, in their order, with ", " between them, or "none".
+
+solve looks for the way to solve the game from now on with the fewest moves. It changes nothing. Among several ways with equally few moves the one counts whose first move comes first in the order of moves at its time, then the one whose second move does, and so on. Two positions are the same if every place, that is each column, each cell, the stock, the waste and home, holds the same cards in the same order and equally many redeals are left. For n = 0, 1, 2 and so on, let P(n) be the number of different positions that can be reached from now on with at most n moves, the present one included. Then it prints one of these:
+  - "already solved" if all cards are home
+  - "L moves: MOVE, MOVE" if L moves are the fewest that solve the game, and P(L - 1) is not more than 1000
+  - otherwise, "gave up at n moves" with the smallest n for which P(n) is more than 1000
+  - "cannot be solved" if there is no such n and no way to solve the game
+
+Example input:
+
+    game
+      suits 2
+      ranks 4
+      columns 3
+      deal 6
+      cells 1
+      redeals 1
+    end
+    cards 2S AS 3H 2H 4S 3S AH 4H
+    show
+    moves
+    move 1 cell
+    move 2 3
+    move 2 1
+    draw
+    show
+    undo 3
+    solve
+    move 1 home
+    auto
+    history
+    moves
+    solve
+    shuffle 7
+    show
+    solve
+    move 9 home
+    move x home
+    game
+      suits 5
+    end
+
+Output:
+
+    home S- H-
+    cells -
+    stock 2, waste -, redeals 1
+    1: 2S 2H
+    2: AS 4S
+    3: 3H 3S
+    moves: 1 3, 1 cell, 2 cell, 3 cell, draw
+    line 13: 4S does not go on 3S
+    line 14: 4S does not go on 2S
+    home S- H-
+    cells 2H
+    stock 1, waste AH, redeals 1
+    1: 2S
+    2: AS 4S
+    3: 3H 3S
+    line 17: only 2 moves to take back
+    gave up at 7 moves
+    line 19: 2S cannot go home
+    auto: w home, a home
+    history: 1 cell, draw, w home, a home
+    moves: 1 cell, 2 cell, 3 cell, draw
+    8 moves: 2 cell, 2 home, 1 home, 3 home, 3 home, a home, draw, w home
+    home S- H-
+    cells -
+    stock 2, waste -, redeals 1
+    1: 2S 4S
+    2: AS 4H
+    3: 2H 3S
+    gave up at 8 moves
+    line 27: there is no 9
+    line 28: bad field x
+    line 30: bad field 5

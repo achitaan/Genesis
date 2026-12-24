@@ -695,11 +695,11 @@ class Rewrites:
             def visit_BinOp(self, n):
                 self.generic_visit(n)
                 # "%d.%02d" % f(x), where f returns a tuple.
-                if isinstance(n.op, ast.Mod) and isinstance(n.left, ast.Constant) and isinstance(n.left.value, str) and isinstance(n.right, (ast.Call, ast.Name, ast.Attribute)):
+                if isinstance(n.op, ast.Mod) and isinstance(n.left, ast.Constant) and isinstance(n.left.value, str) and (isinstance(n.right, (ast.Call, ast.Name, ast.Attribute, ast.Subscript)) or isinstance(n.right, ast.BinOp) and isinstance(n.right.op, ast.Add) and (isinstance(n.right.left, ast.Tuple) or isinstance(n.right.right, ast.Tuple))):
                     count = n.left.value.replace("%%", "").count("%")
                     if count > 1 and "%(" not in n.left.value and "*" not in n.left.value:
                         f = this.d.fresh("format")
-                        this.d.extra += stmts(f"def {f}(t_):\n return {n.left.value!r} % ({', '.join(f't_[{i}]' for i in range(count))})", n)
+                        this.d.extra += stmts(f"def {f}(t_):\n if not isinstance(t_, tuple) or len(t_) < {count}: raise TypeError('not enough arguments for format string')\n if len(t_) > {count}: raise TypeError('not all arguments converted during string formatting')\n return {n.left.value!r} % ({', '.join(f't_[{i}]' for i in range(count))})", n)
                         return at(ast.Call(ast.Name(f, ast.Load()), [n.right], []), n)
                 return n
 
@@ -1514,6 +1514,11 @@ class Rewrites:
                         if d is not c and near is c:
                             d.body.append(copy.deepcopy(f))
 
+    def missing_attribute(self, n, plain):
+        """The function that a getattr() with an unknown name ends in."""
+        if not any(isinstance(s, ast.FunctionDef) and s.name == "missing_attribute" for s in self.d.extra):
+            self.d.extra += stmts(f"def missing_attribute(k):\n if k in {(*sorted(plain | {m.name for c in self.classes for m in c.body if isinstance(m, ast.FunctionDef)}), '')!r}: native_stop('getattr is not supported yet for a name that the program computes')\n raise AttributeError('object has no attribute ' + repr(k))", n)
+
     def getattrs(self):
         """getattr(x, name) with a name computed by the program: a method of the class of x, or a field that some text in the program names."""
         plain = {n.attr for c in self.classes for n in ast.walk(c) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)} | {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)}
@@ -1586,7 +1591,28 @@ class Rewrites:
                 self.cls = None
                 return c
 
+            def spread(self, n):
+                """getattr(x, name)(*args) with x of some class: a call for each method that some text names."""
+                g = n.func
+                if not (isinstance(g, ast.Call) and isinstance(g.func, ast.Name) and g.func.id == "getattr" and len(g.args) == 2 and not g.keywords and any(isinstance(a, ast.Starred) for a in n.args) and isinstance(g.args[0], ast.Name) and isinstance(g.args[1], ast.Name)):
+                    return None
+                x, key = g.args
+                if x.id == "self" or len(set(made.get(x.id, [None]))) == 1 and made.get(x.id, [None])[0] in by or len(class_of(x, self.fn) or ()) == 1:
+                    return None
+                named = sorted({m.name for c in this.classes for m in c.body if isinstance(m, ast.FunctionDef) and m.name in texts and not m.name.startswith("_")})
+                if not named or plain & set(named):
+                    return None
+                out = stmts("missing_attribute(K)", n, K=key)[0].value
+                this.missing_attribute(n, plain)
+                for k in named:
+                    call = at(ast.Call(at(ast.Attribute(copy.deepcopy(x), k, ast.Load()), n), copy.deepcopy(n.args), copy.deepcopy(n.keywords)), n)
+                    out = stmts(f"C if K == {k!r} else R", n, C=call, K=key, R=out)[0].value
+                return out
+
             def visit_Call(self, n):
+                many = self.spread(n)
+                if many is not None:
+                    return self.generic_visit(many)
                 self.generic_visit(n)
                 if not (isinstance(n.func, ast.Name) and n.func.id in ("getattr", "hasattr") and len(n.args) in (2, 3)):
                     return n
@@ -1624,8 +1650,7 @@ class Rewrites:
                 # Field names are only tried where nothing but a field can be meant: the result is not called.
                 if (len(cs) != 1 or cs[0] is None or id(n) not in called and named) and named and n.func.id == "getattr" and len(n.args) == 2:
                     out = stmts(f"missing_attribute(K)", n, K=key)[0].value
-                    if not any(isinstance(s, ast.FunctionDef) and s.name == "missing_attribute" for s in this.d.extra):
-                        this.d.extra += stmts(f"def missing_attribute(k):\n if k in {(*sorted(plain | {m.name for c in this.classes for m in c.body if isinstance(m, ast.FunctionDef)}), '')!r}: native_stop('getattr is not supported yet for a name that the program computes')\n raise AttributeError('object has no attribute ' + repr(k))", n)
+                    this.missing_attribute(n, plain)
                     for k in named:
                         out = stmts(f"X.{k} if K == {k!r} else R", n, X=x, K=key, R=out)[0].value
                     return out

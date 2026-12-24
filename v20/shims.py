@@ -17,6 +17,7 @@ from files import files
 from mixins import mixins
 from rewrites import DID_YOU_MEAN
 from generators import generators
+from generators import own
 from types_ import Refused, place
 
 TEXT = {
@@ -492,6 +493,138 @@ class Shims:
             return "os.path." + n.attr
         return None
 
+    def inner_defaults(self):
+        """def move(x, side=step[0]) inside a function that only calls it: the default is computed where the def stands and given at each call."""
+        fixed = lambda v: isinstance(v, (ast.Constant, ast.Lambda)) or isinstance(v, ast.Name) and v.id not in mine or isinstance(v, (ast.Tuple, ast.UnaryOp, ast.USub, ast.Load)) and all(fixed(y) for y in ast.iter_child_nodes(v))
+        for f in [f for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef)]:
+            inner = [n for n in own(f) if isinstance(n, ast.FunctionDef)]
+            mine = {n.id for n in ast.walk(f) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(f) if isinstance(n, ast.arg)} if inner else set()
+            for g in inner:
+                a = g.args
+                named = a.posonlyargs + a.args
+                asked = [(p, d, None) for p, d in zip(named[len(named) - len(a.defaults):], a.defaults)] + [(p, d, 1) for p, d in zip(a.kwonlyargs, a.kw_defaults) if d is not None]
+                moved = [(p, d) for p, d, _ in asked if not fixed(d)]
+                if not moved or a.posonlyargs or a.vararg or a.kwarg or g.decorator_list or sum(h.name == g.name for h in inner) != 1:
+                    continue
+                uses = [n for n in ast.walk(f) if isinstance(n, ast.Name) and n.id == g.name]
+                late = {id(n) for h in ast.walk(f) if h is not f and isinstance(h, (ast.FunctionDef, ast.Lambda, ast.ClassDef, ast.GeneratorExp)) for n in ast.walk(h)}
+                calls = [n for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == g.name]
+                if len(uses) != len(calls) or any(id(n) in late for n in uses) or any(isinstance(x, ast.Starred) for n in calls for x in n.args) or any(k.arg is None for n in calls for k in n.keywords):
+                    continue
+                before = []
+                for p, d in moved:
+                    k = f"{g.name}_{p.arg}_{g.lineno}_"
+                    before.append(ast.copy_location(ast.Assign([ast.copy_location(ast.Name(k, ast.Store()), d)], d), d))
+                    at = named.index(p) if p in named else None
+                    for n in calls:
+                        if not (at is not None and len(n.args) > at) and not any(w.arg == p.arg for w in n.keywords):
+                            n.keywords.append(ast.copy_location(ast.keyword(p.arg, ast.copy_location(ast.Name(k, ast.Load()), n)), n))
+                    if at is not None:
+                        a.defaults[at - len(named) + len(a.defaults)] = ast.copy_location(ast.Constant(None), d)
+                    else:
+                        a.kw_defaults[a.kwonlyargs.index(p)] = None
+                # Parameters without a default may not follow one that has one, so None stands in where every call gives a value.
+                if len(moved) == len([1 for *_, k in asked if k is None]):
+                    a.defaults = []
+                for h in ast.walk(f):
+                    for name in ("body", "orelse", "finalbody"):
+                        b = getattr(h, name, None)
+                        if isinstance(b, list) and any(s is g for s in b):
+                            i = next(i for i, s in enumerate(b) if s is g)
+                            b[i:i] = before
+
+    def field_tables(self):
+        """self.__dict__.update(table), and a loop over a table with setattr(self, name, ...): one assignment for each field."""
+        uses = [s for s in ast.walk(self.module) if isinstance(s, ast.Expr) and isinstance(s.value, ast.Call)]
+        update = lambda s: isinstance(s, ast.Expr) and isinstance(c := s.value, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr == "update" and isinstance(c.func.value, ast.Attribute) and c.func.value.attr == "__dict__" and isinstance(c.func.value.value, ast.Name)
+        if not any(update(s) or isinstance(s.value.func, ast.Name) and s.value.func.id == "setattr" for s in uses):
+            return
+        inner = {id(m) for s in uses if update(s) for m in ast.walk(s.value.func)}
+        asks = any(isinstance(n, ast.Attribute) and n.attr == "__dict__" and id(n) not in inner or isinstance(n, ast.Name) and n.id in ("vars", "hasattr") for n in ast.walk(self.module))
+        others = any(isinstance(n, ast.Name) and n.id == "getattr" for n in ast.walk(self.module))
+        texts = {n.value for n in ast.walk(self.module) if isinstance(n, ast.Constant) and isinstance(n.value, str)} | {k.arg for n in ast.walk(self.module) if isinstance(n, ast.Call) for k in n.keywords if k.arg}
+
+        def table(x, c):
+            """The items of NAME or self.NAME, a dictionary that is written once and never changed."""
+            where = self.module.body if isinstance(x, ast.Name) else c.body if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id in ("self", "cls", c.name) else None
+            if where is None:
+                return None
+            k = x.id if isinstance(x, ast.Name) else x.attr
+            made = [s for s in where if isinstance(s, (ast.Assign, ast.AnnAssign)) and any(isinstance(t, ast.Name) and t.id == k for t in (s.targets if isinstance(s, ast.Assign) else [s.target]))]
+            same = lambda n: isinstance(n, ast.Name) and n.id == k or isinstance(n, ast.Attribute) and n.attr == k
+            stores = sum(same(n) and not isinstance(n.ctx, ast.Load) or isinstance(n, ast.arg) and n.arg == k for n in ast.walk(self.module))
+            changed = any(isinstance(n, ast.Subscript) and same(n.value) and not isinstance(n.ctx, ast.Load) or isinstance(n, ast.Attribute) and same(n.value) and n.attr in ("update", "pop", "popitem", "clear", "setdefault") for n in ast.walk(self.module))
+            if len(made) != 1 or stores != 1 or changed or not isinstance(made[0].value, ast.Dict):
+                return None
+            d = made[0].value
+            if not all(isinstance(q, ast.Constant) and isinstance(q.value, str) and q.value.isidentifier() for q in d.keys):
+                return None
+            return [(q.value, v) for q, v in zip(d.keys, d.values)]
+        fixed = lambda v: isinstance(v, ast.Constant) or isinstance(v, (ast.Tuple, ast.UnaryOp, ast.USub, ast.Load)) and all(fixed(y) for y in ast.iter_child_nodes(v))
+
+        class Put(ast.NodeTransformer):
+            def __init__(self, names):
+                self.names = names
+
+            def visit_Name(self, n):
+                v = self.names.get(n.id)
+                return ast.copy_location(copy.deepcopy(v), n) if v is not None and isinstance(n.ctx, ast.Load) else n
+
+        for c in [c for c in ast.walk(self.module) if isinstance(c, ast.ClassDef)]:
+            methods = {f.name for f in c.body if isinstance(f, ast.FunctionDef)}
+
+            def rewrite(s, me):
+                if update(s) and s.value.func.value.value.id == me:
+                    c_ = s.value
+                    if len(c_.args) > 1 or any(k.arg is None for k in c_.keywords):
+                        return [s]
+                    out = []
+                    if c_.args:
+                        x = c_.args[0]
+                        known = table(x, c)
+                        if known is not None:
+                            out = [placed(ast.parse(f"{me}.{k} = {ast.unparse(v) if fixed(v) else f'{ast.unparse(x)}[{k!r}]'}").body[0], s) for k, v in known]
+                        else:
+                            if asks:
+                                return [s]
+                            read = {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute)} - methods
+                            mine = {n.attr for n in ast.walk(c) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)} - methods
+                            names = sorted((read & texts - set(dir(dict)) - set(dir(str)) - set(dir(list))) | mine & texts)
+                            if not names:
+                                return [s]
+                            t = f"given_{s.lineno}_"
+                            text = f"{t} = X_\nfor k_ in {t}:\n if k_ {'not in' if others else 'in'} {(*(names if others else sorted((read | methods) - set(names))), '')!r}: native_stop('a field with this name is not supported by the experiment here')\n"
+                            text += "".join(f"if {k!r} in {t}: {me}.{k} = {t}[{k!r}]\n" for k in names)
+                            out = [placed(y, s) for y in ast.parse(text).body]
+                            out[0].value = x
+                    return out + [ast.copy_location(ast.Assign([ast.copy_location(ast.Attribute(ast.copy_location(ast.Name(me, ast.Load()), s), k.arg, ast.Store()), s)], k.value), s) for k in c_.keywords]
+                if isinstance(s, ast.For) and not s.orelse and isinstance(s.iter, ast.Call) and isinstance(s.iter.func, ast.Attribute) and s.iter.func.attr == "items" and not s.iter.args and isinstance(s.target, ast.Tuple) and len(s.target.elts) == 2 and isinstance(s.target.elts[0], ast.Name):
+                    key, value = s.target.elts
+                    sets = [y for y in ast.walk(s) if isinstance(y, ast.Call) and isinstance(y.func, ast.Name) and y.func.id == "setattr" and len(y.args) == 3 and ast.unparse(y.args[0]) == me and ast.unparse(y.args[1]) == key.id]
+                    known = table(s.iter.func.value, c) if sets else None
+                    names = [value] if isinstance(value, ast.Name) else value.elts if isinstance(value, ast.Tuple) else []
+                    if not known or len(known) > 60 or not all(isinstance(q, ast.Name) for q in names) or any(isinstance(y, (ast.Break, ast.Continue)) or isinstance(y, ast.Name) and y.id in {key.id, *(q.id for q in names)} and isinstance(y.ctx, ast.Store) for b in s.body for y in ast.walk(b)):
+                        return [s]
+                    out = []
+                    for k, v in known:
+                        if isinstance(value, ast.Tuple):
+                            if not isinstance(v, ast.Tuple) or len(v.elts) != len(names):
+                                return [s]
+                            got = dict(zip([q.id for q in names], v.elts))
+                        else:
+                            got = {value.id: v}
+                        used = {y.id for b in s.body for y in ast.walk(b) if isinstance(y, ast.Name)}
+                        if any(q in used and not fixed(v) for q, v in got.items()):
+                            return [s]
+                        out += [Put({**got, key.id: ast.Constant(k)}).visit(copy.deepcopy(b)) for b in s.body]
+                    after = {y.id for f in c.body if isinstance(f, ast.FunctionDef) for y in ast.walk(f) if isinstance(y, ast.Name) and isinstance(y.ctx, ast.Load) and s in ast.walk(f) and y.lineno > s.end_lineno}
+                    if after & {key.id, *(q.id for q in names)}:
+                        return [s]
+                    return out
+                return [s]
+            for f in [f for f in c.body if isinstance(f, ast.FunctionDef) and f.args.args]:
+                f.body = [y for s in f.body for y in rewrite(s, f.args.args[0].arg)]
+
     def own_names(self):
         """for name in vars(self): the names of the fields, where the class sets each of them when an object is made."""
         classes = [c for c in ast.walk(self.module) if isinstance(c, ast.ClassDef)]
@@ -627,6 +760,8 @@ class Shims:
             for n in ast.walk(self.module):
                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "vars" and len(n.args) == 1:
                     n.__class__, n._fields, n.value, n.attr, n.ctx = ast.Attribute, ast.Attribute._fields, n.args[0], "__dict__", ast.Load()
+        self.inner_defaults()
+        self.field_tables()
         self.own_names()
         shown = any(isinstance(n, ast.keyword) and n.arg == "default" for n in ast.walk(self.module))
         for n in ast.walk(self.module):
@@ -836,6 +971,11 @@ class Shims:
                 s.iter = ast.copy_location(ast.Name(name, ast.Load()), s.iter)
                 return [first, s]
         Do().visit(self.module)
+        simple = lambda x: isinstance(x, (ast.Name, ast.Attribute)) or isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id in ("reversed", "range", "enumerate", "zip", "sorted", "list") and all(simple(y) or isinstance(y, ast.Constant) for y in x.args)
+        for c in ast.walk(self.module):
+            if isinstance(c, ast.comprehension) and asked(c.iter) and simple(c.iter.body) and simple(c.iter.orelse):
+                # Nothing runs while these are read, so lists do as well.
+                c.iter.body, c.iter.orelse = (ast.copy_location(ast.Call(ast.copy_location(ast.Name("list", ast.Load()), y), [y], []), y) for y in (c.iter.body, c.iter.orelse))
 
     def keyword_handlers(self):
         """h = getattr(self, f"on_{word}", None), then h(*args, **options): a method that asks for each name in turn."""

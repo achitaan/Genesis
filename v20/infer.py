@@ -1873,6 +1873,8 @@ class Infer:
         args = e.right.elts if isinstance(e.right, ast.Tuple) else [e.right]
         for x in args:
             self.ev(x)
+        if args[0:1] == [e.right] and e.right.ty.kinds == {"tuple"} and (items := e.right.ty.p("tuple").items) and len(items) == len(re.findall(r"%[^%]", text.replace("%%", ""))):
+            raise Again(e, f"a tuple for %:{len(items)}")
         if args[0:1] == [e.right] and "tuple" in e.right.ty.kinds and len(e.right.ty.kinds) > 1:
             # A tuple would supply several values.
             items = e.right.ty.p("tuple").items

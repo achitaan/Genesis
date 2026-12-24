@@ -1,0 +1,63 @@
+# people
+user dana director 100000
+user mona manager 5000 manager=dana
+user mike manager 2000 manager=dana
+user fay finance 20000
+user sol staff 0 manager=mona
+user tom staff 0 manager=mike
+user sol staff 0
+user ann wizard 10
+user bob staff ten
+new P1 sol 450 Standing desk
+new P2 sol 4200 Team offsite
+new P3 tom 25000 Server rack
+new P4 tom 900 Monitors
+new P1 tom 10 Duplicate
+new P5 zed 10 Ghost request
+new P6 tom -3 Refund
+submit P1 sol
+submit P2 sol
+submit P3 sol
+submit P3 tom
+submit P4 tom
+approve P1 sol
+approve P1 mike
+approve P1 mona
+approve P1 mona
+queue mona
+queue dana
+approve P2 mona
+approve P2 mona
+approve P2 mike
+approve P2 fay
+approve P3 mike
+approve P3 fay
+approve P3 mona
+reject P4 sol too pricey
+reject P4 mike
+reject P4 mike use the old ones
+revise P4 sol 500
+revise P4 tom 600
+submit P4 tom
+delegate mike mona
+delegate mona mike
+delegate sol mona
+delegate mona mona
+approve P4 mona
+revoke mike
+revoke mike
+approve P3 dana
+pay P1 sol
+pay P1 fay
+pay P2 fay
+pay P2 fay
+pay P3 fay
+new P7 sol 80 Books
+withdraw P7 tom
+withdraw P7 sol
+show P2
+show P4
+show P9
+report
+submit P7
+dance

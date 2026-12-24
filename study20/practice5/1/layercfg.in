@@ -1,0 +1,71 @@
+# schema first
+@schema server.port int(1..65535) required
+@schema server.tls bool
+@schema log.level one(debug|info|error)
+@schema admin.emails list(text) required
+@schema retry.delays list(int(0..60))
+@schema name text required
+
+[base]
+name = shop
+server.host = localhost
+server.port = 8080
+server.tls = no
+server.url = http://${server.host}:${server.port}/${name}
+log.level = info
+log.file = /var/log/${name}.log
+retry.delays = 1, 5, 30
+
+[staging : base]
+server.host = staging.example.org
+log.level = debug
+admin.emails = ops@example.org, dev@example.org
+
+[prod : staging]
+server.host = www.example.org
+server.port = 443
+server.tls = yes
+log.file !
+retry.delays =
+
+@show base
+@show prod
+@get prod server.url
+@get prod server.tls
+@trace prod server.host
+@trace prod log.file
+@trace prod nothing.here
+@diff base staging
+@diff staging prod
+@diff prod prod
+
+[broken : base]
+server.port = 99999
+server.tls = perhaps
+log.level = loud
+retry.delays = 5, 90
+loop.a = ${loop.b}
+loop.b = x${loop.a}
+greeting = hello ${user.name}
+@show broken
+@get broken loop.a
+@diff base broken
+
+# mistakes
+[base]
+orphan = 1
+[child : ghost]
+[bad header
+[small]
+name = tiny
+name = again
+9lives = cat
+just some words
+missing.key !
+@show nobody
+@get small server.port
+@schema x float
+@schema x int(9..1)
+@schema 1x int
+@show
+@show small

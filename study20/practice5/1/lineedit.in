@@ -1,0 +1,78 @@
+p
+u
+a
+def greet(name):
+print("hello " + name)
+return name
+
+total = 1
+total = total + 2
+print(total)
+.
+%n
+2,3>
+1,3p
+/total/
++1
+$=
+1i
+# greeting module
+.
+kt
+5,$s/total/sum_/g
+u
+r
+%n
+$a
+zebra
+apple
+.
+-2,.o
+%n
+'tp
+/zebra/d
+/apple/,$y
+0x
+1,4n
+u
+1,2m$
+%n
+4t0
+1s/(\w+) = (\d+)/\2 -> \1/
+1c
+# changed line
+# and another
+.
+g/print/s/print/show/
+g/^#/
+g/^$/d
+3,4j
+g/o/>
+3<
+%s,sum_,total/2,g
+%n
+# mistakes
+99p
+2,p
+99a
+text of a failed append
+.
+s/unclosed
+s/(/x/
+s/show/\9/
+s/nowhere/x/
+s/show/x/q
+/nowhere/
+'qp
+kXY
+2,4m3
+2m
+d now
+g/show/a
+g/x
+3u
+r
+%d
+u
+$i
+unfinished text

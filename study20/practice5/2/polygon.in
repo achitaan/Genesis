@@ -1,0 +1,48 @@
+help
+list
+poly square 0,0 4,0 4,4 0,4
+poly arrow 0,0 6,3 0,6 2,3
+poly tri 1/2,1/2 5,1 2.5,6
+poly clockwise 0,0 0,2 2,2 2,0
+area square
+area arrow
+area tri
+area clockwise
+centroid square
+centroid arrow
+centroid tri
+convex square
+convex arrow
+locate 2,2 in square
+locate 4,1 in square
+locate 5,1 in square
+locate 1,3 in arrow
+locate 2,3 in arrow
+hull cloud of 0,0 1,1 2,0 1,3 2,2 0,2 1,0
+area cloud
+hull flat of 0,0 1,1 2,2
+clip arrow by square as piece
+area piece
+clip tri by square as corner
+area corner
+clip square by arrow as bad
+shift clockwise by 10,1/2
+overlap square clockwise
+overlap square arrow
+clip square by clockwise as none
+turn tri
+turn tri 3
+turn tri often
+shift clockwise by -9,1/2
+overlap square clockwise
+# mistakes
+poly line 0,0 1,1
+poly bow 0,0 2,2 2,0 0,2
+poly spike 0,0 4,0 2,0 2,2
+poly dup 0,0 1,0 0,0 1,1
+poly typo 0,0 1;0 1,1
+poly zero 0,0 1/0,0 1,1
+area circle
+locate 1,1 square
+paint square
+list

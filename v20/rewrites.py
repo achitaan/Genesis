@@ -363,7 +363,32 @@ class Rewrites:
             mine = {a.arg for a in f.args.args + f.args.kwonlyargs} | {n.id for n in inside(f.body) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)}
             if any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in inside(f.body)):
                 continue
+            for i in range(len(f.body) - 1, 0, -1):  # m = merge(..), return takewhile(.., m): one expression
+                p, s = f.body[i - 1 : i + 1]
+                if isinstance(s, ast.Return) and isinstance(s.value, ast.Call) and any(h[0] == "returning an iterator" and h[2] == s.value.lineno for h in getattr(self.module, "hints", ())) and isinstance(p, ast.Assign) and isinstance(p.value, ast.Call):
+                    v = p.targets[0]
+                    k = [k for k, a in enumerate(s.value.args) if isinstance(a, ast.Name) and isinstance(v, ast.Name) and a.id == v.id]
+                    if k and sum(isinstance(n, ast.Name) and n.id == v.id for n in ast.walk(f)) == 2 and all(isinstance(a, (ast.Lambda, ast.Constant)) for a in s.value.args[: k[0]]):
+                        s.value.args[k[0]] = p.value
+                        del f.body[i - 1]
             for s in inside(f.body):
+                if isinstance(s, ast.Return) and isinstance(s.value, ast.Call) and any(h[0] == "returning an iterator" and h[2] == s.value.lineno for h in getattr(self.module, "hints", ())):
+                    if any(isinstance(a, ast.Lambda) for a in s.value.args) and not s.value.keywords:  # the function keeps variables: they become parameters
+                        call = s.value
+                        name, given, free = self.d.fresh("generator"), [], set()
+                        for i, a in enumerate(call.args):
+                            if isinstance(a, ast.Lambda):
+                                own = {x.arg for x in a.args.args}
+                                free |= {n.id for n in ast.walk(a) if isinstance(n, ast.Name)} & mine - own
+                            else:
+                                given.append(a.value if isinstance(a, ast.Starred) else a)
+                                v = at(ast.Name(f"source{len(given)}_", ast.Load()), a)
+                                call.args[i] = at(ast.Starred(v, ast.Load()), a) if isinstance(a, ast.Starred) else v
+                        make = stmts(f"def {name}({', '.join([f'source{i + 1}_' for i in range(len(given))] + sorted(free))}):\n for x_ in ITER:\n  yield x_", s, ITER=call)[0]
+                        self.module.body.insert(0, make)
+                        s.value = at(ast.Call(ast.Name(name, ast.Load()), given + [ast.Name(v, ast.Load()) for v in sorted(free)], []), s)
+                        continue
+                    s.value = stmts("(x_ for x_ in ITER)", s, ITER=s.value)[0].value
                 if isinstance(s, ast.Return) and isinstance(s.value, ast.GeneratorExp):
                     g = s.value
                     first = g.generators[0]
@@ -391,28 +416,34 @@ class Rewrites:
         def lifted(s):
             """Function definitions to put before s, whose calls then replace the generators."""
             out = []
+
+            def lift(g, n):
+                name = self.d.fresh("generator")
+                source, g.generators[0].iter = g.generators[0].iter, at(ast.Name("source_", ast.Load()), n)
+                inner = [at(ast.Expr(ast.Yield(g.elt)), n)]
+                for c in reversed(g.generators):
+                    for t in reversed(c.ifs):
+                        inner = [at(ast.If(t, inner, []), n)]
+                    inner = [at(ast.For(c.target, c.iter, inner, [], None), n)]
+                make = stmts(f"def {name}(source_):\n pass", n)[0]
+                make.body = inner
+                out.append(make)
+                return at(ast.Call(ast.Name(name, ast.Load()), [source], []), n)
+            simple = lambda g: isinstance(g, ast.GeneratorExp) and len(g.generators) > 1 and not any(isinstance(x, (ast.NamedExpr, ast.Await)) for x in ast.walk(g))
+            if isinstance(s, ast.Assign) and simple(s.value):
+                s.value = lift(s.value, s)
             parts = [v for f, v in ast.iter_fields(s) if f not in ("body", "orelse", "finalbody", "handlers", "cases")]
             for n in [n for v in parts for x in (v if isinstance(v, list) else [v]) if isinstance(x, ast.AST) for n in ast.walk(x)]:
                 if not isinstance(n, ast.Call) or (n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, "attr", None)) not in defs:
                     continue
                 for i, g in enumerate(n.args):
-                    if not isinstance(g, ast.GeneratorExp) or len(g.generators) < 2 or any(isinstance(x, (ast.NamedExpr, ast.Await)) for x in ast.walk(g)):
+                    if not simple(g):
                         continue
                     # Names bound by a lambda or comprehension around the call are not visible before the statement.
                     around = {x.arg if isinstance(x, ast.arg) else x.id for y in ast.walk(s) if isinstance(y, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)) and y is not g and any(x is n for x in ast.walk(y)) for x in ast.walk(y) if isinstance(x, ast.arg) or isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
                     if around & {x.id for x in ast.walk(g) if isinstance(x, ast.Name)}:
                         continue
-                    name = self.d.fresh("generator")
-                    source, g.generators[0].iter = g.generators[0].iter, at(ast.Name("source_", ast.Load()), n)
-                    inner = [at(ast.Expr(ast.Yield(g.elt)), n)]
-                    for c in reversed(g.generators):
-                        for t in reversed(c.ifs):
-                            inner = [at(ast.If(t, inner, []), n)]
-                        inner = [at(ast.For(c.target, c.iter, inner, [], None), n)]
-                    make = stmts(f"def {name}(source_):\n pass", n)[0]
-                    make.body = inner
-                    out.append(make)
-                    n.args[i] = at(ast.Call(ast.Name(name, ast.Load()), [source], []), n)
+                    n.args[i] = lift(g, n)
             return out
         for f in [self.module, *(n for n in ast.walk(self.module) if isinstance(n, ast.stmt) and not isinstance(n, ast.ClassDef)), *(h for n in ast.walk(self.module) for h in getattr(n, "handlers", []) + getattr(n, "cases", []))]:
             for part in ("body", "orelse", "finalbody"):
@@ -957,7 +988,7 @@ class Rewrites:
                 self.generic_visit(n)
                 if id(n) in skip or not isinstance(n.ctx, ast.Load):
                     return n
-                if n.attr in ("append", "add", "extend", "appendleft") and n.attr not in made and ast.unparse(n.value) not in modules and not (isinstance(n.value, ast.Name) and n.value.id in ("list", "set", "deque")):
+                if n.attr in ("append", "add", "extend", "appendleft") and n.attr not in made and n.attr not in fields and ast.unparse(n.value) not in modules and not (isinstance(n.value, ast.Name) and n.value.id in ("list", "set", "deque")):
                     # The list is looked up now, and the function keeps it.
                     f = this.d.fresh("bound")
                     this.d.extra += stmts(f"def {f}(xs_):\n def put_(x_): xs_.{n.attr}(x_)\n return put_", n)
@@ -968,7 +999,7 @@ class Rewrites:
                     f = this.d.fresh("unbound")
                     this.d.extra += stmts(f"def {f}(o_{', ' * bool(ps)}{ps}): return o_.{n.attr}({ps.split('=')[0]})" + f" if a_ is not None else o_.{n.attr}()" * ("=" in ps), n)
                     return at(ast.Name(f, ast.Load()), n)
-                if n.attr in BOUND and n.attr not in made and n.attr not in methods and ast.unparse(n.value) not in modules and not full(n) and not (isinstance(n.value, ast.Name) and n.value.id in ("str", "list", "dict", "set", "int")):
+                if n.attr in BOUND and n.attr not in made and n.attr not in fields and n.attr not in methods and ast.unparse(n.value) not in modules and not full(n) and not (isinstance(n.value, ast.Name) and n.value.id in ("str", "list", "dict", "set", "int")):
                     ps = BOUND[n.attr]
                     f = this.d.fresh("bound")
                     this.d.extra += stmts(f"def {f}(o_):\n def call_({ps}): return o_.{n.attr}({ps})\n return call_", n)

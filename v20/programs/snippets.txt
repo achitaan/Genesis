@@ -556,3 +556,814 @@ import re
 print(re.search(r"\B", ""), re.search(r"\b", ""), re.search(r"\B", "ab"))
 def f(p): return re.search(p, "")
 print(f("\\" + chr(66)), f(r"\w*") is not None)
+### counters_1
+from collections import Counter
+a, b = Counter("oom"), Counter("om")
+print(a <= b, b <= a, a < b, b < a, a >= b, b >= a, a > b, b > a, a == b, Counter(x=1) == Counter(x=1, y=0), Counter(x=0) <= Counter())
+c = Counter("ooom") - Counter("no")
+print(a <= c, c, a <= Counter("ooom") - Counter("no"))
+### counters_2
+from enum import IntEnum, Enum
+from dataclasses import dataclass
+class D(IntEnum):
+    MON = 0
+    TUE = 1
+class S(Enum):
+    A = 3
+    B = 1
+@dataclass(frozen=True)
+class Slot:
+    d: D
+    s: S
+def order(x): return x.d, x.s.value
+xs = [Slot(D.TUE, S.A), Slot(D.MON, S.A), Slot(D.MON, S.B)]
+print([str(x.d.name) + x.s.name for x in sorted(xs, key=order)], (D.MON, 1) < (D.TUE, 0), D.MON < D.TUE, max(D), sorted([D.TUE, D.MON])[0].name, (D.MON, 2) == (0, 2), D.TUE == 1, D.TUE in [1], D.MON <= 0, (D.MON,) < (1,), [D.MON] <= [D.TUE], {1: 2}[D.TUE], D.TUE + 1, sum(D), min(D.TUE, D.MON) is D.MON)
+### round5_a_1
+import heapq
+from math import inf
+edges = {"a": {"b": 3}, "b": {}}
+def f(source):
+    best = {source: 0}
+    heap = [(0, source)]
+    while heap:
+        cost, node = heapq.heappop(heap)
+        for nb, m in edges[node].items():
+            if (total := cost + m) < best.get(nb, inf):
+                best[nb] = total
+                heapq.heappush(heap, (total, nb))
+    return best
+print(f("a"))
+### round5_a_2
+class R:
+    def __init__(self, layer): self.raw = layer; self.done = {}
+    def value(self, key, active=()):
+        if key in active: raise ValueError(key)
+        if key not in self.done:
+            self.done[key] = R1.sub(lambda m: self.value(m[1].strip(), (*active, key)), self.raw[key])
+        return self.done[key]
+import re
+R1 = re.compile(r"<(\w+)>")
+print(R({"a": "x<b>y", "b": "q"}).value("a"))
+### round5_a_3
+import re
+I = re.compile(r"\*(?P<s>[^*]+)\*|_(?P<t>[^_]+)_")
+def inline(text):
+    def plain(m): return inline(m["s"] or m["t"])
+    return I.sub(plain, text)
+print(inline("a *b _c_ d* e"))
+### round5_a_4
+class If: pass
+class For: pass
+def f(n, w): return isinstance(n, If if w == "e" else For)
+print(f(If(), "e"), f(For(), "e"), f(For(), "f"))
+### round5_a_5
+r = [1, 2, 3, 4]
+t = (7, 8); r[1:3] = t; print(r)
+r[1:1] = {5: 1}; print(r); r[0:1] = (x * 2 for x in t); print(r); r[:1] = "ab" if len(r) > 90 else []; print(r)
+### round5_a_6
+from decimal import Decimal
+for s in ("1.5", "-2", "-0"):
+    try:
+        d = Decimal(s)
+        print(d.is_finite(), d.is_nan(), d.is_infinite(), d.is_zero(), d.is_signed())
+    except ArithmeticError: print("bad")
+### round5_a_7
+class P:
+    def __init__(self, n): self.n = n
+    def __divmod__(self, o): return P(self.n // o.n), P(self.n % o.n)
+    def __floordiv__(self, o): return divmod(self, o)[0]
+q, r = divmod(P(17), P(5)); print(q.n, r.n, (P(9) // P(2)).n)
+### round5_a_8
+from typing import ClassVar, Protocol
+class C(Protocol):
+    name: ClassVar[str]
+    def f(self, x: str) -> int: ...
+class A:
+    name = "a"
+    def f(self, x): return len(x)
+class B:
+    name = "b"
+    def f(self, x): return 2
+def go(c: C): return c.name, c.f("xyz")
+print([go(c) for c in (A(), B())])
+### round5_b_1
+import re, sys
+def comp(s):
+    if not s: raise ValueError("empty")
+    try: return re.compile(s)
+    except re.error as e: raise ValueError(f"bad pattern: {e}") from None
+for p in ["a+", "(", "[a", "x*", "", "**"]:
+    try: print(p, [m.span() for m in comp(p).finditer("xaab")])
+    except ValueError as e: print(e)
+### decorators_of_functions_1
+from functools import singledispatch, singledispatchmethod
+class A: pass
+class B(A): pass
+@singledispatch
+def show(x, n=1): return "?" * n
+@show.register
+def _(x: int, n=1): return f"int{x}{n}"
+@show.register(str)
+def _(x, n=1): return "str" + x * n
+@show.register
+def _(x: list | tuple, n=1): return "seq" + ",".join(show(y) for y in x)
+@show.register
+def _(x: A, n=1): return "A"
+@show.register
+def _(x: B, n=1): return "B"
+print(show(1), show("a", 2), show([1, "b", (2,)]), show(A()), show(B()), show(1.5, 3), show(True))
+class K:
+    def __init__(self): self.log = []
+    @singledispatchmethod
+    def post(self, r): raise TypeError(f"cannot post {r!r}")
+    @post.register
+    def _(self, r: int): self.log.append(r + 1)
+    @post.register
+    def _(self, r: str): self.log.append(r.upper())
+k = K(); k.post(3); k.post("x"); print(k.log)
+### decorators_of_functions_2
+import sys
+def cmd_add(a, b): return a + b
+def cmd_sub(a, b): return a - b
+def other(): pass
+COMMANDS = {name.removeprefix("cmd_"): func for name, func in list(globals().items()) if name.startswith("cmd_")}
+T = {k[4:]: v for k, v in globals().items() if k.startswith("cmd_") and callable(v)}
+print(sorted(COMMANDS), COMMANDS["add"](2, 3), T["sub"](2, 3))
+### decorators_of_functions_3
+from fnmatch import fnmatchcase, fnmatch
+import fnmatch as fm
+for p in ["a*", "*b", "a?c", "[a-c]x", "[!a-c]x", "*.p[yx]", "*", "", "[", "[]a]", "a**b*", "[a", "[a-]", "**"]:
+    print(p, [w for w in ["a", "abc", "ab", "bx", "dx", "x.py", "x.px", "", "[", "]", "a.b.c", "[a", "-", "aXbXb"] if fnmatchcase(w, p)], fnmatch("abc", p))
+print(fm.filter(["foo.c", "bar.h", "z.c"], "*.c"))
+### decorators_of_functions_4
+from functools import wraps
+import inspect
+OPS = {}
+def op(name, k=None):
+    def register(action):
+        n = len(inspect.signature(action).parameters)
+        OPS[name] = (n - 1 - (k is not None), action)
+        return action
+    return register
+@op("push", "number")
+def push(m, x): return x
+@op("add")
+def add(m, a, b): return a + b
+print(OPS["push"][0], OPS["add"][0], add(None, 1, 2))
+def trans(action):
+    def decorate(handler):
+        @wraps(handler)
+        def wrapper(office, ident, *rest):
+            r = handler(office, ident.upper(), *rest)
+            print(action, ident, r)
+        return wrapper
+    return decorate
+@trans("go")
+def go(o, i): return o + i
+@trans("no")
+def no(o, i, *why): return o + i + " ".join(why)
+@trans("amt")
+def amt(o, i, n): return int(n)
+T = {"go": go, "no": no, "amt": amt}
+T["go"]("a", "b"); T["no"]("a", "b", "c", "d"); T["amt"]("a", "b", "7"); no("x", "y")
+### round5_c_1
+import re
+P = [(re.compile(p), n) for p, n in ((r"a (\w+)", 1), (r"b (\w+) (\d+)", 2), ("c", 0))]
+def h(*xs): return "-".join(xs)
+for w in ("a x", "b y 3", "c", "zz"):
+    for p, n in P:
+        if m := p.fullmatch(w): print(p.pattern, p.groups, h(*m.groups()), m.groups(), len(m.groups()))
+    else: print("none", w)
+### round5_c_2
+import re
+def cuts(site, dna): return [m.start() for m in re.finditer(f"(?={site})", dna)]
+print(cuts("aa", "aaab" * 2), cuts("b", "abab"))
+### round5_c_3
+import itertools, heapq
+def f(xs, end):
+    return itertools.takewhile(lambda r: r <= end, sorted(xs))
+def g(a): return map(str, a)
+print(list(f([1, 5, 2], 5)), sum(f([1], 9)), ",".join(g([1, 2])))
+for x in g([7]): print(x)
+### round5_c_4
+left, right = [1, 2], [2, 3]
+j = (a * b for a in left for b in right)
+print([x for x in j if x > 2], sorted({*left, *(b + 1 for b in right)}))
+### round5_c_5
+from typing import NamedTuple
+from dataclasses import dataclass, replace
+class S(NamedTuple):
+    win: int = 3
+    draw: int = 1
+@dataclass(frozen=True)
+class D:
+    a: int = 1
+    b: int = 2
+def st(s, k, v): return s._replace(**{k: v})
+print(st(S(), "win", 5), st(S(), "draw", 0), [replace(D(), **{k: 9}) for k in "ab"])
+### round5_c_6
+def run(ws):
+    def shape(name): return name * 2
+    match ws:
+        case ["a", name]: return shape(name)
+        case ["t", name, *times] if len(times) < 2: return shape(name) + (times[0] if times else "1")
+        case ["c", name, "by", w]: return name + w
+    return "?"
+print(run(["a", "x"]), run(["t", "y"]), run(["t", "y", "4"]), run(["t", "y", "4", "5"]), run(["c", "q", "by", "z"]))
+### round5_c_7
+import json
+for s in ('{"a": }', '[1,\n 2,]', '{"a": 1}'):
+    try: print(json.loads(s))
+    except json.JSONDecodeError as e: print(e.msg, e.pos, e.lineno, e.colno, e)
+### digit_limit_1
+def t(f):
+    try: print(f())
+    except ValueError as e: print("V", e)
+n = 10 ** 4300
+t(lambda: int("1" * 4301)); t(lambda: str(n)); t(lambda: f"{n:,}"); t(lambda: int("1_1" * 2200)); t(lambda: "%d" % n)
+t(lambda: int("f" * 5000, 16) % 97); t(lambda: str(-n // 10)[:5]); t(lambda: len(str(n - 1))); t(lambda: int("0" * 4301)); t(lambda: len(hex(n)))
+try: print([1, n])
+except ValueError as e: print(e)
+### digit_limit_2
+import sys
+sys.set_int_max_str_digits(0)
+print(len(str(10 ** 5000)), len(str(int("7" * 6000))))
+### digit_limit_3
+import sys
+if hasattr(sys, "set_int_max_str_digits"):
+    sys.set_int_max_str_digits(5000)
+print(len(str(10 ** 4500)))
+try: print(10 ** 5000)
+except ValueError as e: print(e)
+### bytes_and_hashes_1
+def show(x): print(x, repr(x), len(x))
+show(b"abc\n\t\\'q"); show(b"\x00\xff'\"z"); show(bytes([1, 2, 65])); show(bytearray(b"hi")); show(bytes(3)); show(bytes(range(60, 70)))
+d = "héllo €😀".encode()
+print(d, d.decode(), d[0], d[-1], d[1:4], d[::-1], d[:0], len(d), d.hex(), d.hex(" "))
+print(b"abc" == b"abc", b"abc" < b"abd", b"a" in b"xay", 97 in b"xay", b"a" + b"b", b"ab" * 3, 2 * b"x")
+print(bytes.fromhex("00 ff 41"), {b"k": 1}[b"k"], b"" == b"", bool(b""), bool(b"0"))
+for b in b"AB": print(b, chr(b))
+print(list(b"xyz"), sum(b"\x01\x02"), max(b"adc"), sorted(b"cab"), [b ^ 32 for b in b"aB"])
+### bytes_and_hashes_2
+out = bytearray()
+for i in range(5): out.append(i * 50)
+out += b"zz"
+out.extend([1, 2]); out.extend(b"q")
+print(out, bytes(out), out[2], out[-1], len(out))
+out[0] = 65
+print(out.pop(), out)
+for bad in (300, -1):
+    try: out.append(bad)
+    except ValueError as e: print(e)
+    try: print(bytes([bad]))
+    except ValueError as e: print(e)
+try: out[99]
+except IndexError as e: print(e)
+try: print(b"ab"[5])
+except IndexError as e: print(e)
+c = out
+c += b"!"
+print(out == c, out is c, out == bytes(c))
+### bytes_and_hashes_3
+for x, w in ((5, 1), (256, 2), (70000, 4), (2 ** 63, 8)):
+    print(x.to_bytes(w, "big"), x.to_bytes(w, "little"), int.from_bytes(x.to_bytes(w, "big"), "big"), int.from_bytes(x.to_bytes(w, "little"), "little"))
+print((7).to_bytes(4), int.from_bytes(bytes(int(p) for p in "10.0.0.255".split("."))), ".".join(map(str, (167772161).to_bytes(4, "big"))))
+try: (256).to_bytes(1, "big")
+except OverflowError as e: print(e)
+try: (-1).to_bytes(1, "big")
+except OverflowError as e: print(e)
+print((-2).to_bytes(2, "big", signed=True), int.from_bytes(b"\xff\xfe", "big", signed=True))
+### bytes_and_hashes_4
+import hashlib, zlib
+for t in ("", "abc", "x" * 200, "é"):
+    d = t.encode()
+    print(hashlib.md5(d).hexdigest(), hashlib.sha1(d).hexdigest()[:7], hashlib.sha256(d).hexdigest())
+    print(hashlib.sha512(d).hexdigest(), hashlib.sha384(d).hexdigest(), hashlib.sha224(d).hexdigest(), zlib.crc32(d), zlib.adler32(d))
+h = hashlib.sha256()
+h.update(b"ab"); h.update(b"c")
+print(h.hexdigest(), h.digest()[:3], h.digest_size)
+### bytes_and_hashes_5
+import base64
+from base64 import b64encode, b64decode
+for t in ("", "a", "ab", "abc", "hello, wörld"):
+    e = b64encode(t.encode())
+    print(e, e.decode("ascii"), b64decode(e).decode(), base64.b64encode(t.encode()).decode())
+for bad in ("YQ", "YWI", "Y", "Y Q = ="):
+    try: print(b64decode(bad))
+    except ValueError as e: print(e)
+### bytes_and_hashes_6
+for b in (b"\xff", b"ab\xc3", b"\xe2\x82", b"\xe2\x28\xa1", b"\xed\xa0\x80", b"\xf0\x9f\x98", b"\xc0\xaf", b"\xf5"):
+    try: print(b.decode())
+    except UnicodeDecodeError as e: print(e)
+    print(b.decode("utf-8", "replace"), b.decode(errors="ignore"), b.decode("latin-1"))
+for t in ("é", "aéé", "€"):
+    for enc in ("ascii", "latin-1"):
+        try: print(t.encode(enc))
+        except UnicodeEncodeError as e: print(e)
+print("aé".encode("ascii", "replace"), "aé".encode("ascii", errors="ignore"), bytes("hi", "utf-8"), bytearray("é", "utf-8"))
+try: "a".encode("nope")
+except LookupError as e: print(e)
+### bytes_and_hashes_7
+from itertools import groupby
+class C:
+    def encode(self, d: bytes) -> str: return " ".join(f"{sum(1 for _ in r)}*{b:02x}" for b, r in groupby(d))
+    def decode(self, s: str) -> bytes:
+        o = bytearray()
+        for t in s.split():
+            n, _, b = t.partition("*")
+            o += bytes([int(b, 16)]) * int(n)
+        return bytes(o)
+c = C()
+texts: dict[str, bytes] = {}
+texts["a"] = "aabbbc".encode()
+e = c.encode(texts["a"])
+print(e, c.decode(e) == texts["a"], c.decode(e))
+print(b"a,b,,c".split(b","), b",".join([b"x", b"y"]), b"aXbX".replace(b"X", b"--"), b" hi ".strip(), b"abc".find(b"c"), b"abc".startswith(b"ab"), b"AbC".lower(), b"aaa".count(b"a"), b"abc".endswith(b"bc"))
+for i, b in enumerate(b"ab"): print(i, b)
+for a, b in zip(b"ab", b"cd"): print(a ^ b)
+### bytes_and_hashes_8
+def kind(x):
+    if isinstance(x, bytes): return "bytes"
+    if isinstance(x, str): return "str"
+    return "other"
+print(kind(b"a"), kind("a"), kind(3))
+def enc(x: int) -> bytes:
+    out = bytearray()
+    while x > 127:
+        out.append(x & 127 | 128)
+        x >>= 7
+    out.append(x)
+    return bytes(out)
+def dec(b):
+    n = s = 0
+    for x in b:
+        n |= (x & 127) << s
+        s += 7
+    return n
+for v in (0, 127, 128, 300, 10 ** 12): print(enc(v), dec(enc(v)))
+s = "a€"
+print(len(s.encode()), len(s.encode("utf-8")), sum(s.encode()))
+### equality_of_classes_1
+class A:
+    def __init__(self, x): self.x = x
+    def __eq__(self, o): return isinstance(o, (A, B)) and self.x == o.x
+class B:
+    def __init__(self, x): self.x = x
+    def __eq__(self, o): return isinstance(o, (A, B)) and self.x == o.x
+a, b = A(1), B(1)
+print(a == b, b == a, a != b, a == A(1), b in [a], [a] == [b], a in (b,))
+### equality_of_classes_2
+class A:
+    def __init__(self, x): self.x = x
+    def __eq__(self, o):
+        if isinstance(o, A): return self.x == o.x
+        if isinstance(o, B): return self.x == o.y
+        return NotImplemented
+class B:
+    def __init__(self, x): self.y = x
+print(A(1) == B(1), B(1) == A(1), B(1) == A(2), A(1) != B(1), B(1) != A(1), B(1) in [A(1)], [B(1)] == [A(1)])
+### equality_of_classes_3
+class N:
+    def __init__(self, x): self.x = x
+    def __eq__(self, o): return self.x == (o.x if isinstance(o, N) else o)
+print(N(1) == 1, 1 == N(1), N(2) == 1, 1 in [N(1)], N(1) in [1, 2], [N(1)] == [1], [1].count(N(1)), "a" == N("a"))
+### equality_of_classes_4
+from dataclasses import dataclass
+@dataclass
+class P:
+    x: int
+@dataclass
+class Q:
+    x: int
+class V:
+    def __init__(self, x): self.x = x
+    def __eq__(self, o): return self.x == o.x
+class W:
+    def __init__(self, x): self.x = x
+class Z:
+    def __init__(self, z): self.z = z
+print(P(1) == Q(1), V(1) == W(1), W(1) == V(1), V(1) == P(1), P(1) == V(1), V(2) != P(1), [P(1)] == [Q(1)], W(1) == W(1))
+try: print(V(1) == Z(1))
+except AttributeError as e: print("no")
+### class_decorators_1
+from typing import Protocol, ClassVar
+from types import MappingProxyType
+class K(Protocol):
+    name: ClassVar[str]
+    def f(self, x: int) -> int: ...
+T: dict[str, K] = {}
+def reg(cls):
+    """doc"""
+    T[cls.name] = cls()
+    return cls
+BY = {}
+def named(key):
+    def deco(cls):
+        BY[key] = cls
+        return cls
+    return deco
+@reg
+class A:
+    name = "a"
+    def f(self, x): return x + 1
+@reg
+class B:
+    name = "b"
+    def f(self, x): return x * 2
+@named("c")
+class C:
+    def __init__(self, v): self.v = v
+@named("d")
+class D:
+    def __init__(self, v): self.v = v + 1
+for k in T: print(k, T[k].f(5), T[k].name)
+print(BY["c"](1).v, BY["d"](1).v)
+M = MappingProxyType({"x": 1})
+print(M["x"], len(M), dict(M), [k for k in M], M.get("q", 3))
+### replacement_text_1
+import re
+p = re.compile(r"(\w)(?P<n>\d)")
+T = [r"<\2\1>", r"\g<n>-\g<1>", "x", r"\g<0>\n", r"\\", r"\3", r"\g<z>", r"\q", "\\", r"\g<", r"\g", r"\g<>", r"\g<a b>", r"\101", r"\0", r"\18", r"\g<9>", "\n\\7", r"é\7", r"\400", r"\.", r"\g<12", "\\g<1>\\"]
+for t in T:
+    try: print(repr(p.sub(t, "a1 b2 c")), p.subn(t, "a1 b2 c", count=1), p.subn(t, "zz"))
+    except (re.error, IndexError) as e: print(type(e).__name__, e)
+print(p.subn("x", "a1b2"), re.subn("a", lambda m: m[0] * 2, "banana"), re.subn("a", "b", "aaa", count=2))
+q, n = p.subn(r"\2", "a1b2")
+print(q, n, p.sub("-", "a1b2", count=True), p.subn(T[0], "a1b2", count=T[2] != "x"))
+s = "".join(["\\", "1"])
+print(re.sub("(b)", s + s, "abc"))
+### replacement_text_2
+import csv, io
+r = csv.reader(io.StringIO('a,b\n"x\ny",2\n\nz,1\n'))
+for row in r: print(r.line_num, row)
+r = csv.reader(["a,b", 'c,"d', 'e",f'])
+while True:
+    try: row = next(r)
+    except StopIteration: break
+    print(r.line_num, row)
+print(r.line_num)
+### classes_of_text_1
+class Symbol(str):
+    __slots__ = ()
+class Str(str):
+    """Text."""
+def show(v):
+    if isinstance(v, Symbol): return "sym " + str(v)
+    if isinstance(v, str): return "text " + repr(v)
+    if isinstance(v, tuple): return "(" + " ".join(map(show, v)) + ")"
+    return str(v)
+print(show((Symbol("a"), "a", 3, ("x", Symbol("y")))))
+env = {"a": 1, "b": 2}
+s = Symbol("a")
+print(env[s], s in env, s == "a", "a" == s, s == Symbol("a"), s != "b", f"{s}|{s:>3}|{s!r}", len(s), s + "b", "x" + s)
+print(s.upper(), [s, "q"], s in ("a", "b"), "a" in [s], sorted([Symbol("z"), Symbol("b")]), Symbol("z") > "a")
+env[Symbol("c")] = 3
+print(env, sorted(env), bool(Symbol("")))
+match s:
+    case Symbol() as n: print("symbol", n)
+    case str(): print("str")
+print(type(s).__name__, isinstance(s, str), isinstance("a", Symbol), "-".join([s, "k"]), s[0], s.startswith("a"))
+for ch in Symbol("hey"): print(ch, end=" ")
+print({s: 1}["a"], {Symbol("a"), "a"} == {"a"})
+### classes_of_text_2
+class Id(int):
+    pass
+a = Id(5)
+print(a + 1, a, a == 5, [a], {5: "x"}[a], a < 6, isinstance(a, int), isinstance(5, Id), f"{a:03d}", a * 2, -a, sum([a, a]))
+### classes_of_text_3
+class Name(str):
+    def shout(self): return self.upper() + "!"
+    def __repr__(self): return f"<{str(self)}>"
+n = Name("bo")
+print(n.shout(), n, [n], repr(n), n.count("b"), n == "bo")
+### tuples_of_any_length_1
+def g(ws):
+    ns = tuple(map(int, ws))
+    if ns == (0,): return ()
+    if 0 in ns: return (9,)
+    return ns
+for w in ("0", "1 2", "0 1", ""): print(g(w.split()))
+### tuples_of_any_length_2
+class Q:
+    def __init__(self, k): self.k = k
+    def steps(self):
+        if len(self.k) > 3: return (0, 2, 4, 6)[:len(self.k)]
+        return (0, 2, 4)
+print(Q((1, 2)).steps(), Q((1, 2, 3, 4)).steps())
+### signatures_and_guards_1
+import inspect
+OPS = {}
+def op(name, arg=None):
+    """doc"""
+    def register(f):
+        n = len(inspect.signature(f).parameters)
+        pops = n - 1 - (arg is not None)
+        OPS[name] = (name, pops, arg, f)
+        return f
+    return register
+@op("push", "number")
+def push(vm, x): return x
+@op("add")
+def add(vm, a, b): return a + b
+@op(name="neg")
+def neg(vm, a): return -a
+for k, (n, p, a, f) in OPS.items(): print(k, n, p, a)
+print(OPS["push"][3](None, 4), add(None, 1, 2), neg(None, 3))
+### signatures_and_guards_2
+def run(line, shapes):
+    match line.split():
+        case ["turn", name, *times] if len(times) < 2: return f"{name} {times}"
+        case ["list"]: return "\n".join(f"{name}: {v}" for name, v in sorted(shapes.items()))
+        case [name, *_]: return "? " + name
+for l in ("turn a", "turn a b c", "list", "x y"): print(run(l, {"p": 1, "o": 2}))
+### groups_at_run_time_1
+import re
+D = {"A": "[A]", "R": "[AG]"}
+def m(p, t):
+    rx = "".join(D[c] for c in p)
+    return [f"{x.start() + 1}:{x[1]}" for x in re.finditer(f"(?=({rx}))", t)]
+print(m("RA", "AAGA"), re.fullmatch(r"-?\d+", "12")[0], re.findall(r"(\d)(\d)", "1234"))
+def g(p, t, k):
+    x = re.search(p, t)
+    try: return x and x[k]
+    except IndexError as e: return str(e)
+print(g(D["A"], "xA", 1), g("(" + D["A"] + ")", "xA", 1), g("(z)?A", "xA", 1), g("(?P<n>A)", "xA", 0))
+### returned_iterators_1
+def edges(p): return zip(p, p[1:] + p[:1])
+def area(p): return sum((a * b for a, b in edges(p)), 0)
+print(area((1, 2, 3)), [x for x in edges((1, 2))])
+### returned_iterators_2
+from fractions import Fraction
+def edges(p): return zip(p, p[1:] + p[:1])
+def area(p): return sum((a * b for a, b in edges(p)), Fraction(0)) / 2
+def rev(p):
+    if area(p) < 0: return tuple(reversed(p))
+    return p
+def any_(p, q): return any(a == b for a, b in edges(p) for c, d in edges(q))
+print(area((1, 2, 3)), rev((1, 2)), any_((1, 2), (3, 4)))
+### returned_iterators_3
+def u(a, b, c):
+    try: print([x for x in zip(a, b, c, strict=True)])
+    except ValueError as e: print(e)
+    try: print(list(zip(a, b, strict=False)), dict(zip(a, b, strict=True)))
+    except ValueError as e: print(e)
+u([1], [2], [3]); u([1], [2, 3], [4]); u([1], [2], [3, 4]); u([1, 2], [1], [1]); u([1, 2], [1, 2], [1]); u([], [], []); u([], [], [1])
+def pairs(xs): return enumerate(xs, 1)
+def back(xs): return reversed(xs)
+for i, x in pairs("ab"): print(i, x)
+print(list(back([1, 2])), next(iter(back([4, 5]))))
+### returned_iterators_4
+def dbl(x): return x * 2
+def m(xs): return map(dbl, xs)
+def f(xs): return filter(None, xs)
+def s(xs): return map(str, sorted(xs))
+print(list(m([1, 2])), list(f([0, 3])), ",".join(s([2, 1])))
+### partials_1
+from functools import partial
+def f():
+    for i in range(2):
+        report = partial(print, f"line {i}:")
+        if i: report("x")
+        report("a", 3, sep="-")
+f()
+### partials_2
+from functools import partial
+def add(a, b, c=0): return a + b + c
+g = partial(add, 1)
+h = partial(add, 1, c=5)
+print(g(2), h(3), list(map(partial(add, 10), [1, 2])))
+err = partial(print, "E:", end="!\n")
+err("bad"); err()
+### partials_3
+from functools import partial
+def add(a, b, c=0): return a + b + c
+xs = [1]
+g = partial(add, xs[0], c=xs[0])
+xs[0] = 50
+print(g(2), g(2, c=9), [g(i) for i in range(3)])
+print(list(map(partial(add, 10), [1, 2])))
+### dict_or_pairs_1
+class Env(dict):
+    def __init__(self, names=(), outer=None):
+        super().__init__(names)
+        self.outer = outer
+    def __missing__(self, k):
+        if self.outer is None: raise KeyError(k)
+        return self.outer[k]
+g = Env({"a": 1}); h = Env({"b": 2}, g)
+print(h["a"], h["b"], h, g, len(h))
+### dict_or_pairs_2
+class Env(dict):
+    def __init__(self, names=(), outer=None):
+        super().__init__(names)
+        self.outer = outer
+g = Env({"a": 1}); h = Env(zip(["b"], [2]), g)
+print(h["b"], h, g, len(h))
+### dict_or_pairs_3
+def mk(x): return dict(x)
+print(mk({1: 2}), mk([(1, 3)]))
+### dict_or_pairs_4
+def mk(x): return dict(x)
+print(mk({1: 2}), mk(zip([1], [2])))
+### dict_or_pairs_5
+def mk(x=()): return dict(x)
+print(mk({1: 2}), mk())
+### dict_or_pairs_6
+class E(dict):
+    def __init__(self, names=()):
+        super().__init__(names)
+print(E({1: 2}), E()[1] if 1 in E() else 0)
+### printing_prints_1
+class A:
+    def __repr__(self):
+        print("in repr")
+        return "A"
+print([A(), 1], A(), sep="|")
+print(f"x{A()}y")
+class B:
+    def __init__(self, x): self.x = x
+    def __repr__(self):
+        if self.x > 1: raise ValueError("bad")
+        return "B"
+    def __str__(self): return "s" + repr(self)
+for xs in ([B(1), B(2)], [B(1)], [B(1), B(1), B(3)]):
+    try: print("a", xs, "b")
+    except ValueError as e: print(e)
+try: print("q", B(1), B(5), "z")
+except ValueError as e: print(e)
+### enums_1
+from enum import IntEnum
+class D0(IntEnum):
+    MON = 0
+    TUE = 1
+print((D0.MON, 1) < (D0.TUE, 0))
+from enum import IntEnum
+class D1(IntEnum):
+    MON = 0
+    TUE = 1
+print(sorted([(D1.TUE,1),(D1.MON,2)])[0][1])
+from enum import IntEnum
+class D2(IntEnum):
+    MON = 0
+    TUE = 1
+print(sorted([1,2],key=lambda x:(D2(x-1),x)))
+from enum import IntEnum
+class D3(IntEnum):
+    MON = 0
+    TUE = 1
+print((D3.MON,) < (1,))
+from enum import IntEnum
+class D4(IntEnum):
+    MON = 0
+    TUE = 1
+print((D4.MON,2)==(0,2))
+from enum import IntEnum
+class D5(IntEnum):
+    MON = 0
+    TUE = 1
+print(D5.TUE in [1])
+### enums_2
+from enum import IntEnum
+class D0(IntEnum):
+    MON = 0
+    TUE = 1
+print([D0.MON]<=[D0.TUE])
+from enum import IntEnum
+class D1(IntEnum):
+    MON = 0
+    TUE = 1
+print({1:2}[D1.TUE])
+from enum import IntEnum
+class D2(IntEnum):
+    MON = 0
+    TUE = 1
+print(sum(D2))
+from enum import IntEnum
+class D3(IntEnum):
+    MON = 0
+    TUE = 1
+print(min(D3.TUE,D3.MON) is D3.MON)
+from enum import IntEnum
+class D4(IntEnum):
+    MON = 0
+    TUE = 1
+print(max(D4).name)
+from enum import IntEnum
+class D5(IntEnum):
+    MON = 0
+    TUE = 1
+print([10,20][D5.TUE])
+### enums_3
+from enum import IntEnum
+class D0(IntEnum):
+    MON = 0
+    TUE = 1
+print(f'{D0.TUE} {D0.TUE:03d}')
+from enum import IntEnum
+class D1(IntEnum):
+    MON = 0
+    TUE = 1
+print(-D1.TUE)
+from enum import IntEnum
+class D2(IntEnum):
+    MON = 0
+    TUE = 1
+print(D2.TUE*2.5)
+from enum import IntEnum
+class D3(IntEnum):
+    MON = 0
+    TUE = 1
+print(range(3)[D3.TUE])
+from enum import IntEnum
+class D4(IntEnum):
+    MON = 0
+    TUE = 1
+print(2 if D4.MON else 3)
+from enum import IntEnum
+class D5(IntEnum):
+    MON = 0
+    TUE = 1
+print(D5.TUE & 1)
+### enums_4
+from enum import IntEnum
+class D0(IntEnum):
+    MON = 0
+    TUE = 1
+print(D0.TUE == 1.0)
+from enum import IntEnum
+class D1(IntEnum):
+    MON = 0
+    TUE = 1
+print(int(D1.TUE))
+from enum import IntEnum
+class D2(IntEnum):
+    MON = 0
+    TUE = 1
+print({D2.TUE: 5}[1])
+from enum import IntEnum
+class D3(IntEnum):
+    MON = 0
+    TUE = 1
+print(D3(1).name)
+from enum import IntEnum
+class D4(IntEnum):
+    MON = 0
+    TUE = 1
+print(list(range(D4.TUE)))
+from enum import IntEnum
+class D5(IntEnum):
+    MON = 0
+    TUE = 1
+print(sorted({D5.TUE:1,D5.MON:2})[0].name)
+### enums_5
+from enum import IntEnum
+class D0(IntEnum):
+    MON = 0
+    TUE = 1
+print(sorted({D0.TUE:1,D0.MON:2}.items())[0][1])
+from enum import IntEnum
+class D1(IntEnum):
+    MON = 0
+    TUE = 1
+print(1 < D1.TUE)
+from enum import IntEnum
+class D2(IntEnum):
+    MON = 0
+    TUE = 1
+print(0 < D2.TUE <= 1)
+from enum import IntEnum
+class D3(IntEnum):
+    MON = 0
+    TUE = 1
+print(str(D3.TUE))
+from enum import IntEnum
+class D4(IntEnum):
+    MON = 0
+    TUE = 1
+print((D4.MON,1)<=(D4.MON,1))
+from enum import IntEnum
+class D5(IntEnum):
+    MON = 0
+    TUE = 1
+print(max((D5.MON,1),(D5.TUE,0))[1])
+### enums_6
+from enum import IntEnum
+class D0(IntEnum):
+    MON = 0
+    TUE = 1
+print('x'*D0.TUE)
+from enum import IntEnum
+class D1(IntEnum):
+    MON = 0
+    TUE = 1
+print(abs(D1.TUE))
+from enum import IntEnum
+class D2(IntEnum):
+    MON = 0
+    TUE = 1
+print(min([D2.TUE, D2.MON], key=lambda d: d).name)
+from enum import IntEnum
+class D3(IntEnum):
+    MON = 0
+    TUE = 1
+print([d.name for d in D3 if d > D3.MON])

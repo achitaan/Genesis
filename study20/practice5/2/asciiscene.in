@@ -1,0 +1,60 @@
+// a small landscape
+canvas 44 18
+shape sun circle radius=3
+shape wall box width=10 height=6
+shape roof polygon points=-6,0;6,0;0,4
+shape path stroke points=0,0;4,-2;9,-2 thick=1.2
+shape leaf circle radius=1
+place sun char=O at=15,5 as=sun
+place wall char=H at=-10,-4 as=house
+place roof char=^ at=-10,-1 as=roof
+place wall char=. scale=0.2,0.5 at=-10,-5.5 as=door
+place path char=~ at=-4,-6
+place leaf char=% scale=3,2 at=10,-2 as=tree
+scene
+render
+probe -10,-5
+probe 15,5
+probe 0,8
+bounds house
+bounds tree
+bounds sun
+// move the house as one object
+group home = house roof door
+transform home at=10,4 turn=90
+bounds roof
+bounds path5
+transform tree turn=45
+bounds tree
+render
+drop door
+drop sun
+scene
+canvas 22 9 step=0.5
+transform home turn=-90 at=-10,-4 scale=0.5
+render
+// mistakes
+canvas 500 10
+canvas wide 10
+canvas 10
+shape blob spiral radius=2
+shape blob circle
+shape blob circle radius=-2
+shape blob circle radius=2 color=red
+shape blob circle radius
+shape blob polygon points=0,0;1,1
+shape blob polygon points=0,0;1;2,2
+place ghost at=1,1
+place sun as=house
+place sun char=ab
+place sun at=1,1 at=2,2
+place sun scale=0
+group home = house chimney
+group home house
+transform chimney at=1,1
+transform tree scale=0.001,0.001
+probe here
+drop door
+paint sun
+render now
+scene

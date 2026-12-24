@@ -3,6 +3,7 @@
 This covers match statements, finally, caching decorators, class attributes, static methods, enumerations,
 the operator module, and itertools functions, which are copied from the templates below for each use.
 """
+import math
 import ast
 import calendar
 import copy
@@ -286,7 +287,11 @@ class Desugar(ast.NodeTransformer):
                 for a in s.names:
                     self.froms[a.asname or a.name] = f"{s.module}.{a.name}"
         # A name that is also assigned somewhere may not mean the import.
+        # Methods and fields only have their names inside the class.
+        own = {id(x) for c in ast.walk(module) if isinstance(c, ast.ClassDef) for s in c.body for x in [s, *(s.targets if isinstance(s, ast.Assign) else [s.target] if isinstance(s, ast.AnnAssign) else [])]}
         for n in ast.walk(module):
+            if id(n) in own:
+                continue
             taken = n.id if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) else n.arg if isinstance(n, ast.arg) else n.name if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else None
             self.mods.pop(taken, None), self.froms.pop(taken, None)
         self.taken = {n.id if isinstance(n, ast.Name) else n.arg if isinstance(n, ast.arg) else n.name for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) or isinstance(n, (ast.arg, ast.FunctionDef, ast.ClassDef))}
@@ -313,6 +318,8 @@ class Desugar(ast.NodeTransformer):
         self.arities = lambda name: {None if any(isinstance(a, ast.Starred) for a in n.args) else len(n.args) for n in calls(name)}
         self.target = self.within = None
         self.caught = {h.name for h in ast.walk(module) if isinstance(h, ast.ExceptHandler) and h.name}
+        handlers = [h for h in ast.walk(module) if isinstance(h, ast.ExceptHandler) and h.name]
+        self.json_errors = {h.name for h in handlers if h.type is not None and ast.unparse(h.type).endswith("JSONDecodeError")} - {h.name for h in handlers if h.type is None or not ast.unparse(h.type).endswith("JSONDecodeError") and any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == h.name for n in ast.walk(h))}
         self.all_members = {}
         self.find_writers()
 
@@ -603,6 +610,7 @@ def __invert__(self):
             other = f"(o.value if isinstance(o, {c.name}) else o)"
             both = {"__eq__": "==", "__lt__": "<", "__le__": "<=", "__gt__": ">", "__ge__": ">="}
             kind = "int" if "int" in base.lower() else "str"
+            c.plain = kind  # a member is also a number or text
             text += "def __hash__(self):\n return self.value\n"
             if kind == "int":
                 both.update({"__add__": "+", "__sub__": "-", "__mul__": "*", "__floordiv__": "//", "__mod__": "%", "__truediv__": "/", "__radd__": "+", "__rmul__": "*", "__rsub__": "-"})
@@ -703,6 +711,8 @@ def __invert__(self):
             return self.lam(OPS[f], n)
         if mod == "string" and isinstance(getattr(string, f, None), str):
             return ast.copy_location(ast.Constant(getattr(string, f)), n)
+        if mod == "math" and f in ("inf", "nan", "pi", "e", "tau") and isinstance(n, ast.Name):
+            return expr(f"float('{f}')", n) if f in ("inf", "nan") else ast.copy_location(ast.Constant(getattr(math, f)), n)
         if mod == "decimal" and f.startswith("ROUND_"):
             return ast.copy_location(ast.Constant(f), n)
         if f in ERRORS.get(mod, ()):
@@ -713,6 +723,8 @@ def __invert__(self):
             return ast.copy_location(ast.Constant(int(getattr(calendar, f))), n)
         if m in ("json.JSONDecodeError", "json.decoder.JSONDecodeError"):
             return name("json.JSONDecodeError", n)
+        if mod == "re" and f in ("error", "PatternError"):
+            return name("re.error", n)
         if mod == "csv" and f == "Error":
             return name("csv.Error", n)
         return None
@@ -729,6 +741,9 @@ def __invert__(self):
         new = self.library(n)
         if new:
             return new
+        if isinstance(n.value, ast.Name) and isinstance(n.ctx, ast.Load) and n.value.id in self.json_errors and n.attr in ("msg", "pos", "lineno", "colno"):
+            text = {"msg": "str(E).rsplit(': line ', 1)[0]", "pos": "int(str(E).rsplit('(char ', 1)[1][:-1])", "lineno": "int(str(E).rsplit(': line ', 1)[1].split(' ')[0])", "colno": "int(str(E).rsplit(' column ', 1)[1].split(' ')[0])"}[n.attr]
+            return expr(text, n, E=n.value)
         if isinstance(n.value, ast.Name):
             c = n.value.id
             mine = self.cls is not None and c in ("self", "cls") and self.cls.name
@@ -793,9 +808,15 @@ def __invert__(self):
             old, self.arities = self.arities, lambda name, k=len(e.args): {k}
             e.func = self.value(e.func)
             self.arities = old
+        if m == "isinstance" and len(e.args) == 2 and isinstance(e.args[1], ast.IfExp) and isinstance(e.args[0], ast.Name):
+            k = e.args[1]
+            one = lambda c: ast.copy_location(ast.Call(e.func, [copy.deepcopy(e.args[0]), c], []), e)
+            return self.visit(ast.copy_location(ast.IfExp(k.test, one(k.body), one(k.orelse)), e))
         if m != "isinstance":
             e.args = [self.members_of(x) for x in e.args]
         if m in ("sys.set_int_max_str_digits",):
+            if len(a0 := e.args) == 1 and isinstance(a0[0], ast.Constant):
+                self.module.max_digits = a0[0].value
             return ast.copy_location(ast.Constant(None), e)
         if m == "hasattr" and len(e.args) == 2 and isinstance(e.args[0], ast.Name) and self.mods.get(e.args[0].id) == "sys" and isinstance(e.args[1], ast.Constant):
             import sys
@@ -820,7 +841,7 @@ def __invert__(self):
             # Here the names of builtin types are types, not functions.
             e.args[1].elts = [x if isinstance(x, ast.Name) else y for x, y in zip(fixed, e.args[1].elts)]
         called = e.func.id if isinstance(e.func, ast.Name) else e.func.attr if isinstance(e.func, ast.Attribute) else ""
-        if called in self.functions or isinstance(e.func, ast.Name) and called in self.classes:
+        if (called in self.functions and (not isinstance(e.func, ast.Name) or called in self.bound)) or isinstance(e.func, ast.Name) and called in self.classes:
             f = next((f for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef) and f.name == called), None)
             method = isinstance(e.func, ast.Attribute)
             for i, x in enumerate(e.args):
@@ -849,6 +870,8 @@ def __invert__(self):
             if None not in names and len(names) > len(ks):
                 a[1] = ast.copy_location(ast.Tuple([name(n, e) for n in dict.fromkeys(names)], ast.Load()), e)
             return e
+        if m == "sum" and ("sum of members", *place(e)) in getattr(self.module, "hints", ()):
+            return ast.copy_location(ast.Call(e.func, [expr("(m_.value for m_ in xs_)", e, xs_=a[0]), *a[1:]], e.keywords), e)
         if m == "sum" and ("sum of objects", *place(e)) in getattr(self.module, "hints", ()):
             return self.template("sum_from" if len(a) + len(kw) > 1 else "sum_objects", e, [*a, *kw.values()])
         new = self.more(e, m, a, kw)
@@ -944,6 +967,14 @@ def __invert__(self):
             if "reverse" in kw:
                 return self.template("sorted_cmp_reverse", e, [a[0], kw["key"].args[0], kw["reverse"]])
             return self.template("sorted_cmp", e, [a[0], kw["key"].args[0]])
+        if m == "map" and len(a) > 1 and isinstance(f := a[0], ast.Lambda) and getattr(f, "optional", None) and 0 < (n := len(f.args.args) - len(a) + 1) <= len(f.optional) and m not in self.bound:
+            # map gives no value for the last parameters.
+            f.args.args, last = f.args.args[:-n], dict(zip([p.arg for p in f.args.args[-n:]], f.optional[-n:]))
+
+            class Give(ast.NodeTransformer):
+                def visit_Name(self, x):
+                    return copy.deepcopy(last.get(x.id, x))
+            f.body, f.optional = Give().visit(f.body), f.optional[:-n]
         if m == "map" and len(a) > 2 and m not in self.bound:
             q = range(len(a) - 1)
             xs, ys = ", ".join(f"x{i}" for i in q), ", ".join(f"y{i}" for i in q)
@@ -1331,6 +1362,13 @@ def __invert__(self):
         inside = {id(n) for x in [c.guard, *c.body] for n in ast.walk(x)}
         rebound = {id(n) for d in m.cases if d is not c for b in [{x.name for x in ast.walk(d.pattern) if isinstance(x, (ast.MatchAs, ast.MatchStar))}] for x in [d.guard, *d.body] if x for n in ast.walk(x) if isinstance(n, ast.Name) and n.id in b}
         f = next((f for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef) and any(x is m for x in ast.walk(f))), self.module)
+        # A function inside f that has a parameter of that name does not see this one.
+        rebound |= {id(n) for g in ast.walk(f) if g is not f and isinstance(g, (ast.FunctionDef, ast.Lambda)) for n in ast.walk(g) if isinstance(n, ast.Name) and n.id in {a.arg for a in g.args.posonlyargs + g.args.args + g.args.kwonlyargs}}
+        for g in ast.walk(f):
+            if isinstance(g, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):  # its own variables of that name
+                own = {n.id for k in g.generators for n in ast.walk(k.target) if isinstance(n, ast.Name)}
+                first = {id(n) for n in ast.walk(g.generators[0].iter)}
+                rebound |= {id(n) for n in ast.walk(g) if isinstance(n, ast.Name) and n.id in own and id(n) not in first}
         if any(isinstance(n, ast.Name) and n.id in names and isinstance(n.ctx, ast.Load) and id(n) not in inside | rebound for n in ast.walk(f)):
             raise Refused(c.pattern.lineno, "a name from a guarded pattern is also used elsewhere; this is not supported yet")
 

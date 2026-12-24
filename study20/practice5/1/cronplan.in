@@ -1,0 +1,54 @@
+# start on a Friday afternoon
+at 2026-02-27 16:30
+job backup 15 2 * * *
+job report 0 9 * * mon-fri     # office days
+job poll */20 8-17 * * 1-5
+job rent 0 9 1 * *
+job leap 0 12 29 feb *
+job odd 0 6 13 * fri           # the 13th or any Friday
+job sync 0 9,21 */2 * *
+job weekly @weekly
+job never 0 0 31 2,4 *
+explain poll
+explain odd
+explain report
+explain leap
+next backup
+next report 3
+next leap 3
+next odd 4
+next rent 2
+next never
+next weekly 2
+agenda 20
+clashes 100
+holiday 2026-03-02
+next report 2
+clashes 100
+drop poll
+agenda 72
+at 2026-12-31 23:59
+next weekly
+agenda 1
+job hourly @hourly
+agenda 3
+next sync 3
+# errors
+at 2026-02-30 10:00
+at 2026-02-28 25:00
+job backup 0 0 * * *
+job bad1 60 * * * *
+job bad2 * * * *
+job bad3 */0 * * * *
+job bad4 10-5 * * * *
+job bad5 0 0 * foo *
+job bad6 @sometimes
+job bad7 1,,2 * * * *
+job
+next ghost
+next backup many
+agenda 0
+agenda 99999
+drop ghost
+holiday tomorrow
+reboot now

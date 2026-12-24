@@ -1,0 +1,39 @@
+# customers
+customer,C1,Harbor Foods,30,5000
+customer,C2,"Nguyen, Patel & Co",14,2000.00
+customer,C3,Orchard Ltd,60,10000
+customer,C1,Duplicate,30,100
+customer,C4,Bad Terms,soon,100
+invoice,INV-001,C1,2026-01-05,1200.00
+invoice,INV-002,C1,2026-02-10,3400.50
+invoice,INV-003,C2,2026-01-20,900
+invoice,INV-004,C2,2026-03-01,1500.00
+invoice,INV-005,C3,2026-03-15,2750.25
+invoice,INV-006,C1,2026-03-20,800
+invoice,INV-001,C3,2026-03-21,10
+invoice,INV-007,C9,2026-03-21,10
+invoice,INV-008,C3,2026-02-30,10
+invoice,INV-009,C3,2026-03-22,12.345
+invoice,INV-010,C3,2026-03-22,0
+payment,2026-02-01,C1,1000
+payment,2026-02-15,C2,500,INV-003
+payment,2026-02-20,C2,50,INV-001
+payment,2026-03-02,C1,300
+dispute,INV-003
+dispute,INV-003
+resolve,INV-004
+payment,2026-03-10,C2,600
+credit,2026-03-12,INV-002,100.50,damaged goods
+credit,2026-03-12,INV-002,99999,too much
+payment,2026-03-25,C3,3000
+payment,2026-03-26,C3,10,INV-005
+invoice,INV-011,C3,2026-03-28,400
+asof,2026-04-01
+statement,C1
+statement,C2
+statement,C3
+resolve,INV-003
+asof,2026-06-30
+statement,C7
+refund,C1,20
+payment,2026-07-01

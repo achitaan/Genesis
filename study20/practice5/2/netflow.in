@@ -1,0 +1,58 @@
+help
+help pipe
+help me
+show
+maxflow Lake Town
+# a classic little network
+pipe Lake North 16
+pipe Lake South 13
+pipe North West 12
+pipe South North 4
+pipe South East 14
+pipe West South 9
+pipe East West 7
+pipe West Town 20
+pipe East Town 4
+show
+maxflow Lake Town
+mincut Lake Town
+routes Lake Town
+critical Lake Town
+maxflow Town Lake
+routes Town Lake
+mincut Town Lake
+
+# widen one pipe and break another
+pipe East Town 6
+maxflow Lake Town
+remove South North
+remove South North
+routes Lake Town
+# mistakes
+pipe Lake Lake 4
+pipe Lake North
+pipe Lake North zero
+pipe Lake North 0
+pipe Lake North -3
+main 5
+main 5 A
+main 3 A A B
+main x A B
+maxflow Lake
+maxflow Lake Moon
+maxflow Lake Lake
+drain Lake
+show everything
+clear
+# two-way mains
+main 5 A B C D
+main 3 A E D
+main 2 B E
+pipe C E 1
+show
+maxflow A D
+mincut A D
+routes D A
+critical A D
+clear
+show

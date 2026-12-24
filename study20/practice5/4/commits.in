@@ -1,0 +1,59 @@
+# building a small project
+commit nothing yet
+write readme Hello world
+write main.py print('hi')
+status
+commit first version
+tag v1
+branch feature
+switch feature
+write parser.py def parse(): pass
+commit add parser
+write readme Hello world, now with parsing
+commit describe parser
+switch main
+write main.py print('hello')
+status
+switch feature
+commit friendlier greeting
+branches
+base main feature
+merge feature
+log
+show main
+blame readme
+blame main.py
+branch hotfix
+switch hotfix
+rm parser.py
+status
+commit drop parser
+switch main
+merge hotfix
+branch exp
+switch exp
+write readme Experimental readme
+commit try new readme
+switch main
+write readme Stable readme
+commit stabilise readme
+merge exp
+show main
+merge exp
+log v1
+show v1
+tag v2
+branches
+# mistakes
+commit
+rm nothing.txt
+branch main
+switch nowhere
+merge ghost
+show zzzzzzz
+show ab
+tag v1
+blame parser.py
+write lonely
+push origin
+status

@@ -1,0 +1,79 @@
+; factorial by recursion
+program fact
+        call f
+        print
+        halt
+f:      dup
+        jz base
+        dup
+        push 1
+        sub
+        call f
+        mul
+        ret
+base:   pop
+        push 1
+        ret
+end
+run fact 5
+run fact 30
+list fact
+program gcd
+loop:   dup
+        jz done
+        swap
+        over
+        mod
+        jump loop
+done:   pop
+        say "gcd; result:"
+        print
+end
+run gcd 48 18
+trace on
+run gcd 6 4
+trace off
+program vars
+        store b
+        store a
+        load a
+        load b
+        lt
+        load a
+        load b
+        eq
+        add
+        load a
+        load b
+        div
+end
+run vars 17 5
+run vars 17 0
+run vars
+program broken
+        push ten
+        fly
+        add 3
+x:      jump nowhere
+x:      pop
+        say hello
+end
+run broken
+program spin
+again:  jump again
+end
+run spin
+program grow
+more:   push 1
+        jump more
+end
+run grow
+program lost
+        load q
+end
+run lost
+run fact five
+frobnicate now
+trace maybe
+program unfinished
+        ret

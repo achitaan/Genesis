@@ -1,0 +1,79 @@
+set user {"name": "ada lovelace", "vip": true, "tags": ["math", "poetry"]}
+set items [{"name": "Lamp", "price": 19.5}, {"name": "Desk", "price": 240}, {"name": "Pen", "price": 1.25}]
+set stock {"Lamp": 4, "Pen": 0}
+set note null
+set empty []
+template signature
+{# shared footer #}
+-- {{ user.name | title }} ({{ user.tags | join:", " }})
+endtemplate
+template invoice
+Dear {{ user.name | title }},
+{% if user.vip %}
+Thank you for being a VIP.
+{% else %}
+Consider joining our VIP plan.
+{% endif %}
+
+{% for item in items %}
+{{ loop.index }}. {{ item.name | upper | pad:8 }}{{ item.price | fixed:2 | pad:-10 }}
+{% endfor %}
+{{ items | length }} items, first is {{ items.0.name }}
+{% for s in stock %}{{ s.key }}={{ s.value }}{% if not loop.last %}, {% endif %}{% endfor %}
+
+Note: {{ note | default:"none" }} raw list: {{ user.tags }}
+{% if empty %}
+unexpected
+{% elif not note %}
+No special instructions.
+{% endif %}
+{% include signature %}
+endtemplate
+render invoice
+set user {"name": "bob", "vip": false, "tags": []}
+render invoice
+set user {name: "bob"}
+set 9x 1
+render ghost
+template bad1
+text
+{% if user.vip %}
+never closed
+endtemplate
+template bad2
+{% for x items %}
+endtemplate
+template bad3
+
+{{ user.name | shout }}
+endtemplate
+template bad4
+{{ user.name | join }}
+{% endif %}
+endtemplate
+template bad5
+{% if note %}a{% else %}b{% else %}c{% endif %}
+endtemplate
+template bad6
+{% while note %}
+endtemplate
+template late
+{% include signature %}
+{{ user.email }}
+endtemplate
+render late
+template numbers
+{{ user.name | fixed:2 }}
+endtemplate
+render numbers
+template self
+{% include self %}
+endtemplate
+render self
+template loopy
+{% for c in user.name %}{{ c }}{% endfor %}
+endtemplate
+render loopy
+hello there
+template open
+never ends

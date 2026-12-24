@@ -1,0 +1,44 @@
+get early          # nothing to read through yet
+cache l lru 3
+cache f fifo 3
+cache u lfu 3
+cache c clock 3
+cache q 2q 4
+get a b c
+get a a b
+get d              # first eviction
+show
+put e
+put a
+get f g
+show l
+del a
+del zzz
+show
+stats
+scan page 1 8
+get a b
+scan page 1 3
+show
+stats
+reset
+put x y
+get x
+put z w v
+show
+stats
+# mistakes
+cache l lru 4
+cache m mru 4
+cache n lru 0
+cache o lru many
+cache p lru
+get
+del a b
+scan page one 3
+scan page 9 1
+scan page 0 5000
+show nope
+flush
+reset now
+stats please

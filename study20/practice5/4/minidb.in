@@ -1,0 +1,49 @@
+-- a lending library
+CREATE books (id int, title text, author text, year int, shelf text)
+CREATE loans (book int, reader text, days int)
+INSERT books 1, 'Emma', 'Austen', 1815, 'A'
+INSERT books 2, 'Dubliners', 'Joyce', 1914, 'B'
+INSERT books 3, 'Persuasion', 'Austen', 1817, 'A'
+INSERT books 4, 'Kim', 'Kipling', 1901, 'C'
+INSERT books 5, 'The Hitch Hiker''s Guide', 'Adams', 1979, 'B'
+INSERT loans 1, 'noor', 12
+INSERT loans 4, 'sam', 40
+INSERT loans 2, 'noor', 3
+SELECT * FROM books
+SELECT title, year FROM books WHERE author = 'Austen' ORDER year DESC
+SELECT title FROM books WHERE year > 1900 AND NOT shelf = 'C' ORDER title
+SELECT reader, days FROM loans WHERE (days >= 10 OR reader = 'noor') AND book != 2 LIMIT 5
+SELECT * FROM loans WHERE days > 100
+COUNT books BY author
+COUNT loans BY reader
+BEGIN
+UPDATE books SET shelf = 'Z' WHERE year < 1900
+DELETE loans WHERE days > 30
+SELECT title, shelf FROM books ORDER shelf LIMIT 3
+BEGIN
+DELETE books
+COUNT books BY shelf
+ROLLBACK
+ROLLBACK
+SELECT title, shelf FROM books ORDER shelf LIMIT 3
+BEGIN
+UPDATE loans SET days = 0 WHERE reader = 'sam'
+COMMIT
+SELECT * FROM loans
+-- broken statements
+CREATE books (id int)
+CREATE bad (x float)
+CREATE bad (x int, x text)
+INSERT books 6, 'Short'
+INSERT books 'six', 'T', 'A', 2000, 'A'
+SELECT isbn FROM books
+SELECT * FROM shelves
+SELECT * FROM books WHERE year = 'old'
+SELECT * FROM books WHERE year ~ 3
+SELECT * FROM books LIMIT -1
+SELECT * FROM books extra
+DELETE books WHERE (year > 1
+DROP books
+COMMIT
+ROLLBACK
+BEGIN

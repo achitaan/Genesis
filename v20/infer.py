@@ -16,16 +16,16 @@ EXC = {"BaseException": "E_Base", "Exception": "E_Exception", "ArithmeticError":
        "NameError": "E_Name", "UnboundLocalError": "E_Unbound", "OverflowError": "E_Overflow", "UnicodeDecodeError": "E_Unicode",
        "AssertionError": "E_Assert", "OSError": "E_OS", "EOFError": "E_EOF", "SystemExit": "E_Exit",
        "SyntaxError": "E_Syntax", "NotImplementedError": "E_NotImpl", "InvalidOperation": "E_InvalidOp", "DivisionByZero": "E_DivZero",
-       "DecimalException": "E_DecimalEx", "StatisticsError": "E_Stats", "FileNotFoundError": "E_NoFile", "KeyboardInterrupt": "E_Interrupt", "csv.Error": "E_Csv", "json.JSONDecodeError": "E_Json",
-       "PermissionError": "E_Perm", "FileExistsError": "E_Exists", "IsADirectoryError": "E_IsDir", "NotADirectoryError": "E_NotDir", "TimeoutError": "E_Timeout", "ConnectionError": "E_Conn", "ImportError": "E_Import", "ModuleNotFoundError": "E_NoMod", "FloatingPointError": "E_Float", "MemoryError": "E_Memory", "BufferError": "E_Buffer", "UnicodeError": "E_Uni", "Warning": "E_Warn", "UserWarning": "E_UserWarn", "DeprecationWarning": "E_DepWarn", "RuntimeWarning": "E_RunWarn", "GeneratorExit": "E_GenExit"}
+       "DecimalException": "E_DecimalEx", "StatisticsError": "E_Stats", "FileNotFoundError": "E_NoFile", "KeyboardInterrupt": "E_Interrupt", "csv.Error": "E_Csv", "re.error": "E_Re", "json.JSONDecodeError": "E_Json",
+       "PermissionError": "E_Perm", "FileExistsError": "E_Exists", "IsADirectoryError": "E_IsDir", "NotADirectoryError": "E_NotDir", "TimeoutError": "E_Timeout", "ConnectionError": "E_Conn", "ImportError": "E_Import", "ModuleNotFoundError": "E_NoMod", "FloatingPointError": "E_Float", "MemoryError": "E_Memory", "BufferError": "E_Buffer", "UnicodeError": "E_Uni", "UnicodeEncodeError": "E_UniEnc", "Warning": "E_Warn", "UserWarning": "E_UserWarn", "DeprecationWarning": "E_DepWarn", "RuntimeWarning": "E_RunWarn", "GeneratorExit": "E_GenExit"}
 PARENT = {"Exception": "BaseException", "ArithmeticError": "Exception", "ZeroDivisionError": "ArithmeticError", "LookupError": "Exception",
           "KeyError": "LookupError", "IndexError": "LookupError", "ValueError": "Exception", "TypeError": "Exception", "AttributeError": "Exception",
           "RuntimeError": "Exception", "RecursionError": "RuntimeError", "StopIteration": "Exception", "NameError": "Exception",
           "UnboundLocalError": "NameError", "OverflowError": "ArithmeticError", "UnicodeDecodeError": "UnicodeError", "AssertionError": "Exception",
           "OSError": "Exception", "EOFError": "Exception", "SystemExit": "BaseException", "SyntaxError": "Exception", "NotImplementedError": "RuntimeError",
           "DecimalException": "ArithmeticError", "InvalidOperation": "DecimalException", "DivisionByZero": "ZeroDivisionError", "StatisticsError": "ValueError",
-          "FileNotFoundError": "OSError", "KeyboardInterrupt": "BaseException", "csv.Error": "Exception", "json.JSONDecodeError": "ValueError",
-          "PermissionError": "OSError", "FileExistsError": "OSError", "IsADirectoryError": "OSError", "NotADirectoryError": "OSError", "TimeoutError": "OSError", "ConnectionError": "OSError", "ImportError": "Exception", "ModuleNotFoundError": "ImportError", "FloatingPointError": "ArithmeticError", "MemoryError": "Exception", "BufferError": "Exception", "UnicodeError": "ValueError", "Warning": "Exception", "UserWarning": "Warning", "DeprecationWarning": "Warning", "RuntimeWarning": "Warning", "GeneratorExit": "BaseException"}
+          "FileNotFoundError": "OSError", "KeyboardInterrupt": "BaseException", "csv.Error": "Exception", "re.error": "Exception", "json.JSONDecodeError": "ValueError",
+          "PermissionError": "OSError", "FileExistsError": "OSError", "IsADirectoryError": "OSError", "NotADirectoryError": "OSError", "TimeoutError": "OSError", "ConnectionError": "OSError", "ImportError": "Exception", "ModuleNotFoundError": "ImportError", "FloatingPointError": "ArithmeticError", "MemoryError": "Exception", "BufferError": "Exception", "UnicodeError": "ValueError", "UnicodeEncodeError": "UnicodeError", "Warning": "Exception", "UserWarning": "Warning", "DeprecationWarning": "Warning", "RuntimeWarning": "Warning", "GeneratorExit": "BaseException"}
 SEQ = {"list", "deque"}
 STR_BOOL = {"isidentifier", "isdigit", "isdecimal", "isnumeric", "isalpha", "isalnum", "isspace", "isascii", "isupper", "islower", "startswith", "endswith"}
 STR_STR = {"swapcase", "casefold", "expandtabs", "strip", "lstrip", "rstrip", "upper", "lower", "capitalize", "title", "replace", "removeprefix", "removesuffix", "ljust", "rjust", "center", "zfill"}
@@ -33,7 +33,7 @@ STR_STR = {"swapcase", "casefold", "expandtabs", "strip", "lstrip", "rstrip", "u
 NEEDS = {"iteration": ["__iter__"], "indexing": ["__getitem__"], "len": ["__len__"], "in": ["__contains__", "__iter__"], "item assignment": ["__setitem__"], "del": ["__delitem__"],
          "arithmetic": [f"__{r}{n}__" for r in ("", "r") for n in ("add", "sub", "mul", "truediv", "floordiv", "mod", "pow", "and", "or", "xor", "neg")], "int": ["__int__"], "float": ["__float__"], "abs": ["__abs__"], "round": ["__round__"]}
 STR_INT = {"find", "rfind", "index", "rindex", "count"}
-DUNDER = {f"__{n}__" for n in ("init lt gt le ge str repr eq hash post_init add sub mul truediv floordiv mod pow matmul and or xor lshift rshift radd rsub rmul rtruediv rfloordiv rmod rpow rand ror rxor "
+DUNDER = {f"__{n}__" for n in ("init lt gt le ge str repr eq hash post_init add sub mul truediv floordiv mod pow divmod matmul and or xor lshift rshift radd rsub rmul rtruediv rfloordiv rmod rpow rand ror rxor "
                                "iadd isub imul itruediv ifloordiv imod ipow iand ior ixor ilshift irshift float int round reversed delitem index neg pos invert abs len bool contains getitem setitem call iter next enter exit format").split()}
 NONE_ERRORS = {"iteration": "'NoneType' object is not iterable", "indexing": "'NoneType' object is not subscriptable",
                "int": "int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
@@ -43,7 +43,7 @@ MODULES = {"json", "textwrap", "shlex", "calendar", "copy", "time", "contextlib"
            "html", "re", "decimal", "fractions", "statistics", "operator", "string", "enum", "datetime", "csv", "io", "os", "os.path"}
 
 
-QUALIFIED = {"json.JSONDecodeError": "json.decoder.JSONDecodeError", "csv.Error": "_csv.Error", "InvalidOperation": "decimal.InvalidOperation", "DivisionByZero": "decimal.DivisionByZero", "StatisticsError": "statistics.StatisticsError"}
+QUALIFIED = {"json.JSONDecodeError": "json.decoder.JSONDecodeError", "csv.Error": "_csv.Error", "re.error": "re.PatternError", "InvalidOperation": "decimal.InvalidOperation", "DivisionByZero": "decimal.DivisionByZero", "StatisticsError": "statistics.StatisticsError"}
 
 
 class Dead(Exception):
@@ -129,7 +129,7 @@ class Infer:
                     b.value.keywords = [k for k in b.value.keywords if not (k.arg in c.hide and isinstance(k.value, ast.Constant))]
             elif isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant) or isinstance(b, ast.Pass):
                 pass
-            elif isinstance(b, ast.Assign) and ast.unparse(b.targets[0]) == "__slots__":
+            elif isinstance(b, ast.Assign) and ast.unparse(b.targets[0]) == "__slots__" or isinstance(b, ast.AnnAssign) and b.value is None:
                 pass
             else:
                 raise Refused(b.lineno, "class attributes are not supported yet")
@@ -262,6 +262,7 @@ class Infer:
             if "dict" in allowed:
                 self.stored(e, t)
             need = NEEDS.get(what.split("(")[0], ())
+            self.plain_member(e, t, allowed)
             mine = [k for k in sorted(t.kinds - good) if k.startswith("obj:") and any(m in t.p(k).cls.methods for m in need)]
             if mine and what == "iteration":
                 raise Again(e, "iterating an object or a collection:" + ",".join(k[4:] for k in mine))
@@ -274,12 +275,18 @@ class Infer:
             e.nar_msg = f"'NoneType' object has no attribute '{name}'" if exc == "AttributeError" and what[0] == "." and name.isidentifier() else NONE_ERRORS.get(what)
             self.ob(e, "type", False, exc, f"{ast.unparse(e)} may be {bad}")
             v = self.var_of(e)
-            if v:
+            if v and not any(k.startswith("obj:") and getattr(t.p(k).cls.node, "plain", None) for k in t.kinds - good):  # whose value passes too
                 self.st.kinds[v] = good
             return e.nar
         if not good:
             raise Dead
         return t
+
+    def plain_member(self, e, t, allowed=("int", "str")):
+        """A member of IntEnum or a similar class where a number or text is needed: use its value."""
+        k = next(iter(t.kinds), "")
+        if len(t.kinds) == 1 and k.startswith("obj:") and getattr(t.p(k).cls.node, "plain", None) in allowed:
+            raise Again(e, "the value of an enumeration")
 
     def stored(self, e, t):
         """An object of a class based on dict, used as a dictionary: use the one inside."""
@@ -792,7 +799,7 @@ class Infer:
                 raise Refused(t.lineno, "slice assignment is only supported on lists")
             self.slice_parts(t.slice)
             if src.kinds & {"tuple", "str", "set", "dict", "iter", "range", "deque"}:
-                raise Refused(t.lineno, f"assigning {' or '.join(sorted(src.kinds))} to a slice is not supported yet")
+                raise Again(t, "assigning to a slice")
             t.new = ast.copy_location(ast.Name("value", ast.Load()), t)
             s = self.only(t.new, src, {"list"}, "slice assignment")
             unify(s.p("list"), p)
@@ -1243,6 +1250,7 @@ class Infer:
         if t.kinds == {"delta"} and isinstance(e.op, ast.USub):
             e.cg = lambda: f"neg({self.g(e.operand)})"
             return T("delta")
+        self.plain_member(e.operand, t)
         r = self.dunder(e, e.operand, t, {"USub": "__neg__", "UAdd": "__pos__", "Invert": "__invert__"}[type(e.op).__name__], [])
         if isinstance(e.op, ast.UAdd) and t.kinds == {"dict"}:
             raise Again(e, "the positive counts")
@@ -1293,6 +1301,7 @@ class Infer:
             e.cg = lambda: f"Int({c}L)" if abs(c) < 1 << 62 else f"norm(mpz_class(\"{c}\"))"
             return T("int")
         if any(k.startswith("obj:") for k in a.kinds | b.kinds):
+            self.plain_member(e.left, a), self.plain_member(e.right, b)
             n = {"Add": "add", "Sub": "sub", "Mult": "mul", "Div": "truediv", "FloorDiv": "floordiv", "Mod": "mod", "Pow": "pow", "MatMult": "matmul", "BitAnd": "and", "BitOr": "or", "BitXor": "xor", "LShift": "lshift", "RShift": "rshift"}[op]
             if self.taken(e, [e.left, e.right], lambda p, q: ast.BinOp(p, e.op, q)):
                 return e.taken.ty
@@ -1730,10 +1739,18 @@ class Infer:
         if not (len(x) == 1 and x == y and next(iter(x)).startswith("obj:")):
             return False
         c = a.p(next(iter(x))).cls
-        return "__lt__" in c.methods or c.cmp and all(self.orderable(t, t) for t in c.fields.values())
+        return getattr(c.node, "plain", None) is not None or "__lt__" in c.methods or c.cmp and all(self.orderable(t, t) for t in c.fields.values())
 
-    def call_lt(self, t):
+    def call_lt(self, t, busy=()):
+        """Sorting values of type t calls __lt__ of the objects in them."""
+        if t.find() in busy:
+            return
         for k in t.kinds:
+            if k in ("tuple", "list"):
+                q = t.p(k)
+                for x in [q.e, *(q.items or ()), *(q.shape or ())]:
+                    if x is not None:
+                        self.call_lt(x, (*busy, t.find()))
             if k.startswith("obj:"):
                 f = t.p(k).cls.methods.get("__lt__")
                 if f:
@@ -1775,6 +1792,13 @@ class Infer:
                 self.whole(e, *((x, a) if len(a.kinds) > 1 else (y, b)), "__eq__")
                 return alone(e.cg)
         if n in ("Eq", "NotEq"):
+            from calls import asks_for, guarded
+            for s, t in ((a, b), (b, a)):  # objects of different classes, when an __eq__ looks at any object
+                for k in s.kinds if any(z.startswith("obj:") for z in t.kinds) else ():
+                    f = s.p(k).cls.methods.get("__eq__") if k.startswith("obj:") else None
+                    for z in t.kinds - {k} if f else ():
+                        if z.startswith("obj:") and (asks_for(f, t.p(z).cls) or not guarded(f)):
+                            flow(of(z, t.p(z)), f.params[1].t)
             align(a, b)
             if any(k in a.kinds for k in ("iter", "pat", "match")):
                 raise Refused(L, "comparing iterators is not supported")
@@ -1784,6 +1808,8 @@ class Infer:
                 e.within = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(y, "__contains__", ast.Load()), e), [x], []), e)
             self.given({id(z): z.ty for z in (x, y) if id(z) not in self.known}, lambda: self.ev(e.within))
             return alone(lambda: f"({'!' if n == 'NotIn' else ''}truth({self.g(e.within)}))")
+        if n in ("Lt", "Gt", "LtE", "GtE"):
+            self.plain_member(x, a), self.plain_member(y, b)
         if n in ("In", "NotIn") and any(k.startswith("obj:") for k in b.kinds) or n in ("Lt", "Gt", "LtE", "GtE") and any(k.startswith("obj:") for k in a.kinds | b.kinds):
             if len(e.ops) == 1 and self.taken(e, [x, y], lambda p, q: ast.Compare(p, [op], [q])):
                 return alone(e.taken_code)
@@ -1834,6 +1860,7 @@ class Infer:
                 for t in pb.items if pb.items is not None else pb.shape if pb.shape is not None else [pb.e]:
                     align(a, t)
             return lambda p, q: f"({neg}in_({p}, {q}, {L}))"
+        self.plain_member(x, a), self.plain_member(y, b)
         align(a, b)
         self.call_lt(a)
         ok = self.orderable(a, b)
@@ -1941,7 +1968,7 @@ class Infer:
             return yes, no
         x = e
         if t.kinds - {"none"}:
-            always = {k for k in t.kinds if k in ("func", "pat", "match") or k.startswith("obj:") and not {"__bool__", "__len__"} & set(t.p(k).cls.methods)} | ({"tuple"} if "tuple" in t.kinds and t.p("tuple").items else set())
+            always = {k for k in t.kinds if k in ("func", "pat", "match") or k.startswith("obj:") and not {"__bool__", "__len__"} & set(t.p(k).cls.methods) and not getattr(t.p(k).cls.node, "plain", None)} | ({"tuple"} if "tuple" in t.kinds and t.p("tuple").items else set())
             yes = self.narrow(yes, x, t.kinds - {"none"})
             no = self.narrow(no, x, t.kinds - always)
         else:
@@ -2073,9 +2100,18 @@ class Infer:
             e.cg = lambda: f"{ctype(t)}{{{self.starred(e, lt)}}}"
             return t
         ts = [self.item(x) for x in e.elts]
-        if p.items is None:
+        if p.items is None and not hasattr(e, "by_place"):
             p.items = [T() for _ in ts]
             ty.bump()
+        e.by_place = True
+        if p.items is None:
+            # It met a tuple of any length, so its items have one type.
+            for a in ts:
+                flow(a, p.e)
+            lt = of("list", P("list"))
+            lt.p("list").e = p.e
+            e.cg = lambda: f"{ctype(t)}{{{self.starred(e, lt)}}}"
+            return t
         for a, b in zip(ts, p.items):
             flow(a, b)
         e.cg = lambda: self.seq(e.elts, [self.gs(x, s) for x, s in zip(e.elts, p.items)], lambda *q: f"{ctype(t)}({', '.join(q)})")
@@ -2085,7 +2121,7 @@ class Infer:
         t, p = self.fresh(e, "set")
         for x in e.elts:
             if isinstance(x, ast.Starred):
-                raise Refused(e.lineno, "* in a set is not supported yet")
+                raise Again(e, "* in a set")
             flow(self.ev(x), p.e)
         e.cg = lambda: f"({{ auto r = mk<{ctype(t)[4:-1]}>(); " + " ".join(f"r->set({self.gs(x, p.e)}, Unit());" for x in e.elts) + " r; })"
         return t
@@ -2195,6 +2231,15 @@ class Infer:
         L = e.lineno
         if self.lazy(e.value):
             raise Refused(L, "indexing an iterator is not supported")
+        if isinstance(e.slice, ast.Slice) and len(b.kinds) == 1 and (k := next(iter(b.kinds))).startswith("obj:") and "slice_" in b.p(k).cls.methods:
+            # Slices of bytes.
+            if not hasattr(e, "plain"):
+                part = lambda x: ast.copy_location(ast.Constant(None), e) if x is None else x
+                e.plain = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(e.value, "slice_", ast.Load()), e), [part(x) for x in (e.slice.lower, e.slice.upper, e.slice.step)], []), e)
+            e.k = "obj"
+            r = self.given({id(e.value): b}, lambda: self.ev(e.plain))
+            e.cg = lambda: self.g(e.plain)
+            return r
         if not isinstance(e.slice, ast.Slice) and any(k.startswith("obj:") for k in b.kinds):
             self.ev(e.slice)
             own = {k for k in b.kinds if k.startswith("obj:") and "__getitem__" in b.p(k).cls.methods}
@@ -2376,6 +2421,9 @@ class Infer:
         if "match" in b.kinds or "pat" in b.kinds:
             import calls
             return calls.rx_attr(self, e, b)
+        if e.attr == "line_num" and b.kinds == {"iter"} and isinstance(e.value, ast.Name) and any(ast.unparse(n.func) in ("csv.reader", "csv.DictReader") for n in ast.walk(self.module) if isinstance(n, ast.Call)):
+            e.cg = lambda: f"Int(*{self.g(e.value)}->lines)"
+            return T("int")
         if b.kinds and b.kinds <= {"tuple", "none", "int", "bool", "float", "str", "list", "dict", "set", "deque"} and "tuple" in b.kinds:
             b = self.only(e.value, b, {"tuple"}, f".{e.attr}", "AttributeError")
             p = b.p("tuple")
@@ -3322,7 +3370,7 @@ class Infer:
             if own and self.final and self.caps(own):
                 own = False
             if "iter" in t.kinds and not own:
-                raise Refused(s.lineno, "returning an iterator is not supported yet; return a list")
+                raise Again(s.value, "returning an iterator")
             flow(t, self.f.ret)
         return None
 

@@ -16,7 +16,9 @@ from emit import Emit  # noqa: E402
 import fast  # noqa: E402, F401
 import types_  # noqa: E402
 from infer import Infer  # noqa: E402
-from library import Library  # noqa: E402
+from idioms import Idioms  # noqa: E402
+from library import Library, placed  # noqa: E402
+from octets import Octets  # noqa: E402
 from types_ import Again, Refused  # noqa: E402
 
 CXX = os.environ.get("GENESIS_CXX", "g++-14")
@@ -45,6 +47,9 @@ def analyse(path):
             while True:
                 tree = ast.parse(src, str(path))
                 tree.tuple_objects, tree.hints = objects, hints
+                placed.count = 0
+                Idioms(tree).run()
+                Octets(tree).run()
                 Library(tree, generic).run()
                 s = Infer(Desugar(tree).run(), Path(path).name)
                 try:

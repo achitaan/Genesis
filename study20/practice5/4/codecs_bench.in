@@ -1,0 +1,47 @@
+# store some samples
+text song la la la la la la la
+text run aaaaaaaaaabbbbbbbbccccd
+text prose the rain in the plain falls mainly on the plain
+text one zzzzzzzz
+text tiny q
+list
+
+encode rle run
+check rle run
+encode lz77 song
+check lz77 song
+encode huffman run
+check huffman prose
+encode huffman one
+check huffman tiny
+encode base32 tiny
+check base32 prose
+encode base32 song
+
+decode rle 3*61 2*62
+decode lz77 61 62 2:6
+decode huffman 61=0,62=10,63=11/0101100
+decode base32 NBSWY3DP
+
+compare run
+compare prose
+compare song
+compare one
+
+# errors from here on
+decode rle 3x61
+decode rle 0*61
+decode rle 2*zz
+decode lz77 61 5:3
+decode lz77 1ff
+decode huffman 61=0,62=01/010
+decode huffman 61=00/001
+decode huffman 61=0
+decode base32 abc
+decode base32 A1======
+encode zip run
+encode rle nothing
+text lonely
+compare
+shrink run
+list

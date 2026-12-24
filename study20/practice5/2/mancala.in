@@ -1,0 +1,59 @@
+-- a game by hand
+show
+history
+undo
+move 3
+show
+move 3
+move 1
+move 5
+move 9
+move 0
+move two
+move 6
+show
+hint
+move 1
+undo
+undo
+show
+history
+-- captures, on a small board
+new 1
+move 1
+move 2
+move 6
+show
+auto
+show
+move 1
+auto
+hint
+undo
+history
+-- computer players
+new 2
+player south minimax 4
+player north rightmost
+auto 5
+show
+auto
+show
+history
+player north random
+player south minimax
+player south minimax 40
+player east greedy
+new 9
+new none
+auto none
+move
+tournament 3
+tournament 0
+tournament
+resign
+new
+player south greedy
+player north greedy
+auto 3
+show

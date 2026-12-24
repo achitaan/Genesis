@@ -1,0 +1,50 @@
+service db
+service api depends=db
+service web depends=api
+service mail
+service web
+service cache depends=redis
+rule db-conn db connections above 90 for=2
+rule db-beat db heartbeat silent 120
+rule api-err api errors above 5
+rule api-latency api latency jump 100
+rule web-up web uptime below 99.5
+rule mail-queue mail queued above 1000
+rule bad mail queued sideways 3
+rule bad mail queued above lots
+rule db-conn db connections above 1
+sample 09:00 db heartbeat 1
+sample 09:00 db connections 40
+sample 09:00:10 api latency 100
+sample 09:00:20 api latency 110
+sample 09:00:30 api latency 90
+sample 09:00:40 api latency 105
+sample 09:00:50 api latency 450
+sample 09:01 db heartbeat 1
+sample 09:01 db connections 95
+status
+sample 09:01:30 db connections 97
+sample 09:01:40 api errors 12
+sample 09:01:50 web uptime 98
+ack db-conn noor
+ack web-up noor
+sample 09:02 api latency 100
+tick 09:04
+status
+sample 09:05 db heartbeat 1
+sample 09:05:10 db connections 50
+sample 09:05:20 api errors 20
+sample 09:05:30 web uptime 97
+sample 09:04 db connections 10
+sample 09:06 db disk 10
+sample 09:06 ghost cpu 1
+sample 9h db connections 1
+sample 09:06 db connections nan
+maintenance mail 10:00 11:00
+maintenance mail 12:00 11:00
+sample 10:15 mail queued 5000
+sample 11:15 mail queued 5200
+tick 08:00
+status
+summary
+restart db

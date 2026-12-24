@@ -1,0 +1,52 @@
+# building a small website
+path
+plan fifo
+worker ann design code
+worker bob code
+worker cy
+plan fifo
+task brief 2
+task mockup 5 skill=design after=brief due=8 value=3
+task schema 3 skill=code after=brief
+task api 8 skill=code after=schema due=14 value=2
+task logo 2 skill=design due=4 value=5
+task pages 6 skill=code after=mockup,schema due=20
+task email 7 skill=code due=9 value=6
+task copy 4 after=brief
+task test 3 after=api,pages due=18 value=4
+task ship 1 after=test,copy
+plan fifo
+plan critical
+compare
+path
+# bad definitions
+worker bob
+worker
+task api 3
+task x
+task y zero
+task y 0
+task y 3 color=red
+task y 3 due=
+task y 3 due=1 due=2
+task y 3 due=soon
+plan random
+plan
+compare all
+path now
+launch
+# unknown prerequisite, then a cycle
+task odd 2 after=nothing
+path
+task nothing 1 after=odd
+compare
+reset
+worker dee paint
+task wall 3 skill=weld
+plan fifo
+worker eli weld
+task roof 90 skill=paint
+task door 4 after=wall
+plan shortest
+plan urgent
+path

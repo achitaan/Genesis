@@ -31,6 +31,8 @@ for line in sys.stdin.read().split("\\n"):
         pattern, text = line.split("\\t")
         try:
             print(tell(pattern, text))
+        except re.error as error:
+            print("error", error)
         except RuntimeError:
             print("refused")
 '''
@@ -53,6 +55,8 @@ def pattern(r, d=0, groups=None):
     else:
         groups[0] += 1
         out = r.choice(["(", "(", "(?:", "(?:", "(?=", "(?!", f"(?P<g{groups[0]}>"]) + pattern(r, d + 1, groups) + ")"
+    if d == 0 and r.randrange(12) == 0:
+        out = out[:r.randrange(len(out) + 1)] + r.choice(["(", ")", "[", "]", "*", "+", "\\", "{2}", "{3,1}", "\\q", "\\3", "[b-a]", "[\\d-a]", "[a"]) + out[r.randrange(len(out) + 1):]
     if r.randrange(3) == 0:
         out += r.choice(["*", "+", "?", "{2}", "{1,2}", "{,2}", "{1,}", "{0}"]) + r.choice(["", "", "?"])
     return out
@@ -75,15 +79,15 @@ def main():
     for line, mine in zip(lines, got):
         try:
             theirs = space["tell"](*line.split("\t"))
-        except re.error:
-            theirs, invalid = "refused", invalid + 1
+        except re.error as error:
+            theirs, invalid = f"error {error}", invalid + 1
         if mine == "refused" != theirs:
             refused += 1
         elif mine != theirs:
             differ += 1
             if differ < 9:
                 print(repr(line), theirs, "|", mine)
-    print(f"{len(lines)} patterns: {differ} differ, {refused} refused, {invalid} not valid in Python either")
+    print(f"{len(lines)} patterns: {differ} differ, {refused} refused, {invalid} not valid")
     sys.exit(differ > 0)
 
 

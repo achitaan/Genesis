@@ -23,8 +23,8 @@ class Emit:
         from infer import EXC
         order = ["E_Base", "E_Exception", "E_Arith", "E_ZeroDiv", "E_Lookup", "E_Key", "E_Index", "E_Value", "E_Type", "E_Attr", "E_Runtime",
                  "E_Recursion", "E_StopIter", "E_Name", "E_Unbound", "E_Overflow", "E_Unicode", "E_Assert", "E_OS", "E_EOF", "E_Exit",
-                 "E_Syntax", "E_NotImpl", "E_InvalidOp", "E_DivZero", "E_DecimalEx", "E_Stats", "E_NoFile", "E_Interrupt", "E_Csv", "E_Json",
-                 "E_Perm", "E_Exists", "E_IsDir", "E_NotDir", "E_Timeout", "E_Conn", "E_Import", "E_NoMod", "E_Float", "E_Memory", "E_Buffer", "E_Uni", "E_Warn", "E_UserWarn", "E_DepWarn", "E_RunWarn", "E_GenExit"]
+                 "E_Syntax", "E_NotImpl", "E_InvalidOp", "E_DivZero", "E_DecimalEx", "E_Stats", "E_NoFile", "E_Interrupt", "E_Csv", "E_Re", "E_Json",
+                 "E_Perm", "E_Exists", "E_IsDir", "E_NotDir", "E_Timeout", "E_Conn", "E_Import", "E_NoMod", "E_Float", "E_Memory", "E_Buffer", "E_Uni", "E_Warn", "E_UserWarn", "E_DepWarn", "E_RunWarn", "E_GenExit", "E_UniEnc"]
         back = {v: k for k, v in EXC.items()}
         known = [back[o] for o in order]
         table = known + users
@@ -45,7 +45,7 @@ class Emit:
                 extra += f" {sig};"
             if self.copies:
                 extra += f" void m_deep(const Ref<O_{c.name}> &r, Copies &m, int L); void m_copy(const Ref<O_{c.name}> &r);"
-            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name.removesuffix("$data"))}; int64_t rc = 0; {fields}{extra} }};")
+            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name.removesuffix("$data"))}; int64_t rc = 0; {'static constexpr bool also_plain = true; ' if getattr(c.node, 'plain', None) else ''}{fields}{extra} }};")
         for v in s.main.vars:
             if v in shared and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None) and v.t.kinds:
                 head.append(f"static {ctype(v.t)} {v.c}{{}};" + (f" static bool {v.c}_set;" if v.flag else ""))
@@ -75,11 +75,11 @@ static void run_() {
   _exit(code);
 }
 int main(int argc, char **argv) {
-  args_ = mk<List<Str>>();
+  args_ = mk<List<Str>>();%s
   for (int i = 0; i < argc; ++i) args_->v.push_back(mkstr(argv[i], strlen(argv[i])));
   on_big_stack(run_);
 }
-""" % (s.main.c, s.file.replace("\\", "").replace('"', "").replace("%", "%%"))
+""" % (s.main.c, s.file.replace("\\", "").replace('"', "").replace("%", "%%"), "" if (d := getattr(s.module, "max_digits", None)) is None else f" max_digits = {d};")
         return "\n".join(head + bodies) + tail
 
     def special(self, c):
@@ -116,6 +116,8 @@ int main(int argc, char **argv) {
                 use(m, "bool m_truth()", lambda f, me, how=how: "return " + how.format(f"{f}({me})") + ";")
                 break
         eq = use("__eq__", f"bool m_eq(const {me}& o)", two)
+        if eq and getattr(c.methods["__eq__"].node, "unsure", False):
+            out.append(("bool m_unsure()", "return true;"))
         if not eq and c.data and not c.byid:
             out.append((f"bool m_eq(const {me}& o)", f"return eq({self.tie(fields)}, {self.tie(fields, 'o->')});"))
         if not use("__hash__", "uint64_t m_hash()", lambda f, me: f"return hash_({f}({me}));") and (eq or c.data and not c.byid):
@@ -166,6 +168,9 @@ int main(int argc, char **argv) {
             return self.s.g(s.value) + ";"
         if isinstance(s, (ast.Return, ast.Assign)) and isinstance(s.value, ast.Call) and hasattr(s.value, "cg"):
             return self.s.g(s.value) + "; __builtin_unreachable();"
+        if not s.why and self.f is not self.s.main and any(not v.t.kinds for v in self.f.params):
+            # A function that is kept in a table but never called with a value: nothing says what its parameters are.
+            return f'fail(E_Runtime, "this function is called in a way that the experiment did not foresee", {s.lineno}); __builtin_unreachable();'
         raise Refused(s.lineno, s.why or "this statement can never succeed with the types found here")
 
     def s_Expr(self, s):

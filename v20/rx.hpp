@@ -6,7 +6,7 @@ struct RxS {  // state of one match attempt; positions are byte offsets
   const char *p; size_t n; bool ascii, full = false, must = false; size_t from = 0, end = 0; int last = 0, depth = 0; const Rx *rx = nullptr;
   int64_t g[64], st[32], cnt[32], at[32];
 };
-struct Rx { int ng; bool (*go)(RxS &, size_t); const char *names[32]; const struct RxProg *prog = nullptr; };
+struct Rx { int ng; bool (*go)(RxS &, size_t); const char *names[32]; const struct RxProg *prog = nullptr; const char *text = ""; };
 using RxP = const Rx *;
 struct RxDeep { RxS &s; RxDeep(RxS &t) : s(t) { if (++s.depth > 20000) fail(E_Runtime, "this text needs too much backtracking", 0); } ~RxDeep() { --s.depth; } };
 HOT uint32_t rx_ch(const RxS &s, size_t &j) { unsigned char c = s.p[j]; if (c < 0x80) { ++j; return c; } return u8get(s.p, j); }
@@ -42,7 +42,7 @@ struct RxProg {
     case RxN::Loop: {
       int64_t c = s.cnt[n.a], l = s.at[n.a];
       auto more = [&] { s.cnt[n.a] = c + 1; s.at[n.a] = i; if (go(n.b, s, i)) return true; s.cnt[n.a] = c; s.at[n.a] = l; return false; };
-      if (c < n.lo) return more();
+      if (c < n.lo) { s.cnt[n.a] = c + 1; if (go(n.b, s, i)) return true; s.cnt[n.a] = c; return false; }  // as in Python, these don't count as the last place
       bool may = c < n.hi && l != (int64_t)i;
       if (n.flag) return go(n.next, s, i) || (may && more());
       return (may && more()) || go(n.next, s, i); }
@@ -70,6 +70,12 @@ struct RxRead {
   struct Tree { int kind; std::function<bool(uint32_t)> one; std::vector<Tree> kids; int64_t lo = 0, hi = 0; int g = 0; bool flag = false; };
   enum { ONE, SEQ, ALT, GROUP, REP, AT, LOOK, REF };
   [[noreturn]] void bad() { std::string m = "the regular expression " + t + ", built at run time, is not supported by the experiment"; fail(E_Runtime, mkstr(m.data(), m.size()), L); }
+  // The error that Python's re gives, with the position in characters.
+  [[noreturn]] void wrong(std::string m, size_t at) {
+    size_t col = 0, line = 1, n = 0; for (size_t j = 0; j < at && j < t.size(); ++j) if ((t[j] & 0xc0) != 0x80) { ++n; ++col; if (t[j] == 10) { ++line; col = 0; } }
+    m += " at position " + std::to_string(n); if (t.find(char(10)) != std::string::npos) m += " (line " + std::to_string(line) + ", column " + std::to_string(col + 1) + ")";
+    fail(E_Re, mkstr(m.data(), m.size()), L);
+  }
   bool is(char c) const { return i < t.size() && t[i] == c; }
   bool eat(char c) { if (!is(c)) return false; ++i; return true; }
   uint32_t ch() { if (i >= t.size()) bad(); unsigned char c = t[i]; if (c < 0x80) { ++i; return c; } return u8get(t.data(), i); }
@@ -79,16 +85,17 @@ struct RxRead {
   }
   uint32_t escaped(uint32_t c) {
     switch (c) { case 'n': return 10; case 't': return 9; case 'r': return 13; case 'f': return 12; case 'v': return 11; case 'a': return 7; case '\\': return c; }
+    if (c < 128 && isalpha(c) && c != 'x' && c != 'u' && c != 'U' && c != 'N') wrong(std::string("bad escape \\") + (char)c, i - 2);
     if (c < 128 && isalnum(c)) bad();
     return c;
   }
   Tree set() {
-    bool neg = eat('^'), first = true; std::vector<std::pair<uint32_t, uint32_t>> rs; std::vector<std::function<bool(uint32_t)>> ks;
-    auto item = [&](uint32_t &c) { c = ch(); if (c != '\\') return true; c = ch(); if (auto k = kind(c)) { ks.push_back(k); return false; } c = c == 'b' ? 8 : escaped(c); return true; };
+    size_t open = i - 1; bool neg = eat('^'), first = true; std::vector<std::pair<uint32_t, uint32_t>> rs; std::vector<std::function<bool(uint32_t)>> ks;
+    auto item = [&](uint32_t &c) { if (i >= t.size()) wrong("unterminated character set", open); c = ch(); if (c != '\\') return true; if (i >= t.size()) wrong("bad escape (end of pattern)", i - 1); c = ch(); if (auto k = kind(c)) { ks.push_back(k); return false; } c = c == 'b' ? 8 : escaped(c); return true; };
     while (first || !is(']')) {
-      first = false; uint32_t a, b;
-      if (!item(a)) { if (is('-') && i + 1 < t.size() && t[i + 1] != ']') bad(); continue; }
-      if (is('-') && i + 1 < t.size() && t[i + 1] != ']') { ++i; if (!item(b) || b < a) bad(); rs.push_back({a, b}); } else rs.push_back({a, a});
+      first = false; uint32_t a, b; size_t from = i;
+      if (!item(a)) { if (is('-') && i + 1 < t.size() && t[i + 1] != ']') { ++i; item(b); wrong("bad character range " + t.substr(from, i - from), from); } continue; }
+      if (is('-') && i + 1 < t.size() && t[i + 1] != ']') { ++i; if (!item(b) || b < a) wrong("bad character range " + t.substr(from, i - from), from); rs.push_back({a, b}); } else rs.push_back({a, a});
     }
     ++i;
     return {ONE, [=](uint32_t c) { bool in = false; for (auto &[a, b] : rs) in |= c >= a && c <= b; for (auto &k : ks) in = in || k(c); return in != neg; }, {}};
@@ -98,11 +105,13 @@ struct RxRead {
     if (c == '.') return {ONE, [](uint32_t c) { return c != 10; }, {}};
     if (c == '[') return set();
     if (c == '^' || c == '$') { Tree r{AT, {}, {}}; r.g = c; return r; }
+    size_t open = i - 1;
     if (c == '\\') {
+      if (i >= t.size()) wrong("bad escape (end of pattern)", open);
       c = ch();
       if (auto k = kind(c)) return {ONE, k, {}};
       if (c == 'b' || c == 'B' || c == 'Z' || c == 'A') { Tree r{AT, {}, {}}; r.g = c == 'A' ? '^' : c; return r; }
-      if (c >= '1' && c <= '9') { Tree r{REF, {}, {}}; r.g = c - '0'; if ((i < t.size() && isdigit((unsigned char)t[i])) || r.g > groups || !closed[r.g]) bad(); return r; }
+      if (c >= '1' && c <= '9') { Tree r{REF, {}, {}}; r.g = c - '0'; if (i < t.size() && isdigit((unsigned char)t[i])) bad(); if (r.g > groups) wrong("invalid group reference " + std::to_string(r.g), i - 1); if (!closed[r.g]) wrong("cannot refer to an open group", open); return r; }
       c = escaped(c);
     } else if (c == '(') {
       int g = 0; bool look = false, neg = false;
@@ -117,10 +126,11 @@ struct RxRead {
       } else g = ++groups, names.push_back(""), closed.push_back(false);
       if (groups > 30) bad();
       Tree r{look ? LOOK : GROUP, {}, {}}; r.g = g; r.flag = neg; r.kids.push_back(alt());
-      if (!eat(')')) bad();
+      if (!eat(')')) wrong("missing ), unterminated subpattern", open);
       if (g) closed[g] = true;
       return r;
-    } else if (c == '*' || c == '+' || c == '?') bad();
+    } else if (c == '*' || c == '+' || c == '?') wrong("nothing to repeat", open);
+    else if (c == '{') { --i; int64_t lo, hi; if (times(lo, hi)) wrong("nothing to repeat", open); ++i; }
     return {ONE, [c](uint32_t d) { return d == c; }, {}};
   }
   bool times(int64_t &lo, int64_t &hi) {
@@ -135,18 +145,18 @@ struct RxRead {
     if (j >= t.size() || t[j] != '}' || (a.empty() && !comma)) return false;  // plain text
     if (a.size() > 8 || b.size() > 8) bad();
     lo = a.empty() ? 0 : atoll(a.c_str()); hi = !comma ? lo : b.empty() ? many : atoll(b.c_str());
-    if (hi < lo) bad();
+    if (hi < lo) wrong("min repeat greater than max repeat", i + 1);
     i = j + 1; return true;
   }
   Tree seq() {
     Tree r{SEQ, {}, {}};
     while (i < t.size() && t[i] != '|' && t[i] != ')') {
-      Tree x = atom(); int64_t lo, hi;
+      Tree x = atom(); int64_t lo, hi; size_t from = i;
       if (times(lo, hi)) {
-        if (x.kind == AT) bad();
+        if (x.kind == AT) wrong("nothing to repeat", from);
         Tree y{REP, {}, {std::move(x)}}; y.lo = lo; y.hi = hi; y.flag = eat('?');
-        if (is('+') || is('*') || is('?')) bad();
-        int64_t l2, h2; if (times(l2, h2)) bad();
+        if (!y.flag && is('+')) bad();
+        from = i; int64_t l2, h2; if (times(l2, h2)) wrong("multiple repeat", from);
         x = std::move(y);
       }
       r.kids.push_back(std::move(x));
@@ -179,9 +189,9 @@ struct RxRead {
 inline RxP rx_pick(const Str &s, const std::unordered_map<std::string, RxP> &known, bool other, int groups, int L) {
   std::string t(s.p, s.n); auto it = known.find(t); if (it != known.end()) return it->second;
   static std::unordered_map<std::string, RxP> made; if (auto m = made.find(t); m != made.end() && other) return m->second;
-  auto p = new RxProg; RxRead r{t, L, *p}; auto tree = r.alt(); if (r.i != t.size() || !other || (groups >= 0 && r.groups != groups)) r.bad();
+  auto p = new RxProg; RxRead r{t, L, *p}; auto tree = r.alt(); if (r.i < t.size()) r.wrong("unbalanced parenthesis", r.i); if (r.i != t.size() || !other || (groups >= 0 && r.groups != groups)) r.bad();
   RxN end{}; end.op = RxN::End; int last = r.add(end); p->start = r.build(tree, last);
-  auto x = new Rx{r.groups, rx_run, {}, p}; for (int g = 1; g <= r.groups; ++g) if (!r.names[g].empty()) x->names[g] = strdup(r.names[g].c_str());
+  auto x = new Rx{r.groups, rx_run, {}, p, strdup(t.c_str())}; for (int g = 1; g <= r.groups; ++g) if (!r.names[g].empty()) x->names[g] = strdup(r.names[g].c_str());
   return made[t] = x;
 }
 
@@ -215,6 +225,7 @@ template <class T> T rx_grp(const Ref<Mo> &m, int k) {
   int64_t b = m->g[2 * k + 1];
   if constexpr (std::is_same_v<T, Str>) return rx_part(m->s, m->g.data(), k); else return b < 0 ? T{None()} : T{rx_part(m->s, m->g.data(), k)};
 }
+template <class T> Vt<T> rx_groups(const Ref<Mo> &m) { auto l = mk<List<T>>(); for (int k = 1; k <= m->rx->ng; ++k) l->v.push_back(rx_grp<T>(m, k)); return Vt<T>{l}; }
 template <class T> T rx_last(const Ref<Mo> &m) { const char *n = m->last ? m->rx->names[m->last] : nullptr; if constexpr (std::is_same_v<T, Str>) return Str(n, strlen(n)); else return n ? T{Str(n, strlen(n))} : T{None()}; }
 template <class K> int rx_which(const Ref<Mo> &m, const K &k, int L) {
   if constexpr (wrapped<K>) return rx_which(m, plain(k), L);
@@ -236,7 +247,60 @@ template <class F> Str rx_sub(RxP r, const Str &t, Int max, F f) {
   if (!k) return t; o.append(t.p + at, t.n - at); return mkstr(o);
 }
 
+template <class F> Tup<Str, Int> rx_subn(RxP r, const Str &t, Int max, F f) {
+  int64_t n = 0; Str s = rx_sub(r, t, max, [&](std::string &o, RxCur &c) { ++n; f(o, c); }); return {s, Int(n)};
+}
+// Replacement text that is only known at run time: pieces of text, each followed by a group number or -1.
+struct RxText {
+  std::vector<std::pair<std::string, int>> parts;
+  RxText(RxP r, const Str &text, int L) {
+    if (!memchr(text.p, '\\', text.n)) { parts.push_back({text.s(), -1}); return; }
+    std::vector<std::string> c; for (size_t i = 0; i < text.n;) { size_t k = u8len(text.p[i]); c.push_back(std::string(text.p + i, k)); i += k; }
+    size_t i = 0, n = c.size(); std::string next, lit;
+    auto bad = [&](std::string m, size_t at) {
+      m += " at position " + std::to_string(at); size_t line = 1, col = 1; bool many = false;
+      for (size_t k = 0; k < n; ++k) { if (c[k] == "\n") { many = true; if (k < at) { ++line; col = 1; continue; } } if (k < at) ++col; }
+      if (many) m += " (line " + std::to_string(line) + ", column " + std::to_string(col) + ")";
+      fail(E_Re, mkstr(m), L);
+    };
+    auto fetch = [&] { if (i >= n) { next.clear(); return; } next = c[i++]; if (next == "\\") { if (i >= n) bad("bad escape (end of pattern)", n - 1); next += c[i++]; } };
+    auto units = [&] { return next.empty() ? 0 : next[0] == '\\' ? 2 : 1; };
+    auto tell = [&] { return i - units(); };
+    auto digit = [](const std::string &s, char top) { return s.size() == 1 && s[0] >= '0' && s[0] <= top; };
+    auto group = [&](int g, size_t back) { if (g > r->ng) bad("invalid group reference " + std::to_string(g), tell() - back); parts.push_back({lit, g}); lit.clear(); };
+    auto put8 = [&](int v) { v &= 255; if (v < 128) lit += char(v); else { lit += char(192 | v >> 6); lit += char(128 | (v & 63)); } };
+    fetch();
+    while (!next.empty()) {
+      std::string x = next; fetch();
+      if (x[0] != '\\') { lit += x; continue; }
+      std::string e = x.substr(1);
+      if (e == "g") {
+        if (next != "<") bad("missing <", tell());
+        fetch(); std::string name; size_t len = 0;
+        while (true) { std::string y = next; bool end = y.empty(); size_t u = units(); fetch(); if (end) { if (name.empty()) bad("missing group name", tell()); bad("missing >, unterminated name", tell() - len); } if (y == ">") { if (name.empty()) bad("missing group name", tell() - 1); break; } name += y; len += u; }
+        if (std::all_of(name.begin(), name.end(), [](char q) { return q >= '0' && q <= '9'; })) { long v = name.size() > 9 ? 999999999 : std::stol(name); if (v > r->ng) bad("invalid group reference " + name.substr(std::min(name.find_first_not_of('0'), name.size() - 1)), tell() - len - 1); group(v, 0); continue; }
+        bool word = !(name[0] >= '0' && name[0] <= '9'); for (unsigned char q : name) word = word && (q >= 128 || isalnum(q) || q == '_');
+        std::string q; put_quoted(q, mkstr(name)); if (!word) bad("bad character in group name " + q, tell() - len - 1);
+        int g = 0; for (int k = 1; k <= r->ng; ++k) if (r->names[k] && name == r->names[k]) g = k;
+        if (!g) fail(E_Index, mkstr("unknown group name " + q), L);
+        group(g, 0);
+      } else if (e == "0") {
+        int v = 0; for (int k = 0; k < 2 && digit(next, '7'); ++k) { v = v * 8 + next[0] - '0'; fetch(); } put8(v);
+      } else if (digit(e, '9')) {
+        std::string d = e; bool oct = false;
+        if (digit(next, '9')) { d += next; fetch(); if (d[0] < '8' && d[1] < '8' && digit(next, '7')) { d += next; fetch(); oct = true; int v = std::stoi(d, nullptr, 8); if (v > 255) bad("octal escape value \\" + d + " outside of range 0-0o377", tell() - 4); put8(v); } }
+        if (!oct) group(std::stoi(d), d.size());
+      } else {
+        static const char from[] = "abfnrtv\\", to[] = "\a\b\f\n\r\t\v\\"; const char *at = e.size() == 1 ? strchr(from, e[0]) : nullptr;
+        if (at && *at) lit += to[at - from]; else { if (e.size() == 1 && isalpha((unsigned char)e[0])) bad("bad escape \\" + e, tell() - 2); lit += x; }
+      }
+    }
+    parts.push_back({lit, -1});
+  }
+  void put(std::string &o, const RxCur &c) const;
+};
 inline void rx_put(std::string &o, const RxCur &c, int k) { if (c.s.g[2 * k + 1] >= 0) o.append(c.t.p + c.s.g[2 * k], c.s.g[2 * k + 1] - c.s.g[2 * k]); }
+inline void RxText::put(std::string &o, const RxCur &c) const { for (auto &[s, g] : parts) { o += s; if (g >= 0) rx_put(o, c, g); } }
 
 // ---------- generators ----------
 struct GenBase { std::exception_ptr ex; std::suspend_always initial_suspend() { return {}; } std::suspend_always final_suspend() noexcept { return {}; } void return_void() {} void unhandled_exception() { ex = std::current_exception(); } };

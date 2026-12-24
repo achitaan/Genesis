@@ -1,0 +1,51 @@
+; two small genes and a variant
+>geneA
+ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG
+CCCGGGAATTCAAGCTTGGATCCAGCT
+>geneB
+atggccattgtaatgggccgctga
+aagNNNggg
+aagggtgcccgatag
+
+>rev
+TTATTTCGCAGCCATGAATTC
+
+info geneA
+info geneB
+revcomp geneB
+transcribe rev
+translate geneA
+translate geneA 2
+translate geneA -1
+orfs geneA 2
+orfs rev 3
+orfs geneB 50
+digest geneA EcoRI BamHI HindIII
+digest geneA AluI SmaI
+digest rev NotI
+align geneA geneB
+align geneB rev
+motif geneA GGNCC
+motif geneA RAATTY
+motif rev NNNNNNNNNNNNNNNNNNNNNNNNN
+mutate geneB 6 A
+mutate geneB 5 A
+mutate geneB 22 T
+translate geneB
+gcwindow geneA 11
+; mistakes
+info nothing
+translate geneA 0
+translate geneA 7
+digest geneA
+digest geneA XyzI
+motif geneA GXT
+mutate geneB 999 A
+mutate geneB 1 A
+mutate geneB 1 U
+gcwindow geneA 0
+align geneA
+revcomp
+splice geneA
+>geneA
+>

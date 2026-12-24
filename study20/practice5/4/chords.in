@@ -1,0 +1,51 @@
+// spelling
+chord C Am F G7
+chord F#m7 Bbmaj7/D Ebdim7 Gsus4 Dsus2 Caug
+chord Bm7b5 E/G#
+name C E G
+name E G C
+name A C E G
+name C E G#
+name B D F Ab
+name C D G
+name C C# D
+scale D major
+scale C minor
+scale E dorian
+scale G mixolydian
+scale A harmonic
+key C major
+key A harmonic
+key F# minor
+interval C E
+interval C Eb
+interval F B
+interval B F
+interval G G
+interval E D#
+transpose 2 C F G7
+transpose -3 Am Dm/F E7
+progression G I vi IV V
+progression Bb ii7 V7 I7
+freq A 4
+freq C 4
+freq B# 3
+freq Cb 4
+// errors
+chord H7
+chord Cmaj9
+chord C/F#
+name C E
+name C E X
+scale C lydian
+scale C
+interval C
+interval Cbb C##
+transpose up C
+transpose 2
+progression C I IX
+progression C
+freq A 12
+freq A
+strum C
+chord

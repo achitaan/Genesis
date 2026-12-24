@@ -1,0 +1,67 @@
+# roles
+role viewer
+role editor : viewer
+role publisher : editor
+role admin
+role auditor : viewer
+role intern : viewer
+role editor
+role broken : nobody
+role odd viewer
+role Bad_Name
+grant viewer docs.read
+grant viewer wiki.*
+grant editor docs.write
+grant publisher docs.publish
+grant admin *
+deny admin billing.refund
+deny intern wiki.admin.*
+grant auditor billing.read
+grant intern wiki.admin.purge
+deny publisher docs.delete
+grant editor docs..bad
+grant ghost docs.read
+grant viewer docs.read
+user ana
+user ben
+user cho
+user dee
+user ana
+assign ana publisher
+assign ben intern
+assign cho admin
+assign dee auditor
+conflict auditor admin
+assign dee admin
+assign ana publisher
+assign eve viewer
+check ana docs.read
+check ana docs.publish
+check ana docs.delete
+check ben wiki.page.edit
+check ben wiki.admin.users
+check ben wiki.admin.purge
+check cho billing.refund
+check cho servers.restart
+check ana docs.*
+explain ana docs.read
+explain ben wiki.admin.users
+explain cho billing.refund
+explain dee docs.write
+who docs.read
+who billing.read
+who nothing.here
+list ana
+list ben
+ungrant editor docs.write
+ungrant editor docs.write
+check ana docs.write
+unassign cho admin
+unassign cho admin
+who servers.restart
+conflict editor viewer
+conflict admin admin
+audit 6
+audit zero
+check ana
+destroy everything

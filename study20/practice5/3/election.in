@@ -1,0 +1,53 @@
+ballot Ann > Bo
+election Club Chair 1
+count irv
+candidate Ann
+candidate Bo
+candidate Cy
+candidate Di
+candidate Ann
+ballot 12 x Ann > Bo > Cy
+ballot 9 x Bo > Cy
+ballot 7 x Cy > Bo > Ann
+ballot 5 x Di > Cy > Bo
+ballot Di
+ballot Ann > Ann
+ballot Ann > Zed
+ballot Bo > > Cy
+ballot 0 x Bo
+count irv
+count borda
+count condorcet
+count lottery
+withdraw Di
+withdraw Di
+count irv
+election Committee 3
+candidate Eve
+candidate Fay
+candidate Gus
+candidate Hal
+candidate Ivy
+ballot 40 x Eve > Fay
+ballot 14 x Fay > Gus
+ballot 13 x Gus > Hal
+ballot 9 x Hal > Ivy > Gus
+ballot 6 x Ivy > Hal
+count stv
+count borda
+election Paradox 1
+candidate Rock
+candidate Paper
+candidate Scissors
+ballot Rock > Scissors > Paper
+ballot Scissors > Paper > Rock
+ballot Paper > Rock > Scissors
+count condorcet
+count irv
+election Sparse 4
+candidate Jo
+candidate Kit
+ballot Jo
+count stv
+election Broken zero
+recount please

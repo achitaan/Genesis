@@ -1,0 +1,50 @@
+table
+iface eth0 192.168.1.10/24
+iface eth1 10.0.0.1/16
+iface wan 203.0.113.2/30
+add 0.0.0.0/0 via 203.0.113.1 dev wan
+add 172.16.0.0/24 via 10.0.0.2 dev eth1
+add 172.16.1.0/24 via 10.0.0.2 dev eth1
+add 172.16.2.0/24 via 10.0.0.2 dev eth1
+add 172.16.3.0/24 via 10.0.0.2 dev eth1
+add 172.16.2.128/25 via 192.168.1.1 dev eth0
+add 10.9.0.0/16 via 192.168.1.1 dev eth0 metric 20
+add 10.9.0.0/16 via 10.0.0.3 dev eth1 metric 5
+table
+lookup 172.16.2.5
+lookup 172.16.2.200
+lookup 10.9.4.4
+lookup 8.8.8.8
+send 192.168.1.77 64
+send 172.16.3.3 12
+send 8.8.4.4 1
+down eth1
+lookup 10.9.4.4
+lookup 172.16.0.9
+send 10.0.0.2 30
+up eth1
+aggregate
+table
+del 10.9.0.0/16 via 10.0.0.3
+lookup 10.9.4.4
+del 0.0.0.0/0
+send 8.8.8.8 64
+counters
+subnet 192.168.8.0/22 24
+subnet 10.0.0.0/30 32
+# bad input
+add 172.16.9.0/24 via 10.5.0.1 dev eth1
+add 172.16.9.1/24 via 10.0.0.2 dev eth1
+add 172.16.9.0/33 via 10.0.0.2 dev eth1
+add 172.16.9.0/24 via 10.0.0.2 dev eth7
+add 172.16.9.0/24 10.0.0.2
+add 172.16.9.0/24 via 10.0.0.2 dev eth1 weight 3
+add 172.16.2.128/25 via 192.168.1.1 dev eth0
+del 4.4.4.0/24
+iface eth0 1.1.1.1/24
+down ppp0
+lookup 300.1.1.1
+send 1.1.1.1 900
+subnet 10.0.0.0/8 24
+lookup
+ping 1.1.1.1

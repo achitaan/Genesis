@@ -37,6 +37,12 @@ def stmts(text, old, **subs):
     return Put().visit(m).body
 
 
+def only_star(g, name):
+    """Whether g uses its *name other than as the last argument of a call."""
+    ok = {id(n.args[-1].value) for n in ast.walk(g) if isinstance(n, ast.Call) and n.args and isinstance(n.args[-1], ast.Starred)}
+    return any(isinstance(n, ast.Name) and n.id == name and id(n) not in ok for n in ast.walk(g))
+
+
 def is_super(n):
     return isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "super"
 
@@ -53,7 +59,7 @@ class Classes:
         from rewrites import Rewrites
         Rewrites(d).run()
         self.order = [s for s in self.module.body if isinstance(s, ast.ClassDef)]
-        self.by, self.subs, self.kinds, self.errs = {}, {}, set(), []
+        self.by, self.subs, self.kinds, self.errs = {}, {k: [k, *v] for k, v in getattr(d.module, "plain_classes", {}).items() if v}, set(), []
 
     def run(self):
         generic, done = set(), []
@@ -114,6 +120,8 @@ class Classes:
         for c in self.order:
             c.body = [s for s in c.body if not (isinstance(s, ast.FunctionDef) and any(ast.unparse(x).split(".")[-1] == "abstractmethod" for x in s.decorator_list))] or [at(ast.Pass(), c)]
         self.decorators()
+        from idioms import signatures
+        signatures(self)
         self.d.extras.outer_names(self.module)
 
     # ----- inheritance -----
@@ -208,6 +216,7 @@ class Classes:
                 def visit_Return(self, n):
                     self.generic_visit(n)
                     if isinstance(n.value, ast.Name) and n.value.id == "NotImplemented":
+                        m.unsure = True
                         return stmts("return False" if eq else "raise TypeError('unsupported operand type(s)')", n)[0]
                     if m.name == "__hash__" and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) and n.value.func.id == "hash":
                         return at(ast.Return(n.value.args[0]), n)
@@ -266,7 +275,7 @@ class Classes:
                 for x in reversed(s.decorator_list):
                     if mine(x) and self.returns_itself(x, funs):
                         s.decorator_list.remove(x)
-                        after.append(self.registration(x, at(ast.Name(s.name, ast.Load()), x)))
+                        after += self.written_out(x, s.name, funs) or [self.registration(x, at(ast.Name(s.name, ast.Load()), x))]
                 body += [*before, s, *after]
                 continue
             if not isinstance(s, ast.FunctionDef) or not s.decorator_list or not all(mine(x) for x in s.decorator_list):
@@ -290,11 +299,16 @@ class Classes:
                         last = out[-1]
                         last.value = at(ast.Call(x, [last.value], []), x)
                         continue
-                    out.append(self.registration(x, at(ast.Name(s.name, ast.Load()), x)))
+                    out += self.written_out(x, s.name, funs) or [self.registration(x, at(ast.Name(s.name, ast.Load()), x))]
             s.decorator_list = []
             body += out
         # A decorator that is only used as one has been copied and is no longer needed.
-        used = {x.id for s in body if not isinstance(s, ast.FunctionDef) or s.name not in self.applied for x in ast.walk(s) if isinstance(x, ast.Name)}
+        hidden = set()  # in a function that has a variable of that name
+        for f in ast.walk(self.module):
+            if isinstance(f, ast.FunctionDef):
+                own = {a.arg for a in ast.walk(f.args) if isinstance(a, ast.arg)} | {n.id for n in ast.walk(f) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+                hidden |= {id(n) for n in ast.walk(f) if isinstance(n, ast.Name) and n.id in own & self.applied and not any(isinstance(g, ast.Global) for g in ast.walk(f))}
+        used = {x.id for s in body if not isinstance(s, ast.FunctionDef) or s.name not in self.applied for x in ast.walk(s) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load) and id(x) not in hidden}
         self.module.body = [s for s in body if not (isinstance(s, ast.FunctionDef) and s.name in self.applied and s.name not in used)]
 
     def returns_itself(self, x, funs):
@@ -321,6 +335,46 @@ class Classes:
             if not ps or not returns or any(not isinstance(r.value, ast.Name) or r.value.id != ps[0] for r in returns) or not isinstance(plain.body[-1], ast.Return) or any(isinstance(n, ast.Name) and n.id == ps[0] and not isinstance(n.ctx, ast.Load) for n in ast.walk(plain)):
                 return False
         return True
+
+    def written_out(self, x, name, funs):
+        """The body of a class decorator such as @register or @register("key"), with the class in place of its parameter."""
+        call = isinstance(x, ast.Call)
+        d = funs.get((x.func if call else x).id) if isinstance(x.func if call else x, ast.Name) else None
+        if d is None or d.decorator_list or d.args.vararg or d.args.kwarg or d.args.kwonlyargs:
+            return None
+        put, body = {}, d.body
+        if call:
+            names = [p.arg for p in d.args.args]
+            put = dict(zip(names[len(names) - len(d.args.defaults):], d.args.defaults)) | dict(zip(names, x.args)) | {k.arg: k.value for k in x.keywords}
+            if len(x.args) > len(names) or set(put) != set(names) or not all(isinstance(a, (ast.Constant, ast.Name)) for a in put.values()):
+                return None
+            body = [s for s in body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
+            if len(body) != 2 or not isinstance(body[0], ast.FunctionDef) or body[0].decorator_list:
+                return None
+            d = body[0]
+            body = d.body
+        if len(d.args.args) != 1:
+            return None
+        put[d.args.args[0].arg] = ast.Name(name, ast.Load())
+        body = [s for s in body[:-1] if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
+        if any(isinstance(n, (ast.Return, ast.FunctionDef, ast.Lambda, ast.Global, ast.Nonlocal, ast.comprehension)) or isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) and n.id in put for s in body for n in ast.walk(s)):
+            return None
+        for n in [n for s in body for n in ast.walk(s) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)]:
+            put.setdefault(n.id, None)
+        for k, v in put.items():
+            if v is None:  # a variable of the decorator
+                put[k] = ast.Name(self.d.fresh(k), ast.Load())
+
+        class Put(ast.NodeTransformer):
+            def visit_Name(self, n):
+                if n.id not in put:
+                    return n
+                x = copy.deepcopy(put[n.id])
+                if isinstance(x, ast.Name):
+                    x.ctx = n.ctx
+                return at(x, n)
+        self.applied.add((x.func if call else x).id)
+        return [at(Put().visit(copy.deepcopy(s)), x) for s in body]
 
     def registration(self, x, value):
         return at(ast.Expr(ast.Call(x, [value], [])), x)
@@ -365,7 +419,7 @@ class Classes:
             g = inner[0]
             raw = f"{f.name}$raw{self.d.n}"
             va, kw = g.args.vararg, g.args.kwarg
-            if (va or kw) and (f.args.vararg or f.args.kwarg or len(g.args.args) > len(ps) or g.args.kwonlyargs):
+            if (va or kw) and (f.args.vararg and (kw or not va or only_star(g, va.arg)) or f.args.kwarg or len(g.args.args) > len(ps) or g.args.kwonlyargs):
                 raise Refused(x.lineno, "this decorator is not supported yet")
             lead = {a.arg: v for a, v in zip(g.args.args, ps)} if va or kw else {}
             only = [a.arg for a in f.args.kwonlyargs]
@@ -382,7 +436,7 @@ class Classes:
 
             class Args(ast.NodeTransformer):
                 def visit_Call(self, n):
-                    n.args = [y for q in n.args for y in ([at(ast.Name(v, ast.Load()), n) for v in rest] if va and isinstance(q, ast.Starred) and ast.unparse(q.value) == va.arg else [q])]
+                    n.args = [y for q in n.args for y in ([at(ast.Name(v, ast.Load()), n) for v in rest] + ([at(ast.Starred(ast.Name(f.args.vararg.arg, ast.Load()), ast.Load()), n)] if f.args.vararg else []) if va and isinstance(q, ast.Starred) and ast.unparse(q.value) == va.arg else [q])]
                     n.keywords = [y for q in n.keywords for y in ([at(ast.keyword(v, ast.Name(v, ast.Load())), n) for v in only] if kw and q.arg is None and ast.unparse(q.value) == kw.arg else [q])]
                     self.generic_visit(n)
                     return n

@@ -1,0 +1,60 @@
+CC = gcc
+CFLAGS = -O2 -Wall
+OBJS = main.o parse.o eval.o
+
+app: $(OBJS) libutil.a
+    @cost 3
+    $(CC) -o $@ $^
+libutil.a: log.o mem.o
+    ar rcs $@ $^
+%.o: %.c common.h
+    @cost 2
+    $(CC) $(CFLAGS) -c $< -o $@
+parser.c: grammar.y
+    @cost 5
+    bison -o $@ $<
+docs: manual.txt
+    render $<
+
+!source main.c parse.c eval.c log.c mem.c common.h grammar.y manual.txt
+!order app
+!dry app
+!build app
+!build app
+!why app
+!touch parse.c
+!why app
+!build app
+!touch common.h
+!dry app docs
+!build docs
+!path app
+!build parser.o
+!path parser.o
+!clean
+!build libutil.a
+# problems
+loop: pool
+pool: loop
+!build loop
+!build release
+broken: missing.q
+!build broken
+tool: main.c
+    link $(LDFLAGS) $<
+!build tool
+A = $(B)
+B = $(A)
+x$(A): y
+app: again
+just some words
+    orphan command
+%: %.x
+    unpack $<
+!build ghost
+slow: main.c
+    @cost lots
+!touch nothing.c
+!source app
+!why
+!explode all

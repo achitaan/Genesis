@@ -1,0 +1,58 @@
+:first
+# arithmetic expressions
+expr -> term more
+more -> + term more | - term more
+more -> _
+term -> factor scale
+scale -> * factor scale | _
+factor -> ( expr ) | num
+:nullable
+:first
+:follow
+:table
+:check
+:parse num + num * ( num - num )
+:parse num
+:parse num + * num
+:parse ( num
+:parse num num
+:parse num )
+:parse
+# mistakes in rules
+two words -> x
+-> x
+_ -> x
+more -> _
+item -> a | a
+item -> a |
+item -> a _ b
+item -> a $
+just text
+:parsee num
+:first now
+:clear
+:table
+# a grammar with problems
+list -> list , item | item
+item -> id | id = value
+value -> num | [ list ]
+orphan -> x orphan
+:check
+:table
+:nullable
+:parse id , id
+:clear
+# optional parts
+stmt -> if cond then stmt tail | print
+tail -> else stmt | _
+cond -> true | false
+:check
+:clear
+# a small config language
+file -> entry file | _
+entry -> key = val ;
+val -> str | { file }
+:check
+:follow
+:parse key = str ; key = { key = str ; } ;
+:parse key = { key = str ;

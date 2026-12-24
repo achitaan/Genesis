@@ -106,7 +106,7 @@ def count(src):
 
 def falls_back():
     """--fallback runs a program that can't be compiled with CPython, says so, and leaves the others native."""
-    unusual = "from __future__ import annotations\nimport sys, hashlib\nfrom dataclasses import dataclass\n@dataclass\nclass P:\n    x: int\nprint(P(3), __name__, sys.argv[1:], '\u00e9', hashlib.md5(b'x').hexdigest())\nsys.exit(3)\n"
+    unusual = "from __future__ import annotations\nimport sys, ipaddress\nfrom dataclasses import dataclass\n@dataclass\nclass P:\n    x: int\nprint(P(3), __name__, sys.argv[1:], '\u00e9', ipaddress.ip_address('10.0.0.1'))\nsys.exit(3)\n"
     with tempfile.TemporaryDirectory() as tmp:
         for name, text, native in (("a", unusual, False), ("b", "print(1)\n", True)):
             src, out = Path(tmp) / f"{name}.py", Path(tmp) / name

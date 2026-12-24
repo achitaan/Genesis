@@ -129,7 +129,7 @@ inline Str mkstr(const std::string &s) { return mkstr(s.data(), s.size()); }
 struct PyErr { int kind; Str msg; int line; };
 struct Cls { Str name; bool operator==(const Cls &o) const { return name.n == o.name.n && !memcmp(name.p, o.name.p, name.n); } };  // a class used as a value
 enum { E_Base, E_Exception, E_Arith, E_ZeroDiv, E_Lookup, E_Key, E_Index, E_Value, E_Type, E_Attr, E_Runtime,
-       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_Json, E_Perm, E_Exists, E_IsDir, E_NotDir, E_Timeout, E_Conn, E_Import, E_NoMod, E_Float, E_Memory, E_Buffer, E_Uni, E_Warn, E_UserWarn, E_DepWarn, E_RunWarn, E_GenExit, E_User };
+       E_Recursion, E_StopIter, E_Name, E_Unbound, E_Overflow, E_Unicode, E_Assert, E_OS, E_EOF, E_Exit, E_Syntax, E_NotImpl, E_InvalidOp, E_DivZero, E_DecimalEx, E_Stats, E_NoFile, E_Interrupt, E_Csv, E_Re, E_Json, E_Perm, E_Exists, E_IsDir, E_NotDir, E_Timeout, E_Conn, E_Import, E_NoMod, E_Float, E_Memory, E_Buffer, E_Uni, E_Warn, E_UserWarn, E_DepWarn, E_RunWarn, E_GenExit, E_UniEnc, E_User };
 extern const int err_parent[];
 extern const char *const err_name[];
 inline bool err_is(int k, int want) { while (k != want) { if (k == E_Base) return false; k = err_parent[k]; } return true; }
@@ -226,7 +226,7 @@ template <class T> struct List : Pooled { using E = T; int64_t rc = 0; Vec<T> v;
 template <class... T> struct Rec : Pooled { int64_t rc = 0; std::tuple<T...> v; Rec(T... a) : v(std::move(a)...) {} };
 template <class T> struct Vt { using E = T; Ref<List<T>> r; };
 template <class T> struct Deque : Pooled { using E = T; int64_t rc = 0; std::deque<T> v; std::optional<Int> cap; };
-template <class T> struct Iter { using E = T; int64_t rc = 0; std::function<bool(T *)> f; };
+template <class T> struct Iter { using E = T; int64_t rc = 0; std::function<bool(T *)> f; std::shared_ptr<int64_t> lines; };  // lines: how many lines a CSV reader has read
 template <class T, class C> Ref<Iter<T>> iter_(C c, int L);
 template <class T> struct is_iter : std::false_type {};
 template <class T> struct is_iter<Ref<Iter<T>>> : std::true_type { using E = T; };
@@ -321,6 +321,7 @@ template <class To, class F> HOT To want(const F &x, int L, int kind = E_Type, c
   else return std::visit([&](auto &&y) -> To {
     using Y = D<decltype(y)>;
     if constexpr (std::is_same_v<Y, To> || in_un<Y, To>::value) return co<To>(y);
+    else if constexpr (requires { requires D<decltype(*y)>::also_plain; requires std::is_same_v<D<decltype(y->m_value)>, To> || in_un<D<decltype(y->m_value)>, To>::value; }) return co<To>(y->m_value);
     else fail(kind, std::is_same_v<Y, None> ? none : "unsupported operand type", L);
   }, x.v);
 }
@@ -335,6 +336,7 @@ template <class K, class V> struct Dict;
 template <class T> bool truth(const T &x);
 template <class A, class B> bool eq(const A &a, const B &b);
 template <class A, class B> bool lt(const A &a, const B &b, int L);
+template <class A, class B> bool le(const A &a, const B &b, int L);
 template <class R> HOT bool ref_truth(const Ref<R> &r) {
   if constexpr (requires { r->v.empty(); }) return !r->v.empty();
   else if constexpr (requires { r->live; }) return r->live != 0;
@@ -342,6 +344,7 @@ template <class R> HOT bool ref_truth(const Ref<R> &r) {
 }
 template <class T> HOT bool truth(const T &x) {
   if constexpr (wrapped<T>) return truth(plain(x)); else
+  if constexpr (requires { x->also_plain; }) return truth(x->m_value); else
   if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) return x;
   else if constexpr (std::is_same_v<T, Int>) return x.v != 0;
   else if constexpr (std::is_same_v<T, double>) return x != 0;
@@ -356,6 +359,9 @@ template <class T> HOT bool truth(const T &x) {
   else if constexpr (is_ref<T>::value) return ref_truth(x);
   else return true;
 }
+template <class T> constexpr bool enumish = false;
+template <class T> constexpr bool enumish<Ref<T>> = requires { T::also_plain; };  // a member of IntEnum and similar
+template <class T> decltype(auto) bare(const T &x) { if constexpr (enumish<T>) return (x->m_value); else return (x); }
 template <class T> struct seq_of { static constexpr bool ok = false; };
 template <class T> struct seq_of<Ref<List<T>>> { static constexpr bool ok = true; static auto &get(const Ref<List<T>> &r) { return r->v; } };
 template <class T> struct seq_of<Ref<Deque<T>>> { static constexpr bool ok = true; static auto &get(const Ref<Deque<T>> &r) { return r->v; } };
@@ -365,6 +371,9 @@ template <class... T> struct tup_of<std::tuple<T...>> { static constexpr bool ok
 template <class... T> struct tup_of<Ref<Rec<T...>>> { static constexpr bool ok = true; static constexpr size_t n = sizeof...(T); static auto &get(const Ref<Rec<T...>> &t) { return t->v; } };
 template <class T> struct is_table : std::false_type {};
 template <class K, class V> struct is_table<Ref<Dict<K, V>>> : std::true_type {};
+template <class T> constexpr bool is_counter = false;
+template <class K, class V> constexpr bool is_counter<Ref<Dict<K, V>>> = std::is_constructible_v<V, Int>;
+template <class T> bool cnt_le(const T &a, const T &b, int L);
 
 struct RangeCur;
 bool range_eq(const RangeCur &a, const RangeCur &b);
@@ -374,6 +383,7 @@ template <size_t I, class A, class B> bool tup_eq(const A &a, const B &b) {
 }
 template <class A, class B> HOT bool eq(const A &a, const B &b) {
   if constexpr (wrapped<A> || wrapped<B>) return eq(plain(a), plain(b)); else
+  if constexpr (enumish<A> || enumish<B>) return eq(bare(a), bare(b)); else
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return eq(x, b); }, a.v);
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return eq(a, x); }, b.v);
   else if constexpr (is_ex<A> || is_ex<B>) { if constexpr ((is_ex<A> || is_num<A>) && (is_ex<B> || is_num<B>)) return cmpx(a, b) == 0; else return false; }
@@ -393,11 +403,14 @@ template <class A, class B> HOT bool eq(const A &a, const B &b) {
     if (x.size() != y.size()) return false;
     for (size_t i = 0; i < x.size(); ++i) if (!eq(x[i], y[i])) return false;
     return true;
-  } else if constexpr (is_table<A>::value && is_table<B>::value) return a->same(*b);
+  } else if constexpr (is_table<A>::value && is_table<B>::value) {
+    if constexpr (is_counter<A> && std::is_same_v<A, B>) if (a->mode == 2 && b->mode == 2) return cnt_le(a, b, 0) && cnt_le(b, a, 0);
+    return a->same(*b);
+  }
   else if constexpr (is_tup<B>::value && requires { a->m_tuple(); }) return eq(a->m_tuple(), b);
   else if constexpr (is_tup<A>::value && requires { b->m_tuple(); }) return eq(a, b->m_tuple());
   else if constexpr (is_ref<A>::value && std::is_same_v<A, B>) { if constexpr (requires { a->m_eq(b); }) return a.p == b.p || a->m_eq(b); else return a.p == b.p; }
-  else if constexpr (requires { a->m_eq(b); }) return a->m_eq(b);
+  else if constexpr (requires { a->m_eq(b); }) { if constexpr (requires { a->m_unsure(); b->m_eq(a); }) return a->m_eq(b) || b->m_eq(a); else return a->m_eq(b); }
   else if constexpr (requires { b->m_eq(a); }) return b->m_eq(a);
   else return false;
 }
@@ -417,6 +430,7 @@ template <size_t I, class A, class B> HOT bool tup_lt(const A &a, const B &b, in
 }
 template <class A, class B> HOT bool lt(const A &a, const B &b, int L) {
   if constexpr (wrapped<A> || wrapped<B>) return lt(plain(a), plain(b), L); else
+  if constexpr (enumish<A> || enumish<B>) return lt(bare(a), bare(b), L); else
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return lt(x, b, L); }, a.v);
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return lt(a, x, L); }, b.v);
   else if constexpr (is_time<A> && std::is_same_v<A, B>) return tkey(a) < tkey(b);
@@ -431,17 +445,24 @@ template <class A, class B> HOT bool lt(const A &a, const B &b, int L) {
     auto &x = seq_of<A>::get(a); auto &y = seq_of<B>::get(b);
     for (size_t i = 0; i < x.size() && i < y.size(); ++i) if (!eq(x[i], y[i])) return lt(x[i], y[i], L);
     return x.size() < y.size();
-  } else if constexpr (is_table<A>::value && std::is_same_v<A, B>) return a->live < b->live && a->subset(*b);
+  } else if constexpr (is_table<A>::value && std::is_same_v<A, B>) {
+    if constexpr (is_counter<A>) if (a->mode == 2) return cnt_le(a, b, L) && !cnt_le(b, a, L);
+    return a->live < b->live && a->subset(*b);
+  }
   else if constexpr (requires { a->m_lt(b); }) return a->m_lt(b);
   else fail(E_Type, "'<' not supported between these types", L);
 }
 template <class A, class B> HOT bool le(const A &a, const B &b, int L) {
+  if constexpr (enumish<A> || enumish<B>) return le(bare(a), bare(b), L); else
   if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return le(x, b, L); }, a.v);
   else if constexpr (is_un<B>::value) return std::visit([&](auto &&x) { return le(a, x, L); }, b.v);
   else if constexpr (std::is_same_v<A, None> || std::is_same_v<B, None> || std::is_same_v<A, Cls>) fail(E_Type, "'<=' not supported between these types", L);
   else if constexpr (is_num<A> && is_num<B>) {
     if constexpr (std::is_same_v<A, double> || std::is_same_v<B, double>) return dbl(a) <= dbl(b); else return cmp(num(a), num(b)) <= 0;
-  } else if constexpr (is_table<A>::value && std::is_same_v<A, B>) return a->subset(*b);
+  } else if constexpr (is_table<A>::value && std::is_same_v<A, B>) {
+    if constexpr (is_counter<A>) if (a->mode == 2) return cnt_le(a, b, L);
+    return a->subset(*b);
+  }
   else return eq(a, b) || lt(a, b, L);
 }
 HOT uint64_t mix(uint64_t x) { unsigned __int128 r = (unsigned __int128)(x ^ 0x9e3779b97f4a7c15ull) * 0xa0761d6478bd642full; return (uint64_t)r ^ (uint64_t)(r >> 64); }
@@ -464,7 +485,7 @@ template <class... T> uint64_t hash_(const std::tuple<T...> &t);
 template <class S> uint64_t hash_(const Fn<S> &f) { return mix(f.id); }
 template <class T> uint64_t hash_(const Vt<T> &t);
 template <class... T> uint64_t hash_(const Un<T...> &u) { return std::visit([](auto &&x) { return hash_(x); }, u.v); }
-template <class T> uint64_t hash_(const Ref<T> &r) { if constexpr (requires { r->m_hash(); }) return r->m_hash(); else if constexpr (is_table<Ref<T>>::value) {
+template <class T> uint64_t hash_(const Ref<T> &r) { if constexpr (enumish<Ref<T>>) return hash_(r->m_value); else if constexpr (requires { r->m_hash(); }) return r->m_hash(); else if constexpr (is_table<Ref<T>>::value) {
     if constexpr (requires { requires std::is_same_v<D<decltype(r->e[0].v)>, Unit>; }) {
       // The same items give the same hash in whatever order they were added.
       if (r->mode == 4) { uint64_t h = r->live * 0x9e3779b97f4a7c15ull; for (auto &x : r->e) if (x.on) h += mix(x.h ^ 0x517cc1b727220a95ull); return mix(h); }
@@ -535,6 +556,13 @@ template <class K, class V> struct Dict : Pooled {
   template <class A, class B> bool same(const Dict<A, B> &) const { return false; }
 };
 template <class T> using Set = Dict<T, Unit>;
+// Counters are compared by their counts, and a missing one is zero.
+template <class T> bool cnt_le(const T &a, const T &b, int L) {
+  using V = D<decltype(a->e[0].v)>; const V zero(Int(0));
+  for (auto &x : a->e) if (x.on) { int64_t i = b->find(x.k, x.h); if (!le(x.v, i < 0 ? zero : b->e[i].v, L)) return false; }
+  for (auto &x : b->e) if (x.on && a->find(x.k, x.h) < 0 && !le(zero, x.v, L)) return false;
+  return true;
+}
 
 // ---------- UTF-8 ----------
 inline size_t u8len(unsigned char c) { return c < 0x80 ? 1 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4; }
@@ -685,6 +713,16 @@ template <class T, class... A> ArrCur<T, sizeof...(A)> arr(A &&...a) { return {{
 template <class C> using El = D<decltype(std::declval<C &>().get())>;
 template <class C> struct EnumCur { C c; Int i; bool on = false; bool next() { if (on) i = add(i, Int(1)); on = true; return c.next(); } auto get() { return std::tuple<Int, El<C>>(i, c.get()); } };
 template <class... C> struct ZipCur { std::tuple<C...> c; bool next() { return std::apply([](auto &...x) { return (x.next() && ...); }, c); } auto get() { return std::apply([](auto &...x) { return std::tuple<El<C>...>(x.get()...); }, c); } };
+template <class... C> struct ZipStrict {
+  ZipCur<C...> z; int L;
+  bool next() {
+    int first = -1, i = 0; bool odd = false;  // which one ended, and whether another one did not
+    std::apply([&](auto &...x) { ([&] { if (odd) return; bool has = x.next(); if (i == 0) { if (!has) first = 0; } else if (first == 0 ? has : !has) { odd = true; } if (!odd) ++i; }(), ...); }, z.c);
+    if (odd) fail(E_Value, mkstr("zip() argument " + std::to_string(i + 1) + (first == 0 ? " is longer" : " is shorter") + " than argument" + (i > 1 ? "s 1-" + std::to_string(i) : " 1")), L);
+    return first != 0;
+  }
+  auto get() { return z.get(); }
+};
 template <class C, class F> struct MapCur { C c; F f; bool next() { return c.next(); } auto get() { return f(c.get()); } };
 template <class C, class F> struct GenCur {  // comprehension with one clause
   C c; F f; using O = std::invoke_result_t<F, El<C>>; O v; bool next() { while (c.next()) { v = f(c.get()); if (v) return true; } return false; } auto &get() { return *v; }
@@ -694,6 +732,7 @@ template <class T> struct is_push : std::false_type {};
 template <class F> struct is_push<Push<F>> : std::true_type {};
 template <class T> struct RevCur { Vec<T> v; size_t i; bool next() { return i-- > 0; } T &get() { return v[i]; } };
 template <class C> EnumCur<C> enum_(C c, Int s) { return {std::move(c), s}; }
+template <class... C> ZipStrict<C...> zip_strict(ZipCur<C...> z, int L) { return {std::move(z), L}; }
 template <class... C> ZipCur<C...> zip_(C... c) { return {std::tuple<C...>(std::move(c)...)}; }
 template <class C, class F> MapCur<C, F> map_(F f, C c) { return {std::move(c), std::move(f)}; }
 template <class O, class C, class F> GenCur<C, F> gen(C c, F f) { return {std::move(c), std::move(f), {}}; }
@@ -717,6 +756,7 @@ template <class T, class X> Ref<Set<T>> set_(X &&x, int L) { auto r = mk<Set<T>>
 template <class T, class X> Ref<Deque<T>> deque_(X &&x, OI cap, int L) { auto r = mk<Deque<T>>(); r->cap = cap; each(x, L, [&](auto &&y) { r->v.push_back(co<T>(y)); if (cap && (int64_t)r->v.size() > cap->i()) r->v.pop_front(); return true; }); return r; }
 template <class T, class C> Ref<Iter<T>> iter_(C c, int L) {
   auto r = mk<Iter<T>>(); auto s = std::make_shared<D<decltype(cur(std::move(c), L))>>(cur(std::move(c), L));
+  if constexpr (requires { s->lines; }) r->lines = s->lines;
   r->f = [s](T *o) { if (!s->next()) return false; *o = co<T>(s->get()); return true; }; return r;
 }
 template <class K, class V, class X> None update_pairs(const Ref<Dict<K, V>> &d, X &&x, int L) { each(x, L, [&](auto &&y) { if constexpr (std::is_same_v<D<decltype(y)>, None>) fail(E_Runtime, "unreachable code reached", L); else d->set(co<K>(at<0>(y)), co<V>(at<1>(y))); return true; }); return {}; }
@@ -864,7 +904,16 @@ template <class T, class U> Int bisect_right(const Ref<List<T>> &a, const U &x, 
 template <class T, class U> None insort(const Ref<List<T>> &a, const U &x, int L) { int64_t i = bisect_right(a, x, L).i(); a->v.insert(a->v.begin() + i, co<T>(x)); return {}; }
 
 // ---------- text ----------
-inline void put_int(std::string &o, Int a) { if (a.small()) { char b[24]; auto r = std::to_chars(b, b + 24, a.i()); o.append(b, r.ptr - b); } else o += a.z().get_str(); }
+inline int64_t max_digits = 4300;  // sys.set_int_max_str_digits
+[[noreturn]] COLD inline void too_long(size_t n) {
+  std::string m = "Exceeds the limit (" + std::to_string(max_digits) + " digits) for integer string conversion" + (n ? ": value has " + std::to_string(n) + " digits" : "") + "; use sys.set_int_max_str_digits() to increase the limit";
+  fail(E_Value, mkstr(m.data(), m.size()), 0);
+}
+inline std::string digits_(const mpz_class &z) {
+  if (max_digits && mpz_sizeinbase(z.get_mpz_t(), 10) >= (size_t)max_digits) { std::string s = z.get_str(); if (s.size() - (s[0] == '-') > (size_t)max_digits) too_long(0); return s; }
+  return z.get_str();
+}
+inline void put_int(std::string &o, Int a) { if (a.small()) { char b[24]; auto r = std::to_chars(b, b + 24, a.i()); o.append(b, r.ptr - b); } else o += digits_(a.z()); }
 inline std::string fstr(double d) {
   if (std::isnan(d)) return "nan";
   if (std::isinf(d)) return d < 0 ? "-inf" : "inf";
@@ -964,6 +1013,7 @@ struct Fv { std::string s; };
 inline void put(std::string &o, const Fv &x) { o += x.s; }
 template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
   if constexpr (wrapped<T>) return fmt_(plain(x0), spec, L); else
+  if constexpr (enumish<T>) return fmt_(bare(x0), spec, L); else
   if constexpr (is_un<T>::value) return std::visit([&](auto &&y) { return fmt_(y, spec, L); }, x0.v);
   else {
     if (!spec.n) { Fv r; put(r.s, x0); return r; }
@@ -1138,6 +1188,7 @@ COLD inline Int int_slow(const Str &s, Int base, int L) {
     if (v >= b) { ok = false; break; } o += v < 10 ? '0' + v : 'a' + v - 10; dig = true;
   }
   if (!ok || !dig) { std::string m = "invalid literal for int() with base "; put_int(m, base); m += ": "; std::string q; put_quoted(q, s); size_t k = 0; for (int i = 0; i < 200 && k < q.size(); ++i) k += u8len(q[k]); m += q.substr(0, k); fail(E_Value, mkstr(m), L); }
+  if (b & (b - 1)) if (size_t n = o.size() - (o[0] == '-'); max_digits && n > (size_t)max_digits) too_long(n);
   return norm(mpz_class(o, b));
 }
 template <bool P = false> HOT Int int_(const Str &s, int L) {
@@ -1190,13 +1241,17 @@ template <class T> void need(const Ref<List<T>> &x, size_t n, int L) { if (x->v.
 
 // ---------- input and output ----------
 extern std::string out_buf;
+// Text that is written only once it is complete, since making it can fail or print something itself.
+template <class T> void put_whole(std::string &o, const T &x) {
+  if constexpr (is_num<T> || std::is_same_v<T, Str> || std::is_same_v<T, None>) put(o, x); else { std::string s; put(s, x); o += s; }
+}
 inline void flush_out() { size_t i = 0; while (i < out_buf.size()) { ssize_t k = ::write(1, out_buf.data() + i, out_buf.size() - i); if (k <= 0) break; i += k; } out_buf.clear(); }
 template <class... A> None print_(const Str &sep, const Str &end, bool err, const A &...a) {
-  std::string e; std::string &o = err ? e : out_buf; bool f = true; ((f ? void(f = false) : put(o, sep), put(o, a)), ...); put(o, end);
+  std::string e; std::string &o = err ? e : out_buf; bool f = true; ((f ? void(f = false) : put(o, sep), put_whole(o, a)), ...); put(o, end);
   if (err) { flush_out(); fwrite(e.data(), 1, e.size(), stderr); } else if (out_buf.size() > 1 << 16) flush_out(); return {};
 }
 struct Out { const Str &sep; bool first = true;
-  template <class T> void one(const T &x) { if (!first) put(out_buf, sep); first = false; put(out_buf, x); }
+  template <class T> void one(const T &x) { if (!first) put(out_buf, sep); first = false; put_whole(out_buf, x); }
   template <class X> void all(X &&x, int L) { each(x, L, [&](auto &&y) { one(y); return true; }); } };
 inline Int write_(const Str &s) { put(out_buf, s); if (out_buf.size() > 1 << 16) flush_out(); return Int((int64_t)slen(s)); }
 struct In { Str all; size_t at = 0; bool got = false; int bad = 0; };  // bad: 0 stop on invalid UTF-8, 1 replace it, 2 drop it

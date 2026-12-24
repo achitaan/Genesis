@@ -36,6 +36,7 @@ class Regex:
         self.find_sure(self.tree, True)
         self.always_last = self.closes(self.tree) and len(self.names) == self.groups
         self.start = self.seq(list(self.tree), "rx_end")
+        self.pattern = pattern
 
     def no(self, what):
         raise Refused(self.line, f"{what} in a regular expression are not supported yet")
@@ -139,7 +140,7 @@ class Regex:
             more = f"{{ s.cnt[{r}] = n + 1; s.at[{r}] = i; if ({body}(s, i)) return true; s.cnt[{r}] = n; s.at[{r}] = l; }}"
             may = f"if (n < {hi}L && l != (int64_t)i)"
             rest = f"{may} {more} return {k}(s, i);" if op is C.MAX_REPEAT else f"if ({k}(s, i)) return true; {may} {more} return false;"
-            self.out.append(f"static bool {loop}(RxS &s, size_t i) {{ RxDeep q(s); int64_t n = s.cnt[{r}], l = s.at[{r}]; if (n < {lo}) {{ {more} return false; }} {rest} }}")
+            self.out.append(f"static bool {loop}(RxS &s, size_t i) {{ RxDeep q(s); int64_t n = s.cnt[{r}], l = s.at[{r}]; if (n < {lo}) {{ s.cnt[{r}] = n + 1; if ({body}(s, i)) return true; s.cnt[{r}] = n; return false; }} {rest} }}")
             return self.fn(f"int64_t n = s.cnt[{r}], l = s.at[{r}]; s.cnt[{r}] = 0; s.at[{r}] = -1; if ({loop}(s, i)) return true; s.cnt[{r}] = n; s.at[{r}] = l; return false;")
         if op is C.SUBPATTERN:
             g, on, off, p = a
@@ -173,8 +174,9 @@ class Regex:
         self.no(str(op).lower().replace("_", " "))
 
     def code(self):
+        from infer import cstr
         names = ", ".join(f'"{self.names[i]}"' if i in self.names else "nullptr" for i in range(self.groups + 1))
-        return "\n".join(self.out) + f"\nstatic const Rx rx{self.id}{{{self.groups}, {self.start}, {{{names}}}}};"
+        return "\n".join(self.out) + f"\nstatic const Rx rx{self.id}{{{self.groups}, {self.start}, {{{names}}}, nullptr, {cstr(self.pattern)}}};"
 
     def template(self, text):
         """A replacement string as literal pieces and group numbers."""

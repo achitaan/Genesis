@@ -302,9 +302,31 @@ class Extras:
                     if h[1:] == place(n) and h[0].startswith("iterating an object"):
                         n.listed = True
                         return this.call(f"def items(x):\n" + "".join(f" if isinstance(x, {c}):\n  for y in x: yield y\n  return\n" for c in h[0].split(":")[1].split(",")) + " for y in x: yield y", n, [n])
+                if isinstance(n, ast.expr) and any(h[0] == "the value of an enumeration" and h[2:] == place(n)[1:] for h in hints) and not hasattr(n, "bare"):
+                    n.bare = True
+                    return this.at(ast.Attribute(n, "value", ast.Load()), n)
+                if isinstance(n, ast.Call) and ("a dict or pairs", *place(n)) in hints and not hasattr(n, "listed"):
+                    n.listed = True
+                    made = this.call("def pairs(x):\n if isinstance(x, dict): return dict(x)\n return dict(x)", n, n.args)
+                    if isinstance(n.func, ast.Name):
+                        return made
+                    n.args = [made]  # d.update(x)
+                    return n
                 if isinstance(n, ast.expr) and ("unpacking an object", *place(n)) in hints and not hasattr(n, "listed"):
                     n.listed = True
                     return this.at(ast.Call(ast.Name("list", ast.Load()), [n], []), n)
+                return n
+
+            def visit_Set(self, n):
+                self.generic_visit(n)
+                if ("* in a set", *place(n)) in hints:
+                    return this.at(ast.Call(ast.Name("set", ast.Load()), [ast.List(n.elts, ast.Load())], []), n)
+                return n
+
+            def visit_Assign(self, n):
+                self.generic_visit(n)
+                if any(isinstance(t, ast.Subscript) and ("assigning to a slice", *place(t)) in hints for t in n.targets):
+                    n.value = this.at(ast.Call(ast.Name("list", ast.Load()), [n.value], []), n)
                 return n
 
             def visit_BinOp(self, n):
@@ -330,6 +352,15 @@ class Extras:
                         if isinstance(x, ast.IfExp) and ("a conditional iterator", *place(x)) in hints:
                             x.body, x.orelse = (this.at(ast.Call(ast.Name("list", ast.Load()), [y], []), y) for y in (x.body, x.orelse))
                 self.generic_visit(n)
+                for h in hints:
+                    if h[1:] == place(n) and h[0].startswith("replace by name:") and isinstance(k := n.keywords[0].value, ast.Dict) and k.keys and None not in k.keys:
+                        # replace(x, **{name: value}): one call for each field that name may be.
+                        method = isinstance(n.func, ast.Attribute) and n.func.attr == "_replace"
+                        what = "o_._replace({}=v_)" if method else ast.unparse(n.func) + "(o_, {}=v_)"
+                        x = n.func.value if method else n.args[0]
+                        for key, v in zip(k.keys, k.values):
+                            x = this.call("def replaced(o_, k_, v_):\n" + "".join(f" if k_ == {f!r}: return {what.format(f)}\n" for f in h[0].split(":")[1].split(",")) + " raise TypeError(f'got an unexpected keyword argument {k_!r}')", n, [x, key, v])
+                        return x
                 if ("a set method with several arguments", *place(n)) in hints and not any(isinstance(x, ast.Starred) for x in n.args):
                     if not n.args:
                         return this.at(ast.Call(ast.Attribute(n.func.value, "copy", ast.Load()), [], []), n)

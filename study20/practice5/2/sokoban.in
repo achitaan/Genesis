@@ -1,0 +1,74 @@
+; three good levels and a few bad ones
+show
+level first
+#####
+#@$.#
+#####
+end
+level room
+ ######
+##    #
+#  $$ #
+# @#..#
+#######
+end
+level stuck
+######
+#@   #
+# $. #
+##   #
+######
+end
+level gap
+####
+#@$.
+####
+end
+level twins
+#####
+#@@$.#
+end
+level odd
+######
+#@$..#
+######
+end
+level strange
+#####
+#@$X#
+#####
+end
+levels
+start nowhere
+start first
+hint
+play r
+play r
+status
+undo
+hint
+undo 5
+undo none
+start room
+hint
+play uurr dx
+play rrr
+play uurr d
+status
+hint
+play rd
+status
+restart
+status
+play l u r r r r
+hint
+start stuck
+play d
+hint
+play rr l
+play rur
+jump
+play
+hint
+level unfinished
+#####

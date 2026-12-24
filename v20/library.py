@@ -404,7 +404,6 @@ class Library:
         return None
 
     def run(self):
-        placed.count = 0
         self.bases()
         self.raises()
         self.modules()

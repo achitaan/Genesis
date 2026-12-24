@@ -150,13 +150,13 @@ struct LinesCur { Str s; bool any; size_t i = 0, e = 0;  // io.StringIO; any: \r
   bool next() { i = e; if (i >= s.n) return false; while (e < s.n) { char c = s.p[e++]; if (c == '\n') break; if (any && c == '\r') { if (e < s.n && s.p[e] == '\n') ++e; break; } } return true; }
   Str get() { return s.sub(i, e - i); } };
 template <class C> struct CsvCur {
-  C c; char delim; int L; Ref<List<Str>> row;
+  C c; char delim; int L; Ref<List<Str>> row; std::shared_ptr<int64_t> lines = std::make_shared<int64_t>(0);
   bool next() {
     enum { START, FIELD, QUOTED, AFTER, CRNL } st = START; bool rec = true; std::string f; row = mk<List<Str>>();
     auto save = [&] { row->v.push_back(mkstr(f)); f.clear(); };
     while (true) {
       if (!c.next()) { if (rec) return false; if (st == QUOTED || !f.empty()) { save(); return true; } return false; }
-      Str s = c.get(); bool done = false;
+      Str s = c.get(); bool done = false; ++*lines;
       for (size_t i = 0; i <= s.n; ++i) {
         bool eol = i == s.n; char x = eol ? '\n' : s.p[i]; bool nl = eol || x == '\n' || x == '\r';
         if (rec) { if (eol) { done = true; break; } if (nl) { st = CRNL; rec = false; continue; } rec = false; st = START; }
@@ -174,7 +174,7 @@ template <class C> struct CsvCur {
 template <class C> CsvCur<C> csv_(C c, char d, int L) { return {std::move(c), d, L, {}}; }
 template <class V, class C> struct CsvDict {
   CsvCur<C> c; bool fixed; Ref<List<Str>> names; bool on = false;  // fixed: the program can't see extra fields
-  Ref<Dict<Str, V>> d;
+  Ref<Dict<Str, V>> d; std::shared_ptr<int64_t> lines = c.lines;
   bool next() {
     if (!on) { on = true; if (!c.next()) return false; names = c.row; }
     do if (!c.next()) return false; while (c.row->v.empty());

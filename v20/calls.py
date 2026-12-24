@@ -664,6 +664,8 @@ def b_int(s, e):
         return T("int")
     ts = plain(s, e, 1, 2, ("base",))
     a = e.args[0]
+    if ts[0].kinds & {"obj:bytes", "obj:bytearray"}:
+        raise Again(e, "a number from bytes")
     r = s.dunder(e, a, ts[0], "__int__", [])
     if r:
         return r
@@ -2268,6 +2270,13 @@ def spans(s):
     return s.maybe
 
 
+def looped(s):
+    """Names that a loop or a comprehension gives their values."""
+    if not hasattr(s, "loop_names"):
+        s.loop_names = {n.id for x in ast.walk(s.module) if isinstance(x, (ast.For, ast.comprehension)) for n in ast.walk(x.target) if isinstance(n, ast.Name)}
+    return s.loop_names
+
+
 def pieces_of(s, x):
     """The parts of a pattern that is put together: known text, or None for a part that is only known at run time."""
     if isinstance(x, ast.Name):
@@ -2299,6 +2308,8 @@ def rx_value(s, e, pat, flags):
             parts = pieces_of(s, pat)
             head, tail = parts[0] or "", parts[-1] or ""
             texts, e.picked = ["$plain", *(t for t in spans(s) if t.startswith(head) and t.endswith(tail))], {}
+            if len(parts) > 1 and parts.count(None) == 1 and not any("(" in p for p in parts if p) and {n.id for n in ast.walk(pat) if isinstance(n, ast.Name)} <= looped(s):  # p + "$", where p is a text in a table
+                texts += [t for t in ("".join(t if p is None else p for p in parts) for t in spans(s)) if t not in texts]
             if isinstance(pat, ast.Call) and isinstance(pat.func, ast.Attribute) and pat.func.attr in ("join", "escape", "format", "replace"):
                 texts = ["$plain"]  # made here, so it is none of the texts in the program
             like = "".join("a" if p is None else p for p in parts) if any(parts) else ""

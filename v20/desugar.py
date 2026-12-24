@@ -387,7 +387,8 @@ class Desugar(ast.NodeTransformer):
         self.classes = {c.name: c for c in module.body if isinstance(c, ast.ClassDef)}
         self.functions = {f.name for f in ast.walk(module) if isinstance(f, ast.FunctionDef)}
         methods = {id(f) for c in self.classes.values() for f in c.body}
-        self.bound = {f.name for f in ast.walk(module) if isinstance(f, ast.FunctionDef) and id(f) not in methods} | {n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(module) if isinstance(n, ast.arg)}
+        fields = {id(t) for c in ast.walk(module) if isinstance(c, ast.ClassDef) for s in c.body if isinstance(s, (ast.Assign, ast.AnnAssign)) for t in (s.targets if isinstance(s, ast.Assign) else [s.target])}
+        self.bound = {f.name for f in ast.walk(module) if isinstance(f, ast.FunctionDef) and id(f) not in methods} | {n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) and id(n) not in fields} | {n.arg for n in ast.walk(module) if isinstance(n, ast.arg)}
         self.shared, self.static, self.cls = {}, {}, None
         self.own_value = set()
         self.enums = {}

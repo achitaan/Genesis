@@ -1,0 +1,45 @@
+# A small two-runway airport on a busy morning
+set turnaround=35 taxi=4 deadline=12:00
+runway 09L landing=3 takeoff=2
+runway 09R landing=4 takeoff=2
+gate A1
+gate A2
+gate B1 heavy
+gate "C 1"
+
+flight BA117 heavy at 06:00 passengers=280
+flight LH400 medium at 06:01 passengers=140
+flight AF022 medium at 06:01 passengers=155 fuel=30
+flight KL605 heavy at 06:02 passengers=300 fuel=60
+flight EI104 light at 06:02 passengers=40 fuel=2
+flight SK901 medium at 06:03 passengers=120 fuel=10
+flight MAYDAY1 light at 06:03 passengers=4 emergency
+flight IB625 medium at 06:04 passengers=130 stay
+departure TP210 medium at 06:03
+departure LX014 heavy at 06:05
+departure OS087 light at 06:06
+
+flight QF001 heavy at 07:30 passengers=410 emergency
+flight SQ026 heavy at 07:31 passengers=390
+flight AY005 medium at 07:31 passengers=99 fuel=5
+flight DL044 medium at 07:32 passengers=170
+close 09L from 07:28 to 08:10
+close A2 from 06:20 to 07:00
+flight NH211 medium at 11:40 passengers=210
+flight LATE9 light at 13:00
+
+# mistakes
+runway 09L landing=3
+runway 27 landing=fast
+gate D1 huge
+flight BA117 heavy at 09:00
+flight XX1 giant at 09:00
+flight XX2 light at 25:00
+flight XX3 light at 09:00 vip
+flight XX4 light
+flight XX5 light at 09:00 colour=red
+close Z9 from 08:00 to 09:00
+close A1 from 09:00 to 08:00
+set coffee=3
+gate "E1
+tower 5

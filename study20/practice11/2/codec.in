@@ -1,0 +1,52 @@
+text empty ""
+text one "x"
+text banana "banana bandana"
+text prose "she sells sea shells by the sea shore; the shells she sells are sea shells, so sure, if she sells shells on the sea shore\nthe shells are sea shore shells"
+repeat zeros 300 "\x00"
+repeat wave 12 "abcabcabd"
+hex ramp 00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16 17
+hex mixed ffffffff00c0ffeec0ffee0102030405050505
+text accents "na\u00efve caf\u00e9"
+
+pack empty huffman
+pack empty bwt+mtf+rle
+pack one huffman
+pack banana bwt
+pack banana mtf
+pack banana huffman
+pack zeros rle
+pack zeros lz
+pack zeros huffman
+pack wave lz
+pack ramp mtf
+pack ramp mtf+rle
+pack mixed rle
+pack prose lz
+pack prose bwt+mtf+rle+huffman
+pack accents lz+huffman
+compare prose
+compare zeros
+compare empty
+
+unpack rle 435783dcefe8 82 61
+unpack rle 4357f007732d 82 61
+unpack rle 4357f007732b 85
+unpack rle 5a5a00000000 00
+unpack rle 4357
+unpack rle 43zz
+unpack lz 435700000000 05 01 61 04 09
+unpack lz 435700000000 05 01 61 09 01
+unpack lz 435700000000 ff ff ff ff 0f
+unpack bwt 435700000000 09 61 62
+unpack huffman 435700000000 03 03 61 01 62 01 63 01 00
+unpack huffman 435700000000 09 02 61 01 62 01 00
+unpack zip 435700000000
+pack nothing rle
+pack banana rle+zip
+text broken "unclosed
+text number 12
+hex odd abc
+repeat many -1 "a"
+repeat huge 60000 "abc"
+pack banana
+explode banana

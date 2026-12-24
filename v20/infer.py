@@ -2578,6 +2578,8 @@ class Infer:
             self.ev(e.slice)
             own = {k for k in b.kinds if k.startswith("obj:") and "__getitem__" in b.p(k).cls.methods}
             if own and b.kinds & {"list", "dict", "str", "tuple", "deque"}:
+                if b.kinds & {"obj:bytes", "obj:bytearray"} and b.kinds - {"obj:bytes", "obj:bytearray", "none"}:
+                    raise Again(e, "a part of bytes or something else")
                 b = self.only(e.value, b, {"list", "dict", "str", "tuple", "deque"} | own, "indexing")
                 e.k = "arms"
                 return self.arms(e, e.value, b, lambda x: ast.Subscript(x, again(e.slice), ast.Load()))
@@ -2601,6 +2603,8 @@ class Infer:
             ok = {k for k in b.kinds & ok if k == "match" or (b.p(k).k.kinds & i or not b.p(k).k.kinds if k == "dict" else i & {"int", "bool", "slice"})} or ok
         if e.value.nar is None or b.kinds - ok:
             e.value.empty_ok = False
+            if b.kinds & {"obj:bytes", "obj:bytearray"} and b.kinds - {"obj:bytes", "obj:bytearray", "none"}:
+                raise Again(e, "a part of bytes or something else")
             b = self.only(e.value, b, ok, "indexing")
         if len(b.kinds) > 1:
             e.k = "arms"

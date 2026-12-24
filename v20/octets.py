@@ -73,9 +73,9 @@ def rjust(self, n, fill): return KIND(fill.xs * max(0, n - len(self.xs)) + self.
 def ljust(self, n, fill): return KIND(self.xs + fill.xs * max(0, n - len(self.xs)))
 def upper(self): return KIND([b - 32 if 97 <= b <= 122 else b for b in self.xs])
 def lower(self): return KIND([b + 32 if 65 <= b <= 90 else b for b in self.xs])
-def strip(self): return KIND(octets_strip(self.xs, True, True))
-def lstrip(self): return KIND(octets_strip(self.xs, True, False))
-def rstrip(self): return KIND(octets_strip(self.xs, False, True))
+def strip(self, x=None): return KIND(octets_strip(self.xs, True, True) if x is None else octets_strip_these(self.xs, x.xs, True, True))
+def lstrip(self, x=None): return KIND(octets_strip(self.xs, True, False) if x is None else octets_strip_these(self.xs, x.xs, True, False))
+def rstrip(self, x=None): return KIND(octets_strip(self.xs, False, True) if x is None else octets_strip_these(self.xs, x.xs, False, True))
 def __eq__(self, o): return isinstance(o, (bytes, bytearray)) and self.xs == o.xs
 def __lt__(self, o): return self.xs < o.xs
 def __le__(self, o): return self.xs <= o.xs
@@ -183,6 +183,11 @@ def octets_strip(xs, left, right):
     i, j = 0, len(xs)
     while left and i < j and (xs[i] == 32 or 9 <= xs[i] <= 13): i += 1
     while right and i < j and (xs[j - 1] == 32 or 9 <= xs[j - 1] <= 13): j -= 1
+    return xs[i:j]
+def octets_strip_these(xs, these, left, right):
+    i, j = 0, len(xs)
+    while left and i < j and xs[i] in these: i += 1
+    while right and i < j and xs[j - 1] in these: j -= 1
     return xs[i:j]
 ''', []),
     "octets_name": ('''
@@ -323,6 +328,22 @@ def octets_number(xs, order='big', signed=False):
     if signed and xs and n >= 256 ** len(xs) // 2: n -= 256 ** len(xs)
     return n
 ''', []),
+    "octets_slice": ('''
+def octets_slice(x, a, b, c):
+    if isinstance(x, (bytes, bytearray)): return x[a:b:c]
+    return x[a:b:c]
+''', ["bytes", "bytearray"]),
+    "octets_item": ('''
+def octets_item(x, i):
+    if isinstance(x, (bytes, bytearray)): return x[i]
+    return x[i]
+''', ["bytes", "bytearray"]),
+    "octets_whole": ('''
+def octets_whole(x, base=10):
+    if not isinstance(x, (bytes, bytearray)): return int(x, base) if isinstance(x, str) else int(x)
+    try: return int(''.join([chr(b) if b < 128 else '?' for b in x.xs]), base)
+    except ValueError: raise ValueError(f"invalid literal for int() with base {base}: {bytes(x.xs)!r}") from None
+''', ["bytes", "bytearray"]),
     "octets_int": ('''
 def octets_int(n, size=1, order='big', signed=False):
     if order != 'big' and order != 'little': raise ValueError("byteorder must be either 'little' or 'big'")
@@ -591,6 +612,8 @@ class Octets:
     def run(self):
         this = self
         hints = {h[1:] for h in self.module.hints if h[0] == "method:str.encode"}
+        mixed = {h[1:] for h in self.module.hints if h[0] == "a part of bytes or something else"}
+        numbers = {h[1:] for h in self.module.hints if h[0] == "a number from bytes"}
 
         class Do(ast.NodeTransformer):
             def visit_Constant(self, n):
@@ -602,6 +625,15 @@ class Octets:
                 if n.id in ("bytes", "bytearray") and this.full(n) == n.id and n.id not in this.need:
                     this.need.append(n.id)
                 return n
+
+            def visit_Subscript(self, n):
+                spot = place(n)
+                self.generic_visit(n)
+                if spot not in mixed or not isinstance(n.ctx, ast.Load):
+                    return n
+                if isinstance(n.slice, ast.Slice):
+                    return this.call("octets_slice", n, n.value, *(x or at(ast.Constant(None), n) for x in (n.slice.lower, n.slice.upper, n.slice.step)))
+                return this.call("octets_item", n, n.value, n.slice)
 
             def visit_Call(self, n):
                 spot = place(n)
@@ -627,6 +659,8 @@ class Octets:
                     else:
                         xs = this.call("octets_from", n, a[0])
                     return this.call(f, n, xs)
+                if f == "int" and spot in numbers:
+                    return this.call("octets_whole", n, *a, keywords=n.keywords)
                 if f in ("bytes.fromhex", "bytearray.fromhex"):
                     return this.call(f.split(".")[0], n, this.call("octets_fromhex", n, *a))
                 if f == "int.from_bytes" and a:

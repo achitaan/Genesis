@@ -1,0 +1,76 @@
+# sample orders
+table orders
+id,customer,region,product,price,qty
+1,c1,north,"Widget, large",12.50,4
+2,c2,south,Gadget,99.99,1
+3,c1,north,Gadget,95,2
+4,c3,east,Widget,10,
+5,c9,south,Cable,3.25,40
+6,c2,south,Widget,10,12
+7,c3,east,Cable,3,0
+8,c3,east
+9,c2,north,Gadget,101,1
+
+table customers
+customer,name,tier
+c1,Ada Works,gold
+c2,Bolt Ltd,silver
+c3,Crane Co,gold
+
+run orders
+  | where region = north and price >= 95
+  | select id, product, price
+
+run orders
+  | derive total = price * qty
+  | group region: sum total, count, avg price, max product
+  | sort -sum_total
+
+run orders
+  | tee input
+  | join customers on customer
+  | where tier = gold
+  | tee gold
+  | derive total = price * qty
+  | select name, product as item, total
+  | sort name, -total
+
+run orders
+  | derive unit = price / qty
+  | where unit != 0
+  | select region, product, unit
+  | sort region
+
+run orders
+  | distinct product
+  | head 2
+
+run orders
+  | where product contains "Widget, l"
+
+run orders
+  | where price > 5000
+  | sort qty
+
+run orders
+  | where region > 5
+
+run orders
+  | select id, colour
+
+run orders
+  | group region: median price
+
+run orders
+  | explode everything
+
+run invoices
+  | head 3
+
+run orders
+  | head many
+
+run orders
+  | derive x = product * 2
+
+nonsense here

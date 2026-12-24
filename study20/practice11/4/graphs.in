@@ -1,0 +1,54 @@
+# graph toolkit sample
+path a b
+graph roads undirected
+edge a b 4
+edge a c 2
+edge c b 1
+edge b d 5
+edge c d 8
+edge c e 10
+edge d e 2
+edge d f 6
+edge e f 3
+node g h
+edge g h 1
+info
+path a f
+path a g
+path a zz
+components
+colour
+topo
+graph pipes directed
+edge s a 10
+edge s b 10
+edge a b 2
+edge a c 4
+edge a d 8
+edge b d 9
+edge d c 6
+edge c t 10
+edge d t 10
+info
+flow s t
+flow s s
+topo
+path s t
+graph credit directed
+edge x y 4
+edge x z 5
+edge z y -3
+edge y w 2
+path x w
+components
+edge w z -1
+path x w
+topo
+components
+colour
+flow x w
+edge q q
+edge p q heavy
+frobnicate 1 2
+path x
+graph broken sideways

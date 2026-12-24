@@ -1,0 +1,61 @@
+[options]
+system = metric
+avoid = nuts
+colour = blue
+system = imperial
+
+[pantry]
+1 kg rice
+200 ml olive oil
+6 pc egg
+2 tsp salt
+1 pc lemon
+three g saffron
+
+[recipe porridge]
+serves 2
+tags vegetarian
+1 cup oats
+1 1/2 cup milk
+1/4 tsp salt
+1 tbsp honey
+
+[recipe risotto]
+serves 4
+tags vegetarian
+320 g rice
+1.2 l stock
+2 tbsp olive oil
+1 pc onion
+50 g parmesan
+1/2 tsp salt
+
+[recipe omelette]
+serves 1
+3 pc egg
+10 g butter
+1/0 tsp pepper
+2 handful chives
+
+[recipe satay]
+serves 3
+tags spicy,nuts
+150 g peanuts
+
+[recipe mystery]
+1 pc enigma
+
+[plan]
+mon breakfast = porridge for 3
+mon dinner = risotto for 6
+tue breakfast = omelette for 2
+tue lunch = satay for 2
+wed dinner = risotto for 2
+thu lunch = lasagne for 4
+fri brunch = porridge for 2
+sat breakfast = porridge for 0
+sun dinner = omelette for 4
+sun dinner = risotto for 5
+whenever we like
+[garden]
+basil

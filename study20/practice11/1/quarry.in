@@ -1,0 +1,46 @@
+# a tiny library
+find anything
+doc d1 lang=en year=1999 : The quick brown fox jumps over the lazy dog
+doc d2 lang=en year=2004 : A brown dog and a quick cat share the house
+doc d3 lang=fr year=2004 : Le chat dort dans la maison
+doc d4 lang=en year=2010 : Foxes hunt at night; the fox sleeps by day
+doc d5 lang=en year=2010 : House rules: no dogs, no foxes, no exceptions
+doc d6 lang=de year=1999 : Der Fuchs und der Hund
+doc d7 : Quick notes on brown bread and brown rice
+doc d8 lang=en year=2012 : The night train to the lazy river
+doc d1 : a second document with a used name
+doc d9 lang : malformed field
+doc
+find fox
+find quick brown
+find "quick brown"
+find "brown dog" OR "lazy dog"
+find fox* AND NOT dog*
+find lang:en year:2010
+find NOT lang:en
+find (quick OR lazy) AND (dog OR river)
+find NOT (the OR brown)
+find night AND NOT night
+find zebra
+find "the the"
+find QUICK "House"
+explain fox
+explain the quick dog
+explain "quick brown fox" lang:en
+explain NOT (NOT house OR (cat AND NOT dog))
+explain fox* OR hu*
+explain (a AND (b AND (c AND a)))
+explain night NOT NOT NOT night
+explain NOT the NOT brown
+explain zeb* lang:en
+# mistakes
+find
+find AND fox
+find (quick OR lazy
+find quick)
+find quick OR
+find "unclosed phrase
+find "..."
+find fox & dog
+find NOT
+delete d1

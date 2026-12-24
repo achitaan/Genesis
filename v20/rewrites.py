@@ -1519,6 +1519,43 @@ class Rewrites:
                     made.setdefault(t.id, []).append(n.value.func.id if isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) else None)
 
         called = {id(n.func) for n in ast.walk(self.module) if isinstance(n, ast.Call)}
+        puts = {}
+        for n in ast.walk(self.module):
+            for t in n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, (ast.AnnAssign, ast.NamedExpr)) else ():
+                if isinstance(t, ast.Attribute):
+                    puts.setdefault(t.attr, []).append(n)
+
+        def class_of(x, f, seen=()):
+            """The names of the classes that x may be an object of, as far as assignments and annotations show, or None."""
+            says = lambda a: {y.id for y in ast.walk(a) if isinstance(y, ast.Name)} | {y.value for y in ast.walk(a) if isinstance(y, ast.Constant) and isinstance(y.value, str)}
+            if isinstance(x, ast.Constant) and x.value is None:
+                return set()
+            if isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id in by:
+                return {x.func.id}
+            if ast.dump(x) in seen:
+                return set()
+            if isinstance(x, ast.Attribute):
+                values = [(n, None) for n in puts.get(x.attr, ())]
+            elif isinstance(x, ast.Name) and f is not None:
+                a = next((a for a in ast.walk(f) if isinstance(a, ast.arg) and a.arg == x.id), None)
+                if a is not None:
+                    return says(a.annotation) & {*by} or None if a.annotation is not None else None
+                stores = [n for n in ast.walk(f) if isinstance(n, ast.Name) and n.id == x.id and not isinstance(n.ctx, ast.Load)]
+                values = [(n, f) for n in ast.walk(f) if isinstance(n, ast.Assign) and len(n.targets) == 1 and any(n.targets[0] is s for s in stores) or isinstance(n, (ast.AnnAssign, ast.NamedExpr)) and any(n.target is s for s in stores)]
+                if len(values) != len(stores):
+                    return None
+            else:
+                return None
+            out = set()
+            for n, g in values:
+                if isinstance(n, ast.AnnAssign) and says(n.annotation) & {*by}:
+                    out |= says(n.annotation) & {*by}
+                    continue
+                more = class_of(n.value, g, (*seen, ast.dump(x))) if n.value is not None else None
+                if more is None:
+                    return None
+                out |= more
+            return out or None
 
         class Do(ast.NodeTransformer):
             cls = None
@@ -1561,6 +1598,8 @@ class Rewrites:
                     cs = [self.cls]
                 elif isinstance(x, ast.Name) and len(set(made.get(x.id, [None]))) == 1 and made.get(x.id, [None])[0] in by:
                     cs = [by[made[x.id][0]]]
+                elif len(one := class_of(x, self.fn) or ()) == 1:
+                    cs = [by[min(one)]]
                 else:
                     known, cs = False, [c for c in this.classes if any(fits(m) for m in c.body)]
                 named = sorted(t for t in texts & plain if t.startswith(head))
@@ -1593,6 +1632,8 @@ class Rewrites:
                 wrapped = lambda m: len(m.decorator_list) == 1 and this.takes_all(m.decorator_list[0])
                 usable = lambda m: (all(Shims.gives_back(this, d) for d in m.decorator_list) or wrapped(m)) and m.args.args and not m.args.kwarg and not m.args.kwonlyargs
                 other = {k for k, m in ms.items() if not usable(m)} | {y for c in family for z in ast.walk(c) for y in ([z.attr] if isinstance(z, ast.Attribute) and isinstance(z.ctx, ast.Store) and isinstance(z.value, ast.Name) and z.value.id == "self" else [z.id] if isinstance(z, ast.Name) and isinstance(z.ctx, ast.Store) and any(z in ast.walk(s) for s in c.body if isinstance(s, (ast.Assign, ast.AnnAssign))) else []) if y.startswith(head)}
+                if not head and id(n) in called and len(texts & ms.keys()) > 1:
+                    other |= ms.keys() - texts  # no text in the program is the name of these
                 if n.func.id == "hasattr":
                     return stmts(f"K in {(*sorted({*ms} | other), '')!r}", n, K=key)[0].value
                 out = n.args[2] if len(n.args) == 3 else stmts("{'': lambda: None}[K]", n, K=key)[0].value
@@ -1602,7 +1643,7 @@ class Rewrites:
                     if not any(isinstance(s, ast.FunctionDef) and s.name == "unsupported_attribute" for s in this.d.extra):
                         this.d.extra += stmts("def unsupported_attribute(k):\n native_stop('getattr is not supported yet for a name that the program computes')\n raise KeyError(k)", n)
                 for m in ms.values():
-                    if not usable(m):
+                    if m.name in other:
                         continue
                     a = m.args
                     if wrapped(m):

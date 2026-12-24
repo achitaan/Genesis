@@ -1,0 +1,80 @@
+help
+machine increment
+  right 0 -> 0 R right
+  right 1 -> 1 R right
+  right _ -> _ L carry
+  carry 1 -> 0 L carry
+  carry 0 -> 1 S halt
+  carry _ -> 1 S halt
+end
+trace increment 1011
+run increment 111
+run increment 12
+machine palindrome
+  pick a -> _ R seekA
+  pick b -> _ R seekB
+  pick _ -> _ S accept
+  seekA _ -> _ L testA
+  seekA * -> * R seekA
+  seekB _ -> _ L testB
+  seekB * -> * R seekB
+  testA a -> _ L back
+  testA _ -> _ S accept
+  testA * -> * S reject
+  testB b -> _ L back
+  testB _ -> _ S accept
+  testB * -> * S reject
+  back _ -> _ R pick
+  back * -> * L back
+end
+run palindrome abbabba
+run palindrome abab
+machine beaver              // four state busy beaver
+  a _ -> 1 R b
+  a 1 -> 1 L b
+  b _ -> 1 L a
+  b 1 -> _ L c
+  c _ -> 1 R halt
+  c 1 -> 1 L d
+  d _ -> 1 R d
+  d 1 -> _ R a
+end
+run beaver
+run beaver _ 50
+machine odd
+  s _ -> _ R missing
+  t _ -> _ R s
+end
+run odd
+machine broken
+  s 0 => 1 R s
+end
+rule 90 31 8
+rule 300 10 5
+rule 30 10 5 10201
+grid glider
+  .#.
+  ..#
+  ###
+end
+life glider 4
+classify glider
+grid blinker
+###
+end
+classify blinker
+grid rpent
+.##
+##.
+.#.
+end
+classify rpent
+classify rpent B36/S23
+life blinker 2 B0/S23
+classify blinker B9
+grid bad
+#x#
+end
+run nothing 1
+life glider soon
+launch rocket

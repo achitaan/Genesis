@@ -1,0 +1,62 @@
+# a very small cave
+room hut "Fisher's Hut" "Nets hang from every beam."
+room beach "Beach" "Grey pebbles, grey sea."
+room cave "Sea Cave" "Water drips from the roof." dark
+room vault "Vault" "A dry chamber cut into the rock."
+exit hut south beach
+exit beach east cave
+exit cave down vault locked key
+item table "oak table" in hut fixed
+item lamp "brass lamp" in hut light
+item chest "iron chest" in hut container closed
+item key "rusty key" in chest
+item spare "brass key" in beach
+item shell "white shell" in beach
+item rope "coil of rope" in beach
+item oar "oar" in beach
+item altar "stone altar" in vault fixed container
+item pearl "black pearl" in vault
+goal pearl in altar
+---
+take table
+take key
+open chest
+look
+take rusty key
+take the brass lamp
+i
+s
+take all
+drop lamp
+take brass key
+take brass
+take lamp
+history
+e
+take pearl
+light lamp
+undo
+light lamp
+light lamp
+go east
+d
+unlock down with lamp
+unlock down with rusty key
+unlock up with key
+d
+put pearl in altar
+take pearl
+put pearl altar
+put pearl in lamp
+put pearl in altar
+history
+undo
+undo 99
+redo
+redo
+light altar
+dance
+go sideways
+
+n
+inventory

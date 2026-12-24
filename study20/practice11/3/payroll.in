@@ -1,0 +1,38 @@
+# tax year settings
+band, 37700, 20
+band, 125140, 40
+band, 100000, 45
+band, -, 45
+allowance, 12570, 100000
+insurance, 12570, 8
+grade, director, salaried, 165000
+grade, senior, salaried, 62000
+grade, junior, salaried, 24000
+grade, shop, hourly, 12.75
+grade, temp, weekly, 500
+grade, shop, hourly, 13
+employee, E01, "Moreau, Claire", director, 5, STD
+employee, E02, Tomas Berg, senior, 8, STD
+employee, E03, Priya Nair, junior, 3, STD
+employee, E04, Sam Obi, shop, 0, STD
+employee, E05, Lena Fischer, shop, 4, FLAT20
+employee, E06, Kofi Mensah, senior, 5, NOALLOW
+employee, E07, Idle Worker, shop, 0, STD
+employee, E02, Copy Cat, junior, 0, STD
+employee, E08, No Grade, wizard, 0, STD
+employee, E09, Bad Code, junior, 0, XYZ
+employee, E10, Greedy, junior, 90, STD
+employee, E11, Short Row, junior
+hours, E04, 150, 12.5
+hours, E05, 80, 0
+hours, E05, 40, 6
+hours, E02, 10, 0
+hours, E04, 100, 0
+hours, E99, 10, 0
+bonus, E01, 20000, annual award
+bonus, E03, 250.005, referral
+bonus, E04, lots, mystery
+expense, E02, 84.20, train fare
+expense, E05, 12.99, gloves
+expense, E05, -3, refund
+overtime, E04, 2

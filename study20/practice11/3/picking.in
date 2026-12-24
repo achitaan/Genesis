@@ -1,0 +1,39 @@
+// small warehouse, two cross aisles
+MAP
+D..........
+.##.##.##..
+.##.##.##..
+.##.##.##..
+...........
+.##.##.##..
+.##.##.##.#
+.##.##.##.#
+..........#
+END
+SKU bolt   3 1 100 0.1
+SKU nut    6 2  50 0.05
+SKU drill  9 3   4 2.5
+SKU saw    3 6   6 1.2
+SKU paint  6 7  10 5.0
+SKU glue  10 5   3 0.4
+SKU anvil  0 8   2 40
+SKU tape   9 8   0 0.2
+SKU rope   0 4   8 3.0
+SKU ghost  1 1   5 1.0
+SKU wall  10 8   5 1.0
+SKU bolt   0 1   5 1.0
+SKU far   30 2   5 1.0
+SKU odd    a b   5 1.0
+CART 15
+CART -4
+ORDER A100 2 paint:2 bolt:20 glue:1
+ORDER A101 1 drill:2 saw:3
+ORDER A102 3 nut:40 rope:2 anvil:1
+ORDER A103 1 rope:7 glue:5
+ORDER A104 2 tape:1 widget:2
+ORDER A105 2 paint:9
+ORDER A101 1 bolt:1
+ORDER A106 2 bolt:none
+ORDER A107 high bolt:1
+ORDER A108 4
+SHIP now

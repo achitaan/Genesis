@@ -295,8 +295,12 @@ class Errors:
         if "raise" in used:
             text = "def errors$raise(x):\n errors$note(x)\n"
             for n in names:
-                text += f" if type(x) is {n}$data: raise {n}(native_told(x))\n"
-            extra += stmts(text, old)
+                text += f" if isinstance(x, ({n}$data,)): raise {n}(native_told(x))\n"
+            f = stmts(text, old)
+            for t in ast.walk(f[0]):
+                if isinstance(t, ast.If):
+                    t.test.exact = True  # not a derived class, which has a test of its own
+            extra += f
         self.module.body[i:i] = extra
         self.module.body[first:first] = start
 

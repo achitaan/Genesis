@@ -1,0 +1,61 @@
+theorem Socrates
+axiom all x. man(x) -> mortal(x)
+axiom man(socrates)
+prove mortal(socrates)
+prove mortal(zeus)
+prove exists x. mortal(x)
+
+theorem Propositional tautologies
+prove p | ~p
+prove ((p -> q) -> p) -> p
+prove (p -> q) <-> (~q -> ~p)
+prove ~(p & q) <-> ~p | ~q
+prove p -> q
+
+theorem Quantifiers
+prove exists x. drinks(x) -> (all y. drinks(y))
+prove (exists y. all x. loves(x, y)) -> (all x. exists y. loves(x, y))
+prove (all x. exists y. loves(x, y)) -> (exists y. all x. loves(x, y))
+prove ~(exists b. all x. shaves(b, x) <-> ~shaves(x, x))
+
+theorem Family
+axiom all x y. parent(x, y) -> ancestor(x, y)
+axiom all x y z. parent(x, y) & ancestor(y, z) -> ancestor(x, z)
+axiom parent(ann, bob) & parent(bob, cat)
+axiom parent(cat, dan)
+clauses
+prove ancestor(ann, dan)
+
+theorem Curiosity
+axiom all x. (all y. animal(y) -> loves(x, y)) -> (exists y. loves(y, x))
+axiom all x. (exists y. animal(y) & kills(x, y)) -> (all z. ~loves(z, x))
+axiom all x. animal(x) -> loves(jack, x)
+axiom kills(jack, tuna) | kills(curiosity, tuna)
+axiom cat(tuna)
+axiom all x. cat(x) -> animal(x)
+prove kills(curiosity, tuna)
+
+theorem Serial, symmetric and transitive means reflexive
+axiom all x. exists y. r(x, y)
+axiom all x y. r(x, y) -> r(y, x)
+axiom all x y z. r(x, y) & r(y, z) -> r(x, z)
+prove all x. r(x, x)
+prove all x y. r(x, y)
+
+theorem Endless
+axiom p(zero)
+axiom all x. p(x) -> p(s(x))
+prove p(s(s(zero)))
+prove q(zero)
+
+theorem Mistakes
+axiom all x p(x)
+axiom p(x,
+axiom p & & q
+axiom p ? q
+axiom all x. x
+axiom (p | q
+axiom p q
+axiom all . p
+assume p
+clauses

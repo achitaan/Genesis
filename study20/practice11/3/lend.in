@@ -1,0 +1,55 @@
+# catalogue
+book 9780001 "The Left Hand of Darkness" 1
+book 9780002 "A Wizard of Earthsea" 2
+book 9780003 "Middlemarch" 1
+book 9780004 "Silent Spring" 1
+book 9780005 "Matilda" 2
+book 9780001 "Duplicate" 1
+book 9780006 "Nothing" 0
+member M1 "Ada Okafor" adult
+member M2 "Ben Ruiz" child
+member M3 "Chen Li" staff
+member M4 "Dara Novak" adult
+member M5 "Eve" robot
+lend M1 9780001
+day 2026-03-02
+lend M1 9780001
+lend M1 9780003
+lend M2 9780005
+lend M2 9780002
+lend M3 9780004
+lend M4 9780001
+reserve M4 9780001
+reserve M2 9780001
+reserve M4 9780001
+reserve M4 9780005
+lend M9 9780001
+renew M1 9780001
+renew M1 9780003
+frobnicate M1
+lend M1 "unterminated
+day 2026-03-01
+day 2026-02-30
+report books
+day 2026-04-20
+report overdue
+renew M1 9780003
+return M1 9780001
+return M1 9780003
+return M1 9780003
+day 2026-04-22
+lend M2 9780001
+lend M4 9780001
+day 2026-05-04
+return M4 9780001
+pay M1 abc
+pay M1 -2
+pay M1 100
+pay M1 5.00
+return M2 9780005
+return M2 9780002
+cancel M2 9780001
+cancel M2 9780001
+report members
+report books
+report staff

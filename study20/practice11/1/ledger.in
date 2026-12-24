@@ -1,0 +1,45 @@
+# March statement
+[settings]
+opening = 5,000.00
+closing = 5,934.17
+window = 4
+tolerance = 0.50
+currency = EUR
+window = soon
+
+[bank]
+2024-03-01, "1,200.00", TRANSFER INV-101 ACME CORP
+2024-03-02, (45.90), CARD 4471 GREEN GROCER
+03/03/2024, 12.00 DR, COFFEE HOUSE
+2024-03-03, 12.00 DR, COFFEE HOUSE
+2024-03-05, -310.25, City Power & Light
+2024-03-06, 640.00, DEPOSIT BRANCH 12
+2024-03-08, -99.99, INV-101 REFUND
+2024-03-09, -75.00, Paper Supplies Ltd
+2024-03-10, -75.00, Harbour Taxi
+2024-03-12, 250.00, INV-104 short payment
+2024-03-15, -4.50, MONTHLY FEE
+2024-03-20, -520.00, RENT PAYMENT
+2024-02-30, 10.00, IMPOSSIBLE DAY
+2024-03-21, ten, WORDS
+2024-03-21, 1.005, FRACTION
+2024-03-22, 5.00
+
+[book]
+INV-101, 2024-02-27, 1200.00, Acme Corp
+CHQ-01, 2024-03-01, -45.90, Green Grocer
+CHQ-02, 2024-03-02, -12.00, Coffee House
+CHQ-03, 2024-03-04, -310.00, City Power and Light
+DEP-1, 2024-03-05, 200.00, Cash sales Monday
+DEP-2, 2024-03-05, 140.00, Cash sales Tuesday
+DEP-3, 2024-03-06, 300.00, Cash sales Wednesday
+DEP-4, 2024-03-06, 55.00, Cash sales extra
+CHQ-04, 2024-03-09, -75.00, Harbour Taxi
+CHQ-05, 2024-03-10, -75.00, Paper Supplies
+INV-104, 2024-03-01, 260.00, Bolt and Sons
+RENT-3, 2024-03-01, -520.00, Landlord
+INV-104, 2024-03-02, 1.00, Duplicate ref
+CHQ-06, 2024-03-28, "-1,080.00", Roof repairs
+
+[notes]
+anything here is skipped

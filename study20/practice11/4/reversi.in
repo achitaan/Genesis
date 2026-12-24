@@ -1,0 +1,47 @@
+# errors before any game
+show
+new 5
+new 6 9
+new six
+new 6 3
+show
+moves
+hint
+play a1
+play z9
+play
+play c2
+show
+score
+moves
+ai
+play b2
+undo
+undo
+score
+undo
+undo
+undo
+dance
+ai x
+hint
+ai 4
+show
+score
+undo
+ai 2
+auto
+moves
+play a1
+ai
+hint
+new 4 5
+show
+ai 3
+hint
+auto
+score
+new 8 2
+ai 10
+show
+auto

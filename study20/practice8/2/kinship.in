@@ -1,0 +1,79 @@
+stats
+person A Arthur Vale m 1850-1921
+person B Beatrice Holm f 1855-1930
+person X Xenia Marsh f 1860-1940
+person C Conrad Vale m 1880-1950
+person D Dora Vale f 1883-1971
+person E Edwin Vale m 1892-1960
+person F Flora Pike f 1884-1955
+person G Gilbert Stone m 1879-1944
+person H Hugo Vale m 1910-1990
+person I Iris Stone f 1912-2001
+person J Julia Vale f 1938
+person K Karl Vale m 1941
+person L Lena Orr f 1965
+person M Milo Orr m 1992
+person N Nora Orr f 2020
+person S Sven Lund m 1900-1970
+person T Tess Vale f 1925
+child C of A B
+child D of A B
+child E of A X
+child H of C F
+child I of D G
+child J of H I
+child K of H
+child K of I
+child L of J
+child M of L
+child N of M
+child T of E
+marriage A B 1879
+marriage A X 1931
+marriage C F 1908
+marriage D G 1905
+marriage H I 1936
+marriage D S 1950
+
+relation A C
+relation C A
+relation B H
+relation J A
+relation N A
+relation A N
+relation J K
+relation C D
+relation C E
+relation D H
+relation H D
+relation A A
+relation H I
+relation T H
+relation J T
+relation N T
+relation I N
+relation C G
+relation F D
+relation G F
+relation G S
+relation G X
+relation E M
+relation D N
+ancestors J
+descendants D
+inbreeding J
+inbreeding H
+inbreeding A
+stats
+
+# mistakes
+person A Another One m 1900
+person Z Zed Backwards m 1900-1800
+child A of J
+child M of F
+child C of A
+child Q of A
+child X of B
+relation A W
+relation A
+dance A B

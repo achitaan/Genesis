@@ -1,0 +1,58 @@
+# classic 4x4
+size 4
+top    - - 1 2
+bottom 2 - - -
+left   - 2 - -
+right  - - 3 -
+
+size 4
+top 4 3 2 1
+left 4 3 2 1
+
+size 5
+top 2 - - - 3
+left 3 - 2 - -
+given 2 2 5
+given 0 0 1
+
+size 3
+top 3 - -
+given 0 0 3
+
+size 2
+
+size 3
+top 1 1 1
+
+size 4
+top 2 2 - -
+given 0 0 1
+given 0 1 2
+given 1 0 2
+given 1 1 1
+
+size 9
+
+size four
+
+top 1 2
+
+size 3
+top 1 2
+
+size 3
+left 1 - 7
+
+size 3
+given 0 0
+
+size 3
+given 0 0 1
+given 0 0 2
+
+size 3
+middle 1 2 3
+
+size 3
+top - - -
+top - - -

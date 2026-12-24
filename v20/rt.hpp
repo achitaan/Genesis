@@ -85,6 +85,26 @@ template <class T> struct Ref {
   T &operator*() const { return *p; }
 };
 template <class T, class... A> Ref<T> mk(A &&...a) { return Ref<T>(new T(std::forward<A>(a)...)); }
+// A local variable that function values share: it lives until the last of them is gone.
+template <class T> struct Held { int64_t rc = 0; T v; template <class... A> explicit Held(A &&...a) : v(std::forward<A>(a)...) {} };
+template <class T> struct Hold {
+  Ref<Held<T>> r;
+  explicit Hold(Ref<Held<T>> x) : r(std::move(x)) {}
+  Hold(T &v) : r(reinterpret_cast<Held<T> *>(reinterpret_cast<char *>(&v) - offsetof(Held<T>, v))) {}  // v is in a Held
+  T *get() const { return &r->v; }
+  T &operator*() const { return r->v; }
+};
+template <class T, class... A> Hold<T> hold(A &&...a) { return Hold<T>(mk<Held<T>>(std::forward<A>(a)...)); }
+template <class T> Hold<T> held_by(T &v) { return Hold<T>(v); }
+// An attribute that __init__ does not set.
+[[noreturn]] inline void no_attribute(int L, const char *why);
+template <class T> struct Late {
+  T v{};
+  bool set = false;
+  Late &operator=(T x) { v = std::move(x); set = true; return *this; }
+  void drop(int L, const char *why) { if (!set) no_attribute(L, why); v = T{}; set = false; }
+  const T &get(int L, const char *why) const { if (!set) [[unlikely]] no_attribute(L, why); return v; }
+};
 struct None {};
 struct Unit {};  // the value of a set's entries, so that a dict of Nones stays a dict
 
@@ -271,6 +291,7 @@ template <class S> struct Fn : std::function<S> { using std::function<S>::functi
 template <class F, class L> F ident(uint64_t id, L &&l) { F f(std::forward<L>(l)); f.id = id; return f; }
 inline uint64_t fn_id(uint64_t h, std::initializer_list<const void *> ps) { for (auto p : ps) h = (h ^ (uint64_t)p) * 0x9e3779b97f4a7c15ull; return h | (1ull << 63); }
 template <class F, class L> F named(const char *n, L &&l) { F f(std::forward<L>(l)); f.name = n; return f; }
+template <class F, class L, class M> F wraps_(const M &m, L &&l) { F f(std::forward<L>(l)); f.name = m.name; return f; }
 template <class T> struct is_fn : std::false_type {};
 template <class S> struct is_fn<Fn<S>> : std::true_type {};
 // A bool with its own storage, so vector elements are addressable.
@@ -1118,6 +1139,7 @@ template <class... A> COLD PyErr made_err(int k, int L, const A &...a) {
   return e;
 }
 [[noreturn]] COLD inline void fail(PyErr e) { throw e; }
+[[noreturn]] COLD inline void no_attribute(int L, const char *why) { fail(E_Attr, why, L); }
 COLD inline Str err_args(const PyErr &e) { std::string o; put_repr(o, e); o.erase(0, o.find('(')); if (e.many == 1 || !e.many) o.insert(o.size() - 1, ","); return mkstr(o); }
 template <class T> HOT Str str_(const T &x) { if constexpr (std::is_same_v<T, Str>) return x; else { char b[24]; if constexpr (std::is_same_v<T, Int>) if (x.small()) { auto r = std::to_chars(b, b + 24, x.i()); return mkstr(b, r.ptr - b); } std::string o; put(o, x); return mkstr(o); } }
 // Reuses one growing buffer; taking it by move keeps nested calls safe.

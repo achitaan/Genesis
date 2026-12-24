@@ -101,11 +101,14 @@ class Infer:
         self.obs, self.sites, self.loops_open = {}, [], {}
         self.final = False
         self.known, self.closures = {}, []
+        self.asked_for = []  # the expressions whose types are being found, from the outside in
+        self.quiet_ones, self.loud = {}, None
         self.refused, self.again = None, []
         for s in ast.walk(module):
             if isinstance(s, ast.ClassDef):
                 self.declare(s)
         import stored
+        stored.views(module)
         stored.mark(module, {n for n, c in self.classes.items() if c.data and "__init__" not in c.methods})
         for f in self.r.funs.values():
             f.live = f is self.main
@@ -144,7 +147,7 @@ class Infer:
             if isinstance(b, ast.FunctionDef):
                 if b.decorator_list and [ast.unparse(d) for d in b.decorator_list] != ["property"]:
                     raise Refused(b.lineno, "this method decorator is not supported yet")
-                if named and b.name.startswith("__") and b.name not in ("__str__", "__contains__"):
+                if named and b.name.startswith("__") and b.name not in ("__str__", "__contains__", "__format__"):
                     raise Refused(b.lineno, f"{b.name} on a NamedTuple is not supported yet")
                 if b.decorator_list:
                     c.props.add(b.name)
@@ -184,6 +187,7 @@ class Infer:
                 for x in ast.walk(t):
                     if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id == init.node.args.args[0].arg:
                         c.sure.add(x.attr)
+        c.sure |= set(getattr(s, "late", ()))
         self.classes[s.name] = c
 
     def is_exc(self, a, b):
@@ -331,6 +335,10 @@ class Infer:
             raise Dead
         return t
 
+    def flagged(self, *ts):
+        """Is one of these a member of an IntFlag, whose | & ^ ~ give a member again?"""
+        return any(k.startswith("obj:") and getattr(t.p(k).cls.node, "flag", False) for t in ts for k in t.kinds)
+
     def plain_member(self, e, t, allowed=("int", "str")):
         """A member of IntEnum or a similar class where a number or text is needed: use its value."""
         k = next(iter(t.kinds), "")
@@ -409,7 +417,36 @@ class Infer:
         want = ctype(t)
         return c if c.startswith(f"mk<{want[4:-1]}>(") else f"co<{want}>({c})"
 
+    def noisy(self, g, seen=()):
+        """Can it matter when the function g runs? Yes, unless it plainly only computes a value."""
+        if g in self.quiet_ones:
+            return self.quiet_ones[g]
+        out = g.gen
+        this = g.node.args.args[0].arg if g.node.args.args and g.name.split("$")[-1] == "__init__" else None
+        for n in ast.walk(g.node) if not out else ():
+            if isinstance(n, (ast.Raise, ast.Global, ast.Nonlocal, ast.Delete, ast.NamedExpr, ast.With, ast.Try, ast.While, ast.Assert)) or isinstance(n, (ast.Attribute, ast.Subscript)) and not isinstance(n.ctx, ast.Load) and not (isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == this):
+                out = True
+            elif isinstance(n, ast.Call) and not getattr(n, "pure", False) and not getattr(n, "entered", ()):
+                out = True
+            if out:
+                break
+        out = out or any(h not in seen and h is not g and self.noisy(h, (*seen, g)) for h in g.direct)
+        if self.final and not seen:
+            self.quiet_ones[g] = out
+        return out
+
+    def is_loud(self):
+        if self.loud is None:
+            self.loud = any(self.noisy(f) for c in self.classes.values() for m in ("__eq__", "__hash__", "__str__", "__repr__", "__bool__", "__len__") if (f := c.methods.get(m)) and f.live)
+        return self.loud
+
     def impure(self, e):
+        if any(map(self.noisy, getattr(e, "entered", ()))):
+            return True
+        if self.final and not isinstance(e, (ast.Name, ast.Constant)):
+            # Comparing, hashing and printing objects calls their methods, also from inside collections.
+            if self.is_loud() and any(isinstance(n, (ast.Call, ast.Compare, ast.BoolOp, ast.IfExp, ast.JoinedStr, ast.UnaryOp, ast.BinOp, ast.Subscript, ast.Dict, ast.Set)) for n in ast.walk(e)):
+                return True
         for n in ast.walk(e):
             if isinstance(n, ast.NamedExpr):
                 return True
@@ -427,14 +464,14 @@ class Infer:
         v = self.var_of(e) if isinstance(e, ast.Name) else None
         return v is not None and e.ty.kinds == v.t.kinds
 
-    def seq(self, es, cs, fmt, first=()):
+    def seq(self, es, cs, fmt, first=(), force=False):
         """Python evaluates operands left to right; C++ does not promise that. The operands in first go before the others."""
         rank = {id(x): i for i, x in enumerate(first)}
         live = sorted((i for i, e in enumerate(es) if not isinstance(e, (ast.Constant, ast.Lambda))), key=lambda i: rank.get(id(es[i]), len(rank)))
         # When an operand can fail, later ones may only be valid because it did not, and the order decides
         # which error is raised. A variable of a settled type is valid either way.
         risky = [i for i in live if self.fails(es[i])]
-        if len(live) < 2 or not (any(self.impure(es[i]) for i in live) or risky and any(i in risky or not self.settled_name(es[i]) for i in live[live.index(risky[0]) + 1:])):
+        if len(live) < 2 or not force and not (any(self.impure(es[i]) for i in live) or risky and any(i in risky or not self.settled_name(es[i]) for i in live[live.index(risky[0]) + 1:])):
             return fmt(*cs)
         self.n += 1
         out = [f"auto q{self.n}_{i} = {cs[i]};" for i in live]
@@ -584,21 +621,26 @@ class Infer:
     # ----- assignment -----
     def handed(self, e, given, fs):
         """An iterator passed to a function value, and one that comes back."""
-        mine = lambda x: getattr(x, "owned", False) and not self.caps(x.owned)
+        mine = lambda x: getattr(x, "owned", False) and not self.binds(x.owned)
         all_mine = not any(not isinstance(x, ast.Starred) and "iter" in x.ty.kinds and not mine(x) for x in given if hasattr(x, "ty"))
         for v in [v for f in fs for v in f.params] if not all_mine else ():
             if not getattr(v, "borrowed", False):
                 v.borrowed = True
                 ty.bump()
-        if all_mine and not any(self.caps(f) for f in fs):
+        # A lambda such as x -> self.rows(x) gives what its body gives.
+        if all_mine and not any("iter" in f.node.body.ty.kinds and not mine(f.node.body) if isinstance(f.node, ast.Lambda) and hasattr(f.node.body, "ty") else self.binds(f) if f.gen else False for f in fs):
             from calls import Free
             e.owned = Free
+
+    def apart(self, t):
+        """Do the functions that t may be hold all they need?  They keep their variables, but one may be an iterator."""
+        return all(not (getattr(v, "borrowed", False) and "iter" in v.t.kinds) for f in t.p("func").fs for v in self.held(f.node, f))
 
     def lend(self, v, t, e):
         """Note a variable that may hold an iterator which needs the variables of some running function."""
         if e is None:
             return  # an item of a collection holds what it needs
-        if "iter" in t.kinds and not (getattr(e, "owned", False) and not self.caps(e.owned)) and not getattr(v, "borrowed", False):
+        if "iter" in t.kinds and not (getattr(e, "owned", False) and not self.binds(e.owned)) and not getattr(v, "borrowed", False):
             v.borrowed = True
             ty.bump()
 
@@ -1017,16 +1059,27 @@ class Infer:
         if m is None:
             raise Refused(e.lineno, f"{type(e).__name__} expressions are not supported yet")
         e.nar = None
-        t = m(e)
+        self.asked_for.append(e)
+        try:
+            t = m(e)
+        finally:
+            self.asked_for.pop()
         e.ty = t
         if "iter" in t.kinds and (isinstance(e, (ast.Attribute, ast.Subscript)) or isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) and e.func.attr in ("pop", "popleft", "get", "setdefault", "get_nowait") and not getattr(e, "owned", False)):
             from calls import Free
             e.owned = Free  # it was stored, so it holds what it needs
-        if isinstance(e, ast.IfExp) and "iter" in t.kinds and all(not x.live or "iter" not in x.ty.kinds or getattr(x, "owned", False) and not self.caps(x.owned) for x in (e.body, e.orelse)):
+        if hasattr(e, "kept_view") and t.kinds == {"iter"} and not getattr(e.func, "d", None):
+            b = getattr(e.func.value, "ty", None)
+            if b is not None and "dict" in b.kinds:
+                raise Again(e, "keeping a view")
+        if isinstance(e, ast.IfExp) and "iter" in t.kinds and all(not x.live or "iter" not in x.ty.kinds or getattr(x, "owned", False) and not self.binds(x.owned) for x in (e.body, e.orelse)):
             from calls import Free
             e.owned = Free
-        if hasattr(e, "stored") and "iter" in t.kinds and not (getattr(e, "owned", False) and not self.caps(e.owned)):
-            raise Again(e, "keeping an iterator")
+        if isinstance(e, ast.BoolOp) and "iter" in t.kinds and all("iter" not in getattr(x, "ty", t).kinds or getattr(x, "owned", False) and not self.binds(x.owned) for x in e.values):
+            from calls import Free
+            e.owned = Free
+        if hasattr(e, "stored") and "iter" in t.kinds and not (getattr(e, "owned", False) and not self.binds(e.owned)):
+            raise Again(e, "keeping an iterator") if self.final else ty.Late(e, lambda: Again(e, "keeping an iterator"), "keeping this iterator is not supported here")
         if not t.kinds or getattr(e, "never", False):
             d = Dead()
             d.node = e
@@ -1143,9 +1196,13 @@ class Infer:
             flow(e.rest_type, f.params[n - 1].t)
         given = lambda: ", ".join(self.caps(f) + [f"a{i}" for i in range(n)] + [self.gs(d, v.t) for (_, d), v in zip(only, f.params[n:])])
         self.uses_of(f, True)
-        self.closures.append((e, f, self.f))
+        for g in [self.f, *self.lamstack()]:  # it hands on what the function value will hold
+            g.uses |= {v for v in f.uses if v.owner not in (g, f, self.main) and v.captured}
+        self.closures.append((e, f))
 
         def cg():
+            if hasattr(f.node, "wraps") and self.with_name(t, "", "") != "":
+                return f"wraps_<{ctype(t)}>({self.g(f.node.wraps)}, {self.identity(t, e, f, code())})"
             return self.with_name(t, getattr(f.node, "bound", None) or f.name.split("$")[-1] if not f.name.split("$")[-1].isdigit() else f.name.split("$")[0], self.identity(t, e, f, code()))
 
         def code():
@@ -1170,7 +1227,7 @@ class Infer:
         if not self.asks_same:
             return code
         import zlib
-        held = [f"{v.c}_b.get()" for v in self.held(e, f)]
+        held = [f"&{v.c}" for v in self.held(e, f)]
         same = getattr(f.node, "called", None) or getattr(f.node, "same", None)
         if getattr(f.node, "bound", None):
             same = "." + f.node.bound
@@ -1227,12 +1284,17 @@ class Infer:
             check = f"not_meant<{', '.join(ctype(p.e.view({k})) for k in sorted(no))}>(args[i], {f.node.lineno}); " if no else ""
             args.append(f"auto r{n} = mk<List<{el}>>(); for (size_t i = {n}; i < args.size(); ++i) {{ {check}r{n}->v.push_back(co<{el}>(args[i])); }} {ctype(t)} a{n} = co<{ctype(t)}>(Vt<{el}>{{r{n}}});")
         args = " ".join(args)
+        if hasattr(f.node, "wraps") and (low or not rest):  # the message of the error has the name of another function
+            get += f'if (args.size() < {low}{"" if rest else f" || args.size() > {n}"}) stop("a wrong number of arguments here is not supported by the experiment", L); '
         held = f'if (args.size() > {n}) stop("giving a value for this default of a lambda is not supported by the experiment", L); ' if getattr(f.node, "held", False) and not rest else ""
         missing = "std::initializer_list<const char*>{" + ", ".join(cstr(x) for x in names) + "}"
-        return f"{box}(const Vec<{ctype(p.e)}>& args, int L) -> {ctype(p.ret)} {{ {get}{held}if (args.size() < {low}{'' if rest else f' || args.size() > {n}'}) arity_fail({cstr(own or ('<lambda>' if isinstance(f.node, ast.Lambda) else f.name))}, {missing}, {n}, {int(own is not None)}, args.size(), L); {args} return co<{ctype(p.ret)}>({call}); }}"
+        return f"{box}(const Vec<{ctype(p.e)}>& args, int L) -> {ctype(p.ret)} {{ {get}{held}if (args.size() < {low}{'' if rest else f' || args.size() > {n}'}) arity_fail({cstr(own or ('<lambda>' if isinstance(f.node, ast.Lambda) else f.name))}, {missing}, {n}, {int(own is not None and not getattr(f.node, "unbound", False))}, args.size(), L); {args} return co<{ctype(p.ret)}>({call}); }}"
 
-    def uses_of(self, g, value=False):
+    def uses_of(self, g, value=False, mark=True):
         """Calling g from here reads and writes the outer names that g uses. A function value holds its own locals."""
+        if not value and mark:
+            for x in self.asked_for:
+                x.__dict__.setdefault("entered", set()).add(g)
         for f in [self.f, *self.lamstack()]:
             f.calls.add(g)
             if not value:
@@ -1247,6 +1309,15 @@ class Infer:
 
     def caps(self, f):
         return [v.c for v in sorted(f.uses, key=lambda v: v.id) if v.owner is not self.main and v.owner is not f and not hasattr(v, "fun") and v.captured]
+
+    def binds(self, f):
+        """What a generator of f needs from functions that may have returned: it shares their variables, but not all can be."""
+        if not getattr(f, "gen", False):
+            return self.caps(f)
+        shared = [v for v in f.uses if v.owner is not self.main and v.owner is not f and not hasattr(v, "fun") and v.captured]
+        if self.final:
+            f.relied = True
+        return [v for v in shared if v.flag or getattr(v, "borrowed", False) and "iter" in v.t.kinds]
 
     def effects(self, f):
         for v in f.assigns:
@@ -1380,7 +1451,8 @@ class Infer:
         if t.kinds == {"delta"} and isinstance(e.op, ast.USub):
             e.cg = lambda: f"neg({self.g(e.operand)})"
             return T("delta")
-        self.plain_member(e.operand, t)
+        if not (isinstance(e.op, ast.Invert) and self.flagged(t)):
+            self.plain_member(e.operand, t)
         r = self.dunder(e, e.operand, t, {"USub": "__neg__", "UAdd": "__pos__", "Invert": "__invert__"}[type(e.op).__name__], [])
         if isinstance(e.op, ast.UAdd) and "dict" in t.kinds and t.kinds <= {"dict", "none"}:
             raise Again(e, "the positive counts")
@@ -1453,7 +1525,8 @@ class Infer:
             e.cg = lambda: f"Int({c}L)" if abs(c) < 1 << 62 else f"norm(mpz_class(\"{c}\"))"
             return T("int")
         if any(k.startswith("obj:") for k in a.kinds | b.kinds):
-            self.plain_member(e.left, a), self.plain_member(e.right, b)
+            if op not in ("BitAnd", "BitOr", "BitXor") or not self.flagged(a, b):
+                self.plain_member(e.left, a), self.plain_member(e.right, b)
             n = {"Add": "add", "Sub": "sub", "Mult": "mul", "Div": "truediv", "FloorDiv": "floordiv", "Mod": "mod", "Pow": "pow", "MatMult": "matmul", "BitAnd": "and", "BitOr": "or", "BitXor": "xor", "LShift": "lshift", "RShift": "rshift"}[op]
             if self.taken(e, [e.left, e.right], lambda p, q: ast.BinOp(p, e.op, q)):
                 return e.taken.ty
@@ -1828,6 +1901,14 @@ class Infer:
 
         def cg():
             vals = [p for p in parts if not isinstance(p, str)]
+            if self.is_loud():
+                # Each value turns into text before the next one is computed.
+                texts = lambda *q: "concat(" + ", ".join(f"T_({cstr(p)})" if isinstance(p, str) else next(q) for q in [iter(q)] for p in parts if p != "") + ")"
+                if getattr(e, "at_once", False):
+                    self.n += 1
+                    ts = [f"t{self.n}_{i}" for i in range(len(vals))]
+                    return self.seq([p[0] for p in vals], [self.bare(p[0]) for p in vals], lambda *q: "({ " + " ".join(f"auto {t} = str_({one(p, c)});" for t, p, c in zip(ts, vals, q)) + f" {texts(*ts)}; }})", force=True)
+                return self.seq([p[0] for p in vals], [f"str_({one(p, self.bare(p[0]))})" for p in vals], texts, force=True)
 
             def fmt(*q):
                 q = iter(q)
@@ -1886,6 +1967,8 @@ class Infer:
             args.append(v.value)
             conv = {115: "s", 114: "r", -1: ""}.get(v.conversion)
             own = [k for k in t.kinds if k.startswith("obj:") and "__format__" in t.p(k).cls.methods]
+            if t.kinds == {"tuple"} and (c := self.named(t)) and "__format__" in c.methods:
+                own = ["tuple"]
             if own and conv == "":
                 if len(t.kinds) != 1:
                     if not hasattr(v, "cases"):
@@ -2015,7 +2098,7 @@ class Infer:
             if any(k in a.kinds for k in ("iter", "pat", "match")):
                 raise Refused(L, "comparing iterators is not supported")
             return lambda p, q: f"({'!' if n == 'NotEq' else ''}eq({p}, {q}))"
-        if n in ("In", "NotIn") and any(k.startswith("obj:") and "__contains__" not in b.p(k).cls.methods and "__iter__" in b.p(k).cls.methods for k in b.kinds):
+        if n in ("In", "NotIn") and any(k.startswith("obj:") and "__contains__" not in b.p(k).cls.methods and "__iter__" in b.p(k).cls.methods for k in b.kinds) and not any(h[0] == "looking through the items" for h in self.module.hints):
             raise Again(e, "looking through the items")
         if n in ("In", "NotIn") and self.named(b) and "__contains__" in self.named(b).methods:
             if not hasattr(e, "within"):
@@ -2054,7 +2137,7 @@ class Infer:
                     self.other_side(e, t, node, lambda: self.dunder(e, y, b, swap, [x], "back") if side is a else None, lambda: f"no_order({self.g(p)}, {self.g(q)}, {L} | {flag})", True)
                     return alone(e.cg)
                 return alone(lambda: f"({'!' if n == 'NotIn' else ''}truth({self.g(node)}))")
-            if m in ("__le__", "__ge__") and all(k.startswith("obj:") for k in a.kinds):
+            if m in ("__le__", "__ge__") and all(k.startswith("obj:") and not a.p(k).cls.cmp for k in a.kinds):
                 self.ob(e, f"order{id(op)}", False, "TypeError", f"{ast.unparse(x)} and {ast.unparse(y)} can be ordered")
                 return lambda p, q: f"([&]() -> bool {{ no_order({p}, {q}, {L} | LE_); }}())" if n == "LtE" else f"([&]() -> bool {{ no_order({q}, {p}, {L} | GE_); }}())"
         if n in ("In", "NotIn"):
@@ -2734,17 +2817,18 @@ class Infer:
         e.cg = lambda: f"{self.g(e.value)}->m_{e.attr}"
         if (c := (e.value.nar if getattr(e.value, "nar", None) is not None else b)) and any(e.attr in getattr(c.p(k).cls.node, "late", ()) for k in c.kinds if k.startswith("obj:")):
             # No method has to have set this one yet.
-            if not f.kinds - {"none"}:
+            if not f.kinds:
                 raise Dead(f"{e.attr} is never set")
-            t = f.view(f.kinds - {"none"})
             self.ob(e, "late", False, "AttributeError", f"{ast.unparse(e)} has been set")
             name = next(iter(k for k in c.kinds if k.startswith("obj:")))[4:]
-            e.cg = lambda: f"want<{ctype(t)}>({self.g(e.value)}->m_{e.attr}, {e.lineno}, E_Attr, \"'{name}' object has no attribute '{e.attr}'\")"
-            return t
+            e.cg = lambda: f"{self.g(e.value)}->m_{e.attr}.get({e.lineno}, \"'{name}' object has no attribute '{e.attr}'\")"
+            return f
         return f
 
     def field(self, e, b, known=False):
         if not known:
+            if b.kinds == {"func"} and not e.attr.startswith("__"):
+                raise Again(e, f"note:{e.attr}")
             if e.attr.startswith("__") or b.kinds & {"func", "iter", "exc", "cls"} and not any(k.startswith("obj:") for k in b.kinds):
                 raise Refused(e.lineno, f"the attribute {e.attr} of this value is not supported yet")
             b = self.only(e.value, b, {"obj"}, f".{e.attr}", "AttributeError")
@@ -2942,7 +3026,7 @@ class Infer:
         """Declare a local. One that a stored function captures lives in a shared box, which outlives this call."""
         if not v.boxed:
             return f"{ctype(v.t)} {v.c}{{{init}}}; "
-        return f"auto {v.c}_b = std::make_shared<{ctype(v.t)}>({init}); auto& {v.c} = *{v.c}_b; "
+        return f"auto {v.c}_b = hold<{ctype(v.t)}>({init}); auto& {v.c} = *{v.c}_b; "
 
     def held(self, e, f):
         """The locals that the function value e keeps after this call returns."""
@@ -2957,17 +3041,23 @@ class Infer:
         return [v for v in sorted(vs, key=lambda v: v.id) if (v.owner is not self.main or v.local) and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None)]
 
     def boxes(self):
-        for e, f, inside in self.closures:
+        for e, f in self.closures:
             for v in self.held(e, f):
                 if v.flag:
                     raise Refused(e.lineno, f"{v.name} may not be assigned when this function uses it")
-                if v.owner is not inside and v.owner is not self.main:
-                    raise Refused(e.lineno, "a stored function that uses variables of an outer function is not supported yet")
                 v.boxed = True
+
+        for f in self.r.funs.values():
+            if f.live and f.gen and not isinstance(f.node, ast.Lambda):
+                for v in f.uses:
+                    if v.owner is not self.main and v.owner is not f and not hasattr(v, "fun") and v.captured:
+                        if v.flag and getattr(f, "relied", False):
+                            raise Refused(f.node.lineno, f"{v.name} may not be assigned when this generator uses it")
+                        v.boxed = v.boxed or not v.flag
 
     def boxed(self, e, f):
         vs = self.held(e, f)
-        return "[&" + "".join(f", {v.c}_b" for v in vs) + "]", "".join(f"auto& {v.c} = *{v.c}_b; " for v in vs)
+        return "[&" + "".join(f", {v.c}_b = held_by({v.c})" for v in vs) + "]", "".join(f"auto& {v.c} = *{v.c}_b; " for v in vs)
 
     def none_if_dead(self, e, code):
         """A comprehension whose body cannot run still evaluates its first iterable."""
@@ -3038,7 +3128,7 @@ class Infer:
         except Dead as d:
             self.dead_part(e, e.body, d)
         self.st = old
-        self.closures.append((e, f, self.f))
+        self.closures.append((e, f))
 
         def cg():
             own = getattr(f.node, "called", None) or getattr(f.node, "same", None)
@@ -3111,7 +3201,7 @@ class Infer:
                 fn.probe2 = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(call.args[0], fn.attr, ast.Load()), at), call.args[1:], []), at)
             call = fn.probe2
         r = self.ev(call)
-        if self.lazy(call) and not (getattr(call, "owned", False) and not self.caps(call.owned)):
+        if self.lazy(call) and not (getattr(call, "owned", False) and not self.binds(call.owned)):
             raise Refused(L, "this function returns an iterator, which is not supported here")
         fn.fcode = lambda: f"[&]({', '.join(f'const auto& p{i}' for i in range(len(args)))}) {{ return {self.gs(call, r)}; }}"
         return r
@@ -3122,6 +3212,12 @@ class Infer:
 
     def e_FormatCases(self, e):
         return self.arms(e, e.args[0], self.ev(e.args[0]), e.made)
+
+    def e_IsSet(self, e):
+        t = self.ev(e.args[0])
+        c = t.p(next(iter(t.kinds))).cls
+        e.cg = lambda: f"{self.g(e.args[0])}->m_{e.func.id}.set" if e.func.id in c.fields and c.fields[e.func.id].kinds else "false"
+        return T("bool")
 
     def e_Slot(self, e):
         e.cg = lambda: f"co<{ctype(e.fixed)}>({e.id})"
@@ -3349,12 +3445,12 @@ class Infer:
             # Its body runs later, whenever the caller asks for an item.
             self.vol |= {p for p, _ in f.effects}
             self.volv |= f.assigns
-            mine = lambda x: getattr(x, "owned", False) and not self.caps(x.owned)
-            e.owned = not any(x is not None and (self.lazy(x) or t.kinds & {"iter", "func"}) and not mine(x) for x, t in slots.values()) and f
+            mine = lambda x, t: getattr(x, "owned", False) and not self.binds(x.owned) or t.kinds == {"func"} and self.apart(t)
+            e.owned = not any(x is not None and (self.lazy(x) or t.kinds & {"iter", "func"}) and not mine(x, t) for x, t in slots.values()) and f
         elif "iter" in f.ret.kinds:
             # What it returns holds at most the iterators that it was given.
             from calls import Free
-            e.owned = not self.caps(f) and not any(x is not None and (self.lazy(x) or t.kinds & {"iter", "func"}) and not (getattr(x, "owned", False) and not self.caps(x.owned)) for x, t in slots.values()) and Free
+            e.owned = not self.caps(f) and not any(x is not None and (self.lazy(x) or t.kinds & {"iter", "func"}) and not (getattr(x, "owned", False) and not self.binds(x.owned) or t.kinds == {"func"} and self.apart(t)) for x, t in slots.values()) and Free
         self.sites.append((self.f, f, cover))
         order = [slots[n] for n in names]
 
@@ -3440,6 +3536,8 @@ class Infer:
     def s_FunctionDef(self, s):
         if s.decorator_list:
             raise Refused(s.lineno, "decorators are not supported yet")
+        if hasattr(s, "wraps") and (t := self.ev(s.wraps)).kinds and t.kinds != {"func"}:
+            raise Refused(s.lineno, "@wraps for this value is not supported yet")
         v = s.d.find().var
         if getattr(v, "fun", None) not in (None, self.r.funs[s]):
             raise Refused(s.lineno, f"{s.name} is defined twice")
@@ -3730,10 +3828,10 @@ class Infer:
         else:
             t = self.ev(s.value)
             own = getattr(s.value, "owned", False)
-            if own and self.final and self.caps(own):
+            if own and self.final and self.binds(own):
                 own = False
             if "iter" in t.kinds and not own:
-                raise Again(s.value, "returning an iterator")
+                raise Again(s.value, "returning an iterator") if self.final else ty.Late(s.value, lambda: Again(s.value, "returning an iterator"), "returning this iterator is not supported here")
             flow(t, self.f.ret)
         return None
 
@@ -3813,6 +3911,15 @@ class Infer:
                 self.st.unbound.add(v)
                 self.st.kill_var(v)
                 continue
+            if isinstance(t, ast.Attribute):
+                b = self.only(t.value, self.ev(t.value), {"obj"}, "del")
+                if len(b.kinds) != 1 or t.attr in (c := b.p(next(iter(b.kinds))).cls).methods or t.attr in dict(c.order):
+                    raise Refused(s.lineno, "this del is not supported yet")
+                if t.attr not in getattr(c.node, "late", ()):
+                    raise Again(t, f"late:{c.name}.{t.attr}")
+                t.fld = self.field(t, b, True)
+                self.ob(t, "late", False, "AttributeError", f"{ast.unparse(t)} has been set")
+                continue
             if not isinstance(t, ast.Subscript):
                 raise Refused(s.lineno, "this del is not supported yet")
             b = self.ev(t.value)
@@ -3863,6 +3970,10 @@ def alone(code):
 
 class FormatCases(ast.Call):
     """format(x) where x has one of several types."""
+
+
+class IsSet(ast.Call):
+    """Has the attribute that func names been set on the object args[0]?"""
 
 
 class Open(Exception):

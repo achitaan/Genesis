@@ -26,6 +26,8 @@ class Extras:
         self.classes()
         self.hooks()
         self.late()
+        self.noted_functions()
+        self.wrapped()
         self.statements()
         self.expressions()
         self.nested()
@@ -236,8 +238,11 @@ class Extras:
         by = {c.name: c for c in self.r.classes}
         up = lambda c: [c] + [y for b in c.bases if isinstance(b, ast.Name) and b.id in by for y in up(by[b.id])]
         family = {n: {x.name for c in self.r.classes for x in up(c) if n in {y.name for y in up(c)}} for n in by}
+        # x.__dict__.pop("name", None) forgets a cached property and nothing else.
+        plain = {id(n.func.value) for n in ast.walk(self.module) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "pop" and len(n.args) == 2 and isinstance(n.args[0], ast.Constant)}
         for c in self.r.classes:
-            if any("dataclass" in ast.unparse(d) for d in c.decorator_list) or any(not isinstance(b, ast.Name) or b.id not in by for b in c.bases if ast.unparse(b) not in ("ABC", "abc.ABC", "object")):
+            data = any("dataclass" in ast.unparse(d) for d in c.decorator_list)
+            if any(not isinstance(b, ast.Name) or b.id not in by for b in c.bases if ast.unparse(b) not in ("ABC", "abc.ABC", "object")):
                 continue
             have, mine = set(), {}
             for n in family[c.name]:
@@ -255,21 +260,80 @@ class Extras:
                         have |= {x.id for t in (s.targets if isinstance(s, ast.Assign) else [s.target]) for x in ast.walk(t) if isinstance(x, ast.Name)}
             mine |= {a: c for a in getattr(c, "args_late", ())}
             # The compiler asks for the ones that __init__ sets only in some branches.
-            names = [a for a in mine if a not in have] + sorted({h[0][5:].split(".")[1] for h in getattr(self.module, "hints", ()) if h[0].startswith(f"late:{c.name}.")})
-            # A None that the program stores would look like a missing attribute.
-            for a in names[:]:
-                if any(isinstance(s, (ast.Assign, ast.AnnAssign)) and any(isinstance(t, ast.Attribute) and t.attr == a for t in (s.targets if isinstance(s, ast.Assign) else [s.target])) and (s.value is None or any(isinstance(x, ast.Constant) and x.value is None for x in ast.walk(s.value))) for s in ast.walk(self.module)):
-                    names.remove(a)
-            if not names or any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("hasattr", "vars", "delattr") or isinstance(n, ast.Attribute) and n.attr == "__dict__" for n in ast.walk(self.module)):
+            names = [a for a in mine if a not in have and not data] + sorted({h[0][5:].split(".")[1] for h in getattr(self.module, "hints", ()) if h[0].startswith(f"late:{c.name}.")})
+            if names and not any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("vars", "delattr") or isinstance(n, ast.Attribute) and n.attr == "__dict__" and id(n) not in plain for n in ast.walk(self.module)):
+                c.late = names
+
+    def wrapped(self):
+        """@wraps(m) on an inner function, where m is a parameter around it: the function value takes the name of m."""
+        for f in ast.walk(self.module):
+            if not isinstance(f, ast.FunctionDef):
                 continue
-            init = next((s for s in c.body if isinstance(s, ast.FunctionDef) and s.name == "__init__"), None)
-            if init is None:
-                if len(up(c)) > 1:
-                    continue
-                init = self.stmts("def __init__(self): pass", c)[0]
-                c.body.append(init)
-            c.late = names
-            init.body[:0] = [x for a in names for x in self.stmts(f"{init.args.args[0].arg}.{a} = None", init)]
+            ps = {a.arg for a in f.args.args + f.args.posonlyargs + f.args.kwonlyargs}
+            ps -= {n.id for n in ast.walk(f) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)}
+            for g in f.body:
+                if isinstance(g, ast.FunctionDef) and len(g.decorator_list) == 1 and isinstance(d := g.decorator_list[0], ast.Call) and self.d.full(d.func) == "functools.wraps" and len(d.args) == 1 and not d.keywords and isinstance(d.args[0], ast.Name) and d.args[0].id in ps:
+                    if not any(isinstance(n, ast.Name) and n.id == g.name for h in ast.walk(f) if h is not f and isinstance(h, (ast.FunctionDef, ast.Lambda)) for n in ast.walk(h)):
+                        g.wraps, g.decorator_list, g._fields = d.args[0], [], (*g._fields, "wraps")  # later passes see it too
+
+    def noted_functions(self):
+        """f.label = "x", where f is a function value: a list of the module holds the functions and their notes."""
+        hints = {h[1:]: h[0][5:] for h in getattr(self.module, "hints", ()) if h[0].startswith("note:")}
+        if not hints:
+            return
+        this, used = self, set()
+
+        def call(what, a, n, *args):
+            used.add(a)
+            return this.at(ast.Call(ast.Name(f"{what}_{a}_", ast.Load()), list(args), []), n)
+
+        class Do(ast.NodeTransformer):
+            def visit_Assign(self, s):
+                self.generic_visit(s)
+                t = s.targets[0]
+                if len(s.targets) == 1 and isinstance(t, ast.Attribute) and place(t) in hints:
+                    return this.at(ast.Expr(call("note", t.attr, s, t.value, s.value)), s)
+                return s
+
+            def visit_AugAssign(self, s):
+                self.generic_visit(s)
+                t = s.target
+                if isinstance(t, ast.Attribute) and place(t) in hints and isinstance(t.value, ast.Name):
+                    return this.at(ast.Expr(call("note", t.attr, s, t.value, ast.BinOp(call("noted", t.attr, s, copy.deepcopy(t.value)), s.op, s.value))), s)
+                return s
+
+            def visit_Attribute(self, n):
+                self.generic_visit(n)
+                return call("noted", n.attr, n, n.value) if place(n) in hints and isinstance(n.ctx, ast.Load) else n
+
+            def visit_Call(self, n):
+                self.generic_visit(n)
+                if place(n) in hints and isinstance(n.func, ast.Name):
+                    a = n.args[1].value
+                    has = call("has_note", a, n, n.args[0])
+                    return has if n.func.id == "hasattr" else this.at(ast.IfExp(has, call("noted", a, n, copy.deepcopy(n.args[0])), n.args[2]), n)
+                return n
+        Do().visit(self.module)
+        # A method that was noted in its class is known by its name when an object gives it later.
+        inside = {f.name for c in ast.walk(self.module) if isinstance(c, ast.ClassDef) for f in c.body if isinstance(f, ast.FunctionDef) and f.decorator_list}
+        inside -= {f.name for c in ast.walk(self.module) if not isinstance(c, ast.ClassDef) and isinstance(getattr(c, "body", None), list) for f in c.body if isinstance(f, ast.FunctionDef)}
+        same = "g is f" + (f" or g.__name__ == f.__name__ and f.__name__ in {sorted(inside)!r}" if inside else "")
+        for a in sorted(used):
+            i = next((i for i, s in enumerate(self.module.body) if not isinstance(s, (ast.Import, ast.ImportFrom)) and not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))), 0)
+            self.module.body[i:i] = self.stmts(f"""
+notes_{a}_ = []
+def note_{a}_(f, x):
+    for i, (g, _) in enumerate(notes_{a}_):
+        if g is f:
+            notes_{a}_[i] = (f, x)
+            return
+    notes_{a}_.append((f, x))
+def has_note_{a}_(f): return any({same} for g, _ in notes_{a}_)
+def noted_{a}_(f):
+    for g, x in notes_{a}_:
+        if {same}: return x
+    raise AttributeError("'function' object has no attribute '{a}'")
+""", self.module.body[i])
 
     # ----- statements -----
     def statements(self):
@@ -311,6 +375,12 @@ class Extras:
                     out = this.at(ast.Attribute(n, "value", ast.Load()), n)
                     out.unwrapped = True
                     return out
+                if isinstance(n, ast.Call) and ("keeping a view", *place(n)) in hints and isinstance(n.func, ast.Attribute) and n.func.attr in ("values", "keys", "items") and not hasattr(n, "listed"):
+                    n.listed = True
+                    return expr("list(X)", n, X=n)
+                if isinstance(n, ast.Call) and ("a default for the next item", *place(n)) in hints and not hasattr(n, "listed"):
+                    n.listed = True
+                    return this.call("def next_or(x, d):\n try: return next(x)\n except StopIteration: return d", n, n.args)
                 if isinstance(n, ast.expr) and ("a dict from an object", *place(n)) in hints and not hasattr(n, "listed"):
                     n.listed = True
                     return this.call("def row_of(x): return {k: x[k] for k in x.keys()}", n, [n])
@@ -439,9 +509,14 @@ class Extras:
                     if ("a negative power", *place(out)) in hints:
                         out.left = this.at(ast.Call(ast.Name("float", ast.Load()), [out.left], []), n)
                     return out
-                if ("a template known at run time", *place(n)) in hints and None not in kw:
-                    if any(isinstance(x, ast.Starred) for x in n.args):
-                        args = expr("[(str(i_), str(x_)) for i_, x_ in enumerate(XS)] + KS", n, XS=ast.List(n.args, ast.Load()), KS=ast.List([this.at(ast.Tuple([ast.Constant(k), v], ast.Load()), n) for k, v in kw.items()], ast.Load()))
+                if ("a template known at run time", *place(n)) in hints:
+                    if None in kw or any(isinstance(x, ast.Starred) for x in n.args):
+                        args = None
+                        if n.args:
+                            args = expr("[(str(i_), x_) for i_, x_ in enumerate(XS)]", n, XS=ast.List(n.args, ast.Load()))
+                        for k in n.keywords:
+                            new = expr("list(X.items())", n, X=k.value) if k.arg is None else ast.List([this.at(ast.Tuple([ast.Constant(k.arg), k.value], ast.Load()), n)], ast.Load())
+                            args = this.at(ast.BinOp(args, ast.Add(), new), n) if args else new
                         return this.call(TEMPLATE.strip(), n, [n.func.value, args])
                     args = ast.List([this.at(ast.Tuple([ast.Constant(k), v], ast.Load()), n) for k, v in [*((str(i), x) for i, x in enumerate(n.args)), *kw.items()]], ast.Load())
                     return this.call(TEMPLATE.strip(), n, [n.func.value, args])

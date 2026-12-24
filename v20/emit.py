@@ -43,7 +43,7 @@ class Emit:
         ids = {n: i for i, n in enumerate(s.classes)}
         # Structures refer to each other only through references, so any order works after the declarations.
         for c in s.classes.values():
-            fields = " ".join(f"{ctype(t)} m_{n}{{}};" for n, t in c.fields.items() if t.kinds)
+            fields = " ".join(f"{f'Late<{ctype(t)}>' if n in getattr(c.node, 'late', ()) else ctype(t)} m_{n}{{}};" for n, t in c.fields.items() if t.kinds)
             extra = ""
             for sig, _ in self.special(c):
                 extra += f" {sig};"
@@ -162,7 +162,7 @@ int main(int argc, char **argv) {
 
     def signature(self, f, more=""):
         caps = self.caught(f)
-        ps = [f"{ctype(v.t)}& {v.c}" for v in caps] + [f"{ctype(v.t)} {v.c}{'_p' if v.boxed else ''}" for v in f.params]
+        ps = [f"Hold<{ctype(v.t)}> {v.c}_b" if f.gen and v.boxed else f"{ctype(v.t)}& {v.c}" for v in caps] + [f"{ctype(v.t)} {v.c}{'_p' if v.boxed else ''}" for v in f.params]
         ret = "void" if f is self.s.main else ctype(f.ret) if f.ret.kinds else "None"
         return f"static {ret} {f.c}{more}({', '.join(ps)})"
 
@@ -171,7 +171,8 @@ int main(int argc, char **argv) {
         # Where an error goes: "throw", "return" to a caller that looks at soft_on, or the number of a try statement here.
         self.way, self.jumped, self.errs = "return" if f in self.soft else "throw", set(), []
         body = self.block(f.node.body)
-        decl = []
+        # A generator keeps the variables of the functions around it alive.
+        decl = [f"auto& {v.c} = *{v.c}_b;" for v in self.caught(f) if f.gen and v.boxed]
         for v in f.vars:
             if v in f.params and v.boxed:
                 decl.append(self.s.decl(v, f"std::move({v.c}_p)"))
@@ -528,6 +529,9 @@ int main(int argc, char **argv) {
             if isinstance(t, ast.Name):
                 v = t.d.find().var
                 out += f"{v.c} = {ctype(v.t)}{{}};" + (f" {v.c}_set = false;" if v.flag else "")
+            elif isinstance(t, ast.Attribute):
+                if t.fld.kinds:
+                    out += f"{S.g(t.value)}->m_{t.attr}.drop({s.lineno}, {cstr(repr(t.attr))});"
             elif getattr(t, "own", False):
                 out += f"(void){t.cg()};"
             elif isinstance(t.slice, ast.Slice):

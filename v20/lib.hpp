@@ -35,6 +35,26 @@ inline mpz_class usz(const Delta &a) { return mpz_class(a.d) * DAYUS + a.us; }
 inline Delta delta_(Int d, Int s, Int us, Int ms, Int m, Int h, Int w, int L) {
   return delta_z((((d.z() + w.z() * 7) * 24 + h.z()) * 60 + m.z()) * 60000000 + s.z() * 1000000 + ms.z() * 1000 + us.z(), L);
 }
+// timedelta(...) with fractions, rounded in the same steps as CPython.
+template <class A, class B, class C, class D_, class E_, class F_, class G> Delta delta_parts(const A &d, const B &s, const C &us, const D_ &ms, const E_ &m, const F_ &h, const G &w, int L) {
+  mpz_class x = 0; double left = 0;
+  auto add = [&](auto &&self, const auto &v, int64_t factor) -> void {
+    using V = D<decltype(v)>;
+    if constexpr (is_un<V>::value) std::visit([&](auto &&y) { self(self, y, factor); }, v.v);
+    else if constexpr (std::is_same_v<V, double>) {
+      double whole, part = std::modf(v, &whole);
+      x += int_(whole, L).z() * factor;
+      if (part != 0) { part = std::modf((double)factor * part, &whole); x += int_(whole, L).z(); left += part; }
+    } else if constexpr (std::is_same_v<V, Int> || std::is_same_v<V, Bool>) x += num(v).z() * factor;
+  };
+  add(add, us, 1), add(add, ms, 1000), add(add, s, 1000000), add(add, m, 60000000), add(add, h, 3600000000L), add(add, d, 86400000000L), add(add, w, 604800000000L);
+  if (left != 0) {
+    double r = std::round(left);
+    if (std::fabs(r - left) == 0.5) { int odd = mpz_odd_p(x.get_mpz_t()) ? 1 : 0; r = 2.0 * std::round((left + odd) * 0.5) - odd; }
+    x += (int64_t)r;
+  }
+  return delta_z(x, L);
+}
 inline Date date_at(int64_t n, int L) { if (n < 1 || n > MAXDAY) fail(E_Overflow, "date value out of range", L); return {n}; }
 inline Date t_add(const Date &a, const Delta &b, int L) { return date_at(a.d + b.d, L); }
 inline Dtm t_add(const Dtm &a, const Delta &b, int L) { int64_t u = a.us + b.us; return {date_at(a.d + b.d + u / DAYUS, L).d, u % DAYUS, a.z}; }
@@ -376,6 +396,7 @@ template <class T, class F> T copied(const T &x, Copies &m, const T &fresh, F fi
   m.seen[&*x] = std::make_shared<std::pair<T, T>>(x, fresh); fill(fresh); return fresh;
 }
 template <class T> const T *copy_of(const T &x, Copies &m) { auto i = m.seen.find(&*x); return i == m.seen.end() ? nullptr : &((std::pair<T, T> *)i->second.get())->second; }
+template <class T> Late<T> deep_(const Late<T> &x, Copies &m, int L) { Late<T> r; if (x.set) r = deep_(x.v, m, L); return r; }
 template <class T> T deep_(const T &x, Copies &m, int L) {
   if constexpr (wrapped<T>) return T(deep_(plain(x), m, L));
   else if constexpr (is_un<T>::value) return std::visit([&](auto &&y) -> T { return T{deep_(y, m, L)}; }, x.v);
@@ -397,8 +418,11 @@ template <class T> T deepcopy_(const T &x, int L) { Copies m; return deep_(x, m,
 template <class T> T copy_obj(const T &x) { auto r = mk<D<decltype(*x)>>(); x->m_copy(r); return r; }
 
 // ---------- * arguments ----------
-template <class T> void star_count(const Ref<List<T>> &l, int low, int high, const char *f, int L) {
-  int n = l->v.size(); if (n < low || (high >= 0 && n > high)) fail(E_Type, concat(T_(""), mkstr(f, strlen(f)), T_("() got the wrong number of arguments")), L); }
+[[noreturn]] void arity_fail(const char *name, std::initializer_list<const char *> params, size_t most, size_t own, size_t given, int L);
+template <class T> void star_count(const Ref<List<T>> &l, int low, int high, const char *f, std::initializer_list<const char *> needed, int most, size_t own, size_t before, int L) {
+  int n = l->v.size(); if (n >= low && (high < 0 || n <= high)) return;
+  if (most < 0) stop("this number of arguments is not supported by the experiment", L);
+  arity_fail(f, needed, most, own, before + n, L); }
 template <class E, class T> Vt<E> star_rest(const Ref<List<T>> &l, size_t k) { auto r = mk<List<E>>(); for (size_t i = k; i < l->v.size(); ++i) r->v.push_back(co<E>(l->v[i])); return Vt<E>{r}; }
 
 // ---------- csv writing ----------

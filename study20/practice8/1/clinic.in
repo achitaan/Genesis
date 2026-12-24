@@ -1,0 +1,23 @@
+# a busy morning
+doctors 2
+close 150
+seed 7
+patience 35
+break 60 15
+break 62 10
+patient Ana 5 urgent 20
+patient Ben 6 normal 30
+patient Cleo 7 routine 10
+patient Dov 8 normal 25
+patient Eve 20 urgent 15
+patient Finn 21 normal 40
+patient Gus 160 normal 10
+patient Ana 30 normal 5
+patient Hal 30 critical 5
+patient Ida soon normal 5
+patient Jo 5
+walkins 10 140 9
+walkins 50 40 5
+break 70
+seed 0
+parking 12

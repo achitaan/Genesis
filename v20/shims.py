@@ -13,8 +13,9 @@ from idioms import LIBRARY
 from arguments import arguments
 from files import files
 from mixins import mixins
+from rewrites import DID_YOU_MEAN
 from generators import generators
-from types_ import Refused
+from types_ import Refused, place
 
 TEXT = {
     "string.capwords": '''
@@ -517,6 +518,9 @@ class Shims:
             if isinstance(s, (ast.Import, ast.ImportFrom)) and (s.module if isinstance(s, ast.ImportFrom) else "") not in ("__future__", "this") and not getattr(s, "level", 0):
                 s.names = [a for a in s.names if (a.asname or a.name.split(".")[0]) in names or a.name in ("*", "this", "antigravity") or (s.module if isinstance(s, ast.ImportFrom) else a.name).split(".")[0] not in sys.stdlib_module_names]
         self.aliases()
+        self.plain_bodies()
+        self.group_heads()
+        self.written_tables()
         arguments(self, getattr(self.module, "path", "program.py"))
         files(self)
         mixins(self.module, self.full)
@@ -582,6 +586,92 @@ class Shims:
 
     def add(self, text, n):
         self.used.setdefault(text, n)
+
+    def plain_bodies(self):
+        """One name for each assignment in a class, with those that follow the class at once in it."""
+        for c in ast.walk(self.module):
+            if isinstance(c, ast.ClassDef):
+                out = []
+                for s in c.body:
+                    t = s.targets[0] if isinstance(s, ast.Assign) else None
+                    if t is not None and len(s.targets) > 1 and all(isinstance(x, ast.Name) for x in s.targets) and isinstance(s.value, (ast.Constant, ast.Name)):
+                        out += [ast.copy_location(ast.Assign([x], copy.deepcopy(s.value)), s) for x in s.targets]
+                    elif isinstance(t, ast.Tuple) and len(s.targets) == 1 and isinstance(s.value, ast.Tuple) and len(t.elts) == len(s.value.elts) and all(isinstance(x, ast.Name) for x in t.elts) and all(isinstance(x, ast.Constant) for x in s.value.elts):
+                        out += [ast.copy_location(ast.Assign([x], v), s) for x, v in zip(t.elts, s.value.elts)]
+                    else:
+                        out.append(s)
+                c.body = out
+        out = []
+        for s in self.module.body:
+            t = s.targets[0] if isinstance(s, ast.Assign) and len(s.targets) == 1 else None
+            c = out[-1] if out else None
+            if isinstance(c, ast.ClassDef) and isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == c.name and isinstance(s.value, ast.Constant) and not any(ast.unparse(b).split(".")[-1] == "Enum" for b in c.bases):
+                if not any(isinstance(x, ast.Name) and x.id == t.attr and not isinstance(x.ctx, ast.Load) or getattr(x, "name", None) == t.attr for b in c.body for x in ([b] if isinstance(b, ast.FunctionDef) else ast.walk(b))):
+                    c.body.append(ast.copy_location(ast.Assign([ast.copy_location(ast.Name(t.attr, ast.Store()), t)], s.value), s))
+                    continue
+            out.append(s)
+        self.module.body = out
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "format_map" and len(n.args) == 1 and not n.keywords:
+                n.func.attr, n.args, n.keywords = "format", [], [ast.keyword(None, n.args[0])]
+
+    def written_tables(self):
+        """{n: getattr(Class, n) for n in ("a", "b")} is written out, since each attribute has a type of its own."""
+        for n in ast.walk(self.module):
+            for name, x in list(ast.iter_fields(n)):
+                for i, d in enumerate(x) if isinstance(x, list) else [(None, x)]:
+                    if not isinstance(d, ast.DictComp) or len(d.generators) != 1 or d.generators[0].ifs:
+                        continue
+                    c = d.generators[0]
+                    if not (isinstance(c.target, ast.Name) and isinstance(c.iter, (ast.Tuple, ast.List)) and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in c.iter.elts)):
+                        continue
+                    if not any(isinstance(y, ast.Call) and isinstance(y.func, ast.Name) and y.func.id == "getattr" and len(y.args) == 2 and ast.unparse(y.args[1]) == c.target.id for y in ast.walk(d.value)):
+                        continue
+
+                    class Put(ast.NodeTransformer):
+                        def visit_Name(self, m):
+                            return ast.copy_location(ast.Constant(self.v), m) if m.id == c.target.id else m
+
+                        def visit_Call(self, m):
+                            self.generic_visit(m)
+                            if isinstance(m.func, ast.Name) and m.func.id == "getattr" and len(m.args) == 2 and isinstance(k := m.args[1], ast.Constant) and str(k.value).isidentifier():
+                                return ast.copy_location(ast.Attribute(m.args[0], k.value, ast.Load()), m)
+                            return m
+                    put, keys, values = Put(), [], []
+                    for e in c.iter.elts:
+                        put.v = e.value
+                        keys.append(put.visit(copy.deepcopy(d.key)))
+                        values.append(put.visit(copy.deepcopy(d.value)))
+                    new = ast.copy_location(ast.Dict(keys, values), d)
+                    if i is None:
+                        setattr(n, name, new)
+                    else:
+                        x[i] = new
+
+    def group_heads(self):
+        """for key, group in groupby(...): next(group). The groups are lists here, so give the loop an iterator."""
+        def loops(target, it):
+            if isinstance(it, ast.Call) and self.full(it.func) == "itertools.groupby" and isinstance(target, ast.Tuple) and len(target.elts) == 2 and isinstance(target.elts[1], ast.Name):
+                return target.elts[1].id
+        is_next = lambda x, g: isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "next" and x.args and isinstance(x.args[0], ast.Name) and x.args[0].id == g
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.For) and (g := loops(n.target, n.iter)) and any(is_next(x, g) for s in n.body for x in ast.walk(s)):
+                n.body.insert(0, ast.fix_missing_locations(ast.copy_location(ast.parse(f"{g} = iter({g}_)").body[0], n.body[0])))
+                n.target.elts[1].id = g + "_"
+            elif isinstance(n, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+                for i, c in enumerate(n.generators):
+                    g = loops(c.target, c.iter)
+                    if g and any(is_next(x, g) for x in ast.walk(n)):
+                        if sum(isinstance(x, ast.Name) and x.id == g for x in ast.walk(n)) == 2:  # used once
+                            for x in ast.walk(n):
+                                if is_next(x, g):
+                                    x.args[0] = ast.copy_location(ast.Call(ast.copy_location(ast.Name("iter", ast.Load()), x), [x.args[0]], []), x)
+                        else:
+                            c.target.elts[1].id = g + "_"
+                            one = ast.fix_missing_locations(ast.copy_location(ast.parse(f"[iter({g}_)]", mode="eval").body, c.iter))
+                            n.generators.insert(i + 1, ast.comprehension(ast.copy_location(ast.Name(g, ast.Store()), c.iter), one, c.ifs, 0))
+                            c.ifs = []
+                        break
 
     def field_defaults(self):
         """field(default_factory=lambda: ...) gets a function with a name, unless it makes something simple."""
@@ -1333,6 +1423,51 @@ class Shims:
         rows = ", ".join(f"{k!r}: {item(v)!r}" for k, v in self.shapes(n).items())
         self.add(f"{name} = {{{rows}}}", n)
 
+    def by_keyword(self, n):
+        """f(a, key=b, **more), where f is a function value: its name says which parameters it has."""
+        rows = {}
+        for c in ast.walk(self.module):
+            for f in c.body if isinstance(getattr(c, "body", None), list) else ():
+                if isinstance(f, ast.FunctionDef) and not f.name.startswith("__"):
+                    a, deco = f.args, [ast.unparse(d) for d in f.decorator_list]
+                    static = deco == ["staticmethod"]
+                    skip = isinstance(c, ast.ClassDef) and not static
+                    ps = [x.arg for x in a.args][skip:]
+                    known = not (a.vararg or a.kwarg or a.kwonlyargs or a.posonlyargs) and (static or deco == ["classmethod"] or all(isinstance(d, (ast.Name, ast.Call)) and self.gives_back(d) for d in f.decorator_list))
+                    rows.setdefault(f.name, set()).add((len(ps) - len(a.defaults), tuple(ps), c.name + "." + f.name if isinstance(c, ast.ClassDef) else f.name) if known else None)
+        rows = {k: next(iter(v)) for k, v in rows.items() if len(v) == 1 and None not in v and next(iter(v))[1]}
+        if not rows:
+            raise Refused(n.lineno, "keyword arguments for this function value are not supported yet")
+        self.add("PARAMS_ = {" + ", ".join(f"{k!r}: ({need}, {list(ps)!r}, {title!r})" for k, (need, ps, title) in rows.items()) + "}", n)
+        me = self
+        me.count = getattr(me, "count", 0) + 1
+        name = f"by_keyword_{me.count}_"
+        if len(n.keywords) == 1 and n.keywords[0].arg is None:
+            row = n.keywords[0].value
+        else:
+            row = placed(ast.Dict([k.arg and ast.Constant(k.arg) for k in n.keywords], [k.value for k in n.keywords]), n)
+        self.add(DID_YOU_MEAN.replace("did_you_mean_", "do_you_mean_"), n)
+        lead = bool(n.args)
+        self.add(f"""
+def {name}(f_, {'lead_, ' * lead}row_):
+    if f_.__name__ not in PARAMS_: native_stop("keyword arguments for this function are not supported by the experiment")
+    need_, names_, title_ = PARAMS_[f_.__name__]
+    given_ = {'len(lead_)' if lead else '0'}
+    if given_ > len(names_): native_stop("this number of arguments is not supported by the experiment")
+    for k_ in row_:
+        if k_ not in names_: raise TypeError(f"{{title_}}() got an unexpected keyword argument '{{k_}}'" + do_you_mean_(k_, names_))
+        if names_.index(k_) < given_: raise TypeError(f"{{title_}}() got multiple values for argument '{{k_}}'")
+    lost_ = [repr(p_) for p_ in names_[given_:need_] if p_ not in row_]
+    if lost_: raise TypeError(title_ + '() missing ' + str(len(lost_)) + ' required positional argument' + ('s' if len(lost_) > 1 else '') + ': ' + (lost_[0] if len(lost_) == 1 else ' and '.join(lost_) if len(lost_) == 2 else ', '.join(lost_[:-1]) + ', and ' + lost_[-1]))
+    args_ = [{'*lead_' * lead}]
+    for i_, p_ in enumerate(names_[given_:]):
+        if p_ in row_: args_.append(row_[p_])
+        elif any([q_ in row_ for q_ in names_[given_ + i_ + 1:]]): native_stop("leaving out an argument in the middle is not supported by the experiment here")
+        else: break
+    return f_(*args_)
+""", n)
+        return placed(ast.Call(ast.Name(name, ast.Load()), [n.func, *([ast.List(n.args, ast.Load())] if lead else []), row], []), n)
+
     def names_of(self, n, prefix):
         """Functions and classes of the module whose names start with this text."""
         other = {x.id for x in ast.walk(self.module) if isinstance(x, ast.Name) and not isinstance(x.ctx, ast.Load)} | set(self.mods) | set(self.froms)
@@ -1464,6 +1599,8 @@ class Shims:
                 if isinstance(it, ast.Call) and me.full(it.func) == "dir" and len(it.args) == 1 and isinstance(it.args[0], ast.Name) and isinstance(g.target, ast.Name):
                     starts = [t for t in g.ifs if isinstance(t, ast.Call) and isinstance(t.func, ast.Attribute) and t.func.attr == "startswith" and ast.unparse(t.func.value) == g.target.id and len(t.args) == 1 and isinstance(t.args[0], ast.Constant) and isinstance(t.args[0].value, str)]
                     who = it.args[0].id
+                    if written.get(who) == 1:  # a variable that holds a new object
+                        who = next((s.value.func.id for s in ast.walk(me.module) if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and s.targets[0].id == who and isinstance(s.value, ast.Call) and isinstance(s.value.func, ast.Name)), who)
                     c = next((c for c in me.module.body if isinstance(c, ast.ClassDef) and c.name == who), None) or (kinds.get(id(it)) if who in ("self", "cls") else None)
                     if starts and c is not None:
                         p, names, todo = starts[0].args[0].value, set(), [c]
@@ -1535,6 +1672,9 @@ class Shims:
                 return n
 
             def visit_Call(self, n):
+                if ("names of parameters", *place(n)) in getattr(me.module, "hints", ()):
+                    self.generic_visit(n)
+                    return me.by_keyword(n)
                 f = me.full(n.func)
                 if isinstance(n.func, ast.Attribute) and n.func.attr == "_make" and isinstance(n.func.value, ast.Name) and n.func.value.id in tuples and len(n.args) == 1 and not n.keywords:
                     n.func, n.args = n.func.value, [ast.copy_location(ast.Starred(n.args[0], ast.Load()), n)]

@@ -1,0 +1,54 @@
+# a few shapes
+set side 4
+to square n
+  repeat 4 [ forward n right 90 ]
+end
+square side
+penup forward side + 3 pendown
+square side - 1
+print (side * 3 + 1) % 5
+print -side / 3
+say "done"
+---
+to stairs k
+  if k > 0 [
+    forward 2 right 90 forward 2 left 90
+    stairs k - 1
+  ] else [ say "top" ]
+end
+stairs 4
+forward -3
+---
+penup
+forward 5
+---
+print 1
+forward 10 right 45
+---
+print missing
+---
+set x 10 / (5 - 5)
+---
+jump 3
+---
+repeat 3 [ forward 1
+---
+forward 2 @
+---
+to loop
+  loop
+end
+loop
+---
+repeat 100000 [ set a 1 ]
+---
+say hello
+---
+set 5 1
+---
+to half
+  forward 1
+---
+print (1 + 2
+---
+forward 999

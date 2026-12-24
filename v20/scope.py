@@ -382,6 +382,8 @@ class Resolver:
         elif isinstance(s, ast.FunctionDef):
             for d in s.args.defaults + [k for k in s.args.kw_defaults if k]:
                 self.expr(d, env)
+            if hasattr(s, "wraps"):
+                self.expr(s.wraps, env)
             self.store(s, s.name, env)
         elif isinstance(s, ast.ClassDef):
             for b in s.body:

@@ -1,0 +1,45 @@
+# policies
+policy P1 Moreau 5000 250 fire water theft
+policy P2 Okafor 20000.50 100.5 fire storm
+policy P3 Lind 100 1 flood
+policy P3 Lind ten 1 fire
+policy P3 Lind 10.555 1 fire
+policy P3 Lind 10
+open C1 P1 theft 1800
+open C1 P1 fire 10
+open C2 P1 water 4999.99
+open C3 P2 theft 300
+open C4 P2 storm 90.25
+open C5 P9 fire 10
+open C6 P1 fire 800
+open C7 P2 fire 1234567.89
+evidence C1 photos
+decide C1
+assess C1 2000 less 5%
+decide C1
+evidence C1 police receipts
+decide C1
+pay C1
+pay C1
+evidence C1 photos
+assess C2 4800 less 15%
+evidence C2 photos receipts
+decide C2
+pay C2
+assess C3 300
+evidence C3 photos police
+decide C3
+assess C4 90
+evidence C4 photos
+decide C4
+assess C6 700 less 110%
+assess C6 700 less 33%
+evidence C6 selfie
+assess C99 5
+assess C7 999999
+evidence C7 photos receipts
+decide C7
+policy P2 Okafor 30000 100 fire storm
+shred C1
+
+pay C6

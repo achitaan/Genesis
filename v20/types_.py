@@ -36,8 +36,8 @@ class Again(Refused):
 
 class Late(Refused):
     """Like Again, for a hint that needs every type to be known."""
-    def __init__(self, e, make):
-        super().__init__(e.lineno, "this call is not supported yet")
+    def __init__(self, e, make, why="this call is not supported yet"):
+        super().__init__(e.lineno, why)
         self.make = make
 
 

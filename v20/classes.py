@@ -300,7 +300,7 @@ class Classes:
                     if mine(x) and self.returns_itself(x, funs):
                         s.decorator_list.remove(x)
                         after += self.written_out(x, s.name, funs) or [self.registration(x, at(ast.Name(s.name, ast.Load()), x))]
-                body += [*before, s, *after]
+                body += [*before, s, *self.attributes(s, after)]
                 continue
             if not isinstance(s, ast.FunctionDef) or not s.decorator_list or not all(mine(x) for x in s.decorator_list):
                 body.append(s)
@@ -363,8 +363,12 @@ class Classes:
     def written_out(self, x, name, funs):
         """The body of a class decorator such as @register or @register("key"), with the class in place of its parameter."""
         call = isinstance(x, ast.Call)
-        d = funs.get((x.func if call else x).id) if isinstance(x.func if call else x, ast.Name) else None
-        if d is None or d.decorator_list or d.args.vararg or d.args.kwarg or d.args.kwonlyargs:
+        f = x.func if call else x
+        d = funs.get(f.id) if isinstance(f, ast.Name) else None
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+            # A static method of a class, as in @Shape.register("circle").
+            d = next((m for c in self.order if c.name == f.value.id for m in c.body if isinstance(m, ast.FunctionDef) and m.name == f.attr and [ast.unparse(q) for q in m.decorator_list] == ["staticmethod"]), None)
+        if d is None or d.decorator_list and isinstance(f, ast.Name) or d.args.vararg or d.args.kwarg or d.args.kwonlyargs:
             return None
         put, body = {}, d.body
         if call:
@@ -397,8 +401,22 @@ class Classes:
                 if isinstance(x, ast.Name):
                     x.ctx = n.ctx
                 return at(x, n)
-        self.applied.add((x.func if call else x).id)
+        if isinstance(f, ast.Name):
+            self.applied.add(f.id)
         return [at(Put().visit(copy.deepcopy(s)), x) for s in body]
+
+    def attributes(self, c, after):
+        """C.name = "text" right after class C, as a decorator writes it, belongs in the class."""
+        have = {t.id for s in c.body for t in (s.targets if isinstance(s, ast.Assign) else [s.target] if isinstance(s, ast.AnnAssign) and s.value else []) if isinstance(t, ast.Name)} | {s.name for s in c.body if isinstance(s, ast.FunctionDef)}
+        rest = []
+        for s in after:
+            t = s.targets[0] if isinstance(s, ast.Assign) and len(s.targets) == 1 else None
+            if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == c.name and isinstance(s.value, ast.Constant) and t.attr not in have:
+                have.add(t.attr)
+                c.body.append(at(ast.Assign([ast.Name(t.attr, ast.Store())], s.value), s))
+            else:
+                rest.append(s)
+        return rest
 
     def registration(self, x, value):
         return at(ast.Expr(ast.Call(x, [value], [])), x)
@@ -444,6 +462,9 @@ class Classes:
             g = inner[0]
             raw = f"{f.name}$raw{self.d.n}"
             va, kw = g.args.vararg, g.args.kwarg
+            keeps = getattr(f, "keeps_args", False)
+            if keeps:
+                va = None
             if (va or kw) and (f.args.vararg and (kw or not va or only_star(g, va.arg)) or f.args.kwarg or len(g.args.args) > len(ps) or g.args.kwonlyargs):
                 raise Refused(x.lineno, "this decorator is not supported yet")
             for p_ in (va, kw):
@@ -487,7 +508,7 @@ class Classes:
                         return at(ast.Constant(f.name), n)
                     self.generic_visit(n)
                     return n
-            if not (va or kw) and [a.arg for a in g.args.args] != ps and len(g.args.args) != len(ps):
+            if not (va or kw or keeps) and [a.arg for a in g.args.args] != ps and len(g.args.args) != len(ps):
                 raise Refused(x.lineno, "this decorator is not supported yet")
             g.body = [Args().visit(s) for s in g.body]
             if va or kw:

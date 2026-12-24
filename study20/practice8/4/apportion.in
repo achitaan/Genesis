@@ -1,0 +1,31 @@
+# sample
+party EARLY 10 too soon
+election Northshire seats=15 threshold=4
+party RED 47,100 Red Alliance
+party BLU 36000 Blue Union
+party GRN 14200 Green Spring
+party YEL 8900 Yellow Movement
+party TNY 2100 Tiny Party
+party RED 5 Again
+party BAD -3 Negative
+party ODD abc Words
+method dhondt sainte-lague hill hare droop
+method nope
+paradox 30
+end
+election Alabama seats=10
+party A 6 Alpha
+party B 6 Beta
+party C 2 Gamma
+method hare dhondt
+paradox 14
+end
+election Deadlock seats=1
+party X 100 Ex
+party Y 100 Why
+method dhondt droop
+end
+election Empty seats=3
+method hare
+frobnicate
+election Broken seats=0

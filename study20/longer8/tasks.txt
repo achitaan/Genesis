@@ -1,0 +1,318 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+In all four tasks input lines are numbered from 1, counting every line, and words are separated by one or more spaces. A "number" is one or more of the digits 0-9 (no sign). An error never stops the program: it is printed at its place in the output as "line N: MESSAGE", with N the number of the line at fault, and a command that fails changes nothing. Where several errors apply to one line, only the first one in the stated order is printed. Output lines have no trailing spaces, and there are no blank lines in the output. The examples below are indented by four extra spaces, which belong neither to the input nor to the output.
+
+melody:
+Expand melodies written in a compact notation. Blank lines and lines whose first non-space character is % are ignored. Commands:
+
+  motif NAME = EXPR      store the expanded EXPR under NAME (replacing an older motif)
+  play VOICE EXPR        append the expanded EXPR to a voice (created by its first successful play)
+  show VOICE
+  range VOICE
+  bars VOICE N/D
+  score
+
+NAME and VOICE consist of lowercase letters. The = of motif has spaces around it. EXPR is the rest of the line and has at least one non-space character. N is a number above 0 and D one of 1, 2, 4, 8, 16, 32. Otherwise the first word is not a command: "unknown command WORD"; or the line does not have the form above: "malformed WORD command".
+
+An expression is a sequence of one or more items; spaces between tokens are optional and ignored. Items:
+  - a note: a letter a-g, optionally # (sharp) or b (flat), and an octave digit 0-8, such as c4, f#3 or bb5; then optionally a duration
+  - a rest: r, then optionally a duration
+  - a chord: [ one or more notes without durations ], then optionally a duration
+  - a group: ( a sequence )
+  - $name: the stored motif
+A duration is one token: a colon, a number out of 1, 2, 4, 8, 16, 32 and optionally a dot. :4 is a quarter of a whole note, :4. is one and a half times that. Without a duration, 1/4 is used. Each item may be followed by any number of modifiers, applied from left to right to everything the item stands for: *N repeats it N times in all, +N and -N shift all pitches up or down by N semitones, ^N multiplies all durations by N, /N divides them by N, ~ reverses the order of the events. A sign and its number form one token.
+
+The whole expression is first cut into tokens from left to right, always taking the longest possible token. Errors here: "column C: unexpected character X" where no token starts (this includes a : * + - ^ or / without a number), "column C: bad duration" for another number in a duration, "column C: zero is not allowed" for *0, ^0 and /0. Then the tokens are parsed: "column C: unexpected TOKEN" at the first token that cannot continue a valid expression, or "unexpected end of line" if the tokens end too early. C is the position in the input line of the first character of the token, counted from 1. Then the expression is expanded from left to right, inner parts before the modifiers applied to them, stopping at the first error: "unknown motif NAME"; "passage too long" if a repetition gives more than 20000 events; "pitch out of range" if a shift moves a pitch outside 0 to 127.
+
+Pitches: c4 is 60, each semitone counts 1, the octave number changes at c; so cb4 is 59 and b#4 is 72. They are always printed with sharps: c c# d d# e f f# g g# a a# b, followed by the octave number, which may be -1 or 9. An expanded expression is a list of events; a note, rest or chord is one event. A chord's pitches are printed from low to high, joined by +, equal ones once; a rest is printed as r. Times and durations are exact, measured in whole notes and printed as reduced fractions such as 3/8 or as integers. A voice starts at time 0.
+
+motif and play print nothing. The others print "unknown voice VOICE" as an error if there is no such voice.
+  - show: "VOICE: N events, length L", then for every event two spaces and "START PITCHES DURATION".
+  - range: "VOICE: lowest P, highest Q, N notes", counting every pitch of every chord, or "VOICE: no notes".
+  - bars: "VOICE in N/D" as typed but without leading zeros, then the voice cut into bars of length N/D: "1| c4:1/4 r:1/8", numbered from 1. An event that crosses a bar line is split, and every part of it but the last gets a trailing ~ (rests never do). If the last bar is not full, append " (missing L)" with the length still open.
+  - score: "empty score" if there are no voices. Otherwise "score: " and the voices in order of creation, separated by spaces, then one line for every time at which an event starts in any voice, in increasing order: "TIME | CELL | CELL", one cell per voice: the event's pitches (or r) if it starts then, " (a double quote) if an earlier event still lasts, - if the voice has ended.
+
+Example input:
+
+    motif riff = c4:8 [e4 g4]:8 r
+    play lead $riff*2 (d4 e4:2.)~
+    play bass c3:2.-12
+    show lead
+    bars lead 3/4
+    range bass
+    score
+    play lead c4 )
+
+Output:
+
+    lead: 8 events, length 2
+      0 c4 1/8
+      1/8 e4+g4 1/8
+      1/4 r 1/4
+      1/2 c4 1/8
+      5/8 e4+g4 1/8
+      3/4 r 1/4
+      1 e4 3/4
+      7/4 d4 1/4
+    lead in 3/4
+    1| c4:1/8 e4+g4:1/8 r:1/4 c4:1/8 e4+g4:1/8
+    2| r:1/4 e4:1/2~
+    3| e4:1/4 d4:1/4 (missing 1/4)
+    bass: lowest c2, highest c2, 1 notes
+    score: lead bass
+    0 | c4 | c2
+    1/8 | e4+g4 | "
+    1/4 | r | "
+    1/2 | c4 | "
+    5/8 | e4+g4 | "
+    3/4 | r | -
+    1 | e4 | -
+    7/4 | d4 | -
+    line 8: column 14: unexpected )
+
+railway:
+Simulate trains on a network of stations and single-track lines. The input describes the network; everything is read first, then the simulation runs. Blank lines and lines whose first non-space character is # are ignored. Commands:
+
+  station NAME PLATFORMS                 platforms 1 to 9
+  line A B TICKS                         a line between two stations, used in both directions; ticks 1 to 99
+  train NAME START PRIORITY STOP STOP... start 0 to 9999, priority 1 to 9 (9 is most important), two or more stops
+  close A B FROM TO                      the line may not be entered from tick FROM up to and including TO; each 0 to 9999
+  gap N                                  1 to 99, default 2
+  limit N                                1 to 99999, default 1000
+
+Names are a letter followed by letters and digits. A STOP is a station name, or NAME/D with a dwell time D of 1 to 99 ticks; without /D the dwell time is 1. Repeated gap or limit commands: the last valid one counts. A line can be closed several times.
+
+Errors, checked in this order: "unknown command WORD"; "wrong number of fields"; "bad field FIELD" for the first field from the left, as typed, that has the wrong form or is out of its range; then, per command:
+  - station: "station NAME already exists".
+  - line: "unknown station X" (A before B); "stations must differ"; "line from A to B already exists" (in either direction, A and B as typed).
+  - train: "train NAME already exists"; "unknown station X" for the first unknown stop; "no line from X to Y" for the first pair of neighbouring stops without a line (also when X and Y are the same).
+  - close: "unknown station X" (A before B); "no line from A to B"; "closure ends before it starts".
+
+Ticks are numbered from 0. In every tick these five phases happen in order:
+  1. Every train that stands at its last stop and has completed its dwell time there (tick >= arrival + dwell) is removed and frees its platform.
+  2. Trains on lines whose arrival time has come try to enter their station, in order of arrival time (the tick they were due), then higher priority, then name. If a platform is free the train takes it: "arrives at S". If not, it stays on the line and tries again every tick: "waits outside S".
+  3. Trains that have not started and whose START has come try to appear at their first stop, in order of START, higher priority, name: "starts at S" if a platform is free, otherwise "cannot start at S", and they try again every tick.
+  4. Trains at a stop other than their last whose dwell time is over (tick >= time they took the platform + dwell) try to leave, in order of higher priority, then the tick their dwell time was over, then name. A train is held if, tested in this order, the line is closed in this tick ("line closed"), a train is on the line in the opposite direction ("oncoming train"), or a train is on the line in the same direction and the latest entry to the line was less than gap ticks ago ("train ahead"). Otherwise: "leaves S for T"; its platform is free at once and its arrival time is this tick + the line's ticks. A held train tries again every tick: "held at S: REASON".
+  5. Every line with at least one train on it adds one to its busy ticks.
+Names are compared in ASCII order. Trains that wait outside a station are still on the line.
+
+The three messages about not being able to go on ("waits outside", "cannot start", "held at") are logged only the first time for each arrival, start or departure, even if the reason changes later.
+
+After each tick the first of these that applies ends the simulation: all trains are removed ("all trains done"); no train was removed, arrived, started or left in this tick, and nothing lies ahead that could change that ("gridlock"); the tick is equal to limit ("time limit"). Something lies ahead if a train has a START, an arrival time or an end of dwell time later than this tick, or a closure's TO is this tick or later, or a line has a train on it and was entered less than gap ticks ago.
+
+Output: first the errors. Then "log", followed by the messages in the order they happen, each as "  TICK TRAIN MESSAGE", and at last "  TICK ENDING"; if there are no trains, the only line is "  no trains". Then "trains", and for each train in input order "  NAME: STATUS" with status "arrived T, L late" (T: tick of arrival at its last stop, even if it still stands there; L: T minus the arrival without any obstacles, which is START + the ticks of its lines + all its dwell times but the last), "not started", "at S" or "between S and T". Then "stations", and in input order "  NAME: M of P" with the greatest number of platforms in use at any moment. Then "lines", and in input order "  A-B: N trips, busy K" with the number of times it was entered.
+
+Example input:
+
+    station York 2
+    station Leeds 1
+    station Hull 1
+    line York Leeds 5
+    line Leeds Hull 4
+    train slow 0 2 York Leeds/3 Hull
+    train fast 1 9 York Leeds Hull/2
+    train up 6 5 Hull Leeds
+    train bad 0 1 York Hull
+    close Leeds Hull 9 12
+
+Output:
+
+    line 9: no line from York to Hull
+    log
+      0 slow starts at York
+      1 fast starts at York
+      1 slow leaves York for Leeds
+      2 fast held at York: train ahead
+      3 fast leaves York for Leeds
+      6 slow arrives at Leeds
+      6 up starts at Hull
+      7 up leaves Hull for Leeds
+      8 fast waits outside Leeds
+      9 slow held at Leeds: line closed
+      11 up waits outside Leeds
+      13 gridlock
+    trains
+      slow: at Leeds
+      fast: between York and Leeds
+      up: between Hull and Leeds
+    stations
+      York: 2 of 2
+      Leeds: 1 of 1
+      Hull: 1 of 1
+    lines
+      York-Leeds: 2 trips, busy 13
+      Leeds-Hull: 1 trips, busy 7
+
+mosaic:
+Cover a board with pieces. Spaces at the ends of lines are ignored, blank lines are ignored everywhere. Two commands are blocks that run to a line "end":
+
+  board
+  rows of . (free) and # (wall)
+  end
+
+  piece LETTER COUNT COST MODE
+  rows of * (cell) and . (nothing)
+  end
+
+LETTER is A-Z, COUNT 1 to 99 (available copies), COST 0 to 999, MODE one of fixed, turn, flip. A block always takes all lines up to its "end" or, without one, up to the end of the input. Errors, with the number of the block's first line, in this order: "bad header" (wrong or extra fields); "missing end"; then for a board "bad board" (it needs 1 to 12 rows of equal length 1 to 12 with only the allowed characters); for a piece "bad shape" (1 to 6 rows of equal length 1 to 6, only the allowed characters, at least one *), "shape is not connected" (cells connect along sides, not corners), "piece LETTER already exists". A valid board replaces the current one, with nothing placed on it; the pieces stay known. Empty rows and columns at the edges of a piece are cut off.
+
+The shapes of a piece are numbered from 1. Take the drawn shape, then the shape turned clockwise by 90, 180 and 270 degrees, then the drawn shape mirrored left to right, then the mirrored shape turned clockwise by 90, 180 and 270 degrees; leave out each one that equals an earlier one, and number the rest in this order. Mode fixed uses only the drawn shape, turn only the first four, flip all eight.
+
+Single-line commands:
+  shapes LETTER            for each shape a line with letter and number, such as "L2", then its rows in * and .
+  fix LETTER K ROW COL     place shape K by hand so that the top left corner of its bounding rectangle is at ROW, COL (from 1); K is 1 to 8, ROW and COL 1 to 12; prints nothing
+  undo                     take away the piece placed last by fix; prints nothing
+  show                     the board, with the letter of the covering piece in each covered cell, then "cost C"
+  solve                    the first covering
+  best                     the cheapest covering
+  count N                  N is 1 to 100000
+
+Errors in this order: "unknown command WORD"; "wrong number of fields"; "bad field FIELD" for the first field from the left with a wrong form or range; "no board" (all commands but shapes); "unknown piece LETTER"; then for fix "no shape LK" (letter and number, such as "no shape L5"), "no copies left of LETTER", "does not fit" (a cell outside the board, on a wall or on a piece); for undo "nothing to undo".
+
+A covering adds pieces to the board as it stands, including the pieces placed by hand, so that every free cell is covered exactly once, no piece covers a wall or leaves the board, and no piece is used more often than its COUNT, where copies placed by hand count too. Not all pieces need to be used. Two coverings are the same if the same shapes stand at the same places; copies of a piece are not told apart. If there is no free cell left, there is exactly one covering, which adds nothing.
+
+Coverings are ordered like this: look at the first free cell in reading order (rows from the top, each from the left) and the piece that covers it. The piece defined earlier in the input comes first; for the same piece, the shape with the lower number. If both are equal, go on with the next cell in reading order that is still free after this placement, and so on.
+
+solve prints "solution, cost C", then the board as in show (without its cost line), then for every added piece, in the order just described, a line such as "L2 at 3,1": letter, shape number, and row and column of the top left corner of its bounding rectangle. That corner need not be a cell of the shape. C is the sum of the costs of all pieces on the board, those placed by hand included. best does the same for the covering with the smallest cost, and the first in order among equally cheap ones. Both print "no solution" if there is none. count prints "count K" with the number of coverings, or "more than N" if there are more than N; the search can stop as soon as that is known. None of the three changes the board.
+
+Boards in the tests are small enough for a plain backtracking search that always fills the first free cell. For best, give up a branch as soon as it can no longer be cheaper than the best covering found.
+
+Example input:
+
+    board
+    ....
+    .#..
+    ....
+    end
+    piece L 2 3 flip
+    *.
+    **
+    end
+    piece I 4 5 turn
+    **
+    end
+    piece O 1 1 fixed
+    *
+    end
+    shapes L
+    fix I 2 1 1
+    show
+    solve
+    best
+    count 100
+    fix I 1 3 4
+
+Output:
+
+    L1
+    *.
+    **
+    L2
+    **
+    *.
+    L3
+    **
+    .*
+    L4
+    .*
+    **
+    I...
+    I#..
+    ....
+    cost 5
+    solution, cost 23
+    ILLI
+    I#LI
+    IIII
+    L3 at 1,2
+    I2 at 1,4
+    I1 at 3,1
+    I1 at 3,3
+    solution, cost 17
+    ILLO
+    I#LL
+    IILL
+    L3 at 1,2
+    O1 at 1,4
+    L4 at 2,3
+    I1 at 3,1
+    count 6
+    line 22: does not fit
+
+museum:
+Keep the register of a museum's collection. Blank lines and lines whose first non-space character is # are ignored. The program starts on day 1. Commands:
+
+  room NAME CAPACITY CLIMATE               capacity 1 to 99
+  partner NAME LIMIT                       another museum; limit 0 to 999999
+  object ID KIND VALUE CLIMATE TITLE...    value 1 to 999999
+  day N                                    move on to day N; 1 to 99999
+  hang ID ROOM
+  store ID
+  inspect ID GRADE
+  repair ID DAYS                           days 1 to 999
+  lend ID PARTNER UNTIL                    until is a day, 1 to 99999
+  return ID GRADE
+  show ID
+  find TEXT                                one word
+  rooms, partners, kinds, overdue          no fields
+
+Names of rooms and partners consist of lowercase letters. An ID is a capital letter and 1 to 4 digits. KIND is painting, sculpture, paper or textile; paper and textile are delicate. CLIMATE is dry, normal or humid, and for objects also any. GRADE is 1 (worst) to 5. TITLE is one or more words, printed with single spaces between them. A new object is in the store with grade 5 and exposure 0.
+
+Errors, in this order: "unknown command WORD"; "wrong number of fields"; "bad field FIELD" for the first field from the left with a wrong form or range; "unknown object ID", then "unknown room NAME" or "unknown partner NAME"; then the errors given with each command, in the order given.
+
+  - room, partner, object: "room NAME already exists", "partner NAME already exists", "object ID already exists".
+  - hang, store, inspect, repair and lend first need the object to be here: "ID is on loan", "ID is in the workshop".
+  - hang moves an object from the store or another room to the room. "ID is already in ROOM"; "ID is in poor condition" (grade below 3); "ROOM has the wrong climate" (the object's climate is neither any nor the room's); "ID needs rest" (exposure is 90); "ROOM is full".
+  - store: "ID is already in the store".
+  - inspect sets the grade. If it is below 3 and the object is in a room, it moves to the store and "ID moved to the store" is printed.
+  - repair moves the object to the workshop until today + DAYS. "ID needs no repair" (grade 5).
+  - lend gives the object to the partner. "ID is in poor condition" (grade below 3); "the return day must be in the future" (UNTIL not after today); "PARTNER has overdue objects" (it holds an object whose UNTIL is before today); "PARTNER would exceed the limit" (the value of all objects it holds, with this one, is above its limit).
+  - return brings the object to the store and sets its grade: "ID is not on loan". If the grade is lower than before the loan, the partner's damage count goes up by one and "ID came back damaged, OLD to NEW" is printed.
+  - day: "the day must move forward" (N not after today).
+
+Apart from these notices the commands above print nothing. When the day moves on, every single day D up to and including N is worked through, each in these steps; within a step, objects are taken in order of registration:
+  1. Objects whose workshop time ends on D go to the store with grade 5: "day D: ID is repaired".
+  2. Each delicate object in a room gets 1 more exposure. If that makes 90, it goes to the store: "day D: ID is taken down to rest".
+  3. Each object that came to the store exactly 180 days before D, has been there since, and has an exposure above 0 gets exposure 0. Nothing is printed.
+  4. For each object on loan whose UNTIL is D - 1: "day D: ID is overdue from PARTNER".
+
+Reports:
+  - show prints "ID TITLE (KIND, value VALUE)", then "  PLACE, grade G" and for delicate objects also ", exposure E", then the object's history. PLACE is "in the store", "in ROOM", "in the workshop until day N" or "on loan to PARTNER until day N". History lines are "  day D: EVENT", oldest first, with these events: "registered"; "hung in ROOM"; "moved to the store" (by store or after a bad inspection); "inspected, grade G"; "to the workshop until day N"; "repaired"; "lent to PARTNER until day N"; "returned by PARTNER, grade G"; "taken down to rest"; "rested" (step 3). A bad inspection in a room gives two events, inspection first.
+  - find prints "ID TITLE" for every object whose title contains TEXT, ignoring upper and lower case, in order of registration, or "nothing found".
+  - rooms prints, for each room in order of creation, "NAME (CLIMATE): N of CAPACITY, value V" with the total value of its objects, then "  ID TITLE" for each of them in the order they were hung there; or "no rooms".
+  - partners prints, for each in order of creation, "NAME: N objects, value V of LIMIT, K damaged" with the objects it holds now and its damage count; or "no partners".
+  - kinds prints, for painting, sculpture, paper and textile in this order, "KIND: N objects, S on show, P poor, value V": all objects of the kind, those in rooms, those with a grade below 3, and the total value.
+  - overdue prints "ID from PARTNER, K days" for every object on loan whose UNTIL is before today, K being today minus UNTIL; largest K first, then order of registration; or "nothing overdue".
+Words such as "objects", "events", "trips" and "days" do not change for the number 1, in this and in the other tasks.
+
+Example input:
+
+    room east 1 dry
+    partner louvre 900
+    object A1 paper 300 dry Letter to  Anna
+    object B2 painting 700 any Blue Harbour
+    hang A1 east
+    hang B2 east
+    lend B2 louvre 20
+    day 22
+    lend A1 louvre 30
+    return B2 2
+    day 95
+    show A1
+    rooms
+    partners
+
+Output:
+
+    line 6: east is full
+    day 21: B2 is overdue from louvre
+    line 9: louvre has overdue objects
+    B2 came back damaged, 5 to 2
+    day 91: A1 is taken down to rest
+    A1 Letter to Anna (paper, value 300)
+      in the store, grade 5, exposure 90
+      day 1: registered
+      day 1: hung in east
+      day 91: taken down to rest
+    east (dry): 0 of 1, value 0
+    louvre: 0 objects, value 0 of 900, 1 damaged

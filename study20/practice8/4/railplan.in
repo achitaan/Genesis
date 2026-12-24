@@ -1,0 +1,40 @@
+station ASH 5 Ashford Cross
+station BRK 8 Brookmere
+station CLD 4 Coldwell
+station DUN 10 Dunmore
+station EVR 3 Everly
+station ISO 2 Isolated Halt
+service L1 local ASH@08:00 BRK@08:25-08:27 CLD@08:50
+service L2 local ASH@09:00 BRK@09:25-09:27 CLD@09:50
+service IC7 intercity BRK@08:40 DUN@10:05
+service IC9 intercity BRK@09:40 DUN@11:05
+service L5 local CLD@09:00 EVR@09:45
+service N1 sleeper DUN@23:30 EVR@30:10
+service L6 local DUN@10:20 EVR@11:30
+service L1 local ASH@10:00 BRK@10:10
+service BAD local ASH@10:00 BRK@09:00
+service X tram ASH@10:00 BRK@10:30
+service Y local ASH@10:00 ZZZ@10:30
+service Z local ASH@10h00 BRK@10:30
+plan ASH DUN 07:50
+plan ASH EVR 07:50
+plan DUN EVR 12:00
+board BRK 08:00
+delay L1 20 from BRK
+plan ASH DUN 07:50
+cancel L6
+plan ASH EVR 08:30 maxchanges=2
+plan ASH EVR 08:30 maxchanges=0
+plan ASH ISO 08:00
+plan ASH ASH 08:00
+plan ASH QQQ 08:00
+plan ASH DUN 08:00 speed=9
+board EVR 00:00
+board ASH 07:00 1
+delay L9 5
+delay L2 5 from DUN
+delay L2 5 via BRK
+delay L2 7
+board ASH 08:30
+cancel
+teleport ASH

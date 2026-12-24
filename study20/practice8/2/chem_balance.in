@@ -1,0 +1,30 @@
+# molar masses
+mass H2O
+mass Ca(OH)2
+mass K4[Fe(CN)6]
+mass CuSO4(H2O)5
+
+balance H2 + O2 -> H2O
+balance C3H8 + O2 -> CO2 + H2O
+balance KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2
+balance K4[Fe(CN)6] + H2SO4 + H2O -> K2SO4 + FeSO4 + (NH4)2SO4 + CO
+yield Fe2O3 + Al -> Al2O3 + Fe | Fe2O3=100 Al=50.5
+yield N2 + H2 -> NH3 | N2=28 H2=3
+
+# mistakes
+mass Xy2
+mass 2H
+mass Ca(OH
+mass Ca(OH]2
+mass Na()
+mass H2$O
+mass
+balance H2 + O2
+balance H2 -> O2
+balance H2 + -> H2O
+balance C + O2 -> CO + CO2
+yield N2 + H2 -> NH3 | O2=5
+yield N2 + H2 -> NH3 | N2=lots
+yield N2 + H2 -> NH3 | N2=-4
+yield N2 + H2 -> NH3
+melt Fe

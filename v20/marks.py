@@ -44,9 +44,12 @@ class Marks:
 
     def run(self):
         stored = {}
+        # These are also read from functions that are only known at run time: Extras.noted_functions.
+        noted = {h[0][5:] for h in getattr(self.module, "hints", ()) if h[0].startswith("note:")}
         for n in ast.walk(self.module):
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in self.sure and not isinstance(n.ctx, ast.Load) and not n.attr.startswith("__"):
-                stored.setdefault(n.value.id, set()).add(n.attr)
+                if n.attr not in noted:
+                    stored.setdefault(n.value.id, set()).add(n.attr)
         if not stored:
             return
         functions = {n.name for n in ast.walk(self.module) if isinstance(n, DEF)}

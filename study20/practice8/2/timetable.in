@@ -1,0 +1,44 @@
+station ASH Ashford
+station BRK Brook Junction change 8
+station CAR Carrow
+station DUN Dunmere change 3
+station ELM Elmstead
+station FEN Fenwick Halt
+train 101 daily ASH 07:00 BRK 07:40/07:45 CAR 08:30
+train 102 weekdays ASH 09:00 BRK 09:35/09:37 DUN 10:20
+train 201 daily BRK 07:47 DUN 08:20
+train 202 MWF BRK 08:00 DUN 08:50 ELM 09:30
+train 203 SU BRK 08:15 DUN 09:00/09:10 ELM 09:55
+train 301 daily DUN 08:55 ELM 09:20
+train 900 F ASH 22:30 BRK 23:10/23:15 CAR 00:05/00:10 ELM 01:30
+
+check
+plan ASH ELM M 06:30
+plan ASH ELM T 06:30
+plan ASH ELM F 21:00
+plan ASH ELM S 06:30 max 2
+plan ASH ELM M 06:30 via CAR
+plan ASH DUN M 08:00
+plan ASH DUN M 06:00 via BRK
+plan ASH ELM M 23:00 max 3
+plan BRK BRK M 08:00
+board BRK S
+board CAR S
+board CAR M
+board ELM T
+
+# mistakes
+plan ASH ELM T 06:30 max 1
+plan ASH FEN M 06:30
+plan ASH ZZZ M 06:30
+plan ASH ELM Q 06:30
+plan ASH ELM M 26:30
+plan ASH ELM M 06:30 fast please
+plan ASH ELM M 06:30 max few
+plan ASH
+station ASH Ashford Again
+train 101 daily ASH 10:00 BRK 10:30
+train 401 daily ASH 10:00 ASH 10:30
+train 402 daily ASH 10:00 BRK 09:00 CAR 11:00
+train 403 daily ASH 10:00 BRK 10:30 CAR
+fly ASH ELM

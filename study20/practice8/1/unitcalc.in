@@ -1,0 +1,42 @@
+# travel
+distance = 120 km
+time = 1 h + 30 min
+speed = distance / time   # metres per second
+speed * 10 min to km
+distance to mi
+mass = 1.5 t
+force = mass * 2 m / s^2
+force to N
+energy = 0.5 * mass * speed ^ 2 to J
+energy / 60 s to W
+
+2 + 3 * 4 - -1
+-(2 + 3) ** 2
+2 ^ 3 ^ 2
+2 ^ -2
+1.5e3 mm to cm
+sqrt(16 m^2)
+sqrt(9 m * 4 m)
+sqrt(2 m)
+sqrt(-4)
+abs(-3 kg) + 200 g to g
+max(3 m, 250 cm, 0.004 km)
+max(1 m, 1 s)
+max()
+sqrt(1, 2)
+cube(3)
+distance + time
+distance to kg
+distance to parsec
+10 / 0
+0 ^ -1
+2 ^ 0.5
+2 ^ 3 m
+1e300 ^ 12
+km = 5
+unknown * 2
+3 $ 4
+(1 + 2
+4 5
+7 +
+1 km to

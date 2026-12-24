@@ -255,6 +255,8 @@ template <class K> int rx_which(const Ref<Mo> &m, const K &k, int L) {
   else if constexpr (is_num<K> && !std::is_same_v<K, double>) { Int i = num(k); if (cmp(i, Int(0)) >= 0 && cmp(i, Int(m->rx->ng)) <= 0) return (int)i.i(); }
   fail(E_Index, "no such group", L);
 }
+// The groups of a match whose pattern is one of several.
+template <class D, class T> D rx_dict(const Ref<Mo> &m) { auto r = mk<std::remove_reference_t<decltype(*std::declval<D>())>>(); for (int i = 1; i <= m->rx->ng; ++i) if (const char *n = m->rx->names[i]) r->set(Str(n, strlen(n)), rx_grp<T>(m, i)); return r; }
 inline Int rx_off(const Ref<Mo> &m, int k) { int64_t b = m->g[k]; return Int(b < 0 ? -1 : m->s.ascii() ? b : (int64_t)slen(m->s.sub(0, b))); }
 template <class T> Ref<List<T>> rx_split(RxP r, const Str &t, Int max) {
   auto o = mk<List<T>>(); auto c = rx_iter(r, t); size_t at = 0; int64_t k = 0;

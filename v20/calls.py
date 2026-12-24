@@ -156,12 +156,12 @@ def by_name(s, e, fs):
         return at, [(i, optional[i - low].value) for i in left]
     if not hasattr(e, "by_name"):
         if any(k.arg is None for k in e.keywords) or not fs:
-            raise Refused(e.lineno, "keyword arguments for this function value are not supported yet")
+            raise Again(e, "names of parameters")
         e.by_name = len(e.args), [k.arg for k in e.keywords]
     want = e.by_name[1]
     places = [place(f) for f in fs]
     if None in places or any(repr(p) != repr(places[0]) for p in places):
-        raise Refused(e.lineno, "keyword arguments for this function value are not supported yet")
+        raise Again(e, "names of parameters")
     if not e.keywords:
         return False
     at, left = places[0]
@@ -175,7 +175,7 @@ def by_name(s, e, fs):
 def loose_call(s, e, p, args, star):
     """Call one of several functions that may take different numbers of arguments."""
     if e.keywords:
-        raise Refused(e.lineno, "keyword arguments for this function value are not supported yet")
+        raise Again(e, "names of parameters")
     for a in args:
         flow(a, p.e)
     s.handed(e, e.args, p.fs)
@@ -522,7 +522,13 @@ def spread(s, e, f, args, done, room, vararg, named, before):
     top = -1 if vararg else len(ps)
     s.ob(e, "arity", False, "TypeError", f"{ast.unparse(e.func)} gets the right number of arguments")
     e.stars.append((name, lambda: s.g(star.all)))
-    e.stars.append(("", lambda: f"star_count({name}, {first}, {top}, {cstr_(f.name)}, {e.lineno})"))
+    every = [x.arg for x in f.node.args.posonlyargs + f.node.args.args]
+    home = next((c for c in s.classes.values() if any(m is f for m in c.methods.values())), None)
+    own = int(home is not None)
+    title = (home.node.name + "." if home else "") + re.sub(r"\$(raw|plain)\d*$", "", f.name).replace("$", ".")
+    needed = every[own:len(every) - len(f.node.args.defaults)]
+    clear = not f.node.args.kwonlyargs and not named and (home is None or room == len(every) - 1)
+    e.stars.append(("", lambda: f"star_count({name}, {first}, {top}, {cstr_(title)}, {{{', '.join(map(cstr_, needed)) if clear else ''}}}, {len(every) - own if clear else -1}, {int(own or getattr(f.node, 'has_class', False))}, {done}, {e.lineno})"))
 
     def code(q):
         i = q.i
@@ -579,7 +585,7 @@ def holds(s, e):
     given = e.args
     if isinstance(e.func, ast.Name) and e.func.id in ("map", "filter"):
         given = e.args[1:] if fixed(e.args[0]) else e.args[:1]
-    e.owned = Free if all(getattr(a, "owned", False) and not s.caps(a.owned) or not s.lazy(a) and hasattr(a, "ty") and not a.ty.kinds & {"iter", "func"} for a in given if not isinstance(a, ast.Starred)) else False
+    e.owned = Free if all(getattr(a, "owned", False) and not s.binds(a.owned) or not s.lazy(a) and hasattr(a, "ty") and not a.ty.kinds & {"iter", "func"} for a in given if not isinstance(a, ast.Starred)) else False
     return e.ty_
 
 
@@ -783,7 +789,10 @@ def b_round(s, e):
         s.only(e.args[1], ts[1], {"int", "bool"}, "rounding")
     t = s.only(e.args[0], ts[0], NUM, "round")
     if t.kinds & EXACT and len(t.kinds) > 1:
-        raise Refused(e.lineno, "rounding this mix of values is not supported yet")
+        r = T(*({"int" if k == "bool" else k for k in t.kinds} if len(ts) > 1 else {"int"}))
+        plain_ = "[](auto x) { if constexpr (requires { num(x); }) return num(x); else return x; }(x)"
+        e.cg = lambda: s.seq(e.args, [s.g(x) for x in e.args], lambda x, *n: f"una<{ctype(r)}>({x}, [&](auto x) {{ return round_({plain_}, {'num(' + n[0] + '), ' if n else ''}{e.lineno}); }})")
+        return r
     if t.kinds & EXACT:
         e.cg = lambda: f"round_({s.g(e.args[0])}, {'num(' + s.g(e.args[1]) + '), ' if len(ts) > 1 else ''}{e.lineno})"
         return T(*t.kinds) if len(ts) > 1 else T("int")
@@ -1254,6 +1263,8 @@ def b_next(s, e):
         t = s.dunder(e, a, ts[0], "__next__", [])
         if t is not None:
             return t
+    elif all(k.startswith("obj:") for k in ts[0].kinds) and ts[0].kinds:
+        raise Again(e, "a default for the next item")
     if ts[0].kinds != {"iter"}:
         raise Refused(e.lineno, "next() needs an iterator")
     el = ts[0].p("iter").e
@@ -1364,6 +1375,8 @@ def has_attribute(s, e):
     t = s.ev(x)
     if not isinstance(key, ast.Constant) or not isinstance(key.value, str):
         raise Refused(e.lineno, "hasattr with a name that the program computes is not supported yet")
+    if t.kinds == {"func"} and not key.value.startswith("__"):
+        raise Again(e, f"note:{key.value}")
     if any(not k.startswith("obj:") and k not in PLAIN_TYPES for k in t.kinds):
         raise Refused(e.lineno, "hasattr of this value is not supported yet")
 
@@ -1371,10 +1384,17 @@ def has_attribute(s, e):
         if not k.startswith("obj:"):
             return hasattr(PLAIN_TYPES[k], key.value)
         c = t.p(k).cls
-        if key.value in getattr(c.node, "late", ()) or "__getattr__" in c.methods or key.value.startswith("__"):
+        if "__getattr__" in c.methods or key.value.startswith("__"):
             raise Refused(e.lineno, "hasattr is not supported here yet")
         return key.value in {*c.sure, *c.fields, *c.methods, *c.props, *s.module.class_attributes.get(c.name.split("$")[0], ())}
-    return s.arms(e, x, t, lambda slot: ast.Constant(has(s.arm_kind)))
+    def known(slot):
+        k = s.arm_kind
+        yes = has(k)
+        if yes and k.startswith("obj:") and key.value in getattr(t.p(k).cls.node, "late", ()):
+            from infer import IsSet
+            return IsSet(ast.copy_location(Native(key.value, ast.Load()), e), [slot], [])
+        return ast.Constant(yes)
+    return s.arms(e, x, t, known)
 
 
 PLAIN_TYPES = {"int": int, "bool": bool, "float": float, "str": str, "list": list, "dict": dict, "set": set, "none": type(None)}
@@ -1470,10 +1490,13 @@ def b_getattr(s, e):
     x, name, d = e.args[0], e.args[1].value, e.args[2]
     t = s.ev(x)
     s.ev(d)
+    if t.kinds == {"func"} and not name.startswith("__") and isinstance(x, ast.Name):
+        raise Again(e, f"note:{name}")
     has = {k for k in t.kinds if k.startswith("obj:") and (name in t.p(k).cls.sure or name in t.p(k).cls.fields or name in t.p(k).cls.props)}
     if t.kinds - has - {"none"} and any(k == "exc" and name in ("args", "msg", "code", "value", "errno", "name", "strerror", "filename", "with_traceback", "add_note", "lineno", "offset", "text", "reason", "obj", "start", "end", "doc", "pos", "colno", "pattern") or k != "exc" and k in real_ and hasattr(real_[k], name) or not k.startswith("obj:") and k != "exc" and k not in real_ or k.startswith("obj:") and name in t.p(k).cls.methods for k in t.kinds - has - {"none"}):
         raise Refused(e.lineno, "getattr() on these types is not supported yet")
-    if any(name in getattr(t.p(k).cls.node, "late", ()) for k in has):
+    late = any(name in getattr(t.p(k).cls.node, "late", ()) for k in has)
+    if late and (s.impure(x) or t.kinds != has or s.impure(d)):
         raise Refused(e.lineno, "getattr() for an attribute that may be missing is not supported yet")
     if any(k.startswith("obj:") and name in s.module.class_attributes.get(k[4:].split("$")[0], ()) for k in t.kinds - has):
         raise Refused(e.lineno, "getattr() for an attribute of the class is not supported yet")
@@ -1483,6 +1506,9 @@ def b_getattr(s, e):
         read = lambda y: ast.copy_location(ast.Attribute(y, name, ast.Load()), e)
         if not has:
             e.alias = d
+        elif late:
+            test = ast.copy_location(ast.Call(ast.copy_location(Native("hasattr", ast.Load()), e), [x, e.args[1]], []), e)
+            e.alias = ast.copy_location(ast.IfExp(test, read(again(x)), d), e)
         elif len(has) == len(t.kinds):
             e.alias = read(x)
         elif t.kinds == has | {"none"} and not s.impure(x) and not s.impure(d) and not s.fails(d):
@@ -2027,7 +2053,7 @@ def construct(s, e, c):
                             flow(t, g.params[1].t)
                     if d is not c and g and getattr(g, "made", None) is not None and mine & getattr(d.node, "family", {d.name}):
                         flow(t, g.params[1].t), flow(g.made, f.params[1].t)
-            s.uses_of(f)
+            s.uses_of(f, mark=False)
     init = c.methods.get("__init__")
     s.used_classes = getattr(s, "used_classes", set()) | {c.name}
     if init:
@@ -2464,6 +2490,15 @@ def group_index(s, r, a, line):
 
 def group(s, e, b, args):
     """m[1] and m.group(1, "name")."""
+    if len(args) > 1 and (not all(isinstance(a, ast.Constant) for a in args) or len({(r.groups, tuple(sorted(r.names.items()))) for r in b.p("match").fs}) > 1):
+        # Each group is looked up when the program runs.
+        for a in args:
+            s.ev(a)
+        s.ob(e, "group", False, "IndexError", f"{ast.unparse(e)} names groups of the pattern")
+        t = tup(s, e, [T("none", "str") for _ in args])
+        one = ctype(T("none", "str"))
+        e.cg = lambda: s.seq([e.func.value, *args], [s.g(e.func.value), *map(s.g, args)], lambda m, *q: f"({{ auto m = {m}; {ctype(t)}{{{', '.join(f'rx_grp<{one}>(m, rx_which(m, {k}, {e.lineno}))' for k in q)}}}; }})")
+        return t
     mixed = len(args) == 1 and len({(r.groups, tuple(sorted(r.names.items()))) for r in b.p("match").fs}) > 1 and not whole_only(e)
     r, sure, digits, _ = rx_info(b.p("match"), e.lineno, not whole_only(e) and not mixed)
     if len(args) == 1 and not isinstance(args[0], ast.Constant) or mixed:
@@ -2472,6 +2507,10 @@ def group(s, e, b, args):
         x = e.value if isinstance(e, ast.Subscript) else e.func.value
         s.ob(e, "group", False, "IndexError", f"{ast.unparse(args[0])} is a group of the pattern")
         every = not mixed and r.groups and len(sure) >= r.groups
+        if mixed and isinstance(args[0], ast.Constant):
+            key = args[0].value
+            at = lambda r: next((k for k, n in r.names.items() if n == key), None) if isinstance(key, str) else key if key <= r.groups else None
+            every = all(r.pattern for r in b.p("match").fs) and any(at(r) for r in b.p("match").fs) and all(at(r) is None or at(r) == 0 or at(r) in r.sure for r in b.p("match").fs)
         t = T("str") if every else T("none", "str")
         e.pure = True
         e.cg = lambda: f"({{ auto m = {s.g(x)}; rx_grp<{ctype(t)}>(m, rx_which(m, {s.g(args[0])}, {e.lineno})); }})"
@@ -2499,6 +2538,22 @@ def m_match(s, e, b, m, L):
         ty.collapse(p)
         flow(T("str") if all(len(r.sure) == r.groups for r in b.p("match").fs) else T("none", "str"), p.e)
         e.cg = lambda: f"rx_groups<{ctype(p.e)}>({s.g(x)})"
+        return t
+    several = len({(r.groups, tuple(sorted(r.names.items()))) for r in b.p("match").fs}) > 1
+    if m in ("start", "end", "span") and len(e.args) == 1 and not e.keywords and (several and not whole_only(e) or not isinstance(e.args[0], ast.Constant)):
+        s.ob(e, "group", False, "IndexError", f"{ast.unparse(e.args[0])} is a group of the pattern")
+        which = lambda: f"auto m = {s.g(x)}; int i = 2 * rx_which(m, {s.g(e.args[0])}, {L});"
+        s.ev(e.args[0])
+        if m != "span":
+            e.cg = lambda: f"({{ {which()} rx_off(m, i{' + 1' if m == 'end' else ''}); }})"
+            return T("int")
+        t = tup(s, e, [T("int"), T("int")])
+        e.cg = lambda: f"({{ {which()} Tup<Int, Int>(rx_off(m, i), rx_off(m, i + 1)); }})"
+        return t
+    if m == "groupdict" and several and not e.args and not e.keywords:
+        t, p = s.fresh(e, "dict")
+        flow(T("str"), p.k), flow(T("none", "str"), p.v)
+        e.cg = lambda: f"rx_dict<{ctype(t)}, {ctype(p.v)}>({s.g(x)})"
         return t
     r, sure, _, _ = rx_info(b.p("match"), L, m != "group" and not (m in ("start", "end", "span") and whole_only(e)))
     if e.keywords:
@@ -2540,7 +2595,7 @@ def m_match(s, e, b, m, L):
 def rx_attr(s, e, b):
     b = s.only(e.value, b, {"match", "pat"}, f".{e.attr}", "AttributeError")
     if b.kinds == {"match"}:
-        r, _, _, always = rx_info(b.p("match"), e.lineno)
+        r, _, _, always = rx_info(b.p("match"), e.lineno, False)
         if e.attr == "lastgroup":
             t = T("str") if always else T("none", "str")
             e.cg = lambda: f"rx_last<{ctype(t)}>({s.g(e.value)})"
@@ -2623,9 +2678,7 @@ def time_call(s, e, n):
             raise Refused(L, f"{n} needs a year, month and day")
         for x in given.values():
             t = s.ev(x)
-            if t.kinds & {"float"}:
-                raise Refused(L, "fractions in a timedelta are not supported yet")
-            s.only(x, t, {"int", "bool"}, n)
+            s.only(x, t, {"int", "bool", "float"} if n == "timedelta" else {"int", "bool"}, n)
         s.ob(e, "date", False, "OverflowError" if n == "timedelta" else "ValueError", f"{ast.unparse(e)[:60]} is a valid {n}")
         names = [f for f in given]
         fn = {"date": "date_", "datetime": "dtm_", "timedelta": "delta_"}[n]
@@ -2633,7 +2686,9 @@ def time_call(s, e, n):
         def out(*q):
             q = dict(zip(names, q))
             return f"{fn}({', '.join(q.get(f, 'Int(0)') for f in fields[n])}, {L})"
-        e.cg = lambda: s.seq(list(given.values()), [f"num({s.g(x)})" for x in given.values()], out)
+        if any("float" in x.ty.kinds for x in given.values()):
+            fn = "delta_parts"
+        e.cg = lambda: s.seq(list(given.values()), [s.g(x) if fn == "delta_parts" else f"num({s.g(x)})" for x in given.values()], out)
         return T({"date": "date", "datetime": "dtm", "timedelta": "delta"}[n])
     if n == "date.fromisoformat":
         s.only(e.args[0], plain(s, e, 1)[0], {"str"}, n)
@@ -3026,6 +3081,7 @@ def str_format(s, e):
                     parts.append(ast.FormattedValue(given(inner), -1, None))
             vals.append(ast.FormattedValue(x, ord(conv) if conv else -1, ast.JoinedStr(parts) if parts else None))
         e.js = ast.copy_location(ast.JoinedStr(vals), e)
+        e.js.at_once = True  # all values are computed before the first turns into text
     t = s.ev(e.js)
     e.cg = lambda: s.g(e.js)
     return t

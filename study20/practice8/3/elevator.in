@@ -1,0 +1,27 @@
+lift early 4 0          # no building yet
+building 1
+building ten
+building 10
+lift A 2 0
+lift B 4 9
+lift A 4 0
+lift C 0 0
+lift D 4 20
+call 0 ana 0 7
+call 0 ben 0 5
+call 0 cho 0 9
+call 1 dev 6 2
+call 3 eli 9 0
+call 4 fay 3 4
+call 10 gus 2 8
+call 30 hal 5 1
+call 2 ivy 4 4
+call -1 jon 1 2
+outage 5 B 12
+outage 29 A 8
+outage 30 B 6
+outage 3 Z 4
+policy nearest
+policy roundrobin
+policy psychic
+teleport now

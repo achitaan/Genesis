@@ -533,7 +533,7 @@ class Desugar(ast.NodeTransformer):
         """A static or class method becomes a function of the module."""
         g = f"{c.name}${f.name}"
         self.static[c.name, f.name] = g
-        f.name, f.decorator_list, f.cls_name = g, [], c.name
+        f.name, f.decorator_list, f.cls_name, f.has_class = g, [], c.name, has_class
         if has_class:
             first = f.args.args.pop(0).arg
             for n in ast.walk(f):
@@ -624,7 +624,8 @@ class Desugar(ast.NodeTransformer):
                 known_bits = 0
                 for _, v in values:
                     known_bits |= v.value
-                f.body[-1:] = dollar(f"if x & ~{known_bits}: raise ValueError(f'{{x!r}} is not a valid {c.name}')\nreturn {c.name}('|'.join(m.name for m in [{', '.join(f'{c.name}${n}' for n in names)}] if m.value & x), x)").body
+                strict = base == "enum.Flag"
+                f.body[-1:] = dollar(f"if x & ~{known_bits}: {f"raise ValueError(f'{{x!r}} is not a valid {c.name}')" if strict else "native_stop('a flag with unnamed bits is not supported by the experiment')"}\nreturn {c.name}('|'.join(m.name for m in [{', '.join(f'{c.name}${n}' for n in names)}] if m.value & x), x)").body
             for x in ast.walk(f):
                 if "lineno" in x._attributes:
                     x.lineno, x.col_offset = c.lineno, 0
@@ -679,6 +680,18 @@ def __xor__(self, o):
 def __invert__(self):
  return {N}$by_value({known_bits} & ~self.value)
 """
+            if base == "enum.IntFlag":
+                # A member is also a number. With a number on the other side, | & ^ still give a flag.
+                c.plain, c.flag = "int", True
+                other = f"(o.value if isinstance(o, {N}) else o)"
+                text = text.replace(f"isinstance(o, {N}) and self.value == o.value", f"self.value == {other}")
+                for m, op in (("or", "|"), ("and", "&"), ("xor", "^")):
+                    text = text.replace("return o.value & self.value == o.value", f"v = {other}\n return v & self.value == v").replace(f"(self.value {op} o.value)", f"(self.value {op} {other})")
+                    text += f"def __r{m}__(self, o):\n return {N}$by_value(o {op} self.value)\n"
+                for m, op in {"lt": "<", "le": "<=", "gt": ">", "ge": ">=", "add": "+", "sub": "-", "mul": "*", "floordiv": "//", "mod": "%", "truediv": "/", "lshift": "<<", "rshift": ">>"}.items():
+                    text += f"def __{m}__(self, o):\n return self.value {op} {other}\n"
+                for m, op in {"radd": "+", "rsub": "-", "rmul": "*"}.items():
+                    text += f"def __{m}__(self, o):\n return o {op} self.value\n"
         elif base != "enum.Enum":
             text = "def __str__(self):\n return str(self.value)\n"
             other = f"(o.value if isinstance(o, {c.name}) else o)"
@@ -687,7 +700,7 @@ def __invert__(self):
             c.plain = kind  # a member is also a number or text
             text += "def __hash__(self):\n return self.value\n"
             if kind == "int":
-                both.update({"__add__": "+", "__sub__": "-", "__mul__": "*", "__floordiv__": "//", "__mod__": "%", "__truediv__": "/", "__radd__": "+", "__rmul__": "*", "__rsub__": "-"})
+                both.update({"__add__": "+", "__sub__": "-", "__mul__": "*", "__floordiv__": "//", "__mod__": "%", "__truediv__": "/", "__and__": "&", "__or__": "|", "__xor__": "^", "__lshift__": "<<", "__rshift__": ">>", "__rand__": "&", "__ror__": "|", "__radd__": "+", "__rmul__": "*", "__rsub__": "-"})
             for m, op in both.items():
                 a, b = ("o", "self.value") if m[2] == "r" else ("self.value", "o" if m in ("__rsub__",) else other)
                 text += f"def {m}(self, o):\n return {a} {op} {b}\n"
@@ -1184,22 +1197,24 @@ def __invert__(self):
                 gs = [g for k in self.classes.values() if not (isinstance(f.value, ast.Name) and f.value.id == "self") or k is self.cls for g in k.body if isinstance(g, ast.FunctionDef) and g.name == f.attr]
                 shape = {ast.dump(g.args) for g in gs}
                 g, skip = (gs[0], 1) if len(shape) == 1 else (None, 0)
-            if g is not None and not (g.args.vararg or g.args.kwarg or g.args.kwonlyargs or g.args.posonlyargs) and None not in kw and not any(isinstance(x, ast.Starred) for x in given):
+            if g is not None and not (g.args.vararg and (g.args.kwonlyargs or kw) or g.args.kwarg or g.args.posonlyargs) and None not in kw and not any(isinstance(x, ast.Starred) for x in given):
                 ps = g.args.args[skip:]
                 opt = dict(zip([p.arg for p in ps[len(ps) - len(g.args.defaults):]], g.args.defaults)) if g.args.defaults else {}
                 rest = [x.arg for x in ps[len(given):]]
                 # After a keyword argument has been given, the later ones can only be passed by name.
                 cut = next((i for i, x in enumerate(rest) if x in kw), len(rest))
                 after = [x for x in rest[cut:] if x not in kw]
-                if all(x in opt for x in after) and set(kw) <= set(rest):
+                only = {x.arg: v for x, v in zip(g.args.kwonlyargs, g.args.kw_defaults)}
+                many = g.args.vararg and [g.args.vararg.arg] or []
+                if all(x in opt for x in after) and set(kw) <= {*rest, *only} and all(v for x, v in only.items() if x not in kw):
                     rest = rest[:cut]
                     held = [*(("g_f", f) for _ in range(isinstance(f, (ast.Attribute, ast.Lambda)))), *((f"g_{i}", x) for i, x in enumerate(given)), *((f"k_{k}", x) for k, x in kw.items())]
                     if isinstance(f, ast.Attribute):
                         held[0] = ("g_f", f.value)
                     call = {ast.Attribute: f"g_f.{getattr(f, 'attr', '')}", ast.Lambda: "g_f"}.get(type(f)) or f.id
-                    text = f"lambda {', '.join('p_' + r for r in rest)}: {call}({', '.join([f'g_{i}' for i in range(len(given))] + ['p_' + r for r in rest] + [f'{k}=k_{k}' for k in kw])})"
+                    text = f"lambda {', '.join('p_' + r for r in rest + many)}: {call}({', '.join([f'g_{i}' for i in range(len(given))] + ['p_' + r for r in rest] + ['*p_' + r for r in many] + [f'{k}=k_{k}' for k in kw])})"
                     lam = expr(text, e)
-                    lam.optional, lam.rest, lam.called = [copy.deepcopy(opt[r]) for r in rest if r in opt], False, f.id if isinstance(f, ast.Name) else ast.unparse(f)[:30]
+                    lam.optional, lam.rest, lam.called = [copy.deepcopy(opt[r]) for r in rest if r in opt], bool(many), f.id if isinstance(f, ast.Name) else ast.unparse(f)[:30]
                     if all(isinstance(x, ast.Constant) for _, x in held):
                         d = dict(held)
 

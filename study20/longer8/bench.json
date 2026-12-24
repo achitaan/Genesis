@@ -1,0 +1,66 @@
+{
+ "longer8_opus1_melody": {
+  "python": 1.8705,
+  "native": 0.1455
+ },
+ "longer8_opus2_melody": {
+  "python": 2.1442,
+  "native": 0.2629
+ },
+ "longer8_sonnet1_melody": {
+  "python": 2.007,
+  "native": 0.2635
+ },
+ "longer8_sonnet2_melody": {
+  "python": 2.1797,
+  "native": 0.1881
+ },
+ "longer8_opus1_railway": {
+  "python": 1.4388,
+  "native": 0.1406
+ },
+ "longer8_opus2_railway": {
+  "python": 0.6383,
+  "native": 0.0995
+ },
+ "longer8_sonnet1_railway": {
+  "python": 1.6356,
+  "native": 0.2394
+ },
+ "longer8_sonnet2_railway": {
+  "python": 1.56,
+  "native": 0.1625
+ },
+ "longer8_opus1_mosaic": {
+  "python": 0.111,
+  "native": 0.0239
+ },
+ "longer8_opus2_mosaic": {
+  "python": 0.0916,
+  "native": 0.0189
+ },
+ "longer8_sonnet1_mosaic": {
+  "python": 0.1001,
+  "native": 0.0137
+ },
+ "longer8_sonnet2_mosaic": {
+  "python": 0.0699,
+  "native": 0.0156
+ },
+ "longer8_opus1_museum": {
+  "python": 1.5112,
+  "native": 0.5722
+ },
+ "longer8_opus2_museum": {
+  "python": 3.1847,
+  "native": 0.7015
+ },
+ "longer8_sonnet1_museum": {
+  "python": 0.9983,
+  "native": 0.223
+ },
+ "longer8_sonnet2_museum": {
+  "python": 2.0578,
+  "native": 0.6956
+ }
+}

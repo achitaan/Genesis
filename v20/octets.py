@@ -324,7 +324,9 @@ def octets_fromhex(text):
 def octets_number(xs, order='big', signed=False):
     if order != 'big' and order != 'little': raise ValueError("byteorder must be either 'little' or 'big'")
     n = 0
-    for b in (xs if order == 'big' else xs[::-1]): n = n * 256 + b
+    if len(xs) > 16: n = int(''.join([f'{b:02x}' for b in (xs if order == 'big' else xs[::-1])]), 16)
+    else:
+        for b in (xs if order == 'big' else xs[::-1]): n = n * 256 + b
     if signed and xs and n >= 256 ** len(xs) // 2: n -= 256 ** len(xs)
     return n
 ''', []),
@@ -383,9 +385,13 @@ def octets_int(n, size=1, order='big', signed=False):
     if size < 0: raise ValueError('length argument must be non-negative')
     top = 256 ** size
     if n < 0 and not signed: raise OverflowError("can't convert negative int to unsigned")
-    if n >= top or signed and not -top // 2 <= n < max(1, top // 2): raise OverflowError('int too big to convert')
+    if n >= top or signed and not -(top // 2) <= n < max(1, top // 2): raise OverflowError('int too big to convert')
     out = []
     n %= top
+    if size > 16:
+        digits = [ord(c) - 48 if c < 'a' else ord(c) - 87 for c in f'{n:0{2 * size}x}']
+        out = [digits[i] * 16 + digits[i + 1] for i in range(0, 2 * size, 2)]
+        return bytes(out if order == 'big' else out[::-1])
     for _ in range(size):
         out.append(n % 256)
         n //= 256

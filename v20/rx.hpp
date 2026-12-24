@@ -241,7 +241,7 @@ inline bool rx_find(RxP r, RxS &s, size_t i, bool must) {
 }
 inline Ref<Mo> rx_mo(RxP r, const RxS &s, const Str &t) { auto m = mk<Mo>(); m->s = t; m->rx = r; m->last = s.last; m->g.assign(s.g, s.g + 2 * r->ng + 2); return m; }
 using MoN = Un<None, Ref<Mo>>;
-inline size_t rx_pos(const Str &s, OI p) { if (!p || p->v < 0) return 0; if (!p->small()) return s.n + 1; int64_t k = p->i(); return k > (int64_t)slen(s) ? s.n : bytepos(s, k); }
+inline size_t rx_pos(const Str &s, OI p) { if (!p || p->v < 0) return 0; if (!p->small()) return s.n + 1; int64_t k = p->i(); if (s.ascii()) return k > (int64_t)s.n ? s.n : (size_t)k; return k > (int64_t)slen(s) ? s.n : bytepos(s, k); }
 inline MoN rx_match(RxP r, const Str &t, OI pos, bool full) { RxS s = rx_state(t); s.full = full; if (rx_at(r, s, std::min(rx_pos(t, pos), t.n))) return MoN{rx_mo(r, s, t)}; return MoN{None()}; }
 inline MoN rx_search(RxP r, const Str &t, OI pos) { RxS s = rx_state(t); if (rx_find(r, s, std::min(rx_pos(t, pos), t.n), false)) return MoN{rx_mo(r, s, t)}; return MoN{None()}; }
 struct RxCur { RxP r; Str t; RxS s; size_t i = 0; bool must = false, over = false;

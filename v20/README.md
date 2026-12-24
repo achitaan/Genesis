@@ -35,6 +35,12 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | [Fifth set of longer programs](../study20/longer5/tasks.txt), compiler b32da97 | 8 of 16 | 16 | 1,072 | 0 |
 | [Sixth set of longer programs](../study20/longer6/tasks.txt), compiler 745ae80 | 11 of 16 | 16 | 1,072 | 0 |
 | [Seventh set of longer programs](../study20/longer7/tasks.txt), compiler 46a16fa | 12 of 16 | 16 | 1,072 | 0 |
+| [Eighth set of longer programs](../study20/longer8/tasks.txt), compiler da6ea77 | 10 of 16, 9 of them correct | 16 | 1,072 | 0 |
+| [Ninth set of longer programs](../study20/longer9/tasks.txt), compiler 7fdd7ca | 12 of 16, 8 of them correct | 16 | 1,072 | 0 |
+| [Tenth set of longer programs](../study20/longer10/tasks.txt), compiler 5a4a234 | 9 of 16 | 16 | 1,072 | 0 |
+| [Eleventh set of longer programs](../study20/longer11/tasks.txt), compiler e318ab8 | 11 of 16, 10 of them correct | 16 | 1,072 | 0 |
+| [Twelfth set of longer programs](../study20/longer12/tasks.txt), compiler 4439017 | 12 of 16, 11 of them correct | 16 | 1,744 | 0 |
+| [Thirteenth set of longer programs](../study20/longer13/tasks.txt), compiler 36447db | 11 of 16, 9 of them correct | 16 | 1,072 | 0 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 0 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
@@ -70,6 +76,25 @@ The unseen test is a calculator for physical units, insurance claims, rovers on 
 The seventh set follows a third practice set of 48 new programs ([practice7](../study20/practice7), 16,038 lines). The compiler built 20 of them unchanged, and 45 build and match CPython after general fixes. The 140 or so small probes written along the way brought in several base classes, IP addresses, time zones, URLs, `random`, `struct`, `hasattr` and `__getattr__`, `NotImplemented`, hooks for `json`, and `yield` inside `try` with `finally`.
 
 The unseen test is a knitting pattern simulator, a theatre lighting desk, sequence charts in text and an escape room solver, 361 to 487 lines each and 6,747 in all. **Twelve of the 16 built at the first attempt and all 12 match CPython in 804 runs. The version from before this round (d9ef2e4) builds the same 12, so this round's work did not help on these tasks.** The rate over the seven longer sets is 0, 0, 5, 1, 8, 11 and 12 of 16, but the last step says nothing about progress. The other 4 are all by one Opus session and needed only two things: `reconfigure` called on `sys.stdin` and `sys.stdout` in a loop, and a module constant as the default of a dataclass field when the fields come from a dictionary. The four sessions' programs agree on all 100 inputs in [inputs.py](../study20/longer7/inputs.py), except one knitting program that differs on 2 of them.
+
+### The eighth to thirteenth sets
+
+Six more rounds followed the same method, with four new tasks in each unseen test and 28 new practice programs (24 in the first) before most of them. Every compiler was committed before the sessions started, and the control is an earlier version on the same 16 programs.
+
+| Set | Tasks | Lines | Built / correct at first attempt | Control built / correct |
+|---|---|---:|---:|---:|
+| Eighth | melodies, railway, mosaics, museum | 6,390 | 10 / 9 | 10 / 9 |
+| Ninth | type inference, binary messages, terrain, card tricks | 9,446 | 12 / 8 | 9 / 6 |
+| Tenth | twisty puzzle, land survey, text editor, hotel | 10,661 | 9 / 9 | 9 / 9 |
+| Eleventh | knitting, dice, beams, arena | 9,540 | 11 / 10 | 12 / 11 |
+| Twelfth | juggling, paper folding, coats of arms, card patience | 8,785 | 12 / 11 | 12 / 11 |
+| Thirteenth | braids, falling blocks, mobiles, braille | 9,234 | 11 / 9 | 11 / 9 |
+
+**The first-attempt rate has levelled off.** Over the thirteen sets it is 0, 0, 5, 1, 8, 11, 12, 10, 12, 9, 11, 12 and 11 of 16. In five of the last seven rounds the control builds as many programs as the new version, and in the eleventh one more, because a change of that round refused `key=len`. Only in the ninth did a round clearly help on the tasks that followed it. The practice sets, which are shorter and use more of the library, did improve: 11 of 24, then 14, 19, 18, 18, 23 and 25 of 28 built unchanged. The refusals that remain have little in common. Each program tends to need one thing that no program before it used.
+
+Of the 65 programs in these six sets that built at the first attempt, 56 are correct. Seven of the other nine stop with an error that Python does not give. **Two printed wrong output without an error**: a mosaic solver in the eighth set on 21 of 67 inputs, and a knitting program in the eleventh on 63 of 67. All 16 programs of each set match CPython after the fixes, and all 208 longer programs were rebuilt with the version before the last speed fix and compared again without a difference. After that fix, the 96 programs that it can affect were rebuilt and compared once more, also without a difference. The 112 oldest programs were last compared at e318ab8.
+
+New in these rounds: reading and writing files, `argparse`, `pathlib`, `array`, `io.BytesIO`, `blake2`, `send` to generators, `itertools.tee`, flags and aliases in enums, `__exit__` with its arguments, conditional fields, defaults computed when a function is defined, and functions with keyword arguments as values in more places.
 
 New in general form after the fourth set: regular expressions chosen or put together at run time, `getattr` and `setattr` with field names, `cached_property` on dataclasses, methods taken from their class such as `frozenset.union`, and `index` and `count` on a value that may be a tuple or text.
 
@@ -128,6 +153,16 @@ The third practice set and the probes after it found these, again in earlier ver
 - A comparison method that does not return a `bool` was turned into one. This is now refused.
 - An operator that returned `NotImplemented` raised a `TypeError` instead of asking the other operand.
 
+The eighth to thirteenth sets, their practice sets and the random programs found these, again in earlier versions:
+
+- `isinstance(x, set)` was true for a `frozenset`.
+- A method of the program named `items`, `keys` or `values` could be called at another moment than written, and one named `update` could get the wrong arguments.
+- A lambda that keeps a function defined inside another function could call the wrong one.
+- `math.floor` on a variable that holds both floats and exact numbers could be wrong.
+- Fields of a dataclass that are declared again in a derived class were in the wrong order.
+- `__name__` of a decorated function, and `<` on a named tuple with its own `__lt__`.
+- `(-1).to_bytes(0, signed=True)` gave an empty result instead of an `OverflowError`.
+
 None of the earlier comparisons had hit them. Programs in [programs](programs) guard them, and [fuzz/programs.py](fuzz/programs.py) writes random typed programs, compares them with CPython, and also checks the order in which steps run. Its last batches had no differences. More faults of this kind may remain, in combinations that neither the programs nor the random tests reach.
 
 ### Other details
@@ -162,17 +197,32 @@ Mean time per task over the four earlier programs for it, with 200,000 input lin
 
 Genesis 1.6 programs were written by separate sessions for the same tasks, so their column also reflects different algorithms. The inputs are larger than the tasks specify. Four small [compute programs](../study20/compute), written for this experiment, ran 4 to 22 times as fast as CPython. A build takes about 2 to 5 seconds for a small program and about 9 for one of 450 lines with four running at once, compared with none for Python.
 
+Speed of the seventh to thirteenth sets, as the median over the four programs for each task, from `bench.py` in each folder:
+
+| Set | Speed compared with CPython |
+|---|---|
+| Seventh | knitting 4.7x, lighting 2.9x, escape room 2.5x, sequence charts 1.1x |
+| Eighth | melodies 9.9x, railway 8.2x, mosaics 4.7x, museum 3.8x |
+| Ninth | type inference 3.8x, card tricks 3.8x, terrain 3.3x, binary messages 1.5x |
+| Tenth | hotel 5.2x, land survey 4.8x, twisty puzzle 1.3x, text editor 1.2x |
+| Eleventh | arena 3.5x, beams 3.3x, knitting 3.0x, dice 2.5x |
+| Twelfth | juggling 4.2x, paper folding 3.4x, coats of arms 3.3x, card patience 2.5x |
+| Thirteenth | mobiles 10.1x, falling blocks 3.8x, braille 2.5x, braids 1.1x |
+
+So 23 of the 28 tasks run at least 2.5 times as fast, and five between 1.1 and 1.5 times. Four of the 112 programs are slower than CPython: one knitting program (0.6x), and one each for coats of arms, braids and the twisty puzzle (0.9x to 0.95x). The binary messages first ran at 0.2x, because a regular expression that starts at a given position counted its way there from the start of the text, and long whole numbers were turned into bytes one byte at a time. Both are fixed.
+
 ## Limits
 
-- Not supported: files, `complex`, `argparse`, `logging`, `pprint`, `pathlib`, `ast`, most other modules, metaclasses, descriptors, `send` to a generator, `itertools.tee`, and decorators that are not known or defined in the program. A generator that is left early inside `try` with `finally` stops the program with a message.
-- Supported in part: `re` (a pattern put together at run time can't look back or have a number of groups that no pattern in the program has), `bytes`, `bytearray`, `hashlib` (MD5 and SHA only), `base64` and `zlib` checksums (written in Python over lists of numbers, so slow), `csv` (default quoting), `json` (no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), `Enum` (no aliases or flags), and `with` (`__exit__` can't use its arguments).
+- Not supported: `complex`, `cmath`, `logging`, `pprint`, `ast`, `shlex.shlex`, most modules not named here, metaclasses, descriptors, `yield` of a generator expression, and decorators that are not known or defined in the program. A generator that is left early inside `try` with `finally` stops the program with a message.
+- Supported in part: `re` (a pattern put together at run time can't look back or have a number of groups that no pattern in the program has), `bytes`, `bytearray`, `hashlib` (MD5, SHA and BLAKE2), `base64` and `zlib` checksums (written in Python over lists of numbers, so slow), `csv` (default quoting), `json` (no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), files, `argparse` and `pathlib` (the common parts), and `array`.
 - Printing a `defaultdict` stops the program with an error.
 - Functions passed around with keyword arguments, and dictionaries built from tuples of unknown length, are often refused.
 - Sets keep insertion order, so a program that prints an unsorted set can differ from CPython.
 - Objects in reference cycles and integers beyond 63 bits are not freed before exit.
-- `getattr` needs a constant name or a name that can be matched to the methods of one class.
-- Fields must be set at the top level of `__init__`. Threads only work when they are started and joined to run one function.
-- A variable that may hold text or a list can't be changed with `+=`.
+- `getattr` and `setattr` need a name that can be matched to the fields or methods of the program's classes.
+- Threads only work when they are started and joined to run one function.
+- `max` on objects of the program uses `<` where CPython uses `>`.
+- A regular expression that is told to start at a position beyond 2^63 starts at the end instead of failing.
 - `is` between two equal strings can answer differently from CPython, which does not specify it.
 - The compiler is written in Python and uses GCC, not the LLVM backend of 1.6.
 
@@ -190,6 +240,7 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 | Upper and lower case and classes of all letters, `unicodedata` | [unicode.inc](unicode.inc), [unorm.hpp](unorm.hpp), both tables written by [unicode.py](unicode.py) |
 | Bytes, hashes and `datetime.time`, written in Python | [octets.py](octets.py), [clock.py](clock.py) |
 | IP addresses, URLs and random numbers, written in Python | [addresses.py](addresses.py), [urls.py](urls.py), [chance.py](chance.py) |
+| Files, command line options, paths and arrays | [files.py](files.py), [files.hpp](files.hpp), [arguments.py](arguments.py), [consoles.py](consoles.py), [arrays.py](arrays.py) |
 | Names that hide a function of the program | [shadow.py](shadow.py) |
 | Faster search of the syntax tree | [fast.py](fast.py) |
 | Name resolution | [scope.py](scope.py) |
@@ -201,12 +252,12 @@ Genesis 1.6 programs were written by separate sessions for the same tasks, so th
 | Decimals and fractions | [exact.hpp](exact.hpp) |
 | Dates, CSV, JSON and text helpers | [lib.hpp](lib.hpp) |
 
-Run `python3 v20/test.py` for the tests, and `python3 v20/fuzz/fuzz.py SEED` to compare the library functions with CPython on random inputs. `python3 v20/fuzz/programs.py SEED COUNT` compares random programs, and `python3 v20/fuzz/live.py SEED COUNT` compares random regular expressions that are only known at run time. `python3 v20/fuzz/snippets.py v20/programs/errors.txt v20/programs/wrong_types.txt` compares the text of errors. To repeat the comparisons:
+Run `python3 v20/test.py` for the tests, and `python3 v20/fuzz/fuzz.py SEED` to compare the library functions with CPython on random inputs. `python3 v20/fuzz/programs.py SEED COUNT` compares random programs, `python3 v20/fuzz/names.py SEED COUNT` does so for values of mixed types and named arguments, and `python3 v20/fuzz/live.py SEED COUNT` compares random regular expressions that are only known at run time. `python3 v20/fuzz/snippets.py v20/programs/errors.txt v20/programs/wrong_types.txt` compares the text of errors. To repeat the comparisons:
 
 ```sh
-python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer,longer2,longer3,longer4,longer5,longer6,longer7}/programs/*/*.py
+python3 study20/corpus.py OUT study20/{fresh,round2,round3,longer,longer2,longer3,longer4,longer5,longer6,longer7,longer8,longer9,longer10,longer11,longer12,longer13}/programs/*/*.py
 python3 study20/compare.py OUT
 python3 study20/bench.py OUT SUBMISSIONS    # needs the earlier trial submissions built into OUT
 ```
 
-Set `GENESIS_CXXFLAGS="-DPARANOID -fsanitize=address,undefined"` to keep every check and abort if a proved one fails. The 16 programs of the third longer set passed this way with no differences, and so do the 16 of the fourth. The fifth to seventh sets have not been run this way. 32 programs from the first two groups, all 32 of the third group and the first 32 longer programs passed in earlier rounds, apart from the set order described above.
+Set `GENESIS_CXXFLAGS="-DPARANOID -fsanitize=address,undefined"` to keep every check and abort if a proved one fails. The 16 programs of the third longer set passed this way with no differences, and so do the 16 of the fourth. The fifth and later sets have not been run this way. 32 programs from the first two groups, all 32 of the third group and the first 32 longer programs passed in earlier rounds, apart from the set order described above.

@@ -412,8 +412,10 @@ template <class T> struct StarCur { Ref<List<Ref<Iter<T>>>> r; int L; Vt<T> v; b
 template <class T, class X> StarCur<T> star_zip(X &&x, int L) { auto r = mk<List<Ref<Iter<T>>>>(); auto row = [&](auto &&self, auto &&y) -> void {
     if constexpr (is_un<D<decltype(y)>>::value) std::visit([&](auto &&z) { self(self, z); }, y.v);
     else if constexpr (std::is_same_v<D<decltype(y)>, None>) fail(E_Type, "'NoneType' object is not iterable", L);
+    else if constexpr (is_num<D<decltype(y)>>) fail(E_Type, concat(T_("'"), tyname_(y), T_("' object is not iterable")), L);
     else if constexpr (tup_of<D<decltype(y)>>::ok) { auto l = mk<List<T>>(); std::apply([&](auto &...z) { (l->v.push_back(co<T>(z)), ...); }, tup_of<D<decltype(y)>>::get(y)); r->v.push_back(iter_<T>(l, L)); }
-    else r->v.push_back(iter_<T>(y, L)); };
+    else if constexpr (requires { cur(y, L); }) r->v.push_back(iter_<T>(y, L));
+    else fail(E_Type, concat(T_("'"), tyname_(y), T_("' object is not iterable")), L); };
   each(x, L, [&](auto &&y) { row(row, y); return true; }); return {r, L}; }
 
 inline Int best_of(Int n) { return n.v < 0 ? Int(0) : n; }

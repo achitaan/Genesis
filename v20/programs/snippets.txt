@@ -12321,3 +12321,119 @@ def main():
     p = P()
     for l in ("x 1", "y 2", "x 3 4", "z", "y 5 6"): p.run(l)
 main()
+### r37_cr1
+from dataclasses import dataclass
+from typing import NamedTuple
+from collections.abc import Callable
+class Cmd(NamedTuple):
+    run: Callable
+    n: int
+def a(x, y): return x + y
+def b(x, *w): return x * len(w)
+def c(x): return -x
+C = {"a": Cmd(a, 2), "b": Cmd(b, 3), "c": Cmd(c, 1)}
+def go(k, ns, ws):
+    m = C.get(k)
+    if m is None: return "none"
+    return m.run(*ns, *ws)
+print(go("a", [1], [2]), go("b", [3], [1, 2]), go("c", [4], []), go("d", [], []))
+### r37_upd
+class G:
+    def __init__(self, n):
+        self.costs = [0] * (n + 1)
+        self.update(self.costs, n - 1)
+    def update(self, costs, last, new=None, k=0):
+        for i in range(last, -1, -1): costs[i] = costs[i + 1] + 1 + (k if new else 0)
+    def saved(self, t, c):
+        q = self.costs[:]
+        self.update(q, len(q) - 2, t, c)
+        return q[0] - self.costs[0]
+from collections import Counter
+k = Counter(); k.update("aab"); k.update({"a": 2})
+print(G(4).costs, G(3).saved("x", 2), k)
+### r37_gc
+from math import gcd
+def f(rows, m):
+    c = 1
+    for r in rows:
+        p = r[0] // 2
+        c *= gcd(p, m)
+    return c
+print(f([[4, 2], [6, 6]], 6), f([], 3))
+### r37_zs
+def f(*rows):
+    cols = ["".join(c) for c in zip(*rows)]
+    return cols, any("#" not in e for e in (rows[0], rows[-1], cols[0]))
+print(f("ab#", "c#d"))
+def g(cmd, args): return {"s": f}[cmd](*args)
+print(g("s", ["#a", "b#"]))
+### r38_nt
+from collections import namedtuple
+C = namedtuple("C", "n run")
+def a(x, y): return x + y
+def b(x): return -x
+T = {"a": C(1, a), "b": C(2, b)}
+def go(k, *v):
+    c = T.get(k)
+    return c.run(*v)
+print(go("a", 1, 2), go("b", 3))
+### r38_up2
+class G:
+    def __init__(self, n): self.update([0] * n, n - 1)
+    def update(self, costs, last, new=None): print(costs, last, new)
+    def z(self): self.update([1], 2, "x")
+G(3).z()
+### r38_up3
+class G:
+    def __init__(self, n): self.update([0] * n, n - 1)
+    def update(self, costs, last): print(costs, last)
+G(3)
+### r38_up4
+class M:
+    def __init__(self): self.d = {}
+    def update(self, a=1, b=2): print("mine", a, b)
+m = M(); m.update(a=5); m.update(b=7); m.d.update(x=1); m.d.update({"q": 1}, z=3); print(m.d)
+s = {1}; s.update([2], (3,)); print(s)
+### r39_nt2
+from collections import namedtuple
+C = namedtuple("C", "ranges braids run")
+def a(x, w): return [str(x), w]
+def b(x, y, w): return [w * y]
+def c(x, w, v): return [w + v]
+T = {"a": C([(2, 8)], 1, a), "b": C([(2, 8), (1, 9)], 1, b), "c": C([(2, 8)], 2, c)}
+def go(k, f):
+    c = T.get(k)
+    if c is None: raise ValueError("k")
+    ns = [int(x) for x in f[:len(c.ranges)]]
+    ws = [x for x in f[len(ns):]]
+    return c.run(*ns, *ws)
+print(go("a", ["1", "p"]), go("b", ["1", "2", "p"]), go("c", ["3", "x", "y"]))
+### r39_nt3
+from collections import namedtuple
+C = namedtuple("C", "run readers least")
+class G:
+    def __init__(self): self.n = 0
+    def f(self, x): self.n += x; return [str(self.n)]
+    def g(self, a, *rows): return [a, *rows]
+def cmd(run, *readers, least=None): return C(run, readers, len(readers) if least is None else least)
+T = {"f": cmd(G.f, int), "g": cmd(G.g, str, str, str, least=1)}
+def go(g, k, f):
+    c = T.get(k)
+    vs = [r(x) for r, x in zip(c.readers, f)]
+    return c.run(g, *vs)
+g = G(); print(go(g, "f", ["4"]), go(g, "g", ["a", "b"]), go(g, "f", ["1"]))
+### r39_zg
+def f(*rows): return [list(c) for c in zip(*rows)]
+def g(cmd, args): return {"s": f, "t": lambda *a: a}[cmd](*args)
+for a in (["#a", "b#"], [1, "ab"], [(1, 2), "ab"]):
+    try: print(g("s", a), g("t", a))
+    except TypeError as e: print(e)
+### r39_gm
+import math
+def f(*v): return math.gcd(*[x for x in v][:2]) if len(v) == 2 else 0
+def h(a, b): return math.gcd(a, b), math.lcm(a, b)
+def k(*v): return h(v[0], v[1])
+print(h(4, 6), k(8, 12))
+for v in ((9, 6), ("a", 3)):
+    try: print(k(*v))
+    except TypeError as e: print(e)

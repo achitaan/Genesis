@@ -1,0 +1,82 @@
+[
+ {
+  "program": "longer13_opus1_blocks",
+  "built": false,
+  "message": "longer13_opus1_blocks.py:475: zip(*x) needs rows of one type"
+ },
+ {
+  "program": "longer13_opus1_braids",
+  "built": false,
+  "message": "longer13_opus1_braids.py:297: math.gcd is not supported yet"
+ },
+ {
+  "program": "longer13_opus1_braille",
+  "built": false,
+  "message": "longer13_opus1_braille.py:369: update needs an argument for last"
+ },
+ {
+  "program": "longer13_opus1_mobiles",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer13_opus2_blocks",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer13_opus2_braids",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer13_opus2_braille",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer13_opus2_mobiles",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer13_sonnet1_blocks",
+  "built": false,
+  "message": "longer13_sonnet1_blocks.py:62: zip(*x) needs rows of one type"
+ },
+ {
+  "program": "longer13_sonnet1_braids",
+  "built": false,
+  "message": "longer13_sonnet1_braids.py:291: math.gcd is not supported yet"
+ },
+ {
+  "program": "longer13_sonnet1_braille",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer13_sonnet1_mobiles",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer13_sonnet2_blocks",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer13_sonnet2_braids",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer13_sonnet2_braille",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer13_sonnet2_mobiles",
+  "built": true,
+  "message": ""
+ }
+]

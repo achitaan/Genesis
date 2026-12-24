@@ -350,12 +350,14 @@ def noted_{a}_(f):
     # ----- statements -----
     def statements(self):
         at = self.at
+        this = self
+        mine = any(isinstance(f, ast.FunctionDef) and f.name == "update" for c in ast.walk(self.module) if isinstance(c, ast.ClassDef) for f in c.body)
 
         class Do(ast.NodeTransformer):
             def visit_Expr(self, s):
                 self.generic_visit(s)
                 c = s.value
-                if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr == "update":
+                if (not mine or isinstance(c, ast.Call) and ("update by name", *place(c)) in getattr(this.module, "hints", ())) and isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr == "update":
                     f = c.func
                     simple = isinstance(f.value, ast.Name) or isinstance(f.value, ast.Attribute) and isinstance(f.value.value, ast.Name)
                     if len(c.args) > 1 and not c.keywords and simple and not any(isinstance(x, ast.Starred) for x in c.args):

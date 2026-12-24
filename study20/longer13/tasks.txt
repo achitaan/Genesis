@@ -1,0 +1,490 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+In all four tasks input lines are numbered from 1, counting every line, and words are separated by one or more spaces. Spaces at the start and the end of a line have no meaning. Blank lines and lines whose first non-space character is # are ignored everywhere, also inside blocks. A "number" is one or more of the digits 0-9 (no sign); leading zeros are allowed and are not printed again, except where a message repeats a field or token as typed. Lines are at most 500 characters long. An error never stops the program: it is printed at its place in the output as "line N: MESSAGE", with N the number of the line at fault, and a command that fails changes nothing and prints nothing else. Where several errors apply to one command, only the first one in the stated order is printed. Output lines have no trailing spaces, and there are no blank lines in the output. The input is plain ASCII without tabs. Words such as "rows" and "cells" do not change for the number 1. The examples below are indented by four extra spaces, which belong neither to the input nor to the output.
+
+Some lines are cut into tokens. This is done from left to right, always taking the longest possible token; spaces between tokens are optional and ignored. Where no token starts, the error is "column C: unexpected character X". Then the tokens are parsed: "column C: unexpected TOKEN" at the first token that cannot continue a valid line, with the token as typed, or "column C: unexpected end of line" if the tokens end too early. C is the position in the input line, counted from 1, of the character or of the first character of the token; for the end of the line it is the position just after the last character that is not a space.
+
+braids:
+Work with braids. A braid has N strands, which hang down side by side from the places 1 to N, counted from the left. Going down, one crossing comes after the other. In a crossing the strands at two neighbouring places change places. The letter a stands for a crossing of the places 1 and 2 in which the strand that comes from the left place goes over the other one, b for the same at the places 2 and 3, and so on up to g for the places 7 and 8. The capitals A to G stand for the same crossings, but with the strand that comes from the left place going under the other one. The letters of a braid are written from the top to the bottom. The empty braid has no crossings.
+
+A BRAID is one or more ITEMs, one after the other. An ITEM is one of the following, and after it there may be one ^NUMBER or ^-NUMBER:
+  a letter a-g or A-G        one crossing
+  1                          the empty braid
+  @NAME                      the braid defined with this name
+  ( BRAID )
+  [ BRAID , BRAID ]          with the braids x and y: x, then y, then the inverse of x, then the inverse of y
+The inverse of a braid has its letters in reversed order, small ones changed to capitals and capitals to small ones. ^NUMBER means that the ITEM is done so many times, ^-NUMBER that its inverse is done so many times.
+
+The tokens are: a letter a-g or A-G (always a single character), the digit 1 (always a single character), @ with one or more letters a-z directly after it (one token, the longest possible; an @ without a letter a-z after it is an unexpected character), ^ with a number, or with - and a number, directly after it (one token, such as ^12 or ^-3; any other ^ is an unexpected character), and the signs ( ) [ ] , and =. After the syntax, these errors are looked for, and the one furthest to the left in the line is printed:
+  - "column C: unknown braid @NAME"
+  - "column C: ^NUMBER is out of range", with the token as typed: NUMBER must be from 1 to 20 (with or without the -)
+Then, for the first BRAID in the line for which it is true: "braid longer than 200 crossings". (In these errors, the BRAIDs in the line are the one or two named in the list of commands. A BRAID is as long as its letters are many after everything has been written out, and nothing is cancelled.)
+
+Commands, one per line. Everything after the command word, and after the N, P and K that follow it, is cut into tokens:
+
+  define @NAME = BRAID       @NAME stands for these letters from now on; prints nothing
+  info N BRAID
+  draw N BRAID
+  reduce N BRAID
+  links N BRAID
+  colours N P BRAID          P is from 2 to 60
+  normal N BRAID
+  same N BRAID , BRAID
+  poly N BRAID
+  switch N K BRAID           K is 1 or 2
+
+N, the number of strands, is from 2 to 8. Errors in this order: "unknown command WORD", with WORD all up to the first space; "wrong number of fields" if there are fewer fields after the command word than there are numbers (N, P, K) in the command; "bad number FIELD" for the first field for N, P or K that is no number or out of its range; then the errors of the tokens, of the syntax and of the BRAIDs, as above; then, for all but define, "crossing X needs S strands" for the first letter X, in the written out letters of the first BRAID and then of the second one, that needs more than N strands; S is the least number of strands with which it is possible. A name may be defined anew, also with the old one; braids defined earlier from the old one do not change.
+
+Letters are printed without spaces between them, and an empty row of letters as -.
+
+info prints "L crossings, writhe W, ends E E E, order K". W is the number of small letters minus the number of capitals. The ends are, for the strands that begin at the places 1 to N, the places where they arrive at the bottom. K is the least number, at least 1, for which the braid done K times brings every strand back to the place where it began.
+
+draw prints the braid in rows, the top first. Every crossing stands in the highest possible row that is below the rows of all earlier crossings that have at least one place in common with it; in this way a row can hold several crossings. Place i is at character 2i - 1 of the line. A row has "|" at every place without a crossing in this row and a space between two places; a crossing of the places i and i + 1 fills the three characters from place i to place i + 1 with "\\/" for a small letter and "\//" for a capital. The empty braid is drawn as one row without a crossing.
+
+reduce removes two letters next to each other that are the small letter and the capital of the same letter (in any order), again and again, until there are none any more, and prints what is left.
+
+For links, colours and poly the braid is closed: the bottom end of every place is joined to the top end of the same place. In this way the strands form one or more closed loops, the components. They are numbered in the order of the lowest top places that belong to them.
+
+links prints for every component "component K: places P P P, writhe W". The places are the top places through which it goes, beginning with the lowest one, in the order in which one gets there going down all the time. W is the number of small letters minus the number of capitals, counting only crossings of the component with itself. Then it prints for every pair of components, I less than J, "linking I J: V", where V is half of (small letters minus capitals), counting only crossings between these two (this is always a whole number). The pairs are in the order of I, then J.
+
+colours prints "N colourings", the number of ways to give every strand at the top a colour from 0 to P - 1 such that every place at the bottom has the same colour as this place at the top. The colours can change in the crossings: the strand that goes over keeps its colour t, and the one that goes under gets, from its colour u, the colour (2t - u) modulo P.
+
+Two braids with N strands are the same if one can be made from the other one by any number of these steps, in both directions: removing two letters next to each other that are the small letter and the capital of the same letter; exchanging two letters next to each other that have no place in common; replacing aba by bab, bcb by cbc and so on (for the small letters of any two crossings that have one place in common).
+
+A braid is simple if it has small letters only and every two strands cross at most once in it. The half turn is the simple braid in which every two strands cross exactly once (all such braids are the same). Every braid is the same as exactly one braid of the following form: first P half turns (or, if P is less than 0, -P times the inverse of the half turn), then simple braids S1, S2, ... Sk, k being 0 or more, none of which is empty or the half turn, and for every two of them S and T that follow each other this is true: for every small letter x, if T is the same as a simple braid that begins with x, then S is the same as a simple braid that ends in x. normal prints "half turns P, parts S1 S2 S3", or "half turns P, parts -" if k is 0. For every part, of all simple braids that are the same as it, the one that comes first in ASCII order is printed.
+
+same prints "same" if the two braids are the same. Otherwise it prints the first one of these that is true: "different ends", if the ends (as for info) differ; "different writhe"; "different".
+
+poly prints a sum of powers of a variable A. Replace every crossing either by two lines that go straight down, or by a hook, which joins the two places above the crossing to each other and the two places below it to each other. If this is chosen for every crossing, the closed braid falls apart into closed loops; let their number be Z. The choice gives a product: for every small letter the factor A if it is straight and A^-1 if it is a hook, for every capital A^-1 if it is straight and A if it is a hook, and besides (Z - 1) times the factor (- A^2 - A^-2). The sum of these products for all possible choices is multiplied by A^(-3W), and by -1 if W is odd, W being the writhe. The terms are printed from the highest exponent to the lowest one, such as "-A^16 + 2A^12 - A + 3 - A^-4": terms with the coefficient 0 are left out, the coefficients 1 and -1 are not written except for A^0, which is written as the number alone, A^1 is written as A. The first term has a - directly before it if it is negative.
+
+switch looks for the fewest crossings, at most K, that must be changed from small to capital or from capital to small so that the braid becomes the same as the empty one. Error, before all this: "braid longer than 30 crossings". It prints "already loose" if none must be changed, "switch I" or "switch I J" with the numbers of the crossings, counted from 1 at the top and I less than J, or "cannot be loosened with K". Among several ways with equally few crossings the one with the lower I counts, then that with the lower J.
+
+Example input:
+
+    define @twist = ab
+    define @knot = [a, B]^2 (@twist ^-1)^2
+    info 3 @twist^3 a
+    draw 5 aCbdA
+    reduce 4 a b B A c @knot
+    links 3 aBaBaB
+    links 3 aabb
+    colours 2 3 aaa
+    colours 3 5 aBaB
+    normal 3 abaBB
+    normal 4 (abc)^4 A
+    same 3 aba, bab
+    same 3 aB, Ba
+    same 3 a^2, A^2
+    same 4 [a, c], 1
+    poly 2 aaa
+    poly 3 aBaB
+    switch 3 2 aBAbab
+    switch 3 1 aabAAB
+    switch 2 1 aa
+    switch 2 2 aaaa
+    info 3 abc
+    info 3 a(b
+    info 3 a^21 @none
+    info 9 a
+    info 3 a+b
+    twist 3 a
+Output:
+
+    7 crossings, writhe 7, ends 2 1 3, order 2
+    \\/ \// |
+    | \\/ \\/
+    \// | | |
+    caBAbaBAABA
+    component 1: places 1, writhe 0
+    component 2: places 2, writhe 0
+    component 3: places 3, writhe 0
+    linking 1 2: 0
+    linking 1 3: 0
+    linking 2 3: 0
+    component 1: places 1, writhe 0
+    component 2: places 2, writhe 0
+    component 3: places 3, writhe 0
+    linking 1 2: 1
+    linking 1 3: 0
+    linking 2 3: 1
+    9 colourings
+    25 colourings
+    half turns -1, parts ab ba
+    half turns 1, parts abacb
+    same
+    different ends
+    different writhe
+    same
+    A^-4 + A^-12 - A^-16
+    A^8 - A^4 + 1 - A^-4 + A^-8
+    switch 1
+    cannot be loosened with 1
+    switch 1
+    switch 1 2
+    line 22: crossing c needs 4 strands
+    line 23: column 11: unexpected end of line
+    line 24: column 9: ^21 is out of range
+    line 25: bad number 9
+    line 26: column 9: unexpected character +
+    line 27: unknown command twist
+blocks:
+Play and plan a game of falling blocks. The board has W columns, numbered from 1 at the left, and H rows, numbered from 1 at the bottom. Every cell of it is empty or holds a letter. A shape has a letter A-Z and is written as its rows, the top one first, with # for its cells and . for the others. In the beginning there are these shapes:
+  I ####    O ## ##    T .#. ###    S .## ##.    Z ##. .##    J #.. ###    L ..# ###
+A shape can lie in four ways, the turns 0 to 3: turn 0 is as written, and every next turn is the one before turned clockwise by a quarter. The box of a shape is the smallest rectangle around it as it lies. When a shape is on the board, its place is given by its row, which is the lowest row of its box, and its column, which is the leftmost column of its box.
+
+  board W H MODE          a new, empty board; W is from 4 to 12, H from 4 to 24, MODE is plain or sticky
+  fill R TEXT             R is from 1 to 24; TEXT is made of the characters . and A-Z
+  shape LETTER ROW ROW ...     1 to 4 ROWs
+  turns LETTER
+  drop LETTER TURN COLUMN      TURN is from 0 to 3, COLUMN from 1 to 12
+  play LETTER KEYS        KEYS is one or more of the letters d l r t u, or - for none
+  show
+  stats
+  undo N                  N is from 1 to 99
+  plan LETTERS            LETTERS is 1 to 3 letters A-Z without spaces
+  places LETTER
+  route LETTER TURN ROW COLUMN     ROW is from 1 to 24, COLUMN from 1 to 12
+
+LETTER is one letter A-Z. Errors in this order: "unknown command WORD"; "wrong number of fields" (shape has 2 to 5 fields after the command word); "bad field FIELD" for the first field from the left, as typed, that has a wrong form or is out of its range; "no board" for all but board, shape and turns, if there is none; "unknown shape X" for the first letter without a shape in drop, play, turns, plan, places and route; then the errors named with the commands. For shape, a ROW has a wrong form if it is not made of 1 to 4 of the characters # and ., or if it is not as long as the first ROW.
+
+fill gives the row R a new content: the characters of TEXT are its cells from the left, . for an empty one. Errors: "no row R" (R as a plain number) if the board has no such row, "row needs W characters", "row would be full" if no cell is empty. It prints nothing.
+
+shape gives the LETTER a new shape, instead of the old one, if there is one. Letters that are already on the board stay as they are. Errors: "shape has an empty edge" if the first or last row or the first or last column has no #; "shape is in pieces" if the cells do not all hang together by their sides. It prints nothing.
+
+turns prints the shape in all turns that look different from all lower ones: a line "turn T" and then its rows, with # and . as above.
+
+drop: The shape lies in this TURN, with its box beginning at this COLUMN, high above the board, and falls straight down until it can fall no further, because it has reached the bottom or a cell under it is not empty. Errors: "column C does not fit" (C as a plain number) if the box goes beyond the right side of the board, "no room" if a cell of the shape would then lie above the row H. Then it lands: its cells get its letter. If there are full rows now, a first round follows. In every round all full rows are emptied and removed at the same moment, and n full rows in round K give n * n * K points. Then the cells above come down:
+  - plain: every remaining row moves down by as many rows as have been removed below it. There is no second round.
+  - sticky: the removed rows are empty at first, and nothing has moved. Cells that touch each other at their sides, whatever their letters, form a group. A group rests if it has a cell in row 1, or if one of its cells is directly above a cell of another group that rests. (Groups that only hold each other do not rest.) All cells of all groups that do not rest move down by one row at the same moment. Then the groups are looked for anew, and so on, until all groups rest. If there are full rows then, the next round follows.
+Empty rows come in at the top. Nothing moves on the board if there are no full rows.
+It prints "LETTER turn T lands at row R, column C", with the place before any rows are removed, and if there were rounds, ", N rows, P points" after it, for all rounds together.
+
+play: The shape appears in turn 0, with its box touching the top row H, at the column (W - width of the box) / 2, rounded down, plus 1. The error is "no room" if a cell there is not empty (a box is never wider or higher than a board). Then the KEYS are done from left to right:
+  - l and r move the shape by one column to the left or right, if it fits there (inside the board and only on empty cells); else nothing happens.
+  - t and u turn the shape clockwise (the next turn, after 3 comes 0) or the other way round. The top row and the leftmost column of its box stay the same. If it does not fit there, the same is tried one column further left, and then one column further right than at first; if that does not fit either, nothing happens.
+  - d moves the shape down by one row. If it does not fit there, the shape lands where it is, and all further KEYS are ignored.
+After the last key the shape falls straight down until it can fall no further, and lands. All that follows is as for drop, also what is printed.
+
+show prints the rows of the board from the highest one that is not empty down to row 1, each between two "|", with . for empty cells; or "empty board".
+
+stats prints two lines. "heights A B C" gives for every column its highest row that is not empty, 0 if there is none. "holes N, bumps B, pieces P, rows R, points S": the holes are the empty cells with a cell that is not empty somewhere above them in the same column; B is the sum of the differences (never less than 0) between the heights of neighbouring columns; the others are the numbers of shapes that landed, of rows that were removed, and of points, since the last valid board or fill command, without those that were taken back.
+
+undo takes back the last N landings by drop and play, with all that followed from them. "only K pieces to take back" if there are fewer since the last valid board or fill command. It prints nothing. Shapes that were defined are not changed.
+
+plan looks for the best way to drop the shapes with these LETTERS, in this order, one after the other, as with the command drop. The value of a way is 10 times all points it gives, minus 4 times the holes, minus the sum of the heights, minus the bumps, these three taken on the board after the last drop. It prints "plan: X T C, X T C, value V" with LETTER, turn and column for every drop, for the way with the greatest value; among several, for the one that has the lowest turn in the first drop, then the lowest column in the first drop, then the lowest turn in the second one, and so on. "no room" if there is no way. The board stays as it is.
+
+places: Think of all rows of KEYS, however long, for play with this LETTER. It prints "N places, M covered". N is the number of different landings that are possible with them; landings are the same if the shape covers the same cells, whatever its turn. M is the number of those that are not possible with drop, in any turn and column. The error is "no room", as for play.
+
+route prints "keys KEYS" with the fewest KEYS for which the shape would land in play at this ROW and COLUMN and in this TURN (which must be the same number, even if another turn looks the same), and "keys -" if none are needed. Among several equally short ones it takes the one that comes first in ASCII order. The errors are "no room", as for play, and "cannot be reached".
+
+Example input:
+
+    board 6 8 sticky
+    drop I 0 1
+    drop L 3 5
+    show
+    drop O 0 5
+    play T tll
+    show
+    stats
+    plan OI
+    places S
+    route S 1 1 6
+    route S 0 3 2
+    turns S
+    undo 2
+    undo 9
+    fill 1 AAAAA.
+    fill 2 A...A.
+    fill 3 .BBB..
+    show
+    play J tttrrrr
+    show
+    stats
+    shape U #.# ###
+    drop U 0 5
+    drop W 0 1
+    board 3 9 plain
+    fall O
+Output:
+
+    I turn 0 lands at row 1, column 1
+    L turn 3 lands at row 1, column 5
+    |....LL|
+    |.....L|
+    |IIII.L|
+    O turn 0 lands at row 4, column 5
+    T turn 1 lands at row 2, column 1
+    |....OO|
+    |T...OO|
+    |TT..LL|
+    |T....L|
+    |IIII.L|
+    heights 4 3 1 1 5 5
+    holes 3, bumps 7, pieces 4, rows 0, points 0
+    plan: O 0 3, I 0 1, value -6
+    9 places, 0 covered
+    line 11: cannot be reached
+    line 12: cannot be reached
+    turn 0
+    .##
+    ##.
+    turn 1
+    #.
+    ##
+    .#
+    line 15: only 2 pieces to take back
+    |.BBB..|
+    |A...A.|
+    |AAAAA.|
+    J turn 3 lands at row 3, column 5
+    |.....J|
+    |.....J|
+    |.BBBJJ|
+    |A...A.|
+    |AAAAA.|
+    heights 2 3 3 3 3 5
+    holes 5, bumps 3, pieces 1, rows 0, points 0
+    line 24: column 5 does not fit
+    line 25: unknown shape W
+    line 26: bad field 3
+    line 27: unknown command fall
+mobiles:
+Weigh, balance and draw mobiles that hang from the ceiling. A VALUE is NUMBER or NUMBER / NUMBER (a fraction). A THING is one of
+  VALUE                      a weight
+  LETTER                     an unknown weight: one letter a-z; the same letter always stands for the same weight
+  NAME                       the THING defined with this name
+  [ ARMS | ARMS ]            a rod, which hangs on a string; the ARMS are those left and right of the string
+ARMS is one or more ARMs with a comma between two of them, and an ARM is "VALUE : THING", the distance from the string and what hangs there. Rods and strings weigh nothing. Several ARMs may have the same distance.
+
+The tokens are: a number, a LETTER (always a single character), a NAME (a letter A-Z, then letters A-Z and digits), and the signs [ ] | : , / and =. After the syntax, these errors are looked for, and the one furthest to the left in the line is printed:
+  - "column C: number N is out of range", N being the token as typed: all numbers in tokens must be from 1 to 9999
+  - "column C: unknown mobile NAME"
+Then, for the first THING in the line for which it is true: "more than 60 weights" (with everything written out, counting every weight and every LETTER each time it is there; the THINGs in the line are those named in the list of commands).
+
+Commands, one per line. Everything after the command word, and for draw and build everything after the number, is cut into tokens:
+
+  define NAME = THING        NAME stands for this THING from now on; prints nothing
+  write THING
+  check THING
+  level THING
+  solve THING
+  alike THING , THING
+  draw SCALE THING           SCALE is from 1 to 9
+  arrange VALUE , VALUE ... = THING       one or more VALUEs
+  build LENGTH VALUE , VALUE ...          one or more VALUEs; LENGTH is from 2 to 60
+
+Errors in this order: "unknown command WORD", with WORD all up to the first space; "wrong number of fields" if there is nothing after draw or build; "bad number FIELD" for a SCALE or LENGTH that is no number or out of range; then the errors of the tokens, of the syntax and of the THINGs, as above; then "more than 8 weights" if arrange or build has more than 8 VALUEs; then the errors named with the commands. A NAME may be defined anew, also with the old one; mobiles defined earlier from the old one do not change. For check, level and draw there is the error "unknown weight X" for the first LETTER in the THING, written out, from the left. (This comes before the other errors of draw.)
+
+All values are exact and are printed in lowest terms, such as 3, -3 or 7/2. A THING is printed with everything written out, in the form "[3: 5, 1/2: x | 2: [1: 4 | 1: 4]]", with spaces only after ":" and "," and around "|".
+
+A rod has a moment on the left and one on the right: the sum of distance times weight for the ARMs of this side, the weight of a THING being the sum of all weights in it. A rod is balanced if both are equal, whatever is with the rods below it.
+
+write prints the THING.
+
+check prints "weight W, R rods, L levels": the weight, the number of all rods, and the greatest number of rods that hang below each other, counting the highest one, 0 for a weight alone. Then it prints for every rod that is not balanced "rod PATH: left M, right M" with the moments, or if there are none "balanced". PATH is "top" for the highest rod; for another one it says how to get there from the top, with L or R for the side and the number of the ARM on this side as written, counted from 1, for each step, such as "L2 R1". The rods are in the order in which their [ stand in the printed THING.
+
+level prints the THING with the string of every rod moved so that the rod is balanced, while the places of the ARMs on the rod do not change. If a string is then just at the place of an ARM, this ARM has the distance 0 and is written on the left side. On both sides the ARMs are written in the order of their places, from the left to the right end of the rod; for several at the same place, those that were written on the left side come before those on the right side, and otherwise their order stays.
+
+solve finds the unknown weights for which all rods are balanced. "no unknown weights" is the error if there are none. If there is no solution, whatever sign the values have, it prints "no solution". Otherwise it prints for all LETTERs in the THING, in alphabetical order and with ", " between them, "x = V" if x has the same value V in all solutions, or "x is free"; and if one of the values printed is 0 or less, " (impossible)" at the end of the line.
+
+alike prints "alike" or "different". Two weights are alike if their values are equal, two LETTERs if they are the same one. Two rods are alike if the ARMs of the one can be paired with those of the other one such that the two ARMs of each pair have the same distance and carry THINGs that are alike, and either all ARMs that are left in the one are paired with left ones and right ones with right ones, or all left ones with right ones and right ones with left ones. Other THINGs are not alike.
+
+draw prints a picture. The THING begins in line 1 at some column x. A weight is written there as its value, its first character in column x. A rod has "+" in column x, "o" in the columns x - SCALE * distance for the ARMs on the left and x + SCALE * distance for those on the right, and "-" in all other columns from the leftmost to the rightmost "o". In the next line below, there is a "|" under each "o", and in the line after that, the THING of this ARM begins in the same column. All other characters are spaces; the leftmost character that is not a space in the whole picture is in column 1. Errors, in this order: "distance V is not whole" for the first distance, from the left in the written out THING, that is no whole number; "clash in line K" for the first line of the picture in which two of these characters (even if equal, but not counting spaces) would have the same place, two ARMs of one rod in the same column also being a clash in the line of the rod; "wider than 200" if the picture needs more than 200 columns.
+
+arrange looks for all ways to give each LETTER in the THING one of the VALUEs so that all rods are balanced. Every VALUE that is listed can be used for one LETTER only, but a VALUE that is listed several times can be used as many times; some can be left over. Ways are different only if at least one LETTER has a different value. Errors: "no unknown weights", then "N unknown weights, but only M weights" with the number of different LETTERs and that of the VALUEs, if there are too few. It prints "no way" or "K ways, first x = V, y = V", with the LETTERs in alphabetical order. The first way is the one in which the first LETTER has the value that is listed first in the line, among several such ways the one in which this is true for the second LETTER, and so on.
+
+build makes a mobile that carries each of the VALUEs as a weight exactly once. Every rod has exactly one ARM on each side, both distances are whole numbers of at least 1, their sum is the LENGTH, and all rods are balanced. For a single VALUE the mobile is just this weight. It prints "cannot be built", or "L levels: THING" for a mobile with the fewest levels (as for check). Among several such mobiles, one is chosen in this way, beginning with the highest rod: the left side of a rod carries the VALUE, of those on this rod, that is listed first in the line. Of all ways to divide the weights between the two sides for which the mobile has the fewest levels, the one with the fewest weights on the left side is taken; among several, the one whose weights on the left side, taken as a row of rising positions in the line, comes first (comparing the first positions, then the second ones and so on). The THINGs on the left and on the right side are then chosen by themselves in the same way, each with the fewest levels that are possible for its own weights.
+
+Example input:
+
+    define FISH = [2: 3, 1: 4 | 5: 2]
+    define TWO = [3: x | 1: FISH]
+    write [1/2: 6/4 | 3: TWO]
+    check [1: FISH | 1: 9]
+    check [2: [1: 1 | 2: 2], 1: 4 | 3: [1: 3 | 1: 2]]
+    level [2: 3 | 4: 1, 1: [1: 1 | 2: 2]]
+    solve TWO
+    solve [1: x | 2: [1: y | 3: z]]
+    solve [1: x, 2: 5 | 1: 3]
+    alike [1: 2, 3: 4 | 5: 6], [5: 6 | 3: 4, 1: 2]
+    alike FISH, TWO
+    draw 2 [4: FISH | 6: 1/2]
+    draw 1 [2: 25 | 1: 7]
+    draw 1 [1: 25 | 2: 7]
+    arrange 1, 2, 3, 6 = [2: x | 1: y]
+    build 6 1, 2, 3, 6
+    build 7 1, 2
+    write [1: 2 | 0: 3]
+    write [1: 2 | 3: BIRD]
+    write [1: 2, 3]
+    check TWO
+    draw 10 FISH
+    hang FISH
+Output:
+
+    [1/2: 3/2 | 3: [3: x | 1: [2: 3, 1: 4 | 5: 2]]]
+    weight 18, 2 rods, 2 levels
+    balanced
+    weight 12, 3 rods, 2 levels
+    rod top: left 10, right 15
+    rod L1: left 1, right 4
+    rod R1: left 3, right 2
+    [15/7: 3 | 6/7: [2: 1 | 1: 2], 27/7: 1]
+    x = 3
+    x is free, y is free, z is free
+    x = -7 (impossible)
+    alike
+    different
+        o-------+-----------o
+        |                   |
+    o-o-+---------o         1/2
+    | |           |
+    3 4           2
+    o-+o
+    |  |
+    25 7
+    o+-o
+    |  |
+    25 7
+    2 ways, first x = 1, y = 2
+    3 levels: [3: [3: [4: 1 | 2: 2] | 3: 3] | 3: 6]
+    cannot be built
+    line 18: column 15: number 0 is out of range
+    line 19: column 18: unknown mobile BIRD
+    line 20: column 15: unexpected ]
+    line 21: unknown weight x
+    line 22: bad number 10
+    line 23: unknown command hang
+braille:
+Write texts in dots for the fingers, with signs that make them shorter, and read them again. A cell has six places for dots: 1, 2 and 3 from the top to the bottom on the left, 4, 5 and 6 from the top to the bottom on the right. A CELL is written as the numbers of its dots in rising order without spaces, such as 125, or as 0 for the empty cell. The letters are:
+
+  a 1      b 12     c 14     d 145    e 15     f 124    g 1245   h 125    i 24
+  j 245    k 13     l 123    m 134    n 1345   o 135    p 1234   q 12345  r 1235
+  s 234    t 2345   u 136    v 1236   w 2456   x 1346   y 13456  z 1356
+
+and the other characters:
+
+  , 2      ; 23     : 25     . 256    ! 235    ? 236    ' 3      - 36
+
+A SIGN stands for several letters. It has a text of 2 to 10 letters a-z, a kind, which is any, word, begin, end or middle, and 1 to 3 CELLs, none of them 0. In the beginning there are no SIGNs.
+
+Commands, one per line, with fields separated by spaces:
+
+  sign TEXT KIND CELL ...    a new SIGN; prints nothing
+  forget TEXT KIND
+  signs
+  cells WORD WORD ...
+  parts WORD WORD ...
+  page W WORD WORD ...       W is from 5 to 40
+  slate W WORD WORD ...      W is from 5 to 40
+  read CELL CELL ...
+  check CELL CELL ... = WORD WORD ...
+  add WORD WORD ...
+  usage
+  suggest LEN C              LEN is from 2 to 6, C from 1 to 3
+
+"..." means one or more fields of this sort (for sign 1 to 3 CELLs). In check the first field "=" is the border. Errors in this order: "unknown command WORD"; "wrong number of fields" (for check also if there is no field "=", or nothing before or after it); "bad field FIELD" for the first field from the left, as typed, that has a wrong form or is out of its range. A CELL has the right form if it is 0 or has rising digits from 1 to 6. A WORD has it if it is made only of letters a-z and A-Z, digits and the eight other characters of the list above. Then follow the errors named with the commands.
+
+There can be SIGNs with the same text and different kinds, or with the same CELLs. sign with the text and the kind of a SIGN that is there gives it new CELLs, and it keeps its place in the order of the SIGNs. forget removes the SIGN with this text and kind, or gives the error "no such sign". signs prints the SIGNs in the order in which they were first given (a SIGN that was forgotten and is given again is a new one), one per line, as "TEXT KIND CELL CELL", or "no signs".
+
+Writing. A text is a row of WORDs; between two WORDs there is one cell 0. In a WORD, a run is a longest possible row of characters that are all letters (small or capital), or all digits. The WORD is written from left to right:
+  - The other characters are written with their cells from the list.
+  - A run of digits is written as the cell 3456, then one cell for each digit: 1 to 9 as the letters a to i, 0 as j.
+  - A run of letters directly after a run of digits has the cell 56 before it (before all other cells of this run).
+  - A run of letters is divided into groups, from the left to the right. Two or more capitals next to each other (as many as possible) form a group; it has the cells 6 6 before it, and if a small letter follows, 6 3 after it. A single capital, neither after nor before another capital, forms a group with all small letters that follow it, up to the next capital; it has the cell 6 before it. Small letters at the beginning of the run or after a group of several capitals form a group, up to the next capital, without additional cells.
+  - Each group is divided into pieces. A piece is one letter, written with its cell, or the text of a SIGN, written with its CELLs. Capitals are treated like small letters here. Where a SIGN can stand depends on its kind and on its place in the whole run, not in the group: word only if it is the whole run; begin only at the beginning of the run, but not if it is the whole run; end only at the end of the run, but not if it is the whole run; middle only if letters of the run stand before it and after it; any everywhere. Of all possible ways to divide the group, the one with the fewest cells is taken. Among several such ways, look at the first piece in which they differ, from the left: the longest piece counts there, and among pieces with the same letters the SIGN that comes first in the order of the SIGNs. (A SIGN is always longer than a single letter.)
+
+cells prints "N cells: CELL CELL CELL" for the text, including the cells 0 between the WORDs.
+
+parts prints for every WORD one line, "WORD: X X X" with what its cells stand for, in order: "#" for the cell 3456 of a run of digits, "/" for the cell 56, "^" for the cell 6 before a single capital, "^^" for the cells 6 6, "_" for the cells 6 3, the digit or other character for its cell, the letter as a small letter, and a SIGN as its text in ( ).
+
+page prints the text in lines of W cells. As many whole WORDs as possible, with a cell 0 between them, are put in every line. If the next WORD does not fit in the line any more, together with the cell 0 before it, a new line begins with it. A WORD that has more than W cells always begins a new line; it is cut after every W cells, and the text goes on after its last part, if the next WORD fits there. Every line of cells is printed as three lines for the three rows of dots, "o" for a dot and "." for none, two characters for each cell, and a space between two cells. If there are more lines of cells than one, a line "--" is printed between two of them.
+
+slate prints the same as it has to be pricked from behind: every line of cells is first filled up to W cells with cells 0 at its end, then the order of the cells is reversed, and in every cell the left and the right column of dots change places. It is printed in the same way as page.
+
+read finds out what cells can mean, using only pieces: single letters and SIGNs. The CELLs 0 divide the row into words; several of them next to each other, or at the beginning or end, count as one border and do not make empty words. For every word it prints one line, "word K: N readings, first TEXT": the number of ways to divide the cells of the word into pieces, each being the cells of a letter or of a SIGN whose kind allows this place, the word being taken as a whole run; two ways are different if they use different pieces, even if the text is the same. TEXT is the text that comes first in ASCII order. If there is no way, it prints "word K: not readable, stuck after M cells", with the greatest number M of cells at the beginning of the word that can be divided into pieces, 0 if there are none. For this M, the kinds are taken into account as well: for the kinds word and end a piece is at the end only if it ends with the last cell of the word, and for all kinds letters follow after a piece if cells follow after it. "no words" is printed if all CELLs are 0.
+
+check compares the CELLs that somebody has written with the right ones for the text (as for cells, including the cells 0). It prints "correct", or "N mistakes, first at cell K". N is the smallest number of steps that turn the one row into the other one, each step being to add a cell anywhere, to remove one, or to replace one by another one. K is the first position, counted from 1, at which the two rows differ or at which only one of them has a cell.
+
+add puts the text at the end of the collection, which is empty in the beginning, and prints nothing. usage writes all texts of the collection with the SIGNs there are now. It prints "N texts, C cells, S saved": C is the sum of the cells of all texts, as for cells, and S is the number of cells that would be needed in addition if there were no SIGNs. Then it prints for every SIGN, in their order, "TEXT KIND: N times", how often it is used as a piece.
+
+suggest looks for a new SIGN of the kind any with C cells that would help most for the collection. The texts that are tried are all rows of LEN letters which stand somewhere inside one group (capitals taken as small letters) in a text of the collection and are not yet the text of a SIGN of the kind any. For each of them, let its value be the sum of the cells of all texts if there were a SIGN with this text, the kind any and C cells in addition to the others. It prints "suggest TEXT: V cells instead of U" for the one with the smallest value V, the first one in ASCII order among several, where U is the sum as it is now. If there is none with V less than U, it prints "nothing to suggest".
+
+Example input:
+
+    sign the any 2346
+    sign th any 1456
+    sign and word 12346
+    sign ing end 346
+    sign con begin 25
+    sign ea middle 2
+    signs
+    cells the 3 Cats and
+    parts The THEME bathing, and-and McDONALDs 25th 12x sea-eat
+    page 12 the bathing cat reading
+    slate 6 a the
+    read 2346 0 1456 15 0 25 346 0 2 15 2
+    read 6 0 1 456
+    check 2346 0 14 1 = the cat
+    check 2346 14 1 2345 = the cat
+    add the cat reading and eating
+    add READING there
+    usage
+    suggest 4 2
+    suggest 2 1
+    sign at any 0
+    sign At any 1
+    forget at any
+    forget and word
+    cells caf_e
+    write a
+Output:
+
+    the any 2346
+    th any 1456
+    and word 12346
+    ing end 346
+    con begin 25
+    ea middle 2
+    12 cells: 2346 0 3456 14 0 6 14 1 2345 234 0 12346
+    The: ^ (the)
+    THEME: ^^ (the) m e
+    bathing,: b a (th) (ing) ,
+    and-and: (and) - (and)
+    McDONALDs: ^ m c ^^ d o n a l d _ s
+    25th: # 2 5 / (th)
+    12x: # 1 2 / x
+    sea-eat: s e a - e a t
+    .o .. o. o. oo .o .. oo o. .o
+    o. .. o. .. .o .. .. .. .. oo
+    oo .. .. .. .o oo .. .. .. o.
+    --
+    o. .. oo .o
+    oo o. .o ..
+    o. .. .. oo
+    .. .. .. o. .. .o
+    .. .. .. .o .. ..
+    .. .. .. oo .. ..
+    word 1: 1 readings, first the
+    word 2: 1 readings, first the
+    word 3: 1 readings, first coning
+    word 4: not readable, stuck after 0 cells
+    word 1: not readable, stuck after 0 cells
+    word 2: not readable, stuck after 1 cells
+    1 mistakes, first at cell 5
+    1 mistakes, first at cell 2
+    2 texts, 27 cells, 14 saved
+    the any: 2 times
+    th any: 0 times
+    and word: 1 times
+    ing end: 3 times
+    con begin: 0 times
+    ea middle: 2 times
+    suggest read: 25 cells instead of 27
+    suggest at: 25 cells instead of 27
+    line 21: bad field 0
+    line 22: bad field At
+    line 23: no such sign
+    line 25: bad field caf_e
+    line 26: unknown command write

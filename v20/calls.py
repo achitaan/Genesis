@@ -1094,8 +1094,6 @@ def b_zip(s, e):
         e.row.cg, e.row.nar = (lambda: "y"), None
         if row.kinds:
             flow(s.elem(e.row, row), e.out.p("tuple").e)
-        if e.row.nar is not None:
-            raise Refused(e.lineno, "zip(*x) needs rows of one type")
         el = e.out.p("tuple").e
         e.cg = lambda: f"star_zip<{ctype(el)}>({s.itcode(a)}, {e.lineno})"
         return lazy(e, s, e.out if el.kinds else T())
@@ -1956,10 +1954,11 @@ def library(s, e, m):
         ts = plain(s, e, 1, 2)
         ints = all(t.kinds <= {"int", "bool"} for t in ts)
         num = lambda: ", ".join(f"num({s.g(a)})" for a in e.args)
+        whole = n in ("isqrt", "factorial", "comb", "perm", "lcm", "gcd") and not any(t.kinds & EXACT for t in ts)
         for a, t in zip(e.args, ts):
-            s.only(a, t, NUM, m)
-        if n in ("isqrt", "factorial", "comb", "perm", "lcm") and not ints:
-            ts = [s.only(a, t, {"int", "bool"}, m) for a, t in zip(e.args, ts)]
+            s.only(a, t, *(({"int", "bool"}, "this conversion") if whole else (NUM, m)))
+        if n in ("isqrt", "factorial", "comb", "perm", "lcm", "gcd") and not ints and not any(t.kinds & EXACT for t in ts):
+            ts = [s.only(a, t, {"int", "bool"}, "this conversion") for a, t in zip(e.args, ts)]
             ints = True
         if n == "isqrt" and ints:
             s.ob(e, "neg", s.rng(e.args[0])[0] >= 0, "ValueError", f"{ast.unparse(e.args[0])} is not negative")
@@ -2963,6 +2962,8 @@ def method(s, e):
             t = construct(s, e.alias, c) if m == "_replace" else s.ev(e.alias)
             e.cg = lambda: (e.alias.cg() if m == "_replace" else s.g(e.alias))
             return t
+    if b.kinds - {"none"} == {"tuple"} and m in (b.p("tuple").names or ()):
+        return held_call(s, e, s.ev(fn))
     for k in b.kinds if len(b.kinds - {"none"}) == 1 else ():
         if k.startswith("obj:") and m not in b.p(k).cls.methods and m in b.p(k).cls.sure:
             # A function stored in a field.
@@ -3393,7 +3394,7 @@ def m_dict(s, e, b, m, L):
         e.cg = lambda: s.seq([x, a], [s.g(x), s.g(a) if t.kinds == {"dict"} else s.itcode(a)], lambda q, r: f"c_update<-1>({q}, {r}, {L})")
         return T("none")
     if m == "update" and e.keywords:
-        raise Refused(L, "update(name=...) is not supported yet")
+        raise Again(e, "update by name")
     if m == "update":
         a = e.args[0]
         t = s.ev(a)
@@ -3498,6 +3499,8 @@ def m_dict(s, e, b, m, L):
 
 def m_set(s, e, b, m, L):
     x, p = e.func.value, b.p("set")
+    if m == "update" and len(e.args) > 1 and not e.keywords:
+        raise Again(e, "update by name")
     ts = plain(s, e, 0, 1)
     two = lambda f, *cs: s.seq([x, *e.args], [s.g(x), *cs], lambda *q: f"{f}({', '.join(q)}, {L})")
     if m in ("add", "discard", "remove"):

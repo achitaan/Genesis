@@ -1,0 +1,46 @@
+{
+ "longer14_opus2_machine": {
+  "python": 0.5315,
+  "native": 0.1562
+ },
+ "longer14_sonnet1_machine": {
+  "python": 0.7002,
+  "native": 0.3395
+ },
+ "longer14_sonnet2_machine": {
+  "python": 1.1096,
+  "native": 0.4237
+ },
+ "longer14_opus2_lifts": {
+  "python": 0.5573,
+  "native": 0.0674
+ },
+ "longer14_sonnet1_lifts": {
+  "python": 0.5353,
+  "native": 0.1077
+ },
+ "longer14_opus2_nonograms": {
+  "python": 0.2141,
+  "native": 0.1299
+ },
+ "longer14_sonnet1_nonograms": {
+  "python": 0.468,
+  "native": 0.1395
+ },
+ "longer14_opus1_ledger": {
+  "python": 0.2536,
+  "native": 0.0763
+ },
+ "longer14_opus2_ledger": {
+  "python": 0.1726,
+  "native": 0.0631
+ },
+ "longer14_sonnet1_ledger": {
+  "python": 0.6054,
+  "native": 0.2637
+ },
+ "longer14_sonnet2_ledger": {
+  "python": 0.7148,
+  "native": 0.3395
+ }
+}

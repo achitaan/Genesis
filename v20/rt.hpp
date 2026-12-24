@@ -468,6 +468,7 @@ template <class T> HOT bool truth(const T &x) {
   else if constexpr (is_tup<T>::value) return std::tuple_size_v<T> != 0;
   else if constexpr (is_vt<T>::value) return !x.r->v.empty();
   else if constexpr (is_ref<T>::value) return ref_truth(x);
+  else if constexpr (requires { x.empty(); }) return !x.empty();
   else return true;
 }
 template <class T> constexpr bool enumish = false;
@@ -795,6 +796,7 @@ template <class T> None set_slice(const Ref<List<T>> &x, OI a, OI b, OI c, const
 template <class C> struct is_cur { static constexpr bool value = requires(C c) { c.next(); c.get(); }; };
 template <class R> struct SeqCur { R r; size_t i = (size_t)-1; bool next() { return ++i < seq_of<R>::get(r).size(); } auto &get() { return seq_of<R>::get(r)[i]; } };
 template <class K, class V, int M> struct TabCur {
+  bool empty() const { return !r->live; }
   Ref<Dict<K, V>> r; size_t n, i; int L;
   TabCur(const Ref<Dict<K, V>> &x, int l) : r(x), n(x->live), i(x->first - 1), L(l) {}
   HOT bool next() {
@@ -808,6 +810,7 @@ struct RangeCur {
   Int a, b, c; bool on = false;
   bool next() { if (on) a = add(a, c); on = true; return c.v > 0 ? cmp(a, b) < 0 : cmp(a, b) > 0; }
   Int get() { return a; }
+  bool empty() const { return c.v > 0 ? cmp(a, b) >= 0 : cmp(a, b) <= 0; }
 };
 // Ranges are equal when they hold the same numbers.
 inline Int range_len(const RangeCur &r) {

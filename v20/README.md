@@ -41,6 +41,7 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | [Eleventh set of longer programs](../study20/longer11/tasks.txt), compiler e318ab8 | 11 of 16, 10 of them correct | 16 | 1,072 | 0 |
 | [Twelfth set of longer programs](../study20/longer12/tasks.txt), compiler 4439017 | 12 of 16, 11 of them correct | 16 | 1,744 | 0 |
 | [Thirteenth set of longer programs](../study20/longer13/tasks.txt), compiler 36447db | 11 of 16, 9 of them correct | 16 | 1,072 | 0 |
+| [Fourteenth set of longer programs](../study20/longer14/tasks.txt), compiler 0fd4b97 | 11 of 16, 7 of them correct | 11 | 737 | 0 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 0 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
@@ -97,6 +98,26 @@ Of the 65 programs in these six sets that built at the first attempt, 56 are cor
 New in these rounds: reading and writing files, `argparse`, `pathlib`, `array`, `io.BytesIO`, `blake2`, `send` to generators, `itertools.tee`, flags and aliases in enums, `__exit__` with its arguments, conditional fields, defaults computed when a function is defined, and functions with keyword arguments as values in more places.
 
 New in general form after the fourth set: regular expressions chosen or put together at run time, `getattr` and `setattr` with field names, `cached_property` on dataclasses, methods taken from their class such as `frozenset.union`, and `index` and `count` on a value that may be a tuple or text.
+
+### The fourteenth set: fewer wrong builds, not more features
+
+The fourteenth round added no features. Its aim was that a program which builds is also right, because 9 of the 65 first builds in the six sets before it were not. **It did not work: on the new tasks the results are exactly those of the version before.**
+
+The tasks are an assembler and debugger for a small computer, lifts in a building, picture puzzles and bookkeeping (12,246 lines, longer than any set before). The compiler was committed as 0fd4b97 first, and the control is the version before the round, 3bf2b5e.
+
+| | Built | Correct | Stop with a false error | Wrong output without an error |
+|---|---:|---:|---:|---:|
+| This round | 11 of 16 | 7 | 2 | 2 |
+| Control | 11 of 16 | 7 | 2 | 2 |
+
+What the round did:
+
+- Most of the earlier false errors have one sign in common: a step for which the compiler found that it can never succeed. Such a program is now refused with the line and the reason. With this check added to the older compilers, the five earlier programs of this kind are refused. None of the 208 longer programs that work has such a step.
+- [fuzz/variants.py](fuzz/variants.py) rewrites existing programs in equivalent ways and compares the result with CPython. In the first batch 7 of 150 rewritten programs went wrong. After the fixes none of 200 in the third batch did, with fewer rewrites in each. It found that two decorators on one function ran in the wrong order, in every earlier version.
+
+The four wrong programs of the new set have three other causes. `copy.deepcopy` also copied the members of an `Enum`, so `is` was false afterwards, and a lift simulation gave wrong times on 25 of 67 inputs. `if` on an empty dictionary view was true, which printed an extra empty line on 5 of 67. And `getattr(Class, name)` with a computed name left out the object, a false `TypeError` in two programs. The false error of that kind is not one the new check looks for. All three causes are fixed, and the 11 programs that build match CPython in 737 runs. The other five are still refused. Two need slice objects as values, and one each `pickle`, a dictionary view that is kept, and an object filled through `__dict__`.
+
+Over sets eight to fourteen, 76 programs built at the first attempt and 63 of them are correct. Nine stop with a false error and four printed wrong output silently. A program that builds is therefore right about five times out of six, and comparing it with CPython on real inputs is still needed.
 
 ### Wrong output without an error
 
@@ -162,6 +183,8 @@ The eighth to thirteenth sets, their practice sets and the random programs found
 - Fields of a dataclass that are declared again in a derived class were in the wrong order.
 - `__name__` of a decorated function, and `<` on a named tuple with its own `__lt__`.
 - `(-1).to_bytes(0, signed=True)` gave an empty result instead of an `OverflowError`.
+- Two decorators on one function ran in the wrong order.
+- `copy.deepcopy` copied the members of an `Enum`, and an empty dictionary view or range counted as true.
 
 None of the earlier comparisons had hit them. Programs in [programs](programs) guard them, and [fuzz/programs.py](fuzz/programs.py) writes random typed programs, compares them with CPython, and also checks the order in which steps run. Its last batches had no differences. More faults of this kind may remain, in combinations that neither the programs nor the random tests reach.
 
@@ -197,7 +220,7 @@ Mean time per task over the four earlier programs for it, with 200,000 input lin
 
 Genesis 1.6 programs were written by separate sessions for the same tasks, so their column also reflects different algorithms. The inputs are larger than the tasks specify. Four small [compute programs](../study20/compute), written for this experiment, ran 4 to 22 times as fast as CPython. A build takes about 2 to 5 seconds for a small program and about 9 for one of 450 lines with four running at once, compared with none for Python.
 
-Speed of the seventh to thirteenth sets, as the median over the four programs for each task, from `bench.py` in each folder:
+Speed of the seventh to fourteenth sets, as the median over the four programs for each task, from `bench.py` in each folder:
 
 | Set | Speed compared with CPython |
 |---|---|
@@ -208,8 +231,9 @@ Speed of the seventh to thirteenth sets, as the median over the four programs fo
 | Eleventh | arena 3.5x, beams 3.3x, knitting 3.0x, dice 2.5x |
 | Twelfth | juggling 4.2x, paper folding 3.4x, coats of arms 3.3x, card patience 2.5x |
 | Thirteenth | mobiles 10.1x, falling blocks 3.8x, braille 2.5x, braids 1.1x |
+| Fourteenth, the 11 programs that build | lifts 6.6x, small computer 2.6x, picture puzzles 2.5x, bookkeeping 2.5x |
 
-So 23 of the 28 tasks run at least 2.5 times as fast, and five between 1.1 and 1.5 times. Four of the 112 programs are slower than CPython: one knitting program (0.6x), and one each for coats of arms, braids and the twisty puzzle (0.9x to 0.95x). The binary messages first ran at 0.2x, because a regular expression that starts at a given position counted its way there from the start of the text, and long whole numbers were turned into bytes one byte at a time. Both are fixed.
+In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as fast, and five between 1.1 and 1.5 times. Four of the 112 programs are slower than CPython: one knitting program (0.6x), and one each for coats of arms, braids and the twisty puzzle (0.9x to 0.95x). The binary messages first ran at 0.2x, because a regular expression that starts at a given position counted its way there from the start of the text, and long whole numbers were turned into bytes one byte at a time. Both are fixed.
 
 ## Limits
 

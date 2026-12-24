@@ -65,7 +65,7 @@ class Emit:
             extra = ""
             for sig, _ in self.special(c):
                 extra += f" {sig};"
-            if self.copies:
+            if self.copies and not getattr(c.node, "enum", False):
                 extra += f" void m_deep(const Ref<O_{c.name}> &r, Copies &m, int L); void m_copy(const Ref<O_{c.name}> &r);"
             head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name.removesuffix("$data"))}; int64_t rc = 0; static constexpr int cid = {ids[c.name]}; {"static constexpr bool was_tuple = true;" if "astuple_" in c.methods else ""} static constexpr bool kin(int i) {{ return {' || '.join(f'i == {ids[k]}' for k in sorted(getattr(c.node, 'family', ())) if k in ids and k != c.name) or 'false'}; }} {'static constexpr bool also_plain = true; ' if getattr(c.node, 'plain', None) else ''}{fields}{extra} }};")
         for v in s.main.vars:
@@ -80,7 +80,7 @@ class Emit:
             for sig, code in self.special(c):
                 ret, rest = sig.split(" ", 1)
                 head.append(f"{ret} O_{c.name}::{rest} {{ {code} }}")
-            if self.copies:
+            if self.copies and not getattr(c.node, "enum", False):  # a member of an Enum is its own copy
                 fields = [n for n, t in c.fields.items() if t.kinds]
                 head.append(f"void O_{c.name}::m_deep(const Ref<O_{c.name}> &r, Copies &m, int L) {{ {' '.join(f'r->m_{n} = deep_(m_{n}, m, L);' for n in fields)} }}")
                 head.append(f"void O_{c.name}::m_copy(const Ref<O_{c.name}> &r) {{ {' '.join(f'r->m_{n} = m_{n};' for n in fields)} }}")

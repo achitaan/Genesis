@@ -16,7 +16,7 @@ KITS = {"1.5": "study15/trials", "1.6": "study15/trials", "1.6-unseen": "study16
         "1.6-round3": "study16/round3", "1.6-loop": "study16/loop", "1.6-edit": "study16/edit",
         "fresh": "study20/fresh", "round2": "study20/round2", "round3": "study20/round3", "longer": "study20/longer", "longer2": "study20/longer2",
         "longer3": "study20/longer3", "longer4": "study20/longer4", "longer5": "study20/longer5", "longer6": "study20/longer6",
-        "longer7": "study20/longer7", "longer8": "study20/longer8", "longer9": "study20/longer9", "longer10": "study20/longer10", "longer11": "study20/longer11", "longer12": "study20/longer12", "longer13": "study20/longer13"}
+        "longer7": "study20/longer7", "longer8": "study20/longer8", "longer9": "study20/longer9", "longer10": "study20/longer10", "longer11": "study20/longer11", "longer12": "study20/longer12", "longer13": "study20/longer13", "longer14": "study20/longer14"}
 ENV = {**os.environ, "PYTHONHASHSEED": "0"}
 
 

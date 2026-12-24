@@ -1,0 +1,104 @@
+[
+ {
+  "program": "longer14_opus1_ledger",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer14_opus1_lifts",
+  "built": false,
+  "message": "longer14_opus1_lifts.py:165: late:Lift.log is not supported here"
+ },
+ {
+  "program": "longer14_opus1_machine",
+  "built": false,
+  "message": "longer14_opus1_machine.py:474: keeping a view is not supported here"
+ },
+ {
+  "program": "longer14_opus1_nonograms",
+  "built": false,
+  "message": "longer14_opus1_nonograms.py:13: a slice object can only be used here when it is a variable or field that always holds one"
+ },
+ {
+  "program": "longer14_opus2_ledger",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer14_opus2_lifts",
+  "built": true,
+  "message": "",
+  "correct": false,
+  "runs": "5 of 67 runs print something else, without an error"
+ },
+ {
+  "program": "longer14_opus2_machine",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer14_opus2_nonograms",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer14_sonnet1_ledger",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer14_sonnet1_lifts",
+  "built": true,
+  "message": "",
+  "correct": false,
+  "runs": "25 of 67 runs print something else, without an error"
+ },
+ {
+  "program": "longer14_sonnet1_machine",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer14_sonnet1_nonograms",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer14_sonnet2_ledger",
+  "built": true,
+  "message": "",
+  "correct": false,
+  "runs": "64 of 67 runs differ: stops with a false TypeError"
+ },
+ {
+  "program": "longer14_sonnet2_lifts",
+  "built": false,
+  "message": "longer14_sonnet2_lifts.py:11: module pickle is not supported yet"
+ },
+ {
+  "program": "longer14_sonnet2_machine",
+  "built": true,
+  "message": "",
+  "correct": false,
+  "runs": "63 of 67 runs differ: stops with a false TypeError"
+ },
+ {
+  "program": "longer14_sonnet2_nonograms",
+  "built": false,
+  "message": "longer14_sonnet2_nonograms.py:195: a slice object can only be used here when it is a variable or field that always holds one"
+ }
+]

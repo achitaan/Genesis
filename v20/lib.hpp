@@ -415,7 +415,7 @@ template <class T> T deep_(const T &x, Copies &m, int L) {
   else return x;
 }
 template <class T> T deepcopy_(const T &x, int L) { Copies m; return deep_(x, m, L); }
-template <class T> T copy_obj(const T &x) { auto r = mk<D<decltype(*x)>>(); x->m_copy(r); return r; }
+template <class T> T copy_obj(const T &x) { if constexpr (!requires(T r) { x->m_copy(r); }) return x; else { auto r = mk<D<decltype(*x)>>(); x->m_copy(r); return r; } }
 
 // ---------- * arguments ----------
 [[noreturn]] void arity_fail(const char *name, std::initializer_list<const char *> params, size_t most, size_t own, size_t given, int L);

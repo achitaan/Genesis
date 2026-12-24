@@ -1720,6 +1720,7 @@ class Rewrites:
                 if len(cs) != 1 or cs[0] is None:
                     raise Refused(n.lineno, "getattr with this name is not supported yet")
                 family = up(cs[0])
+                of_class = isinstance(x, ast.Name) and x.id in by and x.id not in made
                 own = lambda c: next((m for m in c.body if isinstance(m, ast.FunctionDef) and self.fn is not None and m.name == self.fn.name), None)
                 if any(cs[0] in up(c) and (own(c) is None or any(is_super(y) for y in ast.walk(own(c)))) and any(fits(m) and m.name not in {y.name for z in family for y in z.body if isinstance(y, ast.FunctionDef)} for m in c.body) for c in this.classes):
                     raise Refused(n.lineno, "getattr for a method that only a subclass has is not supported yet")
@@ -1748,8 +1749,15 @@ class Rewrites:
                     a = m.args
                     if wrapped(m):
                         m.keeps_args, a = True, ast.arguments([], [ast.arg("self")], ast.arg("args"), [], [], None, [])
-                    ps = [f"{p.arg}_" for p in a.args[1:]] + ([f"{a.vararg.arg}_"] if a.vararg else [])
-                    f = stmts(f"lambda {', '.join(ps)}: X.{m.name}({', '.join(ps[:-1] + ['*' + ps[-1]] if a.vararg else ps)})", n, X=x)[0].value
+                    # Through the class itself a method takes the object as its first value.
+                    static = any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in m.decorator_list)
+                    skip = 0 if static or of_class and not m.decorator_list else 1
+                    ps = [f"{p.arg}_" for p in a.args[skip:]] + ([f"{a.vararg.arg}_"] if a.vararg else [])
+                    if not skip and not static and any(cs[0] is not c and cs[0] in up(c) and any(isinstance(y, ast.FunctionDef) and y.name == m.name for y in c.body) for c in this.classes):
+                        raise Refused(n.lineno, "getattr on a class for a method that a subclass replaces is not supported yet")
+                    took = 0 if skip or static else 1
+                    to = ps[took:-1] + ["*" + ps[-1]] if a.vararg else ps[took:]
+                    f = stmts(f"lambda {', '.join(ps)}: {ps[0] if took else 'X'}.{m.name}({', '.join(to)})", n, X=x)[0].value
                     f.optional, f.rest, f.called = [copy.deepcopy(d) for d in a.defaults], bool(a.vararg), f"{cs[0].name}.{m.name}"
                     out = stmts(f"F if K == {m.name!r} else R", n, F=f, K=key, R=out)[0].value
                 return out

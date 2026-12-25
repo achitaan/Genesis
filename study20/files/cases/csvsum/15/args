@@ -1,0 +1,1 @@
+data --by region --where 'units>50' --where 'amount<0' --any --calc sum:amount --sort sum_amount --out a/b.json --format json --places 0

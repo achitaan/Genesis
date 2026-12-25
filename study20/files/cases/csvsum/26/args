@@ -1,0 +1,1 @@
+q.csv --calc max:v --calc sum:v --where name=nobody --format csv

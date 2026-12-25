@@ -1,0 +1,1 @@
+apply a.txt --rejects r.txt

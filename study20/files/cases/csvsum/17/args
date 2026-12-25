@@ -1,0 +1,1 @@
+data/2023 --by region --calc count --calc sum:amount --format csv --out history.csv --append

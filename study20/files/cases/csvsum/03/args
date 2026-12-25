@@ -1,0 +1,1 @@
+may.csv june.csv --by region --by product --calc max:amount --places 1 --format csv --out reports/june/max.csv

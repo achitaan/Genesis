@@ -1,0 +1,1 @@
+bad.csv --skip-bad --by region --where 'units<30' --where 'product~GE' --rejects r.txt

@@ -1,0 +1,62 @@
+# movements
+
+receive B-140 21 -
+issue  A-289 9   main  order   1
+receive KIT-275 -4 main
+receive A-232 2 van
+receive A-232 13 van
+receive A-390 12 van
+issue  C9-209 24   main  order   6
+issue  C9-093 22   van  order   7
+receive A-352 15 van
+count B-208 16 main
+count B-209 19 main
+count B-140 3 main
+receive NONE-1 5 main
+receive B-372 16 -
+move C9-241 12 shelf_2 shop to the   shop
+move KIT-232 22 main - to the   shop
+move B-255 8 shelf_2 shop to the   shop
+count A-098 6 main
+receive KIT-132 10 van
+receive A-133 12 -
+receive KIT-056 13 van
+count A-200 16 shop
+receive KIT-232 1 main
+issue  C9-044 17   shop  order   23
+receive C9-259 12 van
+receive NONE-1 5 main
+issue  KIT-076 10   main  order   26
+issue A-352 9999 -
+receive NONE-1 5 main
+issue  B-349 3   main  order   29
+count B-349 14 main
+receive B-001 9 -
+move C9-018 17 main - to the   shop
+issue  A-110 7   main  order   33
+count KIT-256 0 shop
+count KIT-400 24 van
+receive KIT-067 8 van
+count KIT-069 0 van
+count B-349 5 shop
+receive NONE-1 5 main
+receive KIT-056 4 shop
+receive A-200 17 shop
+receive A-107 23 -
+move KIT-076 1 main - to the   shop
+receive KIT-272 8 -
+move A-133 16 shop shop to the   shop
+receive A-352 12 van
+receive B-140 10 van
+  # only a note
+issue  B-127 18   van  order   49
+move KIT-132 22 van shop to the   shop
+move KIT-400 11 van shop to the   shop
+receive x-1 5 main
+issue  B-208 12   main  order   53
+issue  A-075 3   main  order   54
+receive C9-241 7 -
+receive x-1 5 main
+issue  C9-018 17   main  order   57
+receive A-232 10 shelf_2
+move C9-367 8 van shop to the   shop

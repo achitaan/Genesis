@@ -1,0 +1,1 @@
+q.csv --by name --calc sum:v --calc min:v --calc mean:v --total

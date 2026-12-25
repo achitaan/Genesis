@@ -1,0 +1,1 @@
+pipe.txt --delimiter pipe --by region --calc sum:amount --where region=north --where region=east --any --format csv --total

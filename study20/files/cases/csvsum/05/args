@@ -1,0 +1,1 @@
+data --by product --by region --calc count --calc mean:amount --sort count:desc --top 6 --format csv

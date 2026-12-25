@@ -1,0 +1,14 @@
+{
+  "place": "main",
+  "next": 9,
+  "items": {
+    "OLD": {
+      "name": "Old",
+      "unit": "pcs",
+      "min": 4,
+      "price": "0.00",
+      "tags": [],
+      "places": {}
+    }
+  }
+}

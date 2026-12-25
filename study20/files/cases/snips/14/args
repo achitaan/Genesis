@@ -1,0 +1,1 @@
+docs-b --ext .py --ext .txt --extract out

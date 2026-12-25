@@ -11,6 +11,7 @@ sudo apt-get install g++-14 libgmp-dev      # Python 3.13 is also needed to run 
 ./genesis20 build --fallback program.py     # if it can't be compiled, say why and run it with CPython
 ./genesis20 build --check --sample input.txt program.py                          # only hand over a build that does what Python does
 ./genesis20 build --check --sample input.txt --same-as original.py edited.py     # the same for an edited copy
+./genesis20 build --check --case FOLDER program.py                              # the same for a program with options and files, see below
 ./genesis20 build --background --check --sample input.txt program.py             # the same, but return at once
 ./genesis20 wait program.py                                                      # wait for it; succeeds only if the program as it is now is built
 ```
@@ -312,7 +313,32 @@ In the tests above one session kept both programs from start to end. Here every 
 - **Waiting is a tenth of a session**, as with one author. Per change it is twice as long (6 seconds against 3), because every session waits for its own last builds.
 - **The averages say little.** A few sessions in each group took four minutes or more (two with builds, two without). In the two with builds, waiting was 11 and 13 seconds of that. The medians are the same.
 
-This is a small test: two chains per group, and the same two programs and requests as before. The project keeps notes on this experiment that sessions may be shown. Whether that happened here was not checked, and it could have helped either group.
+This is a small test: two chains per group, and the same two programs and requests as before.
+
+**What the sessions knew.** A new session in this project is shown the short index of the project's notes, so all 32 could see that an experimental compiler for ordinary Python is being tested. A probe session confirmed this. The index names no construct that is refused. The notes behind it do name some, so the recorded steps of all 32 sessions were searched afterwards: none of their 384 commands opened the notes, the compiler or an earlier test. Commands stayed in the session's own folder, apart from the brief and the hand-in script. Many sessions printed that script, in the plain group too, and it shows that the other group builds. So the plain group was not fully unaware of a compiler. The native group learned nothing from the notes that its instructions had not already said, so they don't explain the 32 of 32. The earlier tests were not searched in this way.
+
+### Programs with options and files
+
+Every program so far read its input and printed. This test is about small tools that take options and change files. First the check had to learn that. `--check --case FOLDER` takes a typical command line (`args`), input (`stdin`) and the files that the program starts with (`files/`), as described in [cases.py](cases.py). The check then changes all three, and compares the output, the exit status, the error and every file afterwards. A program that is only being tried out could write or delete anywhere, so [sandbox.py](sandbox.py) keeps these runs inside folders made for them, with Landlock, a feature of Linux. Where the system lacks it, only the input is changed. Made command lines and files also never name a place outside. For the four reference programs, compared with themselves, 1,061 to 1,334 runs each gave no false alarm.
+
+A separate session wrote four [tasks](../study20/files/tasks), with reference programs and 40 cases each: a file sorter with a journal and undo, a CSV summary, a stock book with a JSON store, and a tool that updates code samples in Markdown files. Eight new sessions wrote all four programs. The instructions told them not to read project notes, and the hand-in commands of the two groups showed nothing about each other. Whether they kept to it was not searched.
+
+| | Native builds | Plain Python |
+|---|---:|---:|
+| Programs that build at the first attempt | **6 of 16** | 0 of 16, built afterwards |
+| Programs that build at the end | **16 of 16** | |
+| Results that differ from the reference programs | 0 of 640 | 0 of 640 |
+| Builds that differ from CPython on the cases | 0 of 640 | |
+| Average time per session for the four programs | 7.8 minutes | 6.0 minutes |
+| Of that, waiting for builds | 1.0 minute | none |
+| One run of a program on a case, on average | 1.6 to 2.0 ms | 18 to 34 ms |
+
+- **The compiler is weak at file functions.** The told authors of the last sets built 32 of 32 at the first attempt, here 6 of 16. Refused were most of `shutil`, `open` with `errors=` or some values of `newline=`, two uses of `json.loads`, `os.path.islink`, `os.path.realpath` and `sys.stdout.buffer`. All 16 plain programs hit one of these or another gap at once. Two of them stopped on a fault of the compiler itself: a crash in the handling of `argparse`, and a syntax error reported for a correct program.
+- **Authors get around it, at a price.** Every refused program was handed in again until it built, after up to three refusals. Three sessions wrote their own reader for the JSON store or replaced `shutil` with their own copying. Some results are a little poorer than the first version: linked folders are followed, and copies lose their permissions. The tasks don't ask for either.
+- **Some messages don't help.** "shutil is not defined" and "os.path is not supported yet" don't say which function is missing.
+- **Correctness holds.** All 32 programs give the reference result in all 160 cases.
+- **Extra time is 29%**, more than the tenth in the tests with changes, mostly because of the refusals.
+- **Small tools start much faster**, about 10 to 17 times, because they don't have to start Python first.
 
 ### Wrong output without an error
 
@@ -436,6 +462,7 @@ In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as f
 
 ## Limits
 
+- File functions have large gaps: most of `shutil`, some uses of `json.loads`, `errors=` and some `newline=` of `open`, `os.path.islink`, `os.path.realpath` and `sys.stdout.buffer` are refused.
 - Not supported: `complex`, `cmath`, `logging`, `pprint`, `ast`, `shlex.shlex`, most modules not named here, metaclasses, descriptors, `yield` of a generator expression, and decorators that are not known or defined in the program. A generator that is left early inside `try` with `finally` stops the program with a message.
 - Supported in part: `re` (a pattern put together at run time can't look back or have a number of groups that no pattern in the program has), `bytes`, `bytearray`, `hashlib` (MD5, SHA and BLAKE2), `base64` and `zlib` checksums (written in Python over lists of numbers, so slow), `csv` (default quoting), `json` (no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), files, `argparse` and `pathlib` (the common parts), and `array`.
 - Printing a `defaultdict` stops the program with an error.
@@ -454,7 +481,7 @@ In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as f
 | Concern | File |
 |---|---|
 | Command line and reports | [genesis.py](genesis.py), [errors.py](errors.py) |
-| Comparing a build with CPython | [check.py](check.py), [explore.py](explore.py) |
+| Comparing a build with CPython | [check.py](check.py), [explore.py](explore.py), [cases.py](cases.py), [sandbox.py](sandbox.py) |
 | Builds in the background | [background.py](background.py) |
 | Rewrites into simpler Python | [desugar.py](desugar.py), [extras.py](extras.py), [methods.py](methods.py) |
 | Rewrites for classes and for `with`, setters and keyword arguments | [classes.py](classes.py), [rewrites.py](rewrites.py) |

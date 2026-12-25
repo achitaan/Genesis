@@ -1,0 +1,1 @@
+data --by region --calc count --calc count=sum:amount

@@ -1,0 +1,1 @@
+--rules archive.ini plan in in-old --into store --recursive --drop-duplicates

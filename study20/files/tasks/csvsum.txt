@@ -1,0 +1,110 @@
+csvsum - group and summarise the rows of CSV files
+
+Write the command line program "csvsum". It reads one or more CSV files, picks rows, groups them, and prints or writes
+a table of counts, sums and the like.
+
+COMMAND LINE
+  csvsum [options] INPUT...
+  --by COL            group by this column; repeatable
+  --calc [LABEL=]OP   a calculation, one column of the result; repeatable, default: count
+  --where COND        only rows for which this holds; repeatable, all must hold
+  --any               one --where that holds is enough (without --where nothing changes)
+  --sort NAME[:asc|:desc]  order of the result; repeatable, the first one is the most important
+  --top N             only the first N rows of the sorted result
+  --total             add a row over all rows picked; needs --by
+  --places N          digits after the point, 0 to 6, default 2
+  --delimiter NAME    comma, semicolon, tab or pipe ("|"): separates fields in all INPUTs, default comma
+  --source NAME       every row gets one more column NAME that holds the path of its file
+  --skip-bad          leave out bad rows instead of stopping
+  --rejects FILE      write a list of the bad rows to FILE; needs --skip-bad
+  --format FORMAT     text, csv or json, default text
+  --out FILE          write the result to FILE instead of stdout
+  --append            add rows to FILE; needs --out and --format csv
+Options and INPUTs may come in any order, but the INPUTs stand together. An option and its value are two arguments; the
+forms --name=VALUE, shortened names and values beginning with "-" are not used. Of a not repeatable option the last counts.
+
+INPUT
+An INPUT is a file or a folder. A folder stands for all files below it, at any depth, whose name ends in ".csv",
+ordered by their path below the folder, compared character by character by ASCII code with "/" as a character like
+others. Names that begin with "." are ignored, for folders as well. The path of such a file is INPUT/path. INPUTs are
+read in the order given; a file reached twice is read once, the first time. INPUTs are written without "." or ".."
+parts and without "/" at the end. The first line of a file is the header with the column names; it is not empty. Files
+may have different columns in a different order. Empty lines after the header are passed over, but count as lines. A
+field may be in double quotes; it may then contain the separator, and "" stands for one double quote. Quoted fields
+contain no line breaks, and a closing quote is always followed by the separator or the end of the line. In a field
+that does not begin with a double quote, double quotes are ordinary characters. Spaces belong to the field. Lines end
+with a single line feed.
+A number is an optional "+" or "-", one or more digits, and optionally "." and one or more digits. Nothing else is a
+number, not " 7", ".5" or "1e3". The files have at most 6 digits after the point.
+
+CONDITIONS
+COND is a column, an operator and a value, without spaces around them: 'amount>=100'. The column is everything before
+the first of the characters ! < > = ~ and may not be empty; the operator is the longest of = != < <= > >= ~ found at
+that place; the value is all the rest and may be empty.
+  =  !=         the field is the same text as the value, or is not
+  ~             the field contains the value, upper and lower case being the same
+  <  <=  >  >=  numeric comparison; the value must be a number. An empty field never fulfils it.
+
+CALCULATIONS
+OP is one of these; COL is all that follows the ":" and is not empty:
+  count           number of rows              count:COL     rows in which COL is not empty
+  sum:COL  mean:COL  min:COL  max:COL         numeric; empty fields are passed over
+  distinct:COL    number of different texts in COL, empty fields being passed over
+With "=" in the argument, everything before the first "=" is LABEL (not empty) and the rest is OP. LABEL is the name
+of the result column. Without it the name is OP with "_" for the first ":", such as sum_amount or count. sum over no
+value is 0; mean, min and max over no value have no result. count and distinct are printed as whole numbers. The
+numeric ones are calculated exactly and rounded only for printing, to --places digits, halves away from zero (0.125 is
+0.13, -0.125 is -0.13), always with all digits (3.00), with no point for --places 0, no "+", and never as minus zero
+(0.00).
+
+BAD ROWS
+A row is bad if it has more or fewer fields than the header, or if a column used by a numeric --where or by sum, mean,
+min or max holds a text that is neither empty nor a number. This is checked for every row, whether or not the
+conditions pick it. Without --skip-bad a bad row is an error. With --skip-bad it is ignored, and --rejects FILE gets
+one line for it, in reading order: PATH:LINE: REASON, where LINE counts from 1 for the header and REASON is "fields"
+or "number COL". COL is the first column that is wrong, taking the --where options in their order and then the --calc
+options. FILE is written anew and is made also if no row is bad.
+
+RESULT
+The columns are the --by columns in the order given, then the calculations in the order given. There is one row for
+each combination of --by values in the rows picked (compared as texts, case-sensitive), or without --by exactly one
+row, even if no row was picked. The rows are in ascending order of the --by columns as texts by ASCII code, the first
+column being the most important. --sort NAME, where NAME is a result column, puts another order before that: --by
+columns as texts, calculations by their exact (not rounded) value, ascending unless ":desc" is given (the first ":"
+ends NAME). Rows without a result in that column come last in both directions. Rows equal in all --sort columns stay
+in the ascending order of the --by columns. --top is applied after sorting; 0 is allowed.
+--total adds a last row with TOTAL in the first --by column, empty texts in the others, and the calculations over all
+rows picked, also those that --top cut off. It is there even if no row was picked.
+  text   Every column is as wide as its longest entry, header included. --by columns are aligned left, calculations
+         right, with two spaces between columns; spaces at the end of a line are removed. First the header, then a
+         line with "-" over the width of each column, then the rows. "-" stands for no result.
+  csv    Header and rows, separated by commas whatever --delimiter says. A field is put in double quotes, with its
+         double quotes doubled, only if it contains a comma or a double quote. No result is an empty field.
+  json   A line "[", one line for each row, a line "]". Each row is indented by two spaces and has the form {"region":
+         "north", "total": 12.75}, with a comma behind it except for the last. Names and --by values are strings, with
+         \" and \\ for double quote and backslash; calculations are the digits as printed otherwise, without quotes; no
+         result is null. Without rows the whole output is the line "[]".
+Every line ends with a line feed. With --out the result goes to FILE, which is overwritten, and stdout is only "N rows
+to FILE", N being the number of rows written now, the total included and the header not (also "1 rows"). With
+--append, if FILE exists and is not empty, its first line must be exactly the header line of the result; the rows are
+then added without a header, after a line feed if the last line of FILE has none. Otherwise FILE is written as without
+--append. Missing folders for the files of --out and --rejects are made. The files written are never among the INPUTs.
+
+EXIT STATUS AND ERRORS
+2 for usage errors: an unknown option, a missing value, no INPUT, a COND, OP, FORMAT, delimiter or direction not
+described above, N not a whole number (digits only) or --places above 6, two result columns with the same name, a
+--sort NAME that is no result column, or an option without the one it needs. 1 if an INPUT does not exist, a file is
+empty or its header has a name twice or the name of --source, a column used by --by, --where or --calc is missing in
+one of the files (--source counts as present), there is a bad row without --skip-bad, or the first line does not fit
+for --append. In all these cases stdout is empty and no file is written or changed, also not that of --rejects.
+Otherwise 0. Error messages go to stderr.
+
+EXAMPLE (no file is changed)
+$ csvsum may.csv june.csv --by region --calc count --calc total=sum:amount --calc mean:amount --sort total:desc --total
+may.csv:                     june.csv:                  stdout:
+region,product,amount        amount,region,product      region  count  total  mean_amount
+north,bolt,10.50             7.125,south,bolt           ------  -----  -----  -----------
+south,nut,3                  ,north,nut                 north       3  12.75         6.38
+north,"nut, large",2.25      1,east,gear                south       2  10.13         5.06
+                                                        east        1   1.00         1.00
+                                                        TOTAL       6  23.88         4.78

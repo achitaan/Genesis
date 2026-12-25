@@ -1,0 +1,568 @@
+{
+  "place": "main",
+  "next": 66,
+  "items": {
+    "A-075": {
+      "name": "Nut 15",
+      "unit": "m",
+      "min": 0,
+      "price": "78.42",
+      "tags": [
+        "metal",
+        "red"
+      ],
+      "places": {}
+    },
+    "A-098": {
+      "name": "Nut 20",
+      "unit": "pcs",
+      "min": 20,
+      "price": "41.56",
+      "tags": [
+        "small"
+      ],
+      "places": {
+        "main": 30,
+        "shelf_2": 43
+      }
+    },
+    "A-107": {
+      "name": "belt 21",
+      "unit": "pcs",
+      "min": 0,
+      "price": "76.47",
+      "tags": [
+        "metal",
+        "red"
+      ],
+      "places": {
+        "main": 53,
+        "shelf_2": 20,
+        "van": 41
+      }
+    },
+    "A-110": {
+      "name": "Nut 29",
+      "unit": "m",
+      "min": 0,
+      "price": "39.68",
+      "tags": [
+        "fragile",
+        "red"
+      ],
+      "places": {}
+    },
+    "A-133": {
+      "name": "Pipe 2\" 4",
+      "unit": "m",
+      "min": 20,
+      "price": "69.90",
+      "tags": [
+        "small"
+      ],
+      "places": {
+        "main": 37,
+        "shelf_2": 23,
+        "shop": 8
+      }
+    },
+    "A-144": {
+      "name": "Nut 30",
+      "unit": "pcs",
+      "min": 0,
+      "price": "8.34",
+      "tags": [
+        "fragile",
+        "metal",
+        "red"
+      ],
+      "places": {}
+    },
+    "A-200": {
+      "name": "belt 16",
+      "unit": "box",
+      "min": 0,
+      "price": "15.97",
+      "tags": [
+        "fragile",
+        "metal",
+        "red"
+      ],
+      "places": {
+        "shop": 29
+      }
+    },
+    "A-232": {
+      "name": "belt 12",
+      "unit": "box",
+      "min": 0,
+      "price": "16.43",
+      "tags": [
+        "fragile",
+        "metal"
+      ],
+      "places": {
+        "main": 56,
+        "shelf_2": 40,
+        "van": 37
+      }
+    },
+    "A-289": {
+      "name": "Bolt 13",
+      "unit": "pcs",
+      "min": 5,
+      "price": "49.08",
+      "tags": [],
+      "places": {}
+    },
+    "A-352": {
+      "name": "Gear, steel 11",
+      "unit": "box",
+      "min": 5,
+      "price": "31.79",
+      "tags": [
+        "metal",
+        "red",
+        "small"
+      ],
+      "places": {
+        "shop": 2,
+        "van": 34
+      }
+    },
+    "A-390": {
+      "name": "Nut 21",
+      "unit": "m",
+      "min": 0,
+      "price": "12.33",
+      "tags": [
+        "fragile",
+        "small"
+      ],
+      "places": {
+        "main": 52,
+        "shop": 5,
+        "van": 39
+      }
+    },
+    "B-001": {
+      "name": "Gear, steel 28",
+      "unit": "box",
+      "min": 5,
+      "price": "2.26",
+      "tags": [
+        "red"
+      ],
+      "places": {}
+    },
+    "B-108": {
+      "name": "Bolt 16",
+      "unit": "m",
+      "min": 20,
+      "price": "53.09",
+      "tags": [
+        "fragile"
+      ],
+      "places": {
+        "main": 22,
+        "van": 27
+      }
+    },
+    "B-127": {
+      "name": "Lamp 4",
+      "unit": "pcs",
+      "min": 0,
+      "price": "59.62",
+      "tags": [
+        "small"
+      ],
+      "places": {
+        "main": 26,
+        "shop": 25,
+        "van": 27
+      }
+    },
+    "B-140": {
+      "name": "Gear, steel 18",
+      "unit": "box",
+      "min": 40,
+      "price": "64.78",
+      "tags": [
+        "red"
+      ],
+      "places": {
+        "main": 27
+      }
+    },
+    "B-145": {
+      "name": "Gear, steel 17",
+      "unit": "box",
+      "min": 0,
+      "price": "11.46",
+      "tags": [
+        "red"
+      ],
+      "places": {
+        "shop": 31,
+        "van": 3
+      }
+    },
+    "B-208": {
+      "name": "Pipe 2\" 7",
+      "unit": "pcs",
+      "min": 5,
+      "price": "30.99",
+      "tags": [
+        "metal"
+      ],
+      "places": {}
+    },
+    "B-209": {
+      "name": "Pipe 2\" 12",
+      "unit": "box",
+      "min": 5,
+      "price": "51.24",
+      "tags": [
+        "metal"
+      ],
+      "places": {}
+    },
+    "B-255": {
+      "name": "Gear, steel 27",
+      "unit": "pcs",
+      "min": 0,
+      "price": "35.21",
+      "tags": [],
+      "places": {
+        "main": 34,
+        "shelf_2": 54,
+        "van": 25
+      }
+    },
+    "B-273": {
+      "name": "Gear, steel 22",
+      "unit": "pcs",
+      "min": 20,
+      "price": "19.66",
+      "tags": [
+        "fragile",
+        "metal",
+        "red"
+      ],
+      "places": {
+        "shelf_2": 34
+      }
+    },
+    "B-349": {
+      "name": "Pipe 2\" 3",
+      "unit": "pcs",
+      "min": 5,
+      "price": "50.59",
+      "tags": [
+        "fragile",
+        "metal",
+        "small"
+      ],
+      "places": {
+        "main": 45,
+        "shop": 55
+      }
+    },
+    "B-372": {
+      "name": "Nut 6",
+      "unit": "box",
+      "min": 40,
+      "price": "25.87",
+      "tags": [
+        "fragile",
+        "metal",
+        "red"
+      ],
+      "places": {
+        "main": 3,
+        "shelf_2": 17,
+        "shop": 48
+      }
+    },
+    "C9-018": {
+      "name": "Bolt 20",
+      "unit": "box",
+      "min": 0,
+      "price": "61.08",
+      "tags": [
+        "fragile",
+        "metal"
+      ],
+      "places": {}
+    },
+    "C9-044": {
+      "name": "Lamp 29",
+      "unit": "box",
+      "min": 20,
+      "price": "72.76",
+      "tags": [
+        "fragile"
+      ],
+      "places": {
+        "main": 50,
+        "shop": 48
+      }
+    },
+    "C9-093": {
+      "name": "Gear, steel 20",
+      "unit": "m",
+      "min": 0,
+      "price": "27.99",
+      "tags": [
+        "metal"
+      ],
+      "places": {
+        "van": 9
+      }
+    },
+    "C9-209": {
+      "name": "belt 30",
+      "unit": "pcs",
+      "min": 5,
+      "price": "40.97",
+      "tags": [
+        "fragile"
+      ],
+      "places": {}
+    },
+    "C9-241": {
+      "name": "Bolt 1",
+      "unit": "m",
+      "min": 40,
+      "price": "6.29",
+      "tags": [
+        "fragile",
+        "small"
+      ],
+      "places": {
+        "shelf_2": 37
+      }
+    },
+    "C9-258": {
+      "name": "Lamp 27",
+      "unit": "pcs",
+      "min": 0,
+      "price": "61.13",
+      "tags": [],
+      "places": {}
+    },
+    "C9-259": {
+      "name": "Bolt 2",
+      "unit": "m",
+      "min": 5,
+      "price": "70.53",
+      "tags": [
+        "metal",
+        "red"
+      ],
+      "places": {
+        "main": 28
+      }
+    },
+    "C9-367": {
+      "name": "belt 15",
+      "unit": "m",
+      "min": 0,
+      "price": "4.35",
+      "tags": [],
+      "places": {
+        "shop": 42,
+        "van": 2
+      }
+    },
+    "C9-374": {
+      "name": "belt 21",
+      "unit": "pcs",
+      "min": 40,
+      "price": "65.71",
+      "tags": [
+        "fragile",
+        "red"
+      ],
+      "places": {
+        "main": 32,
+        "shelf_2": 18,
+        "van": 35
+      }
+    },
+    "KIT-056": {
+      "name": "Lamp 18",
+      "unit": "box",
+      "min": 5,
+      "price": "9.87",
+      "tags": [
+        "small"
+      ],
+      "places": {
+        "main": 35,
+        "shelf_2": 3,
+        "shop": 49
+      }
+    },
+    "KIT-067": {
+      "name": "Pipe 2\" 15",
+      "unit": "pcs",
+      "min": 0,
+      "price": "48.70",
+      "tags": [
+        "red",
+        "small"
+      ],
+      "places": {
+        "main": 47
+      }
+    },
+    "KIT-069": {
+      "name": "Gear, steel 29",
+      "unit": "box",
+      "min": 5,
+      "price": "55.97",
+      "tags": [
+        "red"
+      ],
+      "places": {
+        "van": 5
+      }
+    },
+    "KIT-076": {
+      "name": "Nut 6",
+      "unit": "pcs",
+      "min": 0,
+      "price": "22.20",
+      "tags": [
+        "fragile",
+        "metal"
+      ],
+      "places": {}
+    },
+    "KIT-132": {
+      "name": "Pipe 2\" 27",
+      "unit": "box",
+      "min": 20,
+      "price": "37.66",
+      "tags": [
+        "metal"
+      ],
+      "places": {
+        "van": 31
+      }
+    },
+    "KIT-138": {
+      "name": "Nut 16",
+      "unit": "m",
+      "min": 0,
+      "price": "43.55",
+      "tags": [
+        "fragile",
+        "metal",
+        "red"
+      ],
+      "places": {
+        "main": 45,
+        "shelf_2": 10,
+        "van": 3
+      }
+    },
+    "KIT-195": {
+      "name": "belt 1",
+      "unit": "box",
+      "min": 0,
+      "price": "10.11",
+      "tags": [],
+      "places": {
+        "shelf_2": 22,
+        "shop": 60
+      }
+    },
+    "KIT-226": {
+      "name": "Pipe 2\" 27",
+      "unit": "box",
+      "min": 0,
+      "price": "66.96",
+      "tags": [],
+      "places": {
+        "main": 2,
+        "van": 45
+      }
+    },
+    "KIT-232": {
+      "name": "Lamp 24",
+      "unit": "box",
+      "min": 0,
+      "price": "79.01",
+      "tags": [],
+      "places": {}
+    },
+    "KIT-256": {
+      "name": "Nut 11",
+      "unit": "m",
+      "min": 5,
+      "price": "25.81",
+      "tags": [
+        "metal",
+        "red",
+        "small"
+      ],
+      "places": {
+        "shop": 14
+      }
+    },
+    "KIT-272": {
+      "name": "belt 6",
+      "unit": "box",
+      "min": 0,
+      "price": "80.68",
+      "tags": [
+        "small"
+      ],
+      "places": {
+        "van": 59
+      }
+    },
+    "KIT-275": {
+      "name": "Bolt 17",
+      "unit": "pcs",
+      "min": 40,
+      "price": "48.03",
+      "tags": [],
+      "places": {
+        "main": 45,
+        "shelf_2": 30,
+        "van": 5
+      }
+    },
+    "KIT-287": {
+      "name": "Pipe 2\" 15",
+      "unit": "box",
+      "min": 40,
+      "price": "24.23",
+      "tags": [
+        "metal",
+        "red",
+        "small"
+      ],
+      "places": {
+        "main": 41,
+        "van": 35
+      }
+    },
+    "KIT-400": {
+      "name": "belt 22",
+      "unit": "m",
+      "min": 5,
+      "price": "1.47",
+      "tags": [
+        "fragile",
+        "small"
+      ],
+      "places": {
+        "van": 49
+      }
+    }
+  }
+}

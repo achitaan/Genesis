@@ -1,0 +1,1 @@
+bad.csv --by region --calc sum:amount --out old.txt

@@ -1,0 +1,72 @@
+# movements
+
+receive A-107 13 - late delivery
+count A-390 0 van
+receive KIT-056 14 van
+count KIT-069 10 van
+receive B-255 1 van
+receive A-390 14 - late delivery
+receive B-349 24 shop
+receive B-140 14 - late delivery
+count B-145 0 van
+receive B-145 20 - late delivery
+receive C9-367 4 -
+count A-232 12 van
+count B-208 21 main
+receive KIT-069 5 - late delivery
+receive A-232 17 - late delivery
+receive C9-018 9 van
+receive B-145 7 - late delivery
+receive A-107 21 -
+receive KIT-232 2 main
+count KIT-287 6 van
+receive B-127 11 van
+count A-133 0 shop
+receive B-208 13 - late delivery
+receive KIT-226 11 -
+count KIT-195 0 shop
+count C9-258 19 main
+receive A-075 3 van
+receive KIT-400 11 van
+receive B-349 12 - late delivery
+receive KIT-138 20 - late delivery
+receive C9-259 17 - late delivery
+receive B-140 13 - late delivery
+receive C9-044 1 van
+count B-108 0 van
+receive KIT-138 6 -
+receive B-140 17 van
+receive A-098 21 - late delivery
+receive KIT-076 10 - late delivery
+receive B-209 24 main
+receive KIT-272 5 van
+receive KIT-056 25 - late delivery
+receive C9-209 12 van
+receive KIT-056 18 - late delivery
+receive A-107 14 - late delivery
+receive A-075 13 - late delivery
+count KIT-256 0 shop
+receive C9-241 5 van
+receive A-390 11 van
+receive A-110 16 -
+receive B-001 2 - late delivery
+receive A-107 11 -
+receive B-145 20 - late delivery
+receive B-209 13 van
+receive KIT-132 16 - late delivery
+count B-372 22 main
+receive C9-209 2 -
+receive KIT-069 25 van
+receive A-075 16 - late delivery
+receive C9-241 20 - late delivery
+receive B-349 5 van
+count KIT-232 0 main
+receive B-001 1 main
+receive B-209 20 - late delivery
+receive KIT-400 15 van
+receive C9-241 7 - late delivery
+receive C9-259 7 van
+receive B-273 11 van
+receive C9-367 22 - late delivery
+receive A-289 4 - late delivery
+count A-232 21 shelf_2

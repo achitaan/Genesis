@@ -1,0 +1,1 @@
+apply big.txt - more.txt --keep-going --rejects r.txt

@@ -1,0 +1,1 @@
+may.csv june.csv --by region --calc count --calc total=sum:amount --calc mean:amount --sort total:desc --total

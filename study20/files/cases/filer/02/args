@@ -1,0 +1,1 @@
+plan inbox desk/mail --into sorted --recursive --skip '*.tmp' --on-clash replace

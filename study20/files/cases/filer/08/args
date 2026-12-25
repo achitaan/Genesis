@@ -1,0 +1,1 @@
+--rules archive.ini plan in --into store --recursive --only 'note*' --only '*.csv' --skip '*1*'

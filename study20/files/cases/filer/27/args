@@ -1,0 +1,1 @@
+--rules archive.ini run in-old in --into store --recursive --on-clash replace --skip '*.tmp' --skip core --drop-duplicates

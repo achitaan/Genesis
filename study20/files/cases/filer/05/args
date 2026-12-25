@@ -1,0 +1,1 @@
+--rules archive.ini --journal logs/moves.log run in in-old --into store --recursive --drop-duplicates

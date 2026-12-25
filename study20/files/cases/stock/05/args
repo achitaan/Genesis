@@ -1,0 +1,1 @@
+--store data/shop.json --log data/shop.log init --place shop

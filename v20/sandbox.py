@@ -11,11 +11,15 @@ WRITE = 1 << 1
 CHANGES = WRITE | sum(1 << i for i in range(4, 13))
 
 
+def possible():
+    """Whether this system can do it."""
+    return ctypes.CDLL(None, use_errno=True).syscall(CREATE, None, 0, 1) >= 3
+
+
 def only(folder):
     """From now on this thread, and what it starts, can change files only below the folder. False if the system can't do that."""
     libc = ctypes.CDLL(None, use_errno=True)
-    version = libc.syscall(CREATE, None, 0, 1)
-    if version < 3:
+    if not possible():
         return False
     changes = CHANGES | 1 << 13 | 1 << 14
     rules = libc.syscall(CREATE, struct.pack("Q", changes), 8, 0)

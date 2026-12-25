@@ -22,6 +22,7 @@ from emit import Emit  # noqa: E402
 import fast  # noqa: E402, F401
 import modules  # noqa: E402
 import notes  # noqa: E402
+import sandbox  # noqa: E402
 import types_  # noqa: E402
 from infer import Infer  # noqa: E402
 from idioms import Idioms  # noqa: E402
@@ -212,8 +213,9 @@ def build(s, source, out):
 
 def keep_python(source, out):
     """An executable that runs the unchanged source with CPython."""
+    paths, text = modules.files(source), Path(source).read_text(encoding="utf-8")
     Path(out).unlink(missing_ok=True)
-    if len(paths := modules.files(source)) > 1:
+    if len(paths) > 1:
         with open(out, "wb") as f:
             f.write(b"#!/usr/bin/env python3\n")
             with zipfile.ZipFile(f, "w") as z:
@@ -223,7 +225,6 @@ def keep_python(source, out):
                     z.write(p, "__main__.py" if p == paths[0] else p.relative_to(paths[0].parent))
         Path(out).chmod(0o755)
         return
-    text = Path(source).read_text(encoding="utf-8")
     Path(out).write_text(f"#!/usr/bin/env python3\n# Not compiled by Genesis: this runs {Path(source).name} with CPython.\nexec(compile({ascii(text)}, {ascii(str(source))}, 'exec', dont_inherit=True))\n", encoding="utf-8")
     Path(out).chmod(0o755)
 
@@ -234,31 +235,44 @@ def main():
     p.add_argument("source")
     p.add_argument("-o", dest="out")
     p.add_argument("--strict", action="store_true", help="refuse a program unless everything is proved or handled")
-    p.add_argument("--fallback", action="store_true", help="when a program can't be compiled, say why and let CPython run it")
-    p.add_argument("--check", action="store_true", help="run the program on many inputs, in Python and as built, and refuse it if the results differ")
-    p.add_argument("--sample", action="append", default=[], metavar="FILE", help="with --check: a file, or a folder of files, with typical input for the program; may be repeated")
-    p.add_argument("--case", action="append", default=[], metavar="FOLDER", help="with --check: a folder with a typical command line in `args`, input in `stdin` and the files the program starts with in `files/`; may be repeated")
-    p.add_argument("--same-as", metavar="ORIGINAL", help="with --check: compare the build with this program instead, of which the source is an edited copy")
+    p.add_argument("--fallback", action=argparse.BooleanOptionalAction, help="with build and run: when a program can't be compiled or fails the check, say why and let Python run it. This is the default; --no-fallback refuses it instead, and so do --strict and --same-as")
+    p.add_argument("--check", action=argparse.BooleanOptionalAction, help="with build: run the program on many inputs, in Python and as built, and don't hand over a native program if the results differ. This is the default")
+    p.add_argument("--sample", action="append", default=[], metavar="FILE", help="for the check: a file, or a folder of files, with typical input for the program; may be repeated")
+    p.add_argument("--case", action="append", default=[], metavar="FOLDER", help="for the check: a folder with a typical command line in `args`, input in `stdin` and the files the program starts with in `files/`; may be repeated")
+    p.add_argument("--same-as", metavar="ORIGINAL", help="for the check: compare the build with this program instead, of which the source is an edited copy")
     p.add_argument("--background", action="store_true", help="with build: build a copy of the program as it is now, and return at once; wait gives the result")
     p.add_argument("--earlier", action="store_true", help="with wait: only the builds before the newest one")
     p.add_argument("args", nargs="*")
     a = p.parse_args()
     if a.background and a.command != "build" or a.earlier and a.command != "wait":
         p.error("--background goes with build, and --earlier with wait")
-    if (a.sample or a.case or a.same_as) and not a.check or a.check and a.command != "build":
-        p.error("--check goes with build, and --sample, --case and --same-as go with --check")
-    if a.fallback and (a.strict or a.command == "prove"):
-        p.error("--fallback goes with build or run, and not with --strict")
+    if (a.sample or a.case or a.same_as) and (a.check is False or a.command != "build") or a.check and a.command != "build":
+        p.error("--check goes with build, and --sample, --case and --same-as go with the check")
+    if a.fallback and (a.strict or a.same_as or a.command not in ("build", "run")):
+        p.error("--fallback goes with build or run, and not with --strict or --same-as")
+    asked = a.check or bool(a.sample or a.case or a.same_as)
+    a.check = a.command == "build" and a.check is not False
+    if a.fallback is None:
+        # An edited copy that differs from its original is wrong in Python too.
+        a.fallback = a.command in ("build", "run") and not a.strict and not a.same_as
     out = a.out or Path(a.source).stem
     if a.command == "wait":
         return background.wait(a.source, out, a.earlier)
+    if not Path(a.source).is_file():
+        p.error(f"there is no file {a.source}")
+    if a.command == "build" and (Path(out).is_dir() or Path(out).exists() and Path(out).samefile(a.source)):
+        p.error(f"{out} is {'a folder' if Path(out).is_dir() else 'the source'}: name the program with -o")
     given = cases.read(a.sample, a.case, a.args) if a.check else []
     if a.background:
-        options = [x for x, on in (("--strict", a.strict), ("--fallback", a.fallback), ("--check", a.check)) if on]
+        options = ["--strict"] * a.strict + ["--check"] * bool(asked) + ["--no-check"] * (not a.check) + ["--fallback" if a.fallback else "--no-fallback"]
         background.start(a.source, out, given, options, a.same_as)
         print(f"{a.source}: building in the background. This version counts as built only when `wait` says so.", file=sys.stderr)
         return 0
-    python = check.Python(a.same_as or a.source, given) if a.check else None
+    if a.check and not asked and not sandbox.possible():
+        # Nobody asked for the runs, so they must not be able to change anything.
+        a.check = False
+        print(f"{a.source}: not checked against Python, because this system can't keep the runs inside their own folder. --check does it anyway", file=sys.stderr)
+    python = None
     try:
         s = analyse(a.source)
         r = report(s)
@@ -276,8 +290,11 @@ def main():
             return 0
         if a.command == "build":
             if a.check:
-                return checked(a, s, out, python)
+                # Not before the compiler has accepted the program: what it accepts can't start other programs or use the network.
+                python = check.Python(a.same_as or a.source, given)
+                return checked(a, s, out, python, bool(given))
             build(s, a.source, out)
+            print(f"{a.source}: native, not checked against Python", file=sys.stderr)
             return 0
         with tempfile.TemporaryDirectory() as tmp:
             build(s, a.source, f"{tmp}/program")
@@ -296,7 +313,7 @@ def main():
     return 1
 
 
-def checked(a, s, out, python):
+def checked(a, s, out, python, given):
     """Build, and hand the program over only if it does what Python does on every input tried."""
     out = Path(out)
     new = out.with_name(f".{out.name}.{os.getpid()}")
@@ -316,7 +333,7 @@ def checked(a, s, out, python):
                 example.write_bytes(case.stdin)
             return refused(a, f"{a.source}: {r.text()}. The input is in {example}")
         new.replace(out)
-        print(f"{a.source}: {r.text()}", file=sys.stderr)
+        print(f"{a.source}: native, {r.text(given)}", file=sys.stderr)
         return 0
     finally:
         new.unlink(missing_ok=True)
@@ -326,7 +343,7 @@ def refused(a, why):
     print(why, file=sys.stderr)
     if not a.fallback:
         return 1
-    print(f"{a.source}: not compiled, runs with CPython", file=sys.stderr)
+    print(f"{a.source}: NOT NATIVE: {'the program runs' if a.command == 'run' else f'{a.out or Path(a.source).stem} runs'} with Python, for the reason above, and is no faster than before", file=sys.stderr)
     if a.command == "build":
         keep_python(a.source, a.out or Path(a.source).stem)
         return 0

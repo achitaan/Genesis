@@ -100,12 +100,13 @@ def work(job):
     if r.returncode == 0 and not built.exists():
         r.returncode, r.stderr = 1, r.stderr + "the build left no program"
     program = digest(built) if r.returncode == 0 else None
+    native = r.returncode == 0 and built.read_bytes()[:4] == b"\x7fELF"
     with Locked(job.parent):
         # Not over a newer build, whether it ran in the background or not.
         if program and builds(job.parent)[-1] == job and not Path(d["out"]).exists():
             built.replace(d["out"])
         new = job / "result.new"
-        new.write_text(json.dumps({"hash": d["hash"], "program": program, "status": r.returncode, "text": (r.stdout + r.stderr).strip()}))
+        new.write_text(json.dumps({"hash": d["hash"], "program": program, "native": native, "status": r.returncode, "text": (r.stdout + r.stderr).strip()}))
         new.replace(job / "result.json")
 
 
@@ -122,7 +123,7 @@ def result(job):
 
 
 def wait(source, out, earlier=False):
-    """Print the results that nobody has seen yet, oldest first, and return 0 only if the program as it is now is built.
+    """Print the results that nobody has seen yet, oldest first (of the older ones those that are not native), and return 0 only if the program as it is now is built.
 
     With earlier, the newest build is left alone, and the status tells whether all builds before it succeeded."""
     folder, status = home(out), 0
@@ -138,7 +139,7 @@ def wait(source, out, earlier=False):
         seen.touch()
         this = r["hash"] == version(source)  # read after the wait, during which the program may have changed
         which = "" if this and last else f"the version of {r['at']}: "
-        if r["status"] or last:
+        if r["status"] or last or not r.get("native", True):
             print(which + (r["text"] or f"{source}: built"), file=sys.stderr)
         if earlier:
             status = status or r["status"]

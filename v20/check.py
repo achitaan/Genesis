@@ -121,12 +121,13 @@ class Outcome:
         self.reached = 0, 0
         self.example = None  # (case, Python's result, the build's result)
 
-    def text(self):
+    def text(self, given=True):
+        """given: whether the author gave typical input. If not, say that all of it was made up."""
         lines = f"{self.reached[0]} of {self.reached[1]} lines reached"
         if not self.runs:
             return "not checked, because Python itself gives other results on each run or takes too long"
         if not self.differ:
-            few = "" if self.reached[0] >= 0.8 * self.reached[1] else ". That is few: give a typical input with --sample, or options and files with --case, to check more of the program"
+            few = ". No typical input was given, so all inputs were made up and may miss what matters: give some with --sample, or options and files with --case" if not given else "" if self.reached[0] >= 0.8 * self.reached[1] else ". That is few: give a typical input with --sample, or options and files with --case, to check more of the program"
             if self.unstable:
                 few = f". {self.unstable} more could not be compared, because Python itself gives other results on each run{few}"
             return f"matches Python on {self.runs} inputs, {lines}{few}"

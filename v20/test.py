@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare native builds with CPython on small programs, and check what the prover reports."""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -98,6 +99,9 @@ SEVERAL_REFUSED = {
 }
 
 
+PLAIN = ("build", "--no-check", "--no-fallback")
+
+
 def run(cmd):
     r = subprocess.run(cmd, input=DATA.encode(), capture_output=True, timeout=20)
     err = r.stderr.decode().strip().splitlines()[-1:] or [""]
@@ -110,7 +114,7 @@ def same(item):
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / f"{name}.py"
         p.write_text(src)
-        b = subprocess.run([sys.executable, HERE / "genesis.py", "build", p, "-o", f"{tmp}/x"], capture_output=True, text=True)
+        b = subprocess.run([sys.executable, HERE / "genesis.py", *PLAIN, p, "-o", f"{tmp}/x"], capture_output=True, text=True)
         if b.returncode:
             return name, "does not build: " + b.stderr[:900]
         want, got = run([sys.executable, "-I", p]), run([f"{tmp}/x"])
@@ -125,18 +129,69 @@ def count(src):
 
 
 def falls_back():
-    """--fallback runs a program that can't be compiled with CPython, says so, and leaves the others native."""
+    """A program that can't be compiled runs with CPython, the build says so, and the others are native."""
     unusual = "from __future__ import annotations\nimport sys, symtable\nfrom dataclasses import dataclass\n@dataclass\nclass P:\n    x: int\nprint(P(3), __name__, sys.argv[1:], '\u00e9', len(list(symtable.symtable('x = 1', 'f', 'exec').get_symbols())))\nsys.exit(3)\n"
     with tempfile.TemporaryDirectory() as tmp:
         for name, text, native in (("a", unusual, False), ("b", "print(1)\n", True)):
             src, out = Path(tmp) / f"{name}.py", Path(tmp) / name
             src.write_text(text, encoding="utf-8")
-            r = subprocess.run([sys.executable, HERE / "genesis.py", "build", "--fallback", src, "-o", out], capture_output=True, text=True)
-            if r.returncode or ("runs with CPython" in r.stderr) == native or (out.read_bytes()[:4] == b"\x7fELF") != native:
+            r = subprocess.run([sys.executable, HERE / "genesis.py", *PLAIN[:2], src, "-o", out], capture_output=True, text=True)
+            if r.returncode or ("NOT NATIVE" in r.stderr) == native or (out.read_bytes()[:4] == b"\x7fELF") != native:
                 return f"building {name}: {r.stderr}"
             want, got = (subprocess.run([*cmd, "q"], capture_output=True) for cmd in ([sys.executable, src], [out]))
             if (want.stdout, want.returncode) != (got.stdout, got.returncode):
                 return f"running {name}: {got.stdout} {got.stderr}"
+    return None
+
+
+def defaults():
+    """What a build does and says without options, and with those that turn the check and the fallback off."""
+    right = "import sys\nprint(sum(int(x) for x in sys.stdin.read().split() if x.isdigit()))\n"
+    refused = "import symtable, sys\nprint(len(symtable.symtable('x = 1', 'f', 'exec').get_symbols()), sys.stdin.read())\n"
+    late = "import sys\nw = sys.stdin.read().split()\nclass A:\n    def __init__(self): self.x = self.y = 0\na = A()\nif len(w) > 1: setattr(a, w[0] + w[1], 1)\nprint(len(w), a.x)\n"  # stops when it runs
+    outside = "open('/nowhere/genesis', 'w').write('x')\nimport subprocess\nsubprocess.run(['touch', 'started'])\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, text in (("right", right), ("refused", refused), ("late", late), ("outside", outside), ("wrong", "x = = 1\n")):
+            Path(tmp, f"{name}.py").write_text(text)
+        Path(tmp, "sample").write_text("a b\n")
+
+        def genesis_(*args):
+            r = subprocess.run([sys.executable, HERE / "genesis.py", *args], capture_output=True, text=True, cwd=tmp, input="3 4\n")
+            return r.returncode, r.stderr, r.stdout
+        for args, status, native, says, not_ in (
+                (("right.py",), 0, True, ("native, matches Python on", "No typical input was given"), "NOT NATIVE"),
+                (("right.py", "--sample", "sample"), 0, True, ("native, matches Python on",), "No typical input"),
+                (("right.py", "--no-check"), 0, True, ("native, not checked against Python",), "matches"),
+                (("refused.py",), 0, False, ("symtable", "NOT NATIVE: refused runs with Python"), "matches"),
+                (("refused.py", "--no-fallback"), 1, None, ("symtable",), "NOT NATIVE"),
+                (("refused.py", "--strict"), 1, None, ("symtable",), "NOT NATIVE"),
+                (("late.py", "--sample", "sample"), 0, False, ("differs from Python", "NOT NATIVE: late runs with Python"), "matches"),
+                (("late.py", "--sample", "sample", "--no-fallback"), 1, None, ("differs from Python",), "NOT NATIVE"),
+                (("late.py", "--no-check"), 0, True, ("not checked",), "NOT NATIVE"),
+                (("late.py", "--same-as", "right.py"), 1, None, ("differs from Python",), "NOT NATIVE"),
+                (("outside.py",), 0, False, ("NOT NATIVE",), "matches"),
+                (("wrong.py",), 1, None, ("wrong.py:1:",), "NOT NATIVE"),
+                (("none.py",), 2, None, ("there is no file none.py",), "NOT NATIVE"),
+                (("right.py", "--same-as", "right.py", "--fallback"), 2, None, ("--fallback goes with",), "NOT NATIVE"),
+                (("right.py", "--no-check", "--sample", "sample"), 2, None, ("go with the check",), "NOT NATIVE")):
+            out = Path(tmp, args[0][:-3])
+            out.unlink(missing_ok=True)
+            code, said, _ = genesis_("build", *args)
+            kind = out.read_bytes()[:4] == b"\x7fELF" if out.exists() else None
+            if code != status or kind != native or not all(x in said for x in says) or not_ in said:
+                return f"{' '.join(args)}: {code} {kind} {said}"
+        if Path(tmp, "started").exists():
+            return "the check started a program that the compiler refuses"
+        code, said, printed = genesis_("run", "refused.py")
+        if code or "NOT NATIVE: the program runs with Python" not in said or printed != "1 3 4\n\n":
+            return f"run: {code} {said} {printed}"
+        # A build that is not native is told also when a newer one follows.
+        genesis_("build", "--background", "refused.py", "-o", "x")
+        shutil.copy(f"{tmp}/right.py", f"{tmp}/refused.py")
+        genesis_("build", "--background", "refused.py", "-o", "x")
+        code, said, _ = genesis_("wait", "refused.py", "-o", "x")
+        if code or "NOT NATIVE" not in said or "native, matches" not in said:
+            return f"in the background: {code} {said}"
     return None
 
 
@@ -184,7 +239,7 @@ print("done")
         cases.save(given, folder)
         if cases.read([], [folder]) != [given]:
             return "a case is not read as it was written"
-        r = subprocess.run([sys.executable, HERE / "genesis.py", "build", "--check", "--case", folder, src, "-o", f"{tmp}/x"], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, HERE / "genesis.py", "build", "--case", folder, src, "-o", f"{tmp}/x"], capture_output=True, text=True)
         if r.returncode or "matches Python on" not in r.stderr or not Path(f"{tmp}/x").exists():
             return f"a right build: {r.stderr}"
         other = Path(tmp) / "other" / src.name  # the same name, because the program prints it
@@ -216,7 +271,7 @@ def with_files(item):
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / f"{name}.py"
         p.write_text(src)
-        b = subprocess.run([sys.executable, HERE / "genesis.py", "build", p, "-o", f"{tmp}/x"], capture_output=True, text=True)
+        b = subprocess.run([sys.executable, HERE / "genesis.py", *PLAIN, p, "-o", f"{tmp}/x"], capture_output=True, text=True)
         if b.returncode:
             return name, "does not build: " + b.stderr[:900]
         want, got = (check.once(c, case, 20, tmp) for c in ([sys.executable, "-I", str(p)], [f"{tmp}/x"]))
@@ -236,7 +291,7 @@ def several(item):
     name, text = item
     with tempfile.TemporaryDirectory() as tmp:
         lay(text, tmp)
-        b = subprocess.run([sys.executable, HERE / "genesis.py", "build", f"{tmp}/main.py", "-o", f"{tmp}/x"], capture_output=True, text=True)
+        b = subprocess.run([sys.executable, HERE / "genesis.py", *PLAIN, f"{tmp}/main.py", "-o", f"{tmp}/x"], capture_output=True, text=True)
         if b.returncode:
             return name, "does not build: " + b.stderr[:900]
         want, got = run([sys.executable, "-E", "-s", "-B", f"{tmp}/main.py"]), run([f"{tmp}/x"])
@@ -247,7 +302,7 @@ def several_refused(item):
     name, (text, said) = item
     with tempfile.TemporaryDirectory() as tmp:
         lay(text, tmp)
-        b = subprocess.run([sys.executable, HERE / "genesis.py", "build", "main.py", "-o", "x"], capture_output=True, text=True, cwd=tmp)
+        b = subprocess.run([sys.executable, HERE / "genesis.py", *PLAIN, "main.py", "-o", "x"], capture_output=True, text=True, cwd=tmp)
         return name, None if b.returncode and b.stderr.startswith(said) else f"status {b.returncode}: {b.stderr[:300]}"
 
 
@@ -264,7 +319,7 @@ def checks_several():
         def genesis_(command, *args):
             r = subprocess.run([sys.executable, HERE / "genesis.py", command, *args, "-o", "x"], capture_output=True, text=True, cwd=tmp)
             return r.returncode, r.stderr
-        check_ = ("--check", "--sample", "sample")
+        check_ = ("--sample", "sample")
         code, said = genesis_("build", *check_, "a/main.py")
         if code or "15 of 15 lines reached" not in said:
             return f"a right build: {code} {said}"
@@ -280,9 +335,9 @@ def checks_several():
         code, said = genesis_("wait", "a/main.py")
         if code != background.STALE:
             return f"another file changed: {code} {said}"
-        code, said = genesis_("build", "--fallback", "c/main.py")
+        code, said = genesis_(*PLAIN[:2], "c/main.py")
         r = subprocess.run([f"{tmp}/x"], input="4 5", capture_output=True, text=True)
-        if code or "runs with CPython" not in said or r.stdout != "10\n":
+        if code or "NOT NATIVE" not in said or r.stdout != "10\n":
             return f"fallback: {code} {said} {r}"
         if [*Path(tmp).rglob("__pycache__")]:
             return "a run left __pycache__"
@@ -320,7 +375,7 @@ def in_background():
 
         def start(source):
             src.write_text(source)
-            genesis_("build", "--background", "--check", "--sample", sample, src)
+            genesis_("build", "--background", "--no-fallback", "--sample", sample, src)
 
         def runs():
             return out.exists() and subprocess.run([out], input="5\n", capture_output=True, text=True).stdout
@@ -377,7 +432,7 @@ def in_background():
         start(text)
         background.result(background.builds(background.home(out))[-1])
         src.write_text(text.replace("* 2", "* 9"))
-        genesis_("build", src)
+        genesis_(*PLAIN, src)
         src.write_text(text)
         code, said = genesis_("wait", src)
         if code != background.STALE or runs() != "45\n":
@@ -404,7 +459,7 @@ def main():
             with tempfile.TemporaryDirectory() as tmp:
                 p = Path(tmp) / "p.py"
                 p.write_text(src)
-                if subprocess.run([sys.executable, HERE / "genesis.py", "build", p, "-o", f"{tmp}/x"], capture_output=True).returncode == 0:
+                if subprocess.run([sys.executable, HERE / "genesis.py", *PLAIN, p, "-o", f"{tmp}/x"], capture_output=True).returncode == 0:
                     s = "built"
         except Refused:
             s = None
@@ -414,6 +469,9 @@ def main():
     if problem := falls_back():
         bad += 1
         print(f"FAIL fallback: {problem}")
+    if problem := defaults():
+        bad += 1
+        print(f"FAIL defaults: {problem}")
     if problem := checks():
         bad += 1
         print(f"FAIL check: {problem}")
@@ -429,7 +487,7 @@ def main():
     if problem := in_background():
         bad += 1
         print(f"FAIL background: {problem}")
-    print(f"{len(SAME) + len(WITH_FILES) + len(PROOFS) + len(REFUSED) + len(SEVERAL) + len(SEVERAL_REFUSED) + 6 - bad} passed, {bad} failed")
+    print(f"{len(SAME) + len(WITH_FILES) + len(PROOFS) + len(REFUSED) + len(SEVERAL) + len(SEVERAL_REFUSED) + 7 - bad} passed, {bad} failed")
     return bad != 0
 
 

@@ -4,16 +4,17 @@ Opus and Sonnet took about three times as long to write Genesis 1.6 as Python, a
 
 ```sh
 sudo apt-get install g++-14 libgmp-dev      # Python 3.13 is also needed to run the compiler
-./genesis20 build program.py -o program
-./genesis20 run program.py -- arguments
-./genesis20 prove program.py                # list what is checked at run time
-./genesis20 build --strict program.py       # refuse anything not proved or handled by except
-./genesis20 build --fallback program.py     # if it can't be compiled, say why and run it with CPython
-./genesis20 build --check --sample input.txt program.py                          # only hand over a build that does what Python does
-./genesis20 build --check --sample input.txt --same-as original.py edited.py     # the same for an edited copy
-./genesis20 build --check --case FOLDER program.py                              # the same for a program with options and files, see below
-./genesis20 build --background --check --sample input.txt program.py             # the same, but return at once
-./genesis20 wait program.py                                                      # wait for it; succeeds only if the program as it is now is built
+./genesis20 build program.py -o program                                  # native if it does what Python does, otherwise it runs with Python and the build says why
+./genesis20 build --sample input.txt program.py                          # the same, with typical input for the check. Give some if you can
+./genesis20 build --case FOLDER program.py                               # the same for a program with options and files, see below
+./genesis20 build --no-fallback --sample input.txt program.py            # refuse the program instead of letting Python run it
+./genesis20 build --no-check program.py                                  # don't compare the build with Python
+./genesis20 build --strict program.py                                    # refuse anything not proved or handled by except
+./genesis20 build --sample input.txt --same-as original.py edited.py     # for an edited copy: refuse it unless it does what the original does
+./genesis20 build --background --sample input.txt program.py             # return at once and build in the background
+./genesis20 run program.py -- arguments                                  # not checked
+./genesis20 prove program.py                                             # list what is checked at run time
+./genesis20 wait program.py                                              # wait for it; succeeds only if the program as it is now is built
 ```
 
 A program may be split over several files. Name the main one, and the compiler follows the imports to the other files and packages of the program.
@@ -26,7 +27,32 @@ Types are inferred for the whole program. Each step that could raise an error (a
 
 This is weaker than Genesis 1.6, which refuses anything unproved. Achita approved run-time checks for this experiment only. A loop that is not proved to end is reported by `prove` but still built, so an endless loop is not caught. A program outside the supported subset is refused with the line and the reason.
 
-With `--fallback` such a program is not refused. The build prints the reason and `not compiled, runs with CPython`, and writes a file that runs the unchanged source with the installed Python. That program behaves as it always did, but nothing about it is proved and it is no faster. With `--check` as well, it also covers a program that compiles and then goes wrong on one of the inputs tried.
+## What a build says
+
+Every build is compared with Python, and a program that can't be native runs with Python. Both are on without an option, so a build always tells which of the two it is:
+
+| Last line of the build | Meaning |
+|---|---|
+| `native, matches Python on 657 inputs, 298 of 326 lines reached` | A native program. The check compared it with Python on your input and on inputs made from it |
+| the same, with `No typical input was given` | Also native, but every input was made up. Such a check found only 6 of 13 wrong builds, against 13 of 13 with one typical input |
+| `native, not checked against Python` | Built with `--no-check`, or on a system that can't keep the runs inside their own folder |
+| `NOT NATIVE: program runs with Python, for the reason above` | The compiler refused the program, or the build differed from Python. The file runs the unchanged source with the installed Python: it behaves as before, nothing about it is proved, and it is no faster |
+
+- A program is native or runs with Python as a whole. No part of a native program is handed to Python while it runs. A native program that reaches an unsupported step on an input the check did not try stops with status 70 and says so.
+- A build that ends with `NOT NATIVE` has status 0. Scripts that need a native program use `--no-fallback`, which gives status 1 and leaves no new program. `--strict` and `--same-as` do that by themselves. A program with a syntax error is refused in any case.
+- The check runs the program many times. It starts only after the compiler has accepted the program, which rules out programs that start others or use the network, and it runs each input in an empty folder outside of which nothing can be changed. Where the system can't ensure the latter, the check is left out unless `--check` asks for it, and the build says so.
+- `wait` also reports earlier builds in the background that are not native.
+
+On the 48 programs of the [last round](#one-more-round-for-authors-who-dont-know-about-the-build), whose authors did not know that a build follows, on 40 cases each:
+
+| | Native | With Python | Runs that match Python |
+|---|---:|---:|---:|
+| With three typical cases for the check | 19 | 29 | 1,913 of 1,920 |
+| Without any | 22 | 26 | 1,898 of 1,920 |
+
+All runs that don't match stop with status 70 and the reason. All 22 native builds without cases said that no typical input was given. In three programs that were timed, the check adds 2 to 4 seconds to builds of 11 to 33 seconds.
+
+The sections below were written while both were options, `--check` and `--fallback`. These still exist.
 
 ## Results
 

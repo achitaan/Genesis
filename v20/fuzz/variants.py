@@ -339,7 +339,7 @@ def check(text, name, tmp):
     source.write_text(text)
     wanted = [compare.run([sys.executable, "-I", source], d) for d in inputs(name)]
     try:
-        r = subprocess.run([sys.executable, HERE / "genesis.py", "build", source, "-o", out], capture_output=True, text=True, timeout=300, env={**os.environ, "GENESIS_CXXFLAGS": "-O0"})
+        r = subprocess.run([sys.executable, HERE / "genesis.py", "build", "--no-check", "--no-fallback", source, "-o", out], capture_output=True, text=True, timeout=300, env={**os.environ, "GENESIS_CXXFLAGS": "-O0"})
     except subprocess.TimeoutExpired:
         return "refused", "the build takes too long"
     if r.returncode:

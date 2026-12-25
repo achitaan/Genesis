@@ -66,7 +66,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "live.py"
         path.write_text(PROGRAM)
-        subprocess.run([sys.executable, HERE.parent / "genesis.py", "build", path, "-o", path.with_suffix("")], check=True)
+        subprocess.run([sys.executable, HERE.parent / "genesis.py", "build", "--no-check", "--no-fallback", path, "-o", path.with_suffix("")], check=True)
         # An unsupported pattern stops the program: note it and go on with the next line.
         got = []
         while len(got) < len(lines):

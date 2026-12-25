@@ -15,7 +15,7 @@ def one(part):
         p = Path(d) / f"{name}.py"
         p.write_text(src)
         want = subprocess.run([sys.executable, "-I", p], capture_output=True, text=True, stdin=subprocess.DEVNULL)
-        built = subprocess.run([sys.executable, HERE / "genesis.py", "build", p, "-o", f"{d}/b"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        built = subprocess.run([sys.executable, HERE / "genesis.py", "build", "--no-check", "--no-fallback", p, "-o", f"{d}/b"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
         if built.returncode:
             return name, "refused: " + (built.stderr.strip().splitlines() or [""])[0][-150:]
         got = subprocess.run([f"{d}/b"], capture_output=True, text=True, stdin=subprocess.DEVNULL)

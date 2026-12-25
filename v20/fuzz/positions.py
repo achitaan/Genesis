@@ -268,7 +268,7 @@ def one(job):
     with tempfile.TemporaryDirectory() as d:
         src = Path(d) / "p.py"
         src.write_text(text)
-        cmd = [sys.executable, str(HERE / "genesis.py"), *(["build", str(src), "-o", str(Path(d) / "p")] if build else ["prove", str(src)])]
+        cmd = [sys.executable, str(HERE / "genesis.py"), *(["build", "--no-check", "--no-fallback", str(src), "-o", str(Path(d) / "p")] if build else ["prove", str(src)])]
         try:
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         except subprocess.TimeoutExpired:

@@ -77,7 +77,7 @@ D = {"jsons": lambda: "\n".join(broken() for _ in range(4000)) + "\n", "words": 
 
 def compare(job):
     name, data, tmp = job
-    b = subprocess.run([sys.executable, HERE.parent / "genesis.py", "build", HERE / f"{name}.py", "-o", f"{tmp}/{name}"], capture_output=True, text=True)
+    b = subprocess.run([sys.executable, HERE.parent / "genesis.py", "build", "--no-check", "--no-fallback", HERE / f"{name}.py", "-o", f"{tmp}/{name}"], capture_output=True, text=True)
     if b.returncode:
         return name, 1, b.stderr[:1500]
     x, y = (subprocess.run(c, input=data, capture_output=True) for c in ([sys.executable, HERE / f"{name}.py"], [f"{tmp}/{name}"]))

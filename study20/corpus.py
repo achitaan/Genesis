@@ -20,7 +20,7 @@ def build(job):
     target.with_suffix(target.suffix + ".py").write_text(path.read_text())
     src = Path(f"{target}.py")
     t = time.perf_counter()
-    r = subprocess.run([sys.executable, GENESIS, "build", src, "-o", target], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, GENESIS, "build", "--no-check", "--no-fallback", src, "-o", target], capture_output=True, text=True)
     t = time.perf_counter() - t
     p = subprocess.run([sys.executable, GENESIS, "prove", src], capture_output=True, text=True).stdout.splitlines()[-1:]
     n = [int(w) for w in p[0].replace(",", "").split() if w.isdigit()] if p and not r.returncode else []

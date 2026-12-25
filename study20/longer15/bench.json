@@ -1,0 +1,66 @@
+{
+ "longer15_opus1_terms": {
+  "python": 0.1741,
+  "native": 0.079
+ },
+ "longer15_opus2_terms": {
+  "python": 0.5566,
+  "native": 0.2725
+ },
+ "longer15_sonnet1_terms": {
+  "python": 0.7564,
+  "native": 0.4603
+ },
+ "longer15_sonnet2_terms": {
+  "python": 0.7472,
+  "native": 0.3821
+ },
+ "longer15_opus1_waterworks": {
+  "python": 0.4711,
+  "native": 0.1903
+ },
+ "longer15_opus2_waterworks": {
+  "python": 0.4627,
+  "native": 0.1502
+ },
+ "longer15_sonnet1_waterworks": {
+  "python": 0.6149,
+  "native": 0.7987
+ },
+ "longer15_sonnet2_waterworks": {
+  "python": 0.7254,
+  "native": 0.5801
+ },
+ "longer15_opus1_crates": {
+  "python": 0.0275,
+  "native": 0.0027
+ },
+ "longer15_opus2_crates": {
+  "python": 0.0306,
+  "native": 0.0069
+ },
+ "longer15_sonnet1_crates": {
+  "python": 0.0446,
+  "native": 0.0394
+ },
+ "longer15_sonnet2_crates": {
+  "python": 0.0695,
+  "native": 0.0268
+ },
+ "longer15_opus1_workshop": {
+  "python": 1.1705,
+  "native": 0.2672
+ },
+ "longer15_opus2_workshop": {
+  "python": 1.1474,
+  "native": 0.2455
+ },
+ "longer15_sonnet1_workshop": {
+  "python": 1.7752,
+  "native": 0.4889
+ },
+ "longer15_sonnet2_workshop": {
+  "python": 0.3874,
+  "native": 0.1575
+ }
+}

@@ -1,0 +1,92 @@
+[
+ {
+  "program": "opus1_crates",
+  "builds": 3,
+  "messages": [
+   "opus1_crates.py:254: functools.lru_cache is not supported yet",
+   "opus1_crates.py:254: functools.lru_cache is not supported yet",
+   "opus1_crates.py: matches Python on 684 inputs, 636 of 645 lines reached"
+  ],
+  "seconds building": 60
+ },
+ {
+  "program": "opus1_workshop",
+  "builds": 3,
+  "messages": [
+   "opus1_workshop.py:91: += on a list attribute is not supported yet; use extend",
+   "opus1_workshop.py:91: += on a list attribute is not supported yet; use extend",
+   "opus1_workshop.py: matches Python on 710 inputs, 539 of 548 lines reached"
+  ],
+  "seconds building": 40
+ },
+ {
+  "program": "opus2_workshop",
+  "builds": 3,
+  "messages": [
+   "opus2_workshop.py:86: += on a list attribute is not supported yet; use extend",
+   "opus2_workshop.py:451: this statement can never succeed with the types found here",
+   "opus2_workshop.py: matches Python on 752 inputs, 572 of 573 lines reached"
+  ],
+  "seconds building": 37
+ },
+ {
+  "program": "sonnet1_terms",
+  "builds": 2,
+  "messages": [
+   "tmpalv9n3nn/program.cpp:144:10: error: no declaration matches \u2018uint64_t O_Term::m_hash()\u2019",
+   "sonnet1_terms.py: matches Python on 575 inputs, 665 of 709 lines reached"
+  ],
+  "seconds building": 46
+ },
+ {
+  "program": "sonnet1_waterworks",
+  "builds": 3,
+  "messages": [
+   "sonnet1_waterworks.py:168: late:World.until is not supported here",
+   "sonnet1_waterworks.py:157: object is not supported as a value yet",
+   "sonnet1_waterworks.py: matches Python on 37 inputs, 535 of 544 lines reached"
+  ],
+  "seconds building": 74
+ },
+ {
+  "program": "sonnet1_workshop",
+  "builds": 4,
+  "messages": [
+   "sonnet1_workshop.py:61: += on a list attribute is not supported yet; use extend",
+   "sonnet1_workshop.py:61: += on a list attribute is not supported yet; use extend",
+   "sonnet1_workshop.py:61: += on a list attribute is not supported yet; use extend",
+   "sonnet1_workshop.py: matches Python on 593 inputs, 487 of 490 lines reached"
+  ],
+  "seconds building": 32
+ },
+ {
+  "program": "sonnet2_crates",
+  "builds": 2,
+  "messages": [
+   "sonnet2_crates.py:286: self.man may be int or none or set or tuple here, and self.man -= step works differently for each",
+   "sonnet2_crates.py: matches Python on 672 inputs, 537 of 548 lines reached"
+  ],
+  "seconds building": 41
+ },
+ {
+  "program": "sonnet2_terms",
+  "builds": 2,
+  "messages": [
+   "tmp5u3z3939/program.cpp:148:10: error: no declaration matches \u2018uint64_t O_Term::m_hash()\u2019",
+   "sonnet2_terms.py: matches Python on 577 inputs, 632 of 669 lines reached"
+  ],
+  "seconds building": 48
+ },
+ {
+  "program": "sonnet2_waterworks",
+  "builds": 5,
+  "messages": [
+   "sonnet2_waterworks.py:114: copy.copy of this value is not supported yet",
+   "sonnet2_waterworks.py:111: copy.copy of this value is not supported yet",
+   "sonnet2_waterworks.py:122: copy.copy of this value is not supported yet",
+   "sonnet2_waterworks.py:565: tank.history is always obj:Array_q_ here, so del fails",
+   "sonnet2_waterworks.py: matches Python on 84 inputs, 489 of 492 lines reached"
+  ],
+  "seconds building": 165
+ }
+]

@@ -9,6 +9,8 @@ sudo apt-get install g++-14 libgmp-dev      # Python 3.13 is also needed to run 
 ./genesis20 prove program.py                # list what is checked at run time
 ./genesis20 build --strict program.py       # refuse anything not proved or handled by except
 ./genesis20 build --fallback program.py     # if it can't be compiled, say why and run it with CPython
+./genesis20 build --check --sample input.txt program.py                          # only hand over a build that does what Python does
+./genesis20 build --check --sample input.txt --same-as original.py edited.py     # the same for an edited copy
 ```
 
 ## What it guarantees
@@ -17,7 +19,7 @@ Types are inferred for the whole program. Each step that could raise an error (a
 
 This is weaker than Genesis 1.6, which refuses anything unproved. Achita approved run-time checks for this experiment only. A loop that is not proved to end is reported by `prove` but still built, so an endless loop is not caught. A program outside the supported subset is refused with the line and the reason.
 
-With `--fallback` such a program is not refused. The build prints the reason and `not compiled, runs with CPython`, and writes a file that runs the unchanged source with the installed Python. That program behaves as it always did, but nothing about it is proved and it is no faster. It does not help a program that compiles and then stops with a message that something is not supported by the experiment.
+With `--fallback` such a program is not refused. The build prints the reason and `not compiled, runs with CPython`, and writes a file that runs the unchanged source with the installed Python. That program behaves as it always did, but nothing about it is proved and it is no faster. With `--check` as well, it also covers a program that compiles and then goes wrong on one of the inputs tried.
 
 ## Results
 
@@ -42,6 +44,7 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | [Twelfth set of longer programs](../study20/longer12/tasks.txt), compiler 4439017 | 12 of 16, 11 of them correct | 16 | 1,744 | 0 |
 | [Thirteenth set of longer programs](../study20/longer13/tasks.txt), compiler 36447db | 11 of 16, 9 of them correct | 16 | 1,072 | 0 |
 | [Fourteenth set of longer programs](../study20/longer14/tasks.txt), compiler 0fd4b97 | 11 of 16, 7 of them correct | 11 | 737 | 0 |
+| [Fifteenth set of longer programs](../study20/longer15/tasks.txt), compiler 69cc3d4 | 7 of 16, all correct; 16 after small edits by new sessions, see below | 7 | 469 | 0 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 0 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
@@ -119,6 +122,26 @@ The four wrong programs of the new set have three other causes. `copy.deepcopy` 
 
 Over sets eight to fourteen, 76 programs built at the first attempt and 63 of them are correct. Nine stop with a false error and four printed wrong output silently. A program that builds is therefore right about five times out of six, and comparing it with CPython on real inputs is still needed.
 
+### The fifteenth set: a build that checks itself, and refusals that are quick to fix
+
+`genesis.py build --check --sample FILE program.py` hands a build over only if it does what Python does. While the C++ compiles, [explore.py](explore.py) runs the program in CPython on the sample and on inputs made from it by small random changes, and keeps those that reach new lines or branches. [check.py](check.py) then runs the build on the same inputs and compares output, exit status and error. If one differs, the build is thrown away, and the shortest input that shows the difference is saved. The programs really run, each time in an empty folder, so the check is not for programs that act on other things. The check adds about a second to a build of 15 to 30 seconds.
+
+**It finds the wrong builds.** Of the 76 first builds in sets eight to fourteen, 13 are wrong. With one sample each, the example from the task text, the check refuses all 13 and none of the 63 right ones, on a median of about 650 inputs. Without a sample it finds only 6 of the 13, because made-up inputs reach about a third of the lines, and it says so.
+
+The unseen test is a rewriting system for terms, a water supply, crate-pushing puzzles and records of a workshop (12,303 lines). **Only 7 of the 16 programs built at the first attempt.** All 7 are right, on the inputs of the check and in 469 separate runs, so on new programs the check has not yet had a wrong build to find. The loss is now in the refusals.
+
+So the direction changed. Instead of supporting ever more of Python, make a refusal quick to fix: with `--same-as ORIGINAL` an edited copy is compared with the program as it was written, so an edit that changes what the program does is refused too. Three new sessions, one Opus and two Sonnet, got the nine refused programs, the reasons and the build command, but no guide and no access to the compiler.
+
+| | |
+|---|---:|
+| Refused programs that build after the edits | 9 of 9 |
+| Builds needed for each | 2 to 5 |
+| Lines written, in programs of 602 to 890 | 2 to 6 in five programs, 16, 19, 39 and 46 in four |
+| Time for a session to fix its three programs | 3 to 5 minutes |
+| Separate runs against the original programs | 603, no difference |
+
+**With that, all 16 programs of an unseen set are native and match Python without any change to the compiler, for the first time.** The sessions were told that a refusal does not always name the real cause, and that was so for four programs. In three of them `+= on a list attribute` stood for a number whose type had been mixed up with a list far away.
+
 ### Wrong output without an error
 
 This is the worst kind of fault, because nothing shows that it happened. After the first set of longer programs exposed three, a search with the new programs, hand-written probes and random programs found twelve more kinds. All were in the earlier versions, and all are fixed:
@@ -184,6 +207,7 @@ The eighth to thirteenth sets, their practice sets and the random programs found
 - `__name__` of a decorated function, and `<` on a named tuple with its own `__lt__`.
 - `(-1).to_bytes(0, signed=True)` gave an empty result instead of an `OverflowError`.
 - Two decorators on one function ran in the wrong order.
+- `sys.exit` with a variable that holds a number, a text or `None` printed the number and ended with status 1.
 - `copy.deepcopy` copied the members of an `Enum`, and an empty dictionary view or range counted as true.
 
 None of the earlier comparisons had hit them. Programs in [programs](programs) guard them, and [fuzz/programs.py](fuzz/programs.py) writes random typed programs, compares them with CPython, and also checks the order in which steps run. Its last batches had no differences. More faults of this kind may remain, in combinations that neither the programs nor the random tests reach.
@@ -220,7 +244,7 @@ Mean time per task over the four earlier programs for it, with 200,000 input lin
 
 Genesis 1.6 programs were written by separate sessions for the same tasks, so their column also reflects different algorithms. The inputs are larger than the tasks specify. Four small [compute programs](../study20/compute), written for this experiment, ran 4 to 22 times as fast as CPython. A build takes about 2 to 5 seconds for a small program and about 9 for one of 450 lines with four running at once, compared with none for Python.
 
-Speed of the seventh to fourteenth sets, as the median over the four programs for each task, from `bench.py` in each folder:
+Speed of the seventh to fifteenth sets, as the median over the four programs for each task, from `bench.py` in each folder:
 
 | Set | Speed compared with CPython |
 |---|---|
@@ -232,6 +256,7 @@ Speed of the seventh to fourteenth sets, as the median over the four programs fo
 | Twelfth | juggling 4.2x, paper folding 3.4x, coats of arms 3.3x, card patience 2.5x |
 | Thirteenth | mobiles 10.1x, falling blocks 3.8x, braille 2.5x, braids 1.1x |
 | Fourteenth, the 11 programs that build | lifts 6.6x, small computer 2.6x, picture puzzles 2.5x, bookkeeping 2.5x |
+| Fifteenth, after the edits | workshop 4.0x, crates 3.5x, terms 2.0x, water supply 1.9x; one water supply program is slower than Python (0.8x) |
 
 In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as fast, and five between 1.1 and 1.5 times. Four of the 112 programs are slower than CPython: one knitting program (0.6x), and one each for coats of arms, braids and the twisty puzzle (0.9x to 0.95x). The binary messages first ran at 0.2x, because a regular expression that starts at a given position counted its way there from the start of the text, and long whole numbers were turned into bytes one byte at a time. Both are fixed.
 
@@ -255,6 +280,7 @@ In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as f
 | Concern | File |
 |---|---|
 | Command line and reports | [genesis.py](genesis.py), [errors.py](errors.py) |
+| Comparing a build with CPython | [check.py](check.py), [explore.py](explore.py) |
 | Rewrites into simpler Python | [desugar.py](desugar.py), [extras.py](extras.py), [methods.py](methods.py) |
 | Rewrites for classes and for `with`, setters and keyword arguments | [classes.py](classes.py), [rewrites.py](rewrites.py) |
 | Library functions and classes written in Python, classes based on collections, copies of functions | [templates.py](templates.py), [library.py](library.py) |

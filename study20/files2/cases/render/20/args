@@ -1,0 +1,1 @@
+t o --exclude 'a[1].txt' --exclude 'lit.ral' --exclude '??' --suffix .in --suffix .t

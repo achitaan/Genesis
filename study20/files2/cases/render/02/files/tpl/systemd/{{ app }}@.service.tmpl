@@ -1,0 +1,5 @@
+[Unit]
+Description={{ company }} {{ app }}
+[Service]
+ExecStart=/opt/{{ app }}/run --workers {{ workers }}
+Restart=always

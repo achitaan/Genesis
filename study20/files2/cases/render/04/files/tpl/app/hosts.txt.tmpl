@@ -1,0 +1,10 @@
+% for h in hosts
+%   if h != web1
+%     for f in features
+{{ h }}: {{ f }} ({{ h | upper }})
+%     end
+%   else
+{{ h }}: main host, all features
+%   end
+% end
+h is {{ h | default "unset" }}

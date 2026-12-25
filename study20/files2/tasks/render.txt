@@ -1,0 +1,110 @@
+render.py - make configuration files from templates and settings
+
+USAGE: render.py TEMPLATES OUT [options]
+Every file below the folder TEMPLATES is filled in or copied to the folder OUT. The two arguments come
+first, options follow in any order. An option's value is the next argument.
+  --vars FILE        settings file; repeatable, read in the order given
+  --profile NAME     also use the sections [NAME] of the settings files
+  --set KEY=VALUE    set one variable; repeatable
+  --suffix TEXT      ending of template file names (default .tmpl)
+  --exclude PATTERN  leave out files of TEMPLATES; repeatable
+  --prune            delete files in OUT that this run does not produce
+  --keep PATTERN     files that --prune must not delete; repeatable
+  --check            write and delete nothing, only report
+  --quiet            do not print the lines that begin with "same"
+If an option that is not repeatable is given again, the last value counts. All files are ASCII text with LF
+line ends; the last line may lack its LF. "Blanks" below means spaces and tabs. Paths are relative and are
+written with "/"; "sorted" means by character code. File names that begin with "." are not special.
+
+SETTINGS FILES
+Blanks at both ends of a line are ignored. A line is then one of: empty; a comment beginning with "#" or
+";"; a section line [NAME]; or KEY = VALUE, divided at the first "=", with blanks around KEY and VALUE
+removed. If VALUE then has two or more characters and begins and ends with a double quote, these two quotes
+are removed and nothing else is changed. VALUE may be empty. Names of keys and sections begin with a letter
+or "_", followed by letters, digits, "_", "." or "-". Any other line is an error, also in a section that is
+not used. Lines before the first section line are common settings. A section may occur several times.
+Variables get their values in this order, later ones replacing earlier ones: the common settings of all
+files; the sections [NAME] of all files (with --profile NAME; an error if no file has such a section); the
+--set options. --set is divided at the first "=" (an error if there is none or KEY is not a valid name) and
+VALUE is used exactly as it is, blanks and quotes included.
+Afterwards each ${KEY} in a value (KEY a valid name) is replaced by the final value of that variable, whose
+own references are replaced too. Any other "$" is ordinary text. A reference to an unknown variable and
+variables that refer to themselves, directly or through others, are errors even if no template uses them.
+A variable can be used as a list: its value is divided at commas, blanks around each item are removed and
+empty items are dropped.
+
+TEMPLATES
+All files below TEMPLATES, at any depth, are taken, except those excluded and those whose own file name
+begins with "_"; both kinds can still be included by templates. A file whose name ends with the suffix is a
+template; its output path is its path below TEMPLATES without the suffix. Other files are copied unchanged
+to the same path. In the output paths of both kinds, placeholders are replaced as in template text. It is
+an error if an output path then has an empty part or a part "." or "..", if two files have the same output
+path, or if one file's output path would have to be a folder for another.
+A placeholder is {{ NAME }} or {{ NAME | FILTER | ... }}; it begins at "{{" and ends at the next "}}" of the
+same line. Blanks around NAME, FILTER and "|" are optional. Filters work from left to right:
+  upper, lower      change the letters
+  quote             put the value between double quotes, with a "\" before each "\" and each double quote
+  join "TEXT"       use the value as a list and put TEXT between its items
+  default "TEXT"    TEXT if the value is empty or the variable is unknown, otherwise the value
+There are one or more blanks between the filter name and "TEXT"; TEXT may be empty and must not contain a
+double quote, "|" or "}". An unknown variable is an error unless its first filter is default. A "{{" without
+"}}" on its line, or anything else between them, is an error. Inserted text is not searched for placeholders.
+A line of a template whose first character after blanks is "%" is a directive and produces no line itself.
+But if this "%" is followed directly by another "%", the line is ordinary text with one of the two removed.
+After the "%" there may be blanks; words are separated by one or more blanks; blanks at the end are ignored.
+  % if NAME            true if the value is not empty and not one of 0, no, off, false (in any letter case)
+  % if not NAME        the opposite of this
+  % if NAME == TEXT    true if the value is TEXT, the rest of the line without blanks around it (may be
+                       empty, quotes are ordinary); blanks around == are optional
+  % if NAME != TEXT    the opposite of this
+  % else               optional, at most once in an if block
+  % for NAME in LIST   repeat the block for each item of the variable LIST, with NAME set to the item
+  % end                ends the innermost if or for block
+  % include PATH       put the file PATH (below TEMPLATES, no parts "." or "..") here
+In an if line, an unknown variable counts as empty, and the word not is never a NAME. An unknown LIST in a
+for line is an error, if the line is carried out. In the block the loop variable hides a variable of the same name, which is back after the block. An
+included file is always treated as a template, whatever its name, and sees the current variables, also loop
+variables. If the text it produces is not empty and does not end with LF, an LF is added. Any other
+directive, a missing or surplus end and an else in the wrong place are errors; blocks must be complete
+within each file. A file that is used is checked for these errors as a whole, but in parts that are not
+carried out (the untaken side of an if, a loop without items) placeholders are not looked at and included
+files are neither read nor needed. Including a file that is missing, or that is just being processed (a
+file that includes itself, directly or through others), is an error.
+
+PATTERNS
+"*" stands for any characters, also none and also "/"; "?" for exactly one character, also "/"; every other
+character for itself. A file matches if the pattern fits its whole path (below TEMPLATES for --exclude, with
+the suffix and before placeholders are replaced; below OUT for --keep) or its whole file name.
+
+RESULT
+Everything is worked out before anything is written. Folders are created as needed. Standard output has one
+line for each file, sorted by path below OUT: "create PATH" (did not exist), "update PATH" (existed with
+other content), "same PATH" (is not written), "delete PATH" (only with --prune: exists below OUT, is not
+produced and does not match --keep). --prune also removes the folders below OUT that then contain no files.
+The last line is always, with the numbers of all four kinds, also when --quiet hides lines:
+  created 2, updated 1, same 0, deleted 1
+Exit status 0; with --check 1 if anything would be created, updated or deleted, otherwise 0.
+Every error gives exit status 2, nothing on standard output, and changes no file: wrong usage, the errors
+named above, TEMPLATES not an existing folder, a settings file that is missing, OUT or a folder above it
+existing as a file, an output path that is a folder now or that needs a folder where a file is now (even if
+--prune would delete it), and OUT being the same folder as TEMPLATES, inside it, or a folder that contains it.
+
+EXAMPLE
+  render.py templates build --vars site.ini --profile live --prune
+site.ini:                                     templates/app.conf.tmpl:
+  name = shop                                   # {{ name | upper }}
+  url = http://${host}/${name}                  url = {{ url | quote }}
+  host = localhost                              % for p in ports
+  ports = 80, 443                               listen {{ p }}
+  [live]                                        % end
+  host = shop.example.com                       % if debug
+templates/readme.txt:                           debug on
+  Plain {{ text }}.                             % end
+build/old.conf:
+  old
+Standard output:                              build/app.conf afterwards:
+  create app.conf                               # SHOP
+  delete old.conf                               url = "http://shop.example.com/shop"
+  create readme.txt                             listen 80
+  created 2, updated 0, same 0, deleted 1       listen 443
+build/old.conf is gone, build/readme.txt is a copy. (File contents and output are indented here by two blanks.)

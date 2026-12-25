@@ -1,0 +1,1 @@
+scan rules.txt logs/app.log

@@ -1,0 +1,2 @@
+time,rule,group,hits,place,level,source,message
+2026-02-28 01:01:01,errors,web,1,logs/n01.log:1,ERROR,web,old

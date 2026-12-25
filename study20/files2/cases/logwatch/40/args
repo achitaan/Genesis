@@ -1,0 +1,1 @@
+scan r logs --state st.json --alerts st.txt

@@ -1,0 +1,1 @@
+t out/a/b/c --vars s.ini --set b='${a}'

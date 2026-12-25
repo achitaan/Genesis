@@ -1,0 +1,1 @@
+scan conf/watch.rules srv/a srv/b --name '*.out' --name 'access_??' --alerts reports/2026/alerts.txt --state reports/state.json

@@ -1,0 +1,33 @@
+{
+  "folder": "news/next",
+  "changelog": "docs/HISTORY.md",
+  "version": "src/version.txt",
+  "link": "https://bugs.example.com/{id}?ref={id}",
+  "types": [
+    {
+      "name": "security",
+      "title": "Security",
+      "bump": "patch"
+    },
+    {
+      "name": "removed",
+      "title": "Removed",
+      "bump": "major"
+    },
+    {
+      "name": "added",
+      "title": "Added",
+      "bump": "minor"
+    },
+    {
+      "name": "fixed",
+      "title": "Fixed",
+      "bump": "patch"
+    },
+    {
+      "name": "internal",
+      "title": "Internal",
+      "bump": "patch"
+    }
+  ]
+}

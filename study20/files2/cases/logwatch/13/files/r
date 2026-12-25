@@ -1,0 +1,13 @@
+[by-level]
+group = level
+count = 2
+within = 3600
+level = WARN
+[by-file]
+group=file
+count=5
+within=36000
+[all]
+group = all
+level = FATAL
+contains = "quoted", with = sign

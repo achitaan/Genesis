@@ -1,0 +1,110 @@
+logwatch.py - watch growing log files and raise alerts
+
+USAGE: logwatch.py COMMAND ARGUMENTS [options]
+  scan RULES LOG... [--name PATTERN]... [--alerts FILE] [--format text|csv] [--from-end] [--fail]
+  forget [PATH]... [--rules]
+  status
+All commands also have --state FILE (default logwatch.json). Arguments come directly after the command, options follow
+in any order; an option's value is the next argument. --name is repeatable; if another option is given again, its last
+value counts. All files are ASCII text with LF line ends. Paths are relative to the current folder and are always shown
+and stored in their shortest form (./logs//a.log and x/../logs/a.log are logs/a.log). "Sorted" means by character code.
+PATTERN: "*" stands for any characters, also none, "?" for exactly one, every other character for itself; a pattern
+must fit the whole text.
+
+LOG FILES
+scan reads what is new in the log files since the last scan. LOG is a file, whatever its name, or a folder: then all
+files below it, at any depth, whose file name fits one of the --name patterns (default *.log). A file found several
+times is used once. For each file the state has the number of bytes and lines read so far and the first line. Only
+complete lines, those with an LF, are read; an incomplete last line is left for a later scan. For a file:
+  - not in the state: it is read from the beginning. With --from-end its complete lines are only skipped: the state is
+    set as if they had been read, but they are neither counted nor used.
+  - in the state, at least as long as the number of bytes read, and with the stored first line: it is read from there on.
+  - in the state otherwise: it has been replaced (log rotation). If there is a file with the same path plus ".1" that is
+    at least as long as the number of bytes read and has the stored first line, the rest of that old file is read first
+    (its line numbers continue, an incomplete last line counts as complete). Then the new file is read from the
+    beginning, also with --from-end.
+Afterwards the state has the new numbers for PATH; a file without any complete line is not kept in it. Files in the
+state that this scan does not name stay unchanged.
+An entry is a line of exactly this form, with single spaces between the parts:
+  YYYY-MM-DD HH:MM:SS LEVEL SOURCE: MESSAGE
+It has a real date (years from 0001) and a time from 00:00:00 to 23:59:59; LEVEL is DEBUG, INFO, WARN, ERROR or FATAL
+(from low to high); SOURCE is one or more characters without spaces and colons; MESSAGE is the rest of the line after
+": " and may be empty. Other lines are counted but not used.
+
+RULES
+RULES is a text file; spaces at both ends of a line are ignored, and so are empty lines and lines beginning with "#".
+"[NAME]" begins a rule; NAME is one or more letters, digits, "-" or "_" and occurs once. All other lines are "KEY =
+VALUE" within a rule, divided at the first "="; spaces around KEY and VALUE are removed. VALUE must not be empty. Only
+contains and not may occur several times in a rule. The keys, all optional:
+  level = LEVEL     the entry has this level or a higher one
+  source = PATTERN  SOURCE fits the pattern
+  contains = TEXT   MESSAGE contains TEXT, exactly as written; if repeated, all the texts
+  not = TEXT        MESSAGE does not contain TEXT; if repeated, none of the texts
+  count = N         number of hits that raise an alert (default 1)
+  within = N        seconds in which these hits must happen (default 60)
+  pause = N         seconds without further alerts after an alert (default 0)
+  group = KIND      hits are counted separately for each group: all (default; there is only the group "all"), source,
+                    level or file (the group is the SOURCE, the LEVEL or the path of the entry)
+N is written with digits only; count and within are at least 1. A file without rules is allowed; all else is wrong.
+
+ALERTS
+The new entries of all files are put in one order: by time, equal times by path (sorted; the rest of an old file
+belongs to PATH and comes before the new file), then by line. Each entry goes through all rules in the order of the
+rules file. An entry that fulfils all conditions of a rule is a hit of its group at its time t. With last being the
+time of the last alert of this rule and group, if there was one:
+  1. If pause is not 0 and t is less than last + pause (also if t is before last), the hit is dropped.
+  2. Otherwise t is added at the end of the group's list of hit times, and all times of t - within or earlier are
+     removed from it (times later than t stay).
+  3. If the list then has count or more times, there is an alert: last becomes t and the list is emptied.
+Lists and last times are kept in the state, so hits of several scans add up. scan removes from the state all rules that
+are no longer in the rules file, but keeps groups when the rule itself has changed. Each alert is printed, with N the
+number of times in the list and PATH:LINE the place of the last hit (lines count from 1; for the rest of an old file it
+is the path with ".1", but the group is the path without it):
+  YYYY-MM-DD HH:MM:SS RULE GROUP hits=N PATH:LINE LEVEL SOURCE: MESSAGE
+Then comes the line "files: F, lines: L, entries: E, alerts: A": log files used (without old ones), new lines read,
+entries among them, alerts. With --alerts the alerts are also added at the end of FILE (folders are created; without
+any alert FILE is neither created nor changed), as the same lines, or with --format csv as rows with the columns time,
+rule, group, hits, place, level, source, message. If the CSV file is missing or empty, a row with these names comes
+first. In CSV a field that contains a comma or a double quote is put between double quotes, and double quotes in it are
+doubled. With --fail the exit status is 1 if there was an alert.
+
+STATE FILE
+A JSON object as in the example: every member and list item on its own line, two more spaces of indentation per level,
+members sorted at every level, ": " after names, empty objects and lists as {} and [], LF at the end. "files" has for
+each PATH bytes, first (the first line without LF) and lines; "rules" has for each rule and group hits (times in the
+order of the list) and last (a time or null). A group is only present if it has hits or a last alert, a rule only if it
+has groups. scan and forget always write this file (and folders for it). A missing state file is an empty state. If it
+exists, it must be a JSON object with exactly the objects files and rules; anything deeper is not checked.
+
+status prints "file PATH lines=N bytes=N" for each file, then "rule RULE GROUP hits=N last=TIME" (N times in the list;
+"last=never" without an alert) for each group, sorted by path, then by rule and group. forget removes from the state
+the files with the given paths, or, if PATH is a folder part of stored paths, all files below it; a PATH that fits no
+stored file is an error (all PATHs are compared with the state as it was before). --rules empties "rules". It prints
+"forgot N files" with the number of removed files. Without PATH and without --rules it is an error. Errors (wrong
+usage, a missing LOG or RULES, mistakes in RULES, a bad state file, those named above) are all found before anything is
+written: the exit status is 2, standard output is empty, no file changes. Otherwise it is 0.
+
+EXAMPLE: logwatch.py scan rules.txt logs --alerts alerts.txt
+Standard output (alerts.txt then has its first line):
+  2026-03-01 10:00:30 login all hits=2 logs/web.log:3 WARN auth: failed for bob
+  files: 1, lines: 4, entries: 4, alerts: 1
+logwatch.json afterwards:                                               rules.txt:
+  {                                                                       [login]
+    "files": {                                                            contains = failed
+      "logs/web.log": {                                                   count = 2
+        "bytes": 180,                                                   logs/web.log:
+        "first": "2026-03-01 10:00:00 WARN auth: failed for bob",         2026-03-01 10:00:00 WARN auth: failed for bob
+        "lines": 4                                                        2026-03-01 10:00:20 INFO auth: ok for bob
+      }                                                                   2026-03-01 10:00:30 WARN auth: failed for bob
+    },                                                                    2026-03-01 10:05:00 WARN auth: failed for eve
+    "rules": {
+      "login": {
+        "all": {
+          "hits": [
+            "2026-03-01 10:05:00"
+          ],
+          "last": "2026-03-01 10:00:30"
+        }
+      }
+    }
+  }

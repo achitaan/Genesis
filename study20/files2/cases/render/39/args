@@ -1,0 +1,1 @@
+web/src site --vars web/common.ini --exclude '*idea*' --prune --quiet --check --set title=Test

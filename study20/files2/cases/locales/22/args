@@ -1,0 +1,1 @@
+import in/de.csv in/pt.csv --overwrite --strict --delete

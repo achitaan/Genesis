@@ -1,0 +1,1 @@
+tpl out --vars conf/local.ini --vars conf/base.ini --profile production --quiet

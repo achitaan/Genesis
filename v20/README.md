@@ -313,15 +313,19 @@ In the tests above one session kept both programs from start to end. Here every 
 - **Waiting is a tenth of a session**, as with one author. Per change it is twice as long (6 seconds against 3), because every session waits for its own last builds.
 - **The averages say little.** A few sessions in each group took four minutes or more (two with builds, two without). In the two with builds, waiting was 11 and 13 seconds of that. The medians are the same.
 
+**The plain group saw that builds exist.** Its hand-in script mentions them, so 14 of 32 is not the rate of authors who know nothing, see below.
+
 This is a small test: two chains per group, and the same two programs and requests as before.
 
-**What the sessions knew.** A new session in this project is shown the short index of the project's notes, so all 32 could see that an experimental compiler for ordinary Python is being tested. A probe session confirmed this. The index names no construct that is refused. The notes behind it do name some, so the recorded steps of all 32 sessions were searched afterwards: none of their 384 commands opened the notes, the compiler or an earlier test. Commands stayed in the session's own folder, apart from the brief and the hand-in script. Many sessions printed that script, in the plain group too, and it shows that the other group builds. So the plain group was not fully unaware of a compiler. The native group learned nothing from the notes that its instructions had not already said, so they don't explain the 32 of 32. The earlier tests were not searched in this way.
+**What the sessions knew.** A new session in this project is shown the short index of the project's notes, so all 32 could see that an experimental compiler for ordinary Python is being tested. A probe session confirmed this. The index names no construct that is refused. The notes behind it do name some, so the recorded steps of all 32 sessions were searched afterwards: none of their 384 commands opened the notes, the compiler or an earlier test. Commands stayed in the session's own folder, apart from the brief and the hand-in script. Many sessions printed that script, in the plain group too, and it shows that the other group builds. So the plain group was not fully unaware of a compiler. The native group learned nothing from the notes that its instructions had not already said, so they don't explain the 32 of 32. The sixteenth and seventeenth sets, on which the main conclusion rests, were searched in the same way later.
+
+**The sixteenth and seventeenth sets, searched.** The recorded steps of all 16 sessions, 195 commands, show that none opened the project's notes, the compiler or an earlier test. All stayed in their own folders, except that two told sessions of the sixteenth set also listed the folder that holds their group, and two untold sessions reopened the saved output of their own commands, and one told session put a scratch file directly in `/tmp`. The two groups worked in separate folders, and nothing the untold sessions opened or wrote mentions this compiler or a build. The record leaves out what a session is shown at its start. That includes the index of the notes, so the untold sessions may have known that such a compiler is being tested, but not that their programs would be built. If that had any effect, it made their programs plainer and the gap between the groups smaller. The result of 32 of 32 against 14 of 32 stands.
 
 ### Programs with options and files
 
 Every program so far read its input and printed. This test is about small tools that take options and change files. First the check had to learn that. `--check --case FOLDER` takes a typical command line (`args`), input (`stdin`) and the files that the program starts with (`files/`), as described in [cases.py](cases.py). The check then changes all three, and compares the output, the exit status, the error and every file afterwards. A program that is only being tried out could write or delete anywhere, so [sandbox.py](sandbox.py) keeps these runs inside folders made for them, with Landlock, a feature of Linux. Where the system lacks it, only the input is changed. Made command lines and files also never name a place outside. For the four reference programs, compared with themselves, 1,061 to 1,334 runs each gave no false alarm.
 
-A separate session wrote four [tasks](../study20/files/tasks), with reference programs and 40 cases each: a file sorter with a journal and undo, a CSV summary, a stock book with a JSON store, and a tool that updates code samples in Markdown files. Eight new sessions wrote all four programs. The instructions told them not to read project notes, and the hand-in commands of the two groups showed nothing about each other. Whether they kept to it was not searched.
+A separate session wrote four [tasks](../study20/files/tasks), with reference programs and 40 cases each: a file sorter with a journal and undo, a CSV summary, a stock book with a JSON store, and a tool that updates code samples in Markdown files. Eight new sessions wrote all four programs. The instructions told them not to read project notes, and the hand-in commands of the two groups showed nothing about each other. The next test, below, was searched, this one was not.
 
 | | Native builds | Plain Python |
 |---|---:|---:|
@@ -339,6 +343,30 @@ A separate session wrote four [tasks](../study20/files/tasks), with reference pr
 - **Correctness holds.** All 32 programs give the reference result in all 160 cases.
 - **Extra time is 29%**, more than the tenth in the tests with changes, mostly because of the refusals.
 - **Small tools start much faster**, about 10 to 17 times, because they don't have to start Python first.
+
+### The same test after closing the gaps
+
+The compiler then got what the last test lacked: both faults are fixed, and most of `shutil`, `os`, `os.path`, `pathlib`, `open`, `tempfile` and `glob` works, as do the bytes of the standard streams. [files.txt](programs/files.txt) holds 107 small programs with common file steps, and all match CPython; the version before built 23 of the first 68. The 16 programs written for the last test now all build in their first version, but they guided the work, so that says little.
+
+The fair measure is a new test: four new [tasks](../study20/files2/tasks) by a separate session (configuration files from templates, release notes, alerts from log files, translation files), again with 40 cases each, and eight new sessions with the compiler as committed before (723c5f5).
+
+| | Native builds | Plain Python |
+|---|---:|---:|
+| Programs that build at the first attempt | **16 of 16** | 4 of 16, built afterwards |
+| The same programs with the compiler of the last test | 8 of 16 | 0 of 16 |
+| Results that differ from the reference programs | 0 of 640 | 0 of 640 |
+| Builds that differ from CPython on the cases | 0 of 640 | |
+| Average time per session for the four programs | 6.0 minutes | 5.9 minutes |
+| Of that, waiting for builds | 10 to 20 seconds | none |
+| One run of a program on a case, on average | 1.8 to 3.9 ms | 19 to 56 ms |
+
+- **The gaps were the cause.** The first-attempt rate went from 6 of 16 to 16 of 16. The tasks differ, so the second row is the better comparison: the same programs, half of which the earlier compiler refuses.
+- **Knowing still matters more.** Authors who don't know that a build follows get 4 of 16. What stops them is a long tail again: `SimpleNamespace`, `csv.field_size_limit`, `posixpath`, `setattr` with a computed name, and variables that hold values of several types.
+- **The price is small here.** Time is about the same with four sessions in each group, which can't show a small difference. The native programs are longer: 10,348 lines against 8,868 for 16.
+- **One program was handed in twice**, for a correction of its author. Its first version built too, and gave the right results.
+- **What the sessions knew.** The hand-in commands of the groups showed nothing about each other, and the instructions told both not to read notes. A search of all 110 commands found that none opened the notes, the compiler or an earlier test.
+
+The regression check for this version was lighter than a full run of `test.py`: of 887 earlier test programs, 231 that use files, options, regular expressions or JSON were run. For all 887 the generated code was compared with that of the version before. It changed for 65, and all of those were run. One failed, and is fixed.
 
 ### Wrong output without an error
 
@@ -462,7 +490,7 @@ In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as f
 
 ## Limits
 
-- File functions have large gaps: most of `shutil`, some uses of `json.loads`, `errors=` and some `newline=` of `open`, `os.path.islink`, `os.path.realpath` and `sys.stdout.buffer` are refused.
+- The common file functions work, as listed in [files.txt](programs/files.txt). `configparser`, `types.SimpleNamespace`, `csv.field_size_limit` and the module `posixpath` are refused.
 - Not supported: `complex`, `cmath`, `logging`, `pprint`, `ast`, `shlex.shlex`, most modules not named here, metaclasses, descriptors, `yield` of a generator expression, and decorators that are not known or defined in the program. A generator that is left early inside `try` with `finally` stops the program with a message.
 - Supported in part: `re` (a pattern put together at run time can't look back or have a number of groups that no pattern in the program has), `bytes`, `bytearray`, `hashlib` (MD5, SHA and BLAKE2), `base64` and `zlib` checksums (written in Python over lists of numbers, so slow), `csv` (default quoting), `json` (no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), files, `argparse` and `pathlib` (the common parts), and `array`.
 - Printing a `defaultdict` stops the program with an error.

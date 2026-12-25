@@ -1,0 +1,2 @@
+@scope sql
+Faster joins.

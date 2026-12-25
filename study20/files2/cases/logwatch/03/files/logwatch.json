@@ -1,0 +1,30 @@
+{
+  "files": {
+    "logs/app.log": {
+      "bytes": 2986,
+      "first": "2026-03-01 10:00:08 ERROR mail: upstream timed out, retry 0",
+      "lines": 61
+    },
+    "logs/gone.log": {
+      "bytes": 10,
+      "first": "x",
+      "lines": 1
+    }
+  },
+  "rules": {
+    "login": {
+      "all": {
+        "hits": [
+          "2026-03-01 10:18:50"
+        ],
+        "last": null
+      }
+    },
+    "old-rule": {
+      "all": {
+        "hits": [],
+        "last": "2026-02-01 00:00:00"
+      }
+    }
+  }
+}

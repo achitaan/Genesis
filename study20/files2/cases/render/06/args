@@ -1,0 +1,1 @@
+tpl out --vars conf/base.ini --quiet --prune --keep '*.local' --keep 'old/keep.*'

@@ -1,0 +1,16 @@
+% include _parts/header.txt
+APP = {{ app | quote }}
+DEBUG = \
+% if debug
+    True
+% else
+    False
+% end
+DATABASE = {{ db.url | quote }}
+LOG = ({{ log.level | upper | quote }}, {{ log.dir | quote }})
+FEATURES = [{{ features | join "; " | quote }}]
+MOTD = {{ motd | quote }}
+BACKUP = {{ backup | default "none" | upper }}
+RATE = "50%%"
+%% literal line of {{ app }}
+  %%%% two

@@ -1,0 +1,7 @@
+{{ closing }}
+{{ sender }}
+% if currency == USD
+(US office)
+% else
+(EU office)
+% end

@@ -1,0 +1,12 @@
+% for r in roles
+% if r == web
+nginx
+php
+% end
+% if r == db
+postgres
+% end
+% if r != web
+{{ r }}-backup of {{ node | upper }}
+% end
+% end

@@ -1,0 +1,8 @@
+# {{ name | upper }}
+url = {{ url | quote }}
+% for p in ports
+listen {{ p }}
+% end
+% if debug
+debug on
+% end

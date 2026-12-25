@@ -1,0 +1,10 @@
+[late]
+count = 2
+within = 30
+contains = hit
+[late-p]
+pause = 1
+contains = hit
+[x]
+count=2
+within=1

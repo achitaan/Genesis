@@ -1,0 +1,1 @@
+release --date 2026-12-31 --bump minor --archive notes/archive

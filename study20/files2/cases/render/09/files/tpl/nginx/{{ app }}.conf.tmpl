@@ -1,0 +1,18 @@
+# {{ company }} - do not edit
+upstream {{ app }} {
+%  for h in hosts
+    server {{ h }}.{{domain}}:{{ port }};
+%  end
+}
+server {
+    listen 80;
+    server_name {{ app }}.{{ domain }};
+    % if env == prod
+    access_log off;
+    % else
+    access_log {{ log.dir }}/access.log;
+    % end
+    location / {
+        proxy_pass http://{{ app }};
+    }
+}

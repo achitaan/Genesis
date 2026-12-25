@@ -1,0 +1,1 @@
+tpl out --suffix .txt --vars conf/base.ini --set text=hello --set debug=OFF

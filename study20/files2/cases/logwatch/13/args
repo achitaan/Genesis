@@ -1,0 +1,1 @@
+scan r logs --alerts a.csv --format csv

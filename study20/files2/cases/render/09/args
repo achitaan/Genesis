@@ -1,0 +1,1 @@
+tpl out --vars conf/base.ini --exclude 'app/hosts*' --exclude '*/{{ app }}.con?.tmpl' --set 'company=A "quoted" \ name' --set 'motd=${app}=${port} costs $5 ${not closed'

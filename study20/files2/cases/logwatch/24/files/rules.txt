@@ -1,0 +1,26 @@
+# rules of the shop
+[errors]
+level = ERROR
+group = source
+pause = 300
+
+[login]
+source = auth
+contains = login failed
+not = user test
+not = user probe
+count = 3
+within = 120
+
+[slow]
+  source = db*
+  contains = slow
+  contains = ms
+  count=4
+  within=600
+  group = file
+  pause = 900
+[burst]
+count = 10
+within = 300
+level = INFO

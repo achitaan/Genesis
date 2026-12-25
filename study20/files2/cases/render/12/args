@@ -1,0 +1,1 @@
+t o --vars base.ini --set n=7 --prune --quiet

@@ -1,0 +1,1 @@
+tpl out --vars conf/base.ini --vars conf/missing.ini

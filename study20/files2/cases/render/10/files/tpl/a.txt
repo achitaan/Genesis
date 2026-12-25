@@ -1,0 +1,3 @@
+say {{ text }}
+% include sub/_b.tmpl
+after

@@ -1,0 +1,10 @@
+[server-errors]
+level = ERROR
+count = 2
+within = 900
+group = level
+[retries]
+contains = retry
+not = retry 0
+not = retry 1
+pause = 600

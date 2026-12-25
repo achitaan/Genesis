@@ -1,0 +1,1 @@
+roles nodes/h07 --vars hosts.ini --profile h07 --set node=h07 --exclude '*.md'

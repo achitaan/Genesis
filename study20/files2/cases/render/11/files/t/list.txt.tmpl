@@ -1,0 +1,74 @@
+0: {{ item000 | upper }} / {{item199}}
+3: {{ item003 | upper }} / {{item196}}
+6: {{ item006 | upper }} / {{item193}}
+9: {{ item009 | upper }} / {{item190}}
+12: {{ item012 | upper }} / {{item187}}
+15: {{ item015 | upper }} / {{item184}}
+18: {{ item018 | upper }} / {{item181}}
+21: {{ item021 | upper }} / {{item178}}
+24: {{ item024 | upper }} / {{item175}}
+27: {{ item027 | upper }} / {{item172}}
+30: {{ item030 | upper }} / {{item169}}
+33: {{ item033 | upper }} / {{item166}}
+36: {{ item036 | upper }} / {{item163}}
+39: {{ item039 | upper }} / {{item160}}
+42: {{ item042 | upper }} / {{item157}}
+45: {{ item045 | upper }} / {{item154}}
+48: {{ item048 | upper }} / {{item151}}
+51: {{ item051 | upper }} / {{item148}}
+54: {{ item054 | upper }} / {{item145}}
+57: {{ item057 | upper }} / {{item142}}
+60: {{ item060 | upper }} / {{item139}}
+63: {{ item063 | upper }} / {{item136}}
+66: {{ item066 | upper }} / {{item133}}
+69: {{ item069 | upper }} / {{item130}}
+72: {{ item072 | upper }} / {{item127}}
+75: {{ item075 | upper }} / {{item124}}
+78: {{ item078 | upper }} / {{item121}}
+81: {{ item081 | upper }} / {{item118}}
+84: {{ item084 | upper }} / {{item115}}
+87: {{ item087 | upper }} / {{item112}}
+90: {{ item090 | upper }} / {{item109}}
+93: {{ item093 | upper }} / {{item106}}
+96: {{ item096 | upper }} / {{item103}}
+99: {{ item099 | upper }} / {{item100}}
+102: {{ item102 | upper }} / {{item097}}
+105: {{ item105 | upper }} / {{item094}}
+108: {{ item108 | upper }} / {{item091}}
+111: {{ item111 | upper }} / {{item088}}
+114: {{ item114 | upper }} / {{item085}}
+117: {{ item117 | upper }} / {{item082}}
+120: {{ item120 | upper }} / {{item079}}
+123: {{ item123 | upper }} / {{item076}}
+126: {{ item126 | upper }} / {{item073}}
+129: {{ item129 | upper }} / {{item070}}
+132: {{ item132 | upper }} / {{item067}}
+135: {{ item135 | upper }} / {{item064}}
+138: {{ item138 | upper }} / {{item061}}
+141: {{ item141 | upper }} / {{item058}}
+144: {{ item144 | upper }} / {{item055}}
+147: {{ item147 | upper }} / {{item052}}
+150: {{ item150 | upper }} / {{item049}}
+153: {{ item153 | upper }} / {{item046}}
+156: {{ item156 | upper }} / {{item043}}
+159: {{ item159 | upper }} / {{item040}}
+162: {{ item162 | upper }} / {{item037}}
+165: {{ item165 | upper }} / {{item034}}
+168: {{ item168 | upper }} / {{item031}}
+171: {{ item171 | upper }} / {{item028}}
+174: {{ item174 | upper }} / {{item025}}
+177: {{ item177 | upper }} / {{item022}}
+180: {{ item180 | upper }} / {{item019}}
+183: {{ item183 | upper }} / {{item016}}
+186: {{ item186 | upper }} / {{item013}}
+189: {{ item189 | upper }} / {{item010}}
+192: {{ item192 | upper }} / {{item007}}
+195: {{ item195 | upper }} / {{item004}}
+198: {{ item198 | upper }} / {{item001}}
+% for n in all
+% if n == n7
+lucky
+% else
+{{ n }},{{ n | quote }}
+% end
+% end

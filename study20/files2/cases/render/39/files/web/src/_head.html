@@ -1,0 +1,6 @@
+<head>
+  <title>{{ title }}{{ suffix | default "" }}</title>
+% for s in styles
+  <link rel="stylesheet" href="{{ s }}.css">
+% end
+</head>

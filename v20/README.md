@@ -292,6 +292,28 @@ Eight new sessions made the same two series of changes as above. In the native g
 
 The sessions did not start builds or wait by themselves, the hand-in command did. All eight sessions ran at the same time on four cores together with the builds, which may have slowed both groups.
 
+### A different author for every change
+
+In the tests above one session kept both programs from start to end. Here every change came from a new session that had never seen the programs. It got the programs as the last author handed them in, the specification, and all change requests so far. The [change requests](../study20/series/changes), inputs and reference programs are the same as before. There are two chains per group, and Opus and Sonnet take turns within each, so 32 sessions made 64 versions. [hand.py](../study20/series/relay/hand.py) starts the build of each program in the background, and the work is finished only when both builds have passed. The two instructions are [brief-native.txt](../study20/series/relay/brief-native.txt) and [brief-plain.txt](../study20/series/relay/brief-plain.txt).
+
+| | Native builds | Plain Python |
+|---|---:|---:|
+| Versions that build at the first attempt | **32 of 32** | 14 of 32, built afterwards |
+| Programs that build after the last change | **4 of 4** | 0 of 4 |
+| Builds that differ from CPython in separate runs | 0 of 32 (512 runs) | |
+| Answers that differ from the reference programs | 0 of 512 | 1 of 512 |
+| Median time per session, for one change to each program | 98 seconds | 97 seconds |
+| Average time | 127 seconds | 147 seconds |
+| Of that, waiting for builds | 13 seconds | none |
+
+- **Builds hold across authors.** No session had to change anything for a build, though each took over code from up to seven others.
+- **Correctness holds in both groups.** The one wrong answer comes from a session that handed in its program before it had fixed the last line of the example. The authors after it kept the fault, and one of them saw it and left it alone.
+- **Without a build, each author can add something that blocks it.** In all four plain programs a refused construct came in at the second, fourth or eighth change, and nobody took it out again.
+- **Waiting is a tenth of a session**, as with one author. Per change it is twice as long (6 seconds against 3), because every session waits for its own last builds.
+- **The averages say little.** A few sessions in each group took four minutes or more (two with builds, two without), and waiting explains at most 11 seconds of the first and 13 of the second. The medians are the same.
+
+This is a small test: two chains per group, and the same two programs and requests as before. The project keeps notes on this experiment that sessions may be shown. Whether that happened here was not checked, and it could have helped either group.
+
 ### Wrong output without an error
 
 This is the worst kind of fault, because nothing shows that it happened. After the first set of longer programs exposed three, a search with the new programs, hand-written probes and random programs found twelve more kinds. All were in the earlier versions, and all are fixed:

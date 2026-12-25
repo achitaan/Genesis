@@ -12,7 +12,6 @@ from pathlib import Path
 import inputs
 
 HERE = Path(__file__).resolve().parent
-AUTHORS = ("opus1", "opus2", "sonnet1", "sonnet2")
 
 
 def run(cmd, text):
@@ -23,13 +22,14 @@ def run(cmd, text):
 
 def main():
     group, builds = sys.argv[1], Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
+    authors = sorted(p.name for p in (HERE / group).iterdir() if p.is_dir())
 
     def one(case):
         task, step, _, text = case
         python = [sys.executable, "-I"]
         want = run([*python, HERE / "reference" / f"{task}.{step}.py"], text)
         found = []
-        for who in AUTHORS:
+        for who in authors:
             got = run([*python, HERE / group / who / f"{task}.{step}.py"], text)
             build = builds and builds / f"{who}.{task}.{step}"
             found.append((who, task, step, got == want, None if not build or not build.exists() else run([build], text) == got))

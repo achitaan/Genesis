@@ -1,0 +1,312 @@
+{
+ "seconds": {
+  "n.a.1": 106,
+  "n.a.2": 62,
+  "n.a.3": 128,
+  "n.a.4": 140,
+  "n.a.5": 102,
+  "n.a.6": 81,
+  "n.a.7": 93,
+  "n.a.8": 110,
+  "n.b.1": 67,
+  "n.b.2": 89,
+  "n.b.3": 157,
+  "n.b.4": 393,
+  "n.b.5": 87,
+  "n.b.6": 81,
+  "n.b.7": 78,
+  "n.b.8": 263,
+  "p.a.1": 57,
+  "p.a.2": 58,
+  "p.a.3": 132,
+  "p.a.4": 658,
+  "p.a.5": 123,
+  "p.a.6": 61,
+  "p.a.7": 114,
+  "p.a.8": 104,
+  "p.b.1": 54,
+  "p.b.2": 68,
+  "p.b.3": 89,
+  "p.b.4": 285,
+  "p.b.5": 65,
+  "p.b.6": 187,
+  "p.b.7": 69,
+  "p.b.8": 232
+ },
+ "waiting": {
+  "a.1": 11.6,
+  "a.2": 10.6,
+  "a.3": 16.6,
+  "a.4": 14.3,
+  "a.5": 9.3,
+  "a.6": 19.0,
+  "a.7": 12.2,
+  "a.8": 11.9,
+  "b.1": 9.1,
+  "b.2": 8.6,
+  "b.3": 9.3,
+  "b.4": 11.3,
+  "b.5": 10.8,
+  "b.6": 18.9,
+  "b.7": 14.4,
+  "b.8": 13.4
+ },
+ "builds": {
+  "n.a.library.3": [
+   0,
+   "library.py: matches Python on 115 inputs, 825 of 842 lines reached"
+  ],
+  "n.a.library.2": [
+   0,
+   "library.py: matches Python on 136 inputs, 760 of 780 lines reached"
+  ],
+  "n.a.library.1": [
+   0,
+   "library.py: matches Python on 156 inputs, 708 of 727 lines reached"
+  ],
+  "n.a.library.4": [
+   0,
+   "library.py: matches Python on 100 inputs, 884 of 901 lines reached"
+  ],
+  "n.a.library.7": [
+   0,
+   "library.py: matches Python on 88 inputs, 1021 of 1042 lines reached"
+  ],
+  "n.a.library.5": [
+   0,
+   "library.py: matches Python on 105 inputs, 927 of 944 lines reached"
+  ],
+  "n.a.library.8": [
+   0,
+   "library.py: matches Python on 92 inputs, 1074 of 1094 lines reached"
+  ],
+  "n.a.library.6": [
+   0,
+   "library.py: matches Python on 92 inputs, 939 of 961 lines reached"
+  ],
+  "n.a.rules.2": [
+   0,
+   "rules.py: matches Python on 300 inputs, 891 of 908 lines reached"
+  ],
+  "n.a.rules.3": [
+   0,
+   "rules.py: matches Python on 255 inputs, 931 of 944 lines reached"
+  ],
+  "n.a.rules.1": [
+   0,
+   "rules.py: matches Python on 204 inputs, 849 of 871 lines reached"
+  ],
+  "n.a.rules.4": [
+   0,
+   "rules.py: matches Python on 242 inputs, 987 of 997 lines reached"
+  ],
+  "n.a.rules.5": [
+   0,
+   "rules.py: matches Python on 316 inputs, 1023 of 1033 lines reached"
+  ],
+  "n.a.rules.6": [
+   0,
+   "rules.py: matches Python on 249 inputs, 1090 of 1101 lines reached"
+  ],
+  "n.a.rules.7": [
+   0,
+   "rules.py: matches Python on 199 inputs, 1146 of 1156 lines reached"
+  ],
+  "n.a.rules.8": [
+   0,
+   "rules.py: matches Python on 164 inputs, 1232 of 1241 lines reached"
+  ],
+  "n.b.library.1": [
+   0,
+   "library.py: matches Python on 231 inputs, 664 of 682 lines reached"
+  ],
+  "n.b.library.2": [
+   0,
+   "library.py: matches Python on 236 inputs, 707 of 732 lines reached"
+  ],
+  "n.b.library.3": [
+   0,
+   "library.py: matches Python on 222 inputs, 784 of 801 lines reached"
+  ],
+  "n.b.library.4": [
+   0,
+   "library.py: matches Python on 196 inputs, 889 of 909 lines reached"
+  ],
+  "n.b.library.6": [
+   0,
+   "library.py: matches Python on 149 inputs, 944 of 964 lines reached"
+  ],
+  "n.b.library.5": [
+   0,
+   "library.py: matches Python on 160 inputs, 923 of 945 lines reached"
+  ],
+  "n.b.library.7": [
+   0,
+   "library.py: matches Python on 166 inputs, 1042 of 1063 lines reached"
+  ],
+  "n.b.library.8": [
+   0,
+   "library.py: matches Python on 164 inputs, 1091 of 1113 lines reached"
+  ],
+  "n.b.rules.1": [
+   0,
+   "rules.py: matches Python on 192 inputs, 896 of 933 lines reached"
+  ],
+  "n.b.rules.2": [
+   0,
+   "rules.py: matches Python on 167 inputs, 943 of 981 lines reached"
+  ],
+  "n.b.rules.3": [
+   0,
+   "rules.py: matches Python on 185 inputs, 1005 of 1032 lines reached"
+  ],
+  "n.b.rules.4": [
+   0,
+   "rules.py: matches Python on 182 inputs, 1071 of 1098 lines reached"
+  ],
+  "n.b.rules.5": [
+   0,
+   "rules.py: matches Python on 180 inputs, 1114 of 1143 lines reached"
+  ],
+  "n.b.rules.6": [
+   0,
+   "rules.py: matches Python on 162 inputs, 1200 of 1230 lines reached"
+  ],
+  "n.b.rules.7": [
+   0,
+   "rules.py: matches Python on 144 inputs, 1262 of 1290 lines reached"
+  ],
+  "p.a.library.1": [
+   0,
+   "library.py: matches Python on 316 inputs, 710 of 727 lines reached"
+  ],
+  "p.a.library.2": [
+   0,
+   "library.py: matches Python on 278 inputs, 766 of 779 lines reached"
+  ],
+  "n.b.rules.8": [
+   0,
+   "rules.py: matches Python on 138 inputs, 1334 of 1363 lines reached"
+  ],
+  "p.a.library.4": [
+   1,
+   "library.py:622: setattr with this name is not supported yet"
+  ],
+  "p.a.library.6": [
+   1,
+   "library.py:690: setattr with this name is not supported yet"
+  ],
+  "p.a.library.5": [
+   1,
+   "library.py:672: setattr with this name is not supported yet"
+  ],
+  "p.a.library.7": [
+   1,
+   "library.py:759: setattr with this name is not supported yet"
+  ],
+  "p.a.library.3": [
+   0,
+   "library.py: matches Python on 224 inputs, 833 of 845 lines reached"
+  ],
+  "p.a.library.8": [
+   1,
+   "library.py:828: setattr with this name is not supported yet"
+  ],
+  "p.a.rules.2": [
+   1,
+   "rules.py:805: keeping a view is not supported here"
+  ],
+  "p.a.rules.3": [
+   1,
+   "rules.py:829: keeping a view is not supported here"
+  ],
+  "p.a.rules.4": [
+   1,
+   "rules.py:847: keeping a view is not supported here"
+  ],
+  "p.a.rules.1": [
+   0,
+   "rules.py: matches Python on 243 inputs, 838 of 860 lines reached"
+  ],
+  "p.a.rules.5": [
+   1,
+   "rules.py:874: keeping a view is not supported here"
+  ],
+  "p.a.rules.8": [
+   1,
+   "rules.py:997: setattr with this name is not supported yet"
+  ],
+  "p.a.rules.6": [
+   1,
+   "rules.py:889: keeping a view is not supported here"
+  ],
+  "p.a.rules.7": [
+   1,
+   "rules.py:925: keeping a view is not supported here"
+  ],
+  "p.b.library.1": [
+   0,
+   "library.py: matches Python on 226 inputs, 664 of 680 lines reached"
+  ],
+  "p.b.library.2": [
+   0,
+   "library.py: matches Python on 202 inputs, 705 of 726 lines reached"
+  ],
+  "p.b.library.3": [
+   0,
+   "library.py: matches Python on 165 inputs, 775 of 790 lines reached"
+  ],
+  "p.b.library.4": [
+   1,
+   "library.py:221: the attribute __dict__ of this value is not supported yet"
+  ],
+  "p.b.library.5": [
+   1,
+   "library.py:247: the attribute __dict__ of this value is not supported yet"
+  ],
+  "p.b.library.6": [
+   1,
+   "library.py:258: the attribute __dict__ of this value is not supported yet"
+  ],
+  "p.b.rules.1": [
+   0,
+   "rules.py: matches Python on 241 inputs, 885 of 924 lines reached"
+  ],
+  "p.b.library.7": [
+   1,
+   "library.py:265: the attribute __dict__ of this value is not supported yet"
+  ],
+  "p.b.rules.2": [
+   0,
+   "rules.py: matches Python on 179 inputs, 931 of 966 lines reached"
+  ],
+  "p.b.rules.3": [
+   0,
+   "rules.py: matches Python on 230 inputs, 960 of 985 lines reached"
+  ],
+  "p.b.rules.4": [
+   0,
+   "rules.py: matches Python on 207 inputs, 1008 of 1033 lines reached"
+  ],
+  "p.b.rules.5": [
+   0,
+   "rules.py: matches Python on 180 inputs, 1045 of 1072 lines reached"
+  ],
+  "p.b.rules.6": [
+   0,
+   "rules.py: matches Python on 201 inputs, 1126 of 1151 lines reached"
+  ],
+  "p.b.rules.8": [
+   1,
+   "rules.py:890: building a dict from these items is not supported yet"
+  ],
+  "p.b.rules.7": [
+   0,
+   "rules.py: matches Python on 179 inputs, 1168 of 1193 lines reached"
+  ],
+  "p.b.library.8": [
+   1,
+   "library.py:291: the attribute __dict__ of this value is not supported yet"
+  ]
+ }
+}

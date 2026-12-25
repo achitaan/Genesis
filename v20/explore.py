@@ -4,7 +4,8 @@ explore.py PROGRAM RECORDS RUNS SECONDS SEED [ARGS…] < samples (pickled list o
 
 The samples run first. More inputs are then made from them, and from the words in the program itself, by small random
 changes. An input that reaches a new line or branch of the program is kept as a start for further changes. Every run is
-a fork of this process, in an empty folder, and what it printed is written to RECORDS.
+a fork of this process, in an empty folder, and what it printed is written to RECORDS. Several run at the same time.
+SECONDS is the time of all runs together.
 """
 import ast
 import io
@@ -131,9 +132,13 @@ def content(fd):
     return text, size > MOST_OUTPUT
 
 
+class Run:
+    """One run that has started."""
+
+
 class Runner:
     def __init__(self, path, args):
-        self.path, self.args = str(path), args
+        self.path, self.args, self.count = str(path), args, 0
         source = Path(path).read_bytes()
         self.tree = ast.parse(source)
         self.code = compile(source, self.path, "exec", dont_inherit=True)
@@ -147,9 +152,9 @@ class Runner:
                     except ImportError:
                         pass
 
-    def child(self, fds, places, limit):
-        os.mkdir("run")
-        os.chdir("run")
+    def child(self, fds, places, limit, home):
+        os.mkdir(home)
+        os.chdir(home)
         for to, fd in enumerate(fds):
             os.dup2(fd, to)
         resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
@@ -209,27 +214,34 @@ class Runner:
         os.write(places, pickle.dumps(hit))
         os._exit(status)
 
-    def run(self, data, limit):
-        """(status, output, errors, whether it reached something new); the status is None if there is no result to compare."""
-        fds = [file_of(data), file_of(), file_of()]
-        places = file_of()
-        pid = os.fork()
-        if pid == 0:
+    def start(self, data, limit, given):
+        run = Run()
+        run.data, run.given, run.fds, run.places = data, given, [file_of(data), file_of(), file_of()], file_of()
+        self.count += 1
+        run.home = f"run{self.count}"
+        run.began = time.monotonic()
+        run.until = run.began + limit
+        run.pid = os.fork()
+        if run.pid == 0:
             try:
-                self.child(fds, places, limit)
+                self.child(run.fds, run.places, limit, run.home)
             finally:
                 os._exit(99)
-        end = os.pidfd_open(pid)
-        ready = select.select([end], [], [], limit)[0]
+        run.end = os.pidfd_open(run.pid)
+        return run
+
+    def finish(self, run, ready):
+        """(status, output, errors, whether it reached something new); the status is None if there is no result to compare."""
         if not ready:
-            os.kill(pid, signal.SIGKILL)
-        status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
-        os.close(end)
-        shutil.rmtree("run", ignore_errors=True)
-        os.close(fds[0])
-        out, cut = content(fds[1])
-        err, _ = content(fds[2])
-        hit, _ = content(places)
+            os.kill(run.pid, signal.SIGKILL)
+        status = os.waitstatus_to_exitcode(os.waitpid(run.pid, 0)[1])
+        run.took = time.monotonic() - run.began
+        os.close(run.end)
+        shutil.rmtree(run.home, ignore_errors=True)
+        os.close(run.fds[0])
+        out, cut = content(run.fds[1])
+        err, _ = content(run.fds[2])
+        hit, _ = content(run.places)
         new = set()
         if hit and ready:
             new = pickle.loads(hit) - self.seen
@@ -248,30 +260,46 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: stopped.append(1))
     rng = random.Random(seed)
     runner = Runner(path, sys.argv[6:])
+    together = max(1, min(4, os.cpu_count() or 1) - 1)  # one core is left to the compiler
     start = time.monotonic()
     with tempfile.TemporaryDirectory() as home:
         os.chdir(home)
         kept, done = [], set()
 
+        busy, spent = [], 0.0
+
+        def wait(most):
+            """Until no more than this many runs are left."""
+            nonlocal spent
+            while len(busy) > most:
+                ended = select.select([r.end for r in busy], [], [], max(0, min(r.until for r in busy) - time.monotonic()))[0]
+                now = time.monotonic()
+                for r in [r for r in busy if r.end in ended or r.until <= now]:
+                    busy.remove(r)
+                    status, out, err, new = runner.finish(r, r.end in ended)
+                    spent += r.took
+                    pickle.dump((r.data, status, out, err, r.took, r.given), records)
+                    records.flush()
+                    if (new or r.given) and len(r.data) < 50000 and status is not None:
+                        kept.append((r.data.decode("utf-8", "replace"), r.took))
+
         def one(data, limit, given):
             if data in done:
                 return
             done.add(data)
-            t = time.monotonic()
-            status, out, err, new = runner.run(data, limit)
-            t = time.monotonic() - t
-            pickle.dump((data, status, out, err, t, given), records)
-            records.flush()
-            if (new or given) and len(data) < 50000 and status is not None:
-                kept.append((data.decode("utf-8", "replace"), t))
+            wait(together - 1)
+            busy.append(runner.start(data, limit, given))
         for data in samples:
             one(data, SAMPLE_LIMIT, True)
+        wait(0)
+        spent = 0.0
         given = [s for s, _ in kept]
         maker = Maker(words_of(runner.tree), given, rng)
         for data in (b"", b"\n"):
             one(data, LIMIT, False)
+        wait(0)
         tries = 0
-        while len(done) < runs and tries < runs * 3 and time.monotonic() - start < seconds and not stopped:
+        while len(done) < runs and tries < runs * 3 and spent < seconds and time.monotonic() - start < seconds + SAMPLE_LIMIT and not stopped:
             tries += 1
             if kept:
                 # Two of the kept inputs, and of these the faster one: slow inputs would use up the time.
@@ -281,6 +309,7 @@ def main():
             if rng.random() < 0.05:
                 text = "\n".join(text.split("\n")[:rng.randint(1, text.count("\n") + 1)])
             one(maker.change(text)[:50000].encode("utf-8", "replace"), LIMIT, False)
+        wait(0)
         os.chdir("/")
     total = {n for f in codes(runner.code) for _, _, n in f.co_lines() if n}
     pickle.dump(("reached", len({n for n in runner.seen if isinstance(n, int)} & total), len(total)), records)

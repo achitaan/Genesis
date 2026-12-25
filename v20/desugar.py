@@ -13,6 +13,7 @@ import re
 import string
 
 import chance
+from fast import statements
 from classes import Classes
 from templates import BUFFER, MORE
 from types_ import Refused, place
@@ -496,8 +497,8 @@ class Desugar(ast.NodeTransformer):
         if bases in (["enum.Enum"], ["enum.IntEnum"], ["enum.StrEnum"], ["str", "enum.Enum"], ["int", "enum.Enum"], ["enum.Flag"], ["enum.IntFlag"]):
             return self.enum(c, "+".join(bases))
         data = "dataclass" in deco or bases in (["typing.NamedTuple"], ["$namedtuple"])
-        c.before, c.after, body = [], [], []
-        written = {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}
+        c.before, c.after, body, self.stored = [], [], [], {}
+        written = any(isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value is not None for s in c.body) and {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}
         for s in c.body:
             target = s.targets[0] if isinstance(s, ast.Assign) and len(s.targets) == 1 else s.target if isinstance(s, ast.AnnAssign) and s.value is not None else None
             constant = isinstance(target, ast.Name) and target.id != "__slots__" and (not data or isinstance(s, ast.Assign) or "ClassVar" in ast.unparse(s.annotation))
@@ -529,6 +530,7 @@ class Desugar(ast.NodeTransformer):
                     first = expr_stmt(f"{init.args.args[0].arg}.{target.id} = CLASS.{target.id}", s)
                     first.value.value.id = c.name
                     init.body.insert(0, first)
+                    self.stored.clear()
                 g = f"{c.name}${target.id}"
                 self.shared[c.name, target.id] = g
                 if own_value:
@@ -592,6 +594,12 @@ class Desugar(ast.NodeTransformer):
                     n.id = c.name
         return f
 
+    def stores(self, node):
+        """The attributes that are assigned or deleted below node, remembered while the members of one class are sorted out."""
+        if id(node) not in self.stored:
+            self.stored[id(node)] = [n for n in ast.walk(node) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)]
+        return self.stored[id(node)]
+
     def set_on_class(self, attr):
         """The classes through whose name, or through cls in a class method, attr is assigned."""
         out = set()
@@ -600,8 +608,8 @@ class Desugar(ast.NodeTransformer):
                 if getattr(f, "inherited", False):
                     continue
                 first = {f.args.args[0].arg: k.name} if k is not self.module and isinstance(f, ast.FunctionDef) and f.args.args and any(ast.unparse(d) == "classmethod" for d in f.decorator_list) else {}
-                for n in ast.walk(f):
-                    if isinstance(n, ast.Attribute) and n.attr == attr and not isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name):
+                for n in self.stores(f):
+                    if n.attr == attr and isinstance(n.value, ast.Name):
                         x = first.get(n.value.id, n.value.id)
                         out |= {x} & set(self.classes)
         return out
@@ -609,12 +617,12 @@ class Desugar(ast.NodeTransformer):
     def assigns(self, c, attr):
         """Whether attr may be assigned on an object of class c."""
         for k in self.classes.values():
-            for n in ast.walk(k):
-                if isinstance(n, ast.Attribute) and n.attr == attr and not isinstance(n.ctx, ast.Load) and not (isinstance(n.value, ast.Name) and n.value.id in ("cls", *self.classes)):
+            for n in self.stores(k):
+                if n.attr == attr and not (isinstance(n.value, ast.Name) and n.value.id in ("cls", *self.classes)):
                     if not (isinstance(n.value, ast.Name) and n.value.id == "self") or k is c:
                         return True
-        inside = {id(n) for k in self.classes.values() for n in ast.walk(k)}
-        return any(isinstance(n, ast.Attribute) and n.attr == attr and not isinstance(n.ctx, ast.Load) and id(n) not in inside and not (isinstance(n.value, ast.Name) and n.value.id in self.classes) for n in ast.walk(self.module))
+        inside = {id(n) for k in self.classes.values() for n in self.stores(k)}
+        return any(n.attr == attr and id(n) not in inside and not (isinstance(n.value, ast.Name) and n.value.id in self.classes) for n in self.stores(self.module))
 
     def enum(self, c, base):
         names, count, c.after, methods, known, flag = [], 0, [], [], {}, base in ("enum.Flag", "enum.IntFlag")
@@ -1060,7 +1068,7 @@ def __invert__(self):
             e.args[1].elts = [x if isinstance(x, ast.Name) else y for x, y in zip(fixed, e.args[1].elts)]
         called = e.func.id if isinstance(e.func, ast.Name) else e.func.attr if isinstance(e.func, ast.Attribute) else ""
         if (called in self.functions and (not isinstance(e.func, ast.Name) or called in self.bound)) or isinstance(e.func, ast.Name) and called in self.classes:
-            f = next((f for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef) and f.name == called), None)
+            f = next((f for f in statements(self.module) if isinstance(f, ast.FunctionDef) and f.name == called), None)
             method = isinstance(e.func, ast.Attribute)
             for i, x in enumerate(e.args):
                 self.target = f.args.args[i + method].arg if f is not None and i + method < len(f.args.args) else None

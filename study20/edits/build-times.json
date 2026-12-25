@@ -1,0 +1,322 @@
+{
+ "opus1.templates": {
+  "before": {
+   "seconds": 35.4,
+   "cpu_seconds": 47.9
+  },
+  "after": {
+   "seconds": 21.9,
+   "cpu_seconds": 44.1
+  }
+ },
+ "opus1.jobs": {
+  "before": {
+   "seconds": 16.3,
+   "cpu_seconds": 29.0
+  },
+  "after": {
+   "seconds": 9.8,
+   "cpu_seconds": 26.8
+  }
+ },
+ "opus1.ciphers": {
+  "before": {
+   "seconds": 20.2,
+   "cpu_seconds": 32.5
+  },
+  "after": {
+   "seconds": 9.5,
+   "cpu_seconds": 27.9
+  }
+ },
+ "opus1.library": {
+  "before": {
+   "seconds": 19.5,
+   "cpu_seconds": 32.0
+  },
+  "after": {
+   "seconds": 10.2,
+   "cpu_seconds": 28.1
+  }
+ },
+ "opus1.rules": {
+  "before": {
+   "seconds": 20.2,
+   "cpu_seconds": 32.5
+  },
+  "after": {
+   "seconds": 10.8,
+   "cpu_seconds": 29.2
+  }
+ },
+ "opus1.belts": {
+  "before": {
+   "seconds": 23.8,
+   "cpu_seconds": 36.6
+  },
+  "after": {
+   "seconds": 16.7,
+   "cpu_seconds": 35.1
+  }
+ },
+ "opus1.matrices": {
+  "before": {
+   "seconds": 17.3,
+   "cpu_seconds": 29.8
+  },
+  "after": {
+   "seconds": 11.3,
+   "cpu_seconds": 28.3
+  }
+ },
+ "opus1.grades": {
+  "before": {
+   "seconds": 20.4,
+   "cpu_seconds": 32.9
+  },
+  "after": {
+   "seconds": 11.3,
+   "cpu_seconds": 28.9
+  }
+ },
+ "opus2.templates": {
+  "before": {
+   "seconds": 25.7,
+   "cpu_seconds": 38.3
+  },
+  "after": {
+   "seconds": 16.0,
+   "cpu_seconds": 36.5
+  }
+ },
+ "opus2.jobs": {
+  "before": {
+   "seconds": 15.3,
+   "cpu_seconds": 26.2
+  },
+  "after": {
+   "seconds": 8.8,
+   "cpu_seconds": 25.1
+  }
+ },
+ "opus2.ciphers": {
+  "before": {
+   "seconds": 18.5,
+   "cpu_seconds": 30.7
+  },
+  "after": {
+   "seconds": 8.7,
+   "cpu_seconds": 27.7
+  }
+ },
+ "opus2.library": {
+  "before": {
+   "seconds": 16.9,
+   "cpu_seconds": 29.7
+  },
+  "after": {
+   "seconds": 10.1,
+   "cpu_seconds": 28.1
+  }
+ },
+ "opus2.rules": {
+  "before": {
+   "seconds": 20.0,
+   "cpu_seconds": 32.8
+  },
+  "after": {
+   "seconds": 11.6,
+   "cpu_seconds": 29.8
+  }
+ },
+ "opus2.belts": {
+  "before": {
+   "seconds": 16.4,
+   "cpu_seconds": 29.0
+  },
+  "after": {
+   "seconds": 9.2,
+   "cpu_seconds": 26.0
+  }
+ },
+ "opus2.matrices": {
+  "before": {
+   "seconds": 17.1,
+   "cpu_seconds": 29.8
+  },
+  "after": {
+   "seconds": 10.9,
+   "cpu_seconds": 28.3
+  }
+ },
+ "opus2.grades": {
+  "before": {
+   "seconds": 17.2,
+   "cpu_seconds": 29.9
+  },
+  "after": {
+   "seconds": 10.0,
+   "cpu_seconds": 27.4
+  }
+ },
+ "sonnet1.templates": {
+  "before": {
+   "seconds": 21.3,
+   "cpu_seconds": 33.8
+  },
+  "after": {
+   "seconds": 11.7,
+   "cpu_seconds": 29.9
+  }
+ },
+ "sonnet1.jobs": {
+  "before": {
+   "seconds": 15.0,
+   "cpu_seconds": 24.6
+  },
+  "after": {
+   "seconds": 7.5,
+   "cpu_seconds": 23.2
+  }
+ },
+ "sonnet1.ciphers": {
+  "before": {
+   "seconds": 14.8,
+   "cpu_seconds": 27.2
+  },
+  "after": {
+   "seconds": 9.1,
+   "cpu_seconds": 26.5
+  }
+ },
+ "sonnet1.library": {
+  "before": {
+   "seconds": 15.7,
+   "cpu_seconds": 28.4
+  },
+  "after": {
+   "seconds": 9.0,
+   "cpu_seconds": 25.5
+  }
+ },
+ "sonnet1.rules": {
+  "before": {
+   "seconds": 20.6,
+   "cpu_seconds": 33.1
+  },
+  "after": {
+   "seconds": 12.1,
+   "cpu_seconds": 29.6
+  }
+ },
+ "sonnet1.belts": {
+  "before": {
+   "seconds": 14.6,
+   "cpu_seconds": 26.1
+  },
+  "after": {
+   "seconds": 7.9,
+   "cpu_seconds": 24.4
+  }
+ },
+ "sonnet1.matrices": {
+  "before": {
+   "seconds": 16.2,
+   "cpu_seconds": 28.8
+  },
+  "after": {
+   "seconds": 9.1,
+   "cpu_seconds": 26.0
+  }
+ },
+ "sonnet1.grades": {
+  "before": {
+   "seconds": 16.4,
+   "cpu_seconds": 29.1
+  },
+  "after": {
+   "seconds": 9.8,
+   "cpu_seconds": 27.3
+  }
+ },
+ "sonnet2.templates": {
+  "before": {
+   "seconds": 57.7,
+   "cpu_seconds": 70.1
+  },
+  "after": {
+   "seconds": 40.8,
+   "cpu_seconds": 61.4
+  }
+ },
+ "sonnet2.jobs": {
+  "before": {
+   "seconds": 15.1,
+   "cpu_seconds": 26.0
+  },
+  "after": {
+   "seconds": 7.8,
+   "cpu_seconds": 24.0
+  }
+ },
+ "sonnet2.ciphers": {
+  "before": {
+   "seconds": 20.4,
+   "cpu_seconds": 33.0
+  },
+  "after": {
+   "seconds": 10.1,
+   "cpu_seconds": 27.9
+  }
+ },
+ "sonnet2.library": {
+  "before": {
+   "seconds": 20.2,
+   "cpu_seconds": 32.8
+  },
+  "after": {
+   "seconds": 8.2,
+   "cpu_seconds": 25.3
+  }
+ },
+ "sonnet2.rules": {
+  "before": {
+   "seconds": 20.8,
+   "cpu_seconds": 33.7
+  },
+  "after": {
+   "seconds": 9.6,
+   "cpu_seconds": 27.5
+  }
+ },
+ "sonnet2.belts": {
+  "before": {
+   "seconds": 21.5,
+   "cpu_seconds": 34.2
+  },
+  "after": {
+   "seconds": 10.9,
+   "cpu_seconds": 26.8
+  }
+ },
+ "sonnet2.matrices": {
+  "before": {
+   "seconds": 16.7,
+   "cpu_seconds": 29.3
+  },
+  "after": {
+   "seconds": 9.1,
+   "cpu_seconds": 26.1
+  }
+ },
+ "sonnet2.grades": {
+  "before": {
+   "seconds": 19.2,
+   "cpu_seconds": 31.9
+  },
+  "after": {
+   "seconds": 8.8,
+   "cpu_seconds": 26.4
+  }
+ }
+}

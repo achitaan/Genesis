@@ -28,7 +28,8 @@ from shadow import unshadow  # noqa: E402
 from types_ import Again, Refused  # noqa: E402
 
 CXX = os.environ.get("GENESIS_CXX", "g++-14")
-FLAGS = ["-std=c++20", "-O2", "-w", "-fno-plt"]
+# The parts of -O2 that pay for these programs. The rest of it nearly doubles the time of a build, for 3% of speed.
+FLAGS = ["-std=c++20", "-O1", "-finline-small-functions", "-fstrict-aliasing", "-foptimize-sibling-calls", "-fcrossjumping", "-freorder-blocks-and-partition", "-fipa-sra", "-w", "-fno-plt"]
 
 
 class Report:
@@ -153,6 +154,8 @@ def report(s):
 def compile_(s, out, extra=()):
     code = s.code
     extra = (*extra, *os.environ.get("GENESIS_CXXFLAGS", "").split())
+    if not any("sanitize" in x or x == "-O0" for x in extra) and (os.cpu_count() or 1) > 1:
+        extra = ("-flto=auto", *extra)  # optimizes parts of the program at the same time
     pch = HERE / "build"
     pch.mkdir(exist_ok=True)
     tag = "".join(c if c.isalnum() else "_" for c in "".join(extra))
@@ -213,6 +216,7 @@ def main():
         p.error("--check goes with build, and --sample and --same-as go with --check")
     if a.fallback and (a.strict or a.command == "prove"):
         p.error("--fallback goes with build or run, and not with --strict")
+    python = check.Python(a.same_as or a.source, check.read(a.sample), a.args) if a.check else None
     try:
         s = analyse(a.source)
         r = report(s)
@@ -231,7 +235,7 @@ def main():
         if a.command == "build":
             out = a.out or Path(a.source).stem
             if a.check:
-                return checked(a, s, out)
+                return checked(a, s, out, python)
             build(s, a.source, out)
             return 0
         with tempfile.TemporaryDirectory() as tmp:
@@ -245,15 +249,17 @@ def main():
         if not a.fallback:
             raise
         return refused(a, f"{a.source}: internal error: {type(e).__name__}: {e}")
+    finally:
+        if python:
+            python.close()
     return 1
 
 
-def checked(a, s, out):
+def checked(a, s, out, python):
     """Build, and hand the program over only if it does what Python does on every input tried."""
     out = Path(out)
     new = out.with_name(f".{out.name}.{os.getpid()}")
     truth = a.same_as or a.source
-    python = check.Python(truth, check.read(a.sample), a.args)
     try:
         build(s, a.source, new)
         found, reached = python.results()
@@ -268,7 +274,6 @@ def checked(a, s, out):
         print(f"{a.source}: {r.text()}", file=sys.stderr)
         return 0
     finally:
-        python.close()
         new.unlink(missing_ok=True)
 
 

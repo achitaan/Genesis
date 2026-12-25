@@ -132,7 +132,7 @@ Over sets eight to fourteen, 76 programs built at the first attempt and 63 of th
 
 ### The fifteenth set: a build that checks itself, and refusals that are quick to fix
 
-`genesis.py build --check --sample FILE program.py` hands a build over only if it does what Python does. While the C++ compiles, [explore.py](explore.py) runs the program in CPython on the sample and on inputs made from it by small random changes, and keeps those that reach new lines or branches. [check.py](check.py) then runs the build on the same inputs and compares output, exit status and error. If one differs, the build is thrown away, and the shortest input that shows the difference is saved. The programs really run, each time in an empty folder, so the check is not for programs that act on other things. The check adds about a second to a build of 15 to 30 seconds.
+`genesis.py build --check --sample FILE program.py` hands a build over only if it does what Python does. While the compiler works, [explore.py](explore.py) runs the program in CPython on the sample and on inputs made from it by small random changes, and keeps those that reach new lines or branches. [check.py](check.py) then runs the build on the same inputs and compares output, exit status and error. If one differs, the build is thrown away, and the shortest input that shows the difference is saved. The programs really run, each time in an empty folder, so the check is not for programs that act on other things. The check adds about a second to a build.
 
 **It finds the wrong builds.** Of the 76 first builds in sets eight to fourteen, 13 are wrong. With one sample each, the example from the task text, the check refuses all 13 and none of the 63 right ones, on a median of about 650 inputs. Without a sample it finds only 6 of the 13, because made-up inputs reach about a third of the lines, and it says so.
 
@@ -181,7 +181,7 @@ The times say only that being told does not slow the writing much. They depend m
 What still separates this from plain Python:
 
 - **The author has to know.** Of the programs written without that knowledge, 18 of 32 are refused. A session can fix those, see the fifteenth set, but it is a step that Python does not need.
-- **Each change needs a build** of 15 to 30 seconds, and of minutes for a few programs with complicated types. Python starts at once.
+- **Each change needs a build** of 15 to 30 seconds, and of minutes for a few programs with complicated types. Python starts at once. (Later halved, see "Shorter builds".)
 - **The check is as good as its sample.** It reached a median of 96% of the lines, and at least 89%. What happens on other lines or only with much larger input is not checked.
 - **Only one kind of program was tried**: new, written by Opus or Sonnet at medium effort, up to 1,500 lines, from standard input to standard output. Third-party packages, networks and windows are not supported. Later changes to finished programs are in the next section.
 
@@ -204,6 +204,26 @@ Most real work is on programs that exist already. A separate session wrote [a ch
 - **The changed programs run 2.1 to 12.2 times as fast as in CPython**, with a median of 4.4, on the large inputs of the earlier sets. At that speed a build of 22 seconds pays for itself once the program would have run for about 28 seconds in Python.
 
 Four sessions per group are few, so the times are rough. The requests were precise, and each program was changed once. A long series of changes, or changes to a program whose author never knew about the compiler, was not tested.
+
+### Shorter builds
+
+The 32 changed programs again, before (0d8cc94) and after, on a machine with four cores. The check is included, and the inputs and the results of the builds are the same kind as before.
+
+| | Before | After |
+|---|---:|---:|
+| One build at a time, median | 18.9 s | **9.9 s** |
+| Fastest and slowest | 14.6 and 57.7 s | 7.5 and 40.8 s |
+| All 32, one after the other | 646 s | 368 s |
+| Processor time for all 32 | 1,042 s | 935 s |
+| Eight builds, four at a time | 52 s | 38 s |
+
+- **The C++ step was 80% of a build.** The runtime now produces less code for sorting, joining text and letting go of values, and g++ runs a selection of its optimizations instead of all of `-O2`. That halves its work. It also optimizes parts of the program at the same time (`-flto=auto`).
+- **The analysis takes about a third less.** Some early passes searched the whole program again for each call or class. The generated code is the same for all 186 programs compared, up to names and an order that differ from run to run anyway.
+- **The self-check no longer holds a build up.** It starts together with the analysis and tries up to three inputs at the same time, for the same 12 seconds of runs in total, which now pass in about 4. On the 76 first builds of sets eight to fourteen it again refuses the 13 wrong ones and none of the others.
+
+The programs got faster as well: 1.2 times on average over the 32, with the slowest change a loss of 5%. They now run 1.7 to 13.3 times as fast as in CPython, with a median of 5.4. All 32 build at the first attempt and match CPython in 800 separate runs, 48 programs of sets eight, eleven and thirteen match in 3,216 runs, and the test suite passes.
+
+Four of the 32 still take more than 13 seconds. The slowest, at 41 seconds, needs half of that for the analysis, because its types are worked out in three ways. The gain is largest when a build has the machine to itself, since the processor time fell by only 10%. The edit test above was not repeated with the faster builds.
 
 ### Wrong output without an error
 

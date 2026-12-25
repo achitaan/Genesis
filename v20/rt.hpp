@@ -77,10 +77,11 @@ template <class T> struct Ref {
   T *p = nullptr;
   Ref() = default;
   explicit Ref(T *q) : p(q) { if (p) ++p->rc; }
-  Ref(const Ref &o) : p(o.p) { if (p) ++p->rc; }
-  Ref(Ref &&o) noexcept : p(o.p) { o.p = nullptr; }
+  HOT Ref(const Ref &o) : p(o.p) { if (p) ++p->rc; }
+  HOT Ref(Ref &&o) noexcept : p(o.p) { o.p = nullptr; }
   Ref &operator=(Ref o) noexcept { std::swap(p, o.p); return *this; }
-  ~Ref() { if (p && --p->rc == 0) delete p; }
+  HOT ~Ref() { if (p && --p->rc == 0) gone(p); }
+  static __attribute__((noinline)) void gone(T *p) { delete p; }  // apart, so that each place that lets go of a value stays small
   T *operator->() const { return p; }
   T &operator*() const { return *p; }
 };
@@ -110,7 +111,7 @@ struct Unit {};  // the value of a set's entries, so that a dict of Nones stays 
 
 // ---------- strings: views into shared buffers ----------
 struct Buf { int64_t rc; size_t cap; bool ascii; char d[]; };
-HOT void freebuf(Buf *b) { Pool::put(b, sizeof(Buf) + b->cap + 1); }
+__attribute__((noinline)) inline void freebuf(Buf *b) { Pool::put(b, sizeof(Buf) + b->cap + 1); }
 inline bool all_ascii(const char *p, size_t n) {
   size_t i = 0;
   for (; i + 8 <= n; i += 8) { uint64_t w; memcpy(&w, p + i, 8); if (w & 0x8080808080808080ull) return false; }
@@ -124,10 +125,10 @@ struct Str {
   Str() = default;
   Str(const char *lit, size_t len) : p(lit), n(len) {}          // static storage
   Str(Buf *q, const char *s, size_t len) : b(q), p(s), n(len) { if (b) ++b->rc; }
-  Str(const Str &o) : b(o.b), p(o.p), n(o.n) { if (b) ++b->rc; }
-  Str(Str &&o) noexcept : b(o.b), p(o.p), n(o.n) { o.b = nullptr; o.p = ""; o.n = 0; }
+  HOT Str(const Str &o) : b(o.b), p(o.p), n(o.n) { if (b) ++b->rc; }
+  HOT Str(Str &&o) noexcept : b(o.b), p(o.p), n(o.n) { o.b = nullptr; o.p = ""; o.n = 0; }
   Str &operator=(Str o) noexcept { std::swap(b, o.b); std::swap(p, o.p); std::swap(n, o.n); return *this; }
-  ~Str() { if (b && --b->rc == 0) freebuf(b); }
+  HOT ~Str() { if (b && --b->rc == 0) freebuf(b); }
   bool ascii() const { return (b && b->ascii) || all_ascii(p, n); }
   Str sub(size_t i, size_t len) const { return len ? Str(b, p + i, len) : Str(); }
   std::string s() const { return std::string(p, n); }
@@ -794,7 +795,7 @@ template <class T> None set_slice(const Ref<List<T>> &x, OI a, OI b, OI c, const
 
 // ---------- iteration: a cursor has next() then get() ----------
 template <class C> struct is_cur { static constexpr bool value = requires(C c) { c.next(); c.get(); }; };
-template <class R> struct SeqCur { R r; size_t i = (size_t)-1; bool next() { return ++i < seq_of<R>::get(r).size(); } auto &get() { return seq_of<R>::get(r)[i]; } };
+template <class R> struct SeqCur { R r; size_t i = (size_t)-1; HOT bool next() { return ++i < seq_of<R>::get(r).size(); } auto &get() { return seq_of<R>::get(r)[i]; } };
 template <class K, class V, int M> struct TabCur {
   bool empty() const { return !r->live; }
   Ref<Dict<K, V>> r; size_t n, i; int L;
@@ -808,7 +809,7 @@ template <class K, class V, int M> struct TabCur {
 };
 struct RangeCur {
   Int a, b, c; bool on = false;
-  bool next() { if (on) a = add(a, c); on = true; return c.v > 0 ? cmp(a, b) < 0 : cmp(a, b) > 0; }
+  HOT bool next() { if (on) a = add(a, c); on = true; return c.v > 0 ? cmp(a, b) < 0 : cmp(a, b) > 0; }
   Int get() { return a; }
   bool empty() const { return c.v > 0 ? cmp(a, b) >= 0 : cmp(a, b) <= 0; }
 };
@@ -836,7 +837,7 @@ inline RangeCur slice(const RangeCur &r, OI a, OI b, OI c, int L) {
 inline uint64_t hash_(const RangeCur &r) { Int n = range_len(r); return n.v == 0 ? 5 : cmp(n, Int(1)) == 0 ? hash_(r.a) + 1 : mix(hash_(n) ^ hash_(r.a) * 3 ^ hash_(r.c) * 5); }
 struct StrCur { Str s; size_t i = 0, k = 0; bool next() { i += k; if (i >= s.n) return false; k = u8len(s.p[i]); return true; } Str get() { return one(s, i, k); } };
 template <class T> struct IterCur { Ref<Iter<T>> r; T v; bool next() { return r->f(&v); } T &get() { return v; } };
-template <class T, size_t N> struct ArrCur { T a[N]; size_t i = (size_t)-1; bool next() { return ++i < N; } T &get() { return a[i]; } };
+template <class T, size_t N> struct ArrCur { T a[N]; size_t i = (size_t)-1; HOT bool next() { return ++i < N; } T &get() { return a[i]; } };
 template <class T> SeqCur<Ref<List<T>>> cur(const Ref<List<T>> &x, int) { return {x}; }
 template <class T> SeqCur<Ref<Deque<T>>> cur(const Ref<Deque<T>> &x, int) { return {x}; }
 template <class T> SeqCur<Vt<T>> cur(const Vt<T> &x, int) { return {x}; }
@@ -846,7 +847,7 @@ inline StrCur cur(const Str &x, int) { return {x}; }
 template <class C> requires(is_cur<C>::value) C cur(C c, int) { return c; }
 template <class T, class... A> ArrCur<T, sizeof...(A)> arr(A &&...a) { return {{co<T>(std::forward<A>(a))...}}; }
 template <class C> using El = D<decltype(std::declval<C &>().get())>;
-template <class C> struct EnumCur { C c; Int i; bool on = false; bool next() { if (on) i = add(i, Int(1)); on = true; return c.next(); } auto get() { return std::tuple<Int, El<C>>(i, c.get()); } };
+template <class C> struct EnumCur { C c; Int i; bool on = false; HOT bool next() { if (on) i = add(i, Int(1)); on = true; return c.next(); } auto get() { return std::tuple<Int, El<C>>(i, c.get()); } };
 template <class... C> struct ZipCur { std::tuple<C...> c; bool next() { return std::apply([](auto &...x) { return (x.next() && ...); }, c); } auto get() { return std::apply([](auto &...x) { return std::tuple<El<C>...>(x.get()...); }, c); } };
 template <class... C> struct ZipStrict {
   ZipCur<C...> z; int L;
@@ -955,14 +956,40 @@ template <class V, class G> void try_order(const V &v, G get, bool rev, int L) {
     }
   }
 }
+// A stable merge sort. Much less code for each type than std::stable_sort, which was a tenth of the time of a build.
+template <class E, class Less> __attribute__((noinline)) void sort_run(E *v, size_t n, Less less) {
+  constexpr size_t RUN = 8;
+  for (size_t a = 0; a < n; a += RUN)
+    for (size_t i = a + 1, e = std::min(a + RUN, n); i < e; ++i) { E x = v[i]; size_t j = i; for (; j > a && less(x, v[j - 1]); --j) v[j] = v[j - 1]; v[j] = x; }
+  if (n <= RUN) return;
+  Vec<E> other(n); E *from = v, *to = other.data();
+  for (size_t w = RUN; w < n; w *= 2, std::swap(from, to))
+    for (size_t a = 0; a < n; a += 2 * w) {
+      size_t i = a, m = std::min(a + w, n), j = m, e = std::min(a + 2 * w, n), k = a;
+      if (m == e || !less(from[m], from[m - 1])) { std::copy(from + a, from + e, to + a); continue; }
+      while (i < m && j < e) { if (less(from[j], from[i])) to[k++] = from[j++]; else to[k++] = from[i++]; }
+      std::copy(from + i, from + m, to + k); std::copy(from + j, from + e, to + k + (m - i));
+    }
+  if (from != v) std::copy(from, from + n, v);
+}
+// Sorts numbers themselves, and other values by their places. An error in a comparison leaves the list as it was.
 template <class T, class F> void sort_vec(Vec<T> &v, F key, bool rev, int L) {
-  if constexpr (std::is_same_v<F, Id>) { auto w = v; try_order(w, [](auto &x) -> auto & { return x; }, rev, L); if (rev) std::stable_sort(w.begin(), w.end(), [&](auto &a, auto &b) { return lt(b, a, L); }); else std::stable_sort(w.begin(), w.end(), [&](auto &a, auto &b) { return lt(a, b, L); }); v = std::move(w); }
-  else {
-    using K = D<decltype(key(v[0]))>; Vec<std::pair<K, size_t>> k; k.reserve(v.size());
+  if constexpr (std::is_same_v<F, Id>) {
+    auto w = v;
+    try_order(w, [](auto &x) -> auto & { return x; }, rev, L);
+    if constexpr (std::is_same_v<T, Int> || std::is_same_v<T, double>) { sort_run(w.data(), w.size(), [=](const T &a, const T &b) { return rev ? lt(b, a, L) : lt(a, b, L); }); v = std::move(w); }
+    else {
+      Vec<T *> k; k.reserve(v.size()); for (auto &x : w) k.push_back(&x);
+      sort_run(k.data(), k.size(), [=](T *a, T *b) { return rev ? lt(*b, *a, L) : lt(*a, *b, L); });
+      Vec<T> to; to.reserve(k.size()); for (T *x : k) to.push_back(std::move(*x)); v = std::move(to);
+    }
+  } else {
+    using K = D<decltype(key(v[0]))>; using P = std::pair<K, size_t>; Vec<P> k; k.reserve(v.size());
     for (size_t i = 0; i < v.size(); ++i) k.emplace_back(key(v[i]), i);
     try_order(k, [](auto &x) -> auto & { return x.first; }, rev, L);
-    if (rev) std::stable_sort(k.begin(), k.end(), [&](auto &a, auto &b) { return lt(b.first, a.first, L); }); else std::stable_sort(k.begin(), k.end(), [&](auto &a, auto &b) { return lt(a.first, b.first, L); });
-    Vec<T> w; w.reserve(v.size()); for (auto &x : k) w.push_back(v[x.second]); v = std::move(w);
+    Vec<P *> p; p.reserve(k.size()); for (auto &x : k) p.push_back(&x);
+    sort_run(p.data(), p.size(), [=](P *a, P *b) { return rev ? lt(b->first, a->first, L) : lt(a->first, b->first, L); });
+    Vec<T> w; w.reserve(v.size()); for (P *x : p) w.push_back(v[x->second]); v = std::move(w);
   }
 }
 template <class T, class X, class F> Ref<List<T>> sorted_(X &&x, F key, bool rev, int L) { auto r = list_<T>(x, L); sort_vec(r->v, key, rev, L); return r; }
@@ -1164,7 +1191,25 @@ COLD inline Str err_args(const PyErr &e) { std::string o; put_repr(o, e); o.eras
 template <class T> HOT Str str_(const T &x) { if constexpr (std::is_same_v<T, Str>) return x; else { char b[24]; if constexpr (std::is_same_v<T, Int>) if (x.small()) { auto r = std::to_chars(b, b + 24, x.i()); return mkstr(b, r.ptr - b); } std::string o; put(o, x); return mkstr(o); } }
 // Reuses one growing buffer; taking it by move keeps nested calls safe.
 struct Scratch { static inline std::string keep; std::string o; Scratch() : o(std::move(keep)) { o.clear(); } ~Scratch() { if (o.capacity() < 1 << 20) keep = std::move(o); } };
-template <class... A> Str concat(const A &...a) { Scratch s; (put(s.o, a), ...); return mkstr(s.o); }
+// Texts and small numbers are copied straight into the result, by one function for all combinations of types.
+struct Fv { std::string s; };  // a value shown with a format
+struct Piece { const char *p; size_t n; };
+__attribute__((noinline)) inline Str glue(const Piece *a, size_t k) {
+  size_t n = 0; for (size_t i = 0; i < k; ++i) n += a[i].n;
+  if (!n) return Str();
+  Buf *b = newbuf(n); char *d = b->d;
+  for (size_t i = 0; i < k; ++i) { memcpy(d, a[i].p, a[i].n); d += a[i].n; }
+  b->ascii = all_ascii(b->d, n); return Str(b, b->d, n);
+}
+template <class A> struct Shown { Str s; Shown(const A &x) : s(str_(x)) {} Piece piece() const { return {s.p, s.n}; } };
+template <> struct Shown<Str> { const Str &s; Shown(const Str &x) : s(x) {} Piece piece() const { return {s.p, s.n}; } };
+template <> struct Shown<Lit> { Lit s; Shown(const Lit &x) : s(x) {} Piece piece() const { return {s.p, s.n}; } };
+template <> struct Shown<Fv> { const Fv &s; Shown(const Fv &x) : s(x) {} Piece piece() const { return {s.s.data(), s.s.size()}; } };
+template <class... A> Str concat(const A &...a) {
+  auto all = [](const auto &...s) { Piece p[] = {s.piece()...}; return glue(p, sizeof...(s)); };
+  if constexpr (((std::is_same_v<A, Str> || std::is_same_v<A, Lit> || std::is_same_v<A, Fv> || std::is_same_v<A, Int>) && ...)) return all(Shown<A>(a)...);
+  else return std::apply(all, std::tuple<Shown<A>...>{Shown<A>(a)...});  // braces: __str__ of the values runs from left to right
+}
 template <class T> COLD Str not_in(const T &x, const char *where) { Str s = told_repr(x); if (s.p == UNTOLD) return s; return concat(s, mkstr(where, strlen(where))); }
 inline Str cat(const Str &a, const Str &b) {
   if (!a.n) return b; if (!b.n) return a;
@@ -1192,7 +1237,6 @@ template <class T> void fmt_exact(T x, char ty, long pr, std::string &sg, std::s
   body = s.substr(0, s.size() - pr); if (pr) body += "." + s.substr(s.size() - pr); if (ty == '%') body += '%';
 }
 // Format specs: [[fill]align][sign][#][0][width][,|_][.precision][type]
-struct Fv { std::string s; };
 inline void put(std::string &o, const Fv &x) { o += x.s; }
 // A precision without a letter: that many digits, and at least one of them after the point.
 inline std::string short_(double d, long pr) {
@@ -1454,8 +1498,9 @@ inline Int round_(Int a, Int n, int L) {
   Int p = ipow(Int(10), neg(n), L), q = floordiv(a, p, L), r = mul(mod(a, p, L), Int(2));
   if (lt(p, r, L) || (eq(p, r) && eq(mod(q, Int(2), L), Int(1)))) q = add(q, Int(1));
   return mul(q, p); }
-inline Int ord_(const Str &s, int L) { if (slen(s) != 1) fail(E_Type, concat(T_("ord() expected a character, but string of length "), Int((int64_t)slen(s)), T_(" found")), L); size_t i = 0; return Int((int64_t)u8get(s.p, i)); }
-inline Str chr_(Int a, int L) { if (a.v < 0 || !a.small() || a.i() > 0x10ffff) fail(E_Value, "chr() arg not in range(0x110000)", L); std::string o; u8put(o, a.i()); return mkstr(o); }
+inline Int ord_far(const Str &s, int L) { if (slen(s) != 1) fail(E_Type, concat(T_("ord() expected a character, but string of length "), Int((int64_t)slen(s)), T_(" found")), L); size_t i = 0; return Int((int64_t)u8get(s.p, i)); }
+HOT Int ord_(const Str &s, int L) { return LIKELY(s.n == 1 && !(s.p[0] & 0x80)) ? Int((int64_t)s.p[0]) : ord_far(s, L); }
+inline Str chr_(Int a, int L) { if ((uint64_t)a.v < 256 && a.small()) return Str(ONES.d + a.v, 1); if (a.v < 0 || !a.small() || a.i() > 0x10ffff) fail(E_Value, "chr() arg not in range(0x110000)", L); std::string o; u8put(o, a.i()); return mkstr(o); }
 
 
 // ---------- unpacking ----------

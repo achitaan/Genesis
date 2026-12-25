@@ -24,7 +24,7 @@ def read(samples):
 
 
 class Python:
-    """CPython on the samples and on inputs made from them. It starts before the C++ compiler does, so most of it costs no time."""
+    """CPython on the samples and on inputs made from them. It runs while the compiler works, so most of it costs no time."""
 
     def __init__(self, source, samples, args=(), runs=RUNS, seconds=SECONDS, seed=1):
         self.source, self.args = os.path.abspath(source), list(args)

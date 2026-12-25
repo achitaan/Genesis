@@ -226,8 +226,8 @@ class Classes:
 
     def names(self, c):
         """type(self) names the class of each copy; drop NotImplemented, which only reports an unsupported operand."""
-        inside = {id(n) for m in ast.walk(self.d.module) if isinstance(m, ast.FunctionDef) and m.name == "__hash__" for n in ast.walk(m)}
-        hashed = any(isinstance(n, ast.Name) and n.id == "hash" and id(n) not in inside for n in ast.walk(self.d.module))
+        inside = any(isinstance(m, ast.FunctionDef) and m.name == "__hash__" for m in c.body) and {id(n) for m in ast.walk(self.d.module) if isinstance(m, ast.FunctionDef) and m.name == "__hash__" for n in ast.walk(m)}
+        hashed = inside and any(isinstance(n, ast.Name) and n.id == "hash" and id(n) not in inside for n in ast.walk(self.d.module))
         for m in c.body:
             if not isinstance(m, ast.FunctionDef):
                 continue

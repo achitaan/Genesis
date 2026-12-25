@@ -1345,7 +1345,8 @@ class Rewrites:
             for m in c.body:
                 if isinstance(m, ast.FunctionDef):
                     methods.setdefault(m.name, []).append(m)
-        methods = {k: v[0] for k, v in methods.items() if len(v) == 1 and not v[0].decorator_list and not v[0].args.kwonlyargs and k not in {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}}
+        assigned = {n.attr for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and not isinstance(n.ctx, ast.Load)}
+        methods = {k: v[0] for k, v in methods.items() if len(v) == 1 and not v[0].decorator_list and not v[0].args.kwonlyargs and k not in assigned}
         fields = getattr(self.module, "class_values", set()) | {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign)} | {w for n in ast.walk(self.module) if isinstance(n, ast.Call) and "namedtuple" in ast.unparse(n.func) for x in ast.walk(n) if isinstance(x, ast.Constant) and isinstance(x.value, str) for w in x.value.replace(",", " ").split()}
         for n in ast.walk(self.module):
             if isinstance(n, ast.Attribute):
@@ -1499,7 +1500,17 @@ class Rewrites:
         for body, f in homes:
             if isinstance(f, ast.FunctionDef):
                 defs.setdefault(f.name, []).append((body, f))
+        index = None  # where each name, attribute and call is; made again after a change
         for name, found in defs.items():
+            if index is None:
+                names, attrs, called = index = {}, {}, {}
+                for i, n in enumerate(ast.walk(self.module)):
+                    if isinstance(n, ast.Name):
+                        names.setdefault(n.id, []).append(n)
+                    elif isinstance(n, ast.Attribute):
+                        attrs.setdefault(n.attr, []).append(n)
+                    elif isinstance(n, ast.Call):
+                        called[id(n.func)] = i, n
             if len(found) != 1 or name.startswith("__"):
                 continue
             body, f = found[0]
@@ -1510,18 +1521,19 @@ class Rewrites:
             if body is not self.module.body and not deco:
                 ps = ps[1:]
             if body is self.module.body:
-                uses = [n for n in ast.walk(self.module) if isinstance(n, ast.Name) and n.id == name]
+                uses = names.get(name, [])
             elif any(hasattr(t, name) for t in (str, list, dict, set, tuple, bytes, collections.Counter, collections.deque)):
                 continue  # x.name() may be a call on a value of a built-in type
             else:
-                uses = [n for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and n.attr == name]
-            calls = [n for n in ast.walk(self.module) if isinstance(n, ast.Call) and any(n.func is u for u in uses)]
+                uses = attrs.get(name, [])
+            calls = [n for _, n in sorted((called[id(u)] for u in uses if id(u) in called), key=lambda c: c[0])]
             if body is not self.module.body and any(n.keywords for n in calls) and any(hasattr(t, name) for t in LIBRARY):
                 continue  # x.name(a=1) may be a call on a value from a module, with its parameters in another order
             for n in calls:
                 # A class or a list given by name is found at its place too.
                 while n.keywords and len(n.args) < len(ps) and n.keywords[0].arg == ps[len(n.args)] and not any(isinstance(x, ast.Starred) for x in n.args):
                     n.args.append(n.keywords.pop(0).value)
+                    index = None
             if not calls or len(calls) != len(uses) or any(isinstance(a, ast.Starred) for n in calls for a in n.args) or any(c is n for c in calls for n in ast.walk(f)):
                 continue
             stored = {n.id for n in ast.walk(f) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)}
@@ -1542,7 +1554,7 @@ class Rewrites:
             keys = list(dict.fromkeys(key(n) for n in calls))
             if not by_class + changed or not (2 <= len(keys) <= 8 or by_class):
                 continue
-            new = []
+            new, index = [], None
             for j, k in enumerate(keys):
                 g = copy.deepcopy(f)
                 g.name = f"{name}_{j}_"

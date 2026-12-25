@@ -206,10 +206,11 @@ def main():
     p.add_argument("--fallback", action="store_true", help="when a program can't be compiled, say why and let CPython run it")
     p.add_argument("--check", action="store_true", help="run the program on many inputs, in Python and as built, and refuse it if the results differ")
     p.add_argument("--sample", action="append", default=[], metavar="FILE", help="with --check: a file, or a folder of files, with typical input for the program; may be repeated")
+    p.add_argument("--same-as", metavar="ORIGINAL", help="with --check: compare the build with this program instead, of which the source is an edited copy")
     p.add_argument("args", nargs="*")
     a = p.parse_args()
-    if a.sample and not a.check or a.check and a.command != "build":
-        p.error("--check goes with build, and --sample with --check")
+    if (a.sample or a.same_as) and not a.check or a.check and a.command != "build":
+        p.error("--check goes with build, and --sample and --same-as go with --check")
     if a.fallback and (a.strict or a.command == "prove"):
         p.error("--fallback goes with build or run, and not with --strict")
     try:
@@ -251,13 +252,14 @@ def checked(a, s, out):
     """Build, and hand the program over only if it does what Python does on every input tried."""
     out = Path(out)
     new = out.with_name(f".{out.name}.{os.getpid()}")
-    python = check.Python(a.source, check.read(a.sample), a.args)
+    truth = a.same_as or a.source
+    python = check.Python(truth, check.read(a.sample), a.args)
     try:
         build(s, a.source, new)
         found, reached = python.results()
         if not found:
             raise Refused(0, "the check could not run the program in Python")
-        r = check.compare(found, reached, new, a.source, a.args)
+        r = check.compare(found, reached, new, truth, a.args)
         if r.differ:
             example = out.with_name(out.name + ".input")
             example.write_bytes(r.example[0])

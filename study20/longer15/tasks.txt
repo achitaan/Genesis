@@ -1,0 +1,822 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+In all four tasks input lines are numbered from 1, counting every line. A line is a command with its fields, separated by one or more spaces; spaces at the start and the end of a line have no meaning. Blank lines and lines whose first non-space character is # are ignored everywhere, also inside blocks. The input is plain ASCII without tabs, and lines are at most 500 characters long.
+
+A "number" is one or more of the digits 0-9 without a sign. Leading zeros are allowed and are not printed again, except where a message repeats a field or token as typed.
+
+An error never stops the program: it is printed at its place in the output as "line N: MESSAGE", with N the number of the line at fault, which is the line of the command if nothing else is said. A command that fails changes nothing and prints nothing else. Where several errors apply to one command, only the first one in the stated order is printed. In all four tasks the order begins like this:
+  1. "unknown command WORD", with WORD being the first word of the line
+  2. "wrong number of fields", if there are more or fewer fields after the command word than its form has
+  3. "bad field FIELD" for the first field from the left, as typed, that has a wrong form or is out of its range
+Then follow the errors named in the tasks, for each command in the order in which they are named there.
+
+A block begins with a certain command and goes on to the next line that has only the word end in it. All lines up to there belong to the block, also if the first line of it is wrong; in that case they are skipped without a message. If there is no such line before the end of the input, all remaining lines belong to the block, and after the errors 2 and 3 of its first line the error is "WORD without end", WORD being the command word, on the first line of the block. The word end outside a block is an unknown command.
+
+Commands print only what is said here; the others print nothing. Output lines have no trailing spaces, and there are no blank lines in the output. Words such as "steps" and "cells" do not change for the number 1. A percentage is always rounded down to a whole number. The examples below are indented by four extra spaces, which belong neither to the input nor to the output.
+
+terms:
+Rewrite terms with rules, as in "add(s(X), Y) -> s(add(X, Y))", until no rule fits any more. A NAME is a small letter a-z followed by any letters, digits and _; only the word when is not a NAME. A VARIABLE is a capital letter A-Z followed by any letters, digits and _. A SIGN is made of 1 to 3 of the characters + - * / < > = & | ^ ~ ! ? @ % and is not "->".
+
+A TERM is one of these:
+  - a VARIABLE, or a number from 0 to 999999999999
+  - a SYMBOL, or SYMBOL(TERM, TERM, ...) with one or more TERMs, its arguments. A SYMBOL is a NAME or one of the calculating symbols $add $sub $mul $div $mod $lt $eq.
+  - TERM SIGN TERM, or SIGN TERM, with an operator that was defined before; the operator is then the symbol, and the TERMs are its arguments
+  - a TERM in parentheses, which only show what belongs together
+Symbols with the same name but another number of arguments are different symbols. Two terms are the same if they are built in the same way, no matter how they were written.
+
+  operator SIGN LEVEL KIND       LEVEL is from 1 to 9, KIND is left, right, none or prefix
+  rules NAME                     begins a block
+  list NAME
+  use NAME ...                   one or more NAMEs
+  strategy WORD                  WORD is innermost or outermost
+  limit N                        N is from 1 to 100000
+  reduce TERM
+  trace N TERM                   N is from 1 to 100
+  equal TERM, TERM
+  explore N TERM                 N is from 1 to 20
+  match TERM, TERM
+  unify TERM, TERM
+  tree TERM
+  overlaps
+  usage
+
+operator defines an operator: with the KIND prefix it stands before its one argument, with the others between two. A higher LEVEL binds more strongly. The level of a term is the LEVEL of its operator if it is written with one, and 10 if it is not, or if it is in parentheses. The argument of a prefix operator must have at least the same level as the operator. For the other KINDs both arguments must have a higher level than the operator, only the left one can also have the same level for the KIND left, and the right one for the KIND right. (So with - of the KIND left, a - b - c is the same as (a - b) - c, and with = of the KIND none, a = b = c is not a term.) Errors: "level LEVEL is KIND", if there is an operator of this LEVEL with another KIND, which is the one printed; "operator SIGN is there already", if the SIGN is defined already. For this, prefix operators and all others are looked at separately: a SIGN can be both.
+
+Reading terms. In commands with a TERM, everything after the command word and N belongs to the TERM or TERMs; "wrong number of fields" is the error only if there is no word at all for them. This text, and every line in a block of rules, is first cut into tokens from left to right: words made of letters, digits and _ that begin with a letter; numbers; a calculating symbol; signs, made of the characters listed for SIGN; and the single characters ( ) , : . Words, numbers and signs are always as long as possible, so that signs that follow each other need a space between them. Spaces between tokens are optional. A $ must be followed directly by a word that is as long as possible and makes one of the calculating symbols. The first of these errors that applies is printed:
+  - "column C: unexpected character X", where no token begins, or "column C: number too large"; the one further left, if there are several
+  - "column C: unexpected TOKEN" for the first token that cannot continue a valid text, whatever would follow; or "column C: unexpected end of line"
+C is the position in the input line, counted from 1; for the end of the line it is the position just after the last character that is not a space. No term in the input is nested more than 40 deep, parentheses included.
+
+Terms are printed with ", " between arguments and no other spaces between a symbol and its parentheses, with one space on both sides of an operator between two terms, and with a prefix operator directly before its argument; only if the argument is printed with a sign as its first character, there is one space between them. Terms with an operator have parentheses around them exactly where the levels demand them.
+
+Every line in a block of rules is a rule:
+  LABEL: LEFT -> RIGHT
+  LABEL: LEFT -> RIGHT when TEST, TEST, ...
+LABEL is a NAME, LEFT and RIGHT are TERMs. A TEST is one of "A less B" (both stand for numbers, and the first one is less), "A not B" (they stand for different terms), "A is number", and "A is name" (it stands for a NAME without arguments); A and B are VARIABLEs or numbers. For every line of the block with an error the first one is printed: the errors for reading; "left side is a variable"; "variable X is not on the left side" for the first such VARIABLE in RIGHT or then in the TESTs; "rule LABEL is there already" for a LABEL that an earlier line of this block without an error has. If there was no error, the rules are kept under the NAME, instead of older ones, and it prints "NAME: N rules". A block without rules is allowed.
+
+list prints every rule of this NAME as "LABEL: LEFT -> RIGHT when TEST, TEST", or "no rules here". Error: "no rules NAME". use says which rules are in use from now on: those of the first NAME, then those of the second and so on, as they are at this moment. (Later changes with rules have no effect on them.) A rule can be in use several times. Error: "no rules NAME" for the first one that is not there. In the beginning no rules are in use. In output a rule in use is called NAME.LABEL, here written as RULE.
+
+A step replaces one part of a term, at one place. The whole term is a place, and so is every argument in it. A rule fits at a place if the VARIABLEs of LEFT can be replaced by terms so that it becomes the part at this place (a VARIABLE that is there several times must stand for the same term everywhere), and all TESTs are true. Then the part is replaced by RIGHT with the same terms for the VARIABLEs. VARIABLEs in the term that is rewritten are like symbols without arguments that no rule knows. A calculating symbol fits if it has exactly two arguments, both are numbers, and the result is allowed: $add, $sub and $mul give the sum, the difference and the product, $div the quotient rounded down, $mod the remainder, $lt and $eq the NAME true or false, as the first is less than or equal to the second one: $lt is true for less, $eq for equal. Not allowed are results below 0 or above 999999999999, and division by 0; then the symbol just stays. In output it is named like a RULE, as in "$add".
+
+The strategy says where the next step is done. For innermost it is the first place at which something fits, if all arguments, from left to right, with everything inside them, are looked at before the term they belong to. For outermost it is the first such place if every term is looked at before its arguments, and these from left to right, with everything inside them. If several things fit there, the calculating symbol comes first, then the first rule in use. In the beginning the strategy is innermost, and the limit is 1000.
+
+A term is too big if it is nested more than 100 deep, or has more than 1000 parts. Every number, VARIABLE and symbol in it is a part; a term without arguments is nested 1 deep, and one with arguments 1 deeper than the deepest of them.
+
+reduce does steps until none is possible, and prints "N steps: TERM". If a further step is possible after as many steps as the limit says, it prints "limit after N steps: TERM". If a step makes the term too big, it ends and prints "too big after N steps", this step included.
+trace does the same with N instead of the limit, and prints before that for every step "K. RULE at PLACE: TERM", with K counting from 1, and the whole TERM after the step (this line is also printed for the step that makes it too big). The PLACE is top for the whole term; otherwise it has the numbers of the arguments on the way to the place, counted from 1, with points between them: 2.1 is the first argument of the second argument.
+equal reduces both TERMs, each one with the full limit, and prints "equal after A and B steps: TERM" or "different after A and B steps: TERM / TERM"; if one of them ended because of the limit or was too big, it prints only "not finished".
+explore looks at all different terms that can be made from TERM with at most N steps, TERM itself included, where every step can be done at any place and with everything that fits there. Terms that are too big are left out and not followed any further. It prints "A terms, B final", B being the number of those in which no step is possible (steps that would make a term too big are possible steps), then for each final one "K steps: TERM", with K the smallest number of steps to it, in the order of K, then in ASCII order of the printed terms. If there are more than 2000 terms, it prints only "more than 2000 terms".
+match prints how the VARIABLEs of the first TERM must be replaced to make it the second one: "X = TERM" for each of them, in the order in which they first occur, or "same" if there are none, or "no match". The VARIABLEs of the second TERM are not replaced, also if they have the same names.
+unify replaces VARIABLEs in both TERMs to make them the same; here VARIABLEs with the same name are the same. It works through pairs of terms, beginning with the two TERMs. Before a pair is looked at, all replacements found so far are made in it. If the two are the same, nothing is done. If the first one is a VARIABLE, it is replaced by the second one from now on, everywhere, also in the replacements found before; otherwise, if the second one is a VARIABLE, it is replaced by the first one. If both have the same symbol, their arguments are the next pairs, from left to right, each with everything inside it before the next one. In all other cases, and if a VARIABLE would be replaced by a term in which it occurs itself, it prints "no unifier". At last it prints "X = TERM" for every replaced VARIABLE, in the order in which they first occur in the two TERMs, or "same" if none is replaced.
+tree prints every part of the TERM on a line of its own, first the symbol, number or VARIABLE, then its arguments, each one with two more spaces before it than the term it belongs to; at last "size S, depth D", the number of parts and how deep it is nested.
+
+overlaps looks for terms on which two rules in use collide. Rules with TESTs are left out. For every rule ONE in use, in their order, for every place in its LEFT where no VARIABLE stands, in the order of outermost, and for every rule TWO in use, in their order: the VARIABLEs of the two rules are taken as different, and if the part of the LEFT of ONE at this place and the LEFT of TWO can be made the same as with unify, there is an overlap. At the place top only those TWO are looked at that come after ONE in the list of rules in use. The overlap term is the LEFT of ONE after these replacements. It becomes the first result by a step with ONE at the top, and the second result by a step with TWO at this place. For every overlap it prints "RULE and RULE at PLACE: TERM" with ONE, TWO and the overlap term, and then, after both results are reduced as by equal, one of "  joined: TERM", "  open: TERM / TERM" if they are different, and "  not finished". Before the results are reduced, the VARIABLEs are named V1, V2 and so on, in the order in which they first occur in the overlap term. The last line is "N overlaps, M not joined".
+
+usage prints for every rule in use and then for every calculating symbol, in the order of the list above, "RULE: K steps", K being the number of steps done with it by reduce, trace and equal since the last use; those with 0 are left out. If there is nothing to print, it is "nothing used". A rule that is in use several times is counted, and printed, for each of its places in the list.
+
+Example input:
+
+    operator + 4 left
+    operator * 5 left
+    operator - 7 prefix
+    operator = 2 none
+    operator ** 5 right
+    rules peano
+      zero: 0 + Y -> Y
+      next: s(X) + Y -> s(X + Y)
+      none: 0 * Y -> 0
+      more: s(X) * Y -> Y + X * Y
+    end
+    list peano
+    use peano
+    reduce s(s(0)) * s(s(s(0)))
+    trace 3 s(0) * (a + b)
+    strategy outermost
+    trace 3 s(0) * (0 + b)
+    rules sums
+      minus: - -X -> X
+      apart: -(X + Y) -> -X + -Y
+      same: X = X -> yes
+    end
+    rules lists
+      put: insert(X, nil) -> cons(X, nil)
+      front: insert(X, cons(Y, R)) -> cons(X, cons(Y, R)) when X less Y
+      back: insert(X, cons(Y, R)) -> cons(Y, insert(X, R)) when Y less X
+      twice: insert(X, cons(X, R)) -> cons(X, R)
+      count: size(cons(X, R)) -> $add(1, size(R))
+      nothing: size(nil) -> 0
+    end
+    use sums lists
+    overlaps
+    strategy innermost
+    reduce size(insert(4, insert(2, insert(7, insert(4, nil)))))
+    usage
+    equal -(a + b), -a + - - -b
+    reduce -(-a * (b + -c)) = - -(d * (a = b))
+    explore 5 - - -(a + b)
+    match f(X, g(Y), X), f(1 + 2, g(Z), 1 + 2)
+    unify f(X, g(X), 3), f(h(Y), Z, Y)
+    unify f(X), X
+    tree f(a + 2 * X)
+    rules wrong
+      one: X -> 1
+      two: f(X) -> g(Y) when Z less 3
+      three: f(a = b = c) -> 2
+      four f(x) -> 1
+      five: f(x) -> 1 when X is big
+      six: f($div(1, 0) -> 1
+    end
+    use lists peano sums rest
+    reduce 3 + 4 ; 5
+    limit 0
+    stop
+Output:
+
+    line 5: level 5 is left
+    peano: 4 rules
+    zero: 0 + Y -> Y
+    next: s(X) + Y -> s(X + Y)
+    none: 0 * Y -> 0
+    more: s(X) * Y -> Y + X * Y
+    11 steps: s(s(s(s(s(s(0))))))
+    1. peano.more at top: a + b + 0 * (a + b)
+    2. peano.none at 2: a + b + 0
+    2 steps: a + b + 0
+    1. peano.more at top: 0 + b + 0 * (0 + b)
+    2. peano.zero at 1: b + 0 * (0 + b)
+    3. peano.none at 2: b + 0
+    3 steps: b + 0
+    sums: 3 rules
+    lists: 6 rules
+    sums.minus and sums.minus at 1: - - -V1
+      joined: -V1
+    sums.minus and sums.apart at 1: - -(V1 + V2)
+      joined: V1 + V2
+    2 overlaps, 0 not joined
+    13 steps: 3
+    lists.put: 2 steps
+    lists.front: 1 steps
+    lists.back: 2 steps
+    lists.twice: 1 steps
+    lists.count: 3 steps
+    lists.nothing: 1 steps
+    $add: 3 steps
+    equal after 1 and 1 steps: -a + -b
+    1 steps: -(-a * (b + -c)) = d * (a = b)
+    10 terms, 1 final
+    2 steps: -a + -b
+    X = 1 + 2
+    Y = Z
+    X = h(3)
+    Y = 3
+    Z = g(h(3))
+    no unifier
+    f
+      +
+        a
+        *
+          2
+          X
+    size 6, depth 4
+    line 44: left side is a variable
+    line 45: variable Y is not on the left side
+    line 46: column 18: unexpected =
+    line 47: column 8: unexpected f
+    line 48: column 29: unexpected big
+    line 49: column 21: unexpected ->
+    line 51: no rules rest
+    line 52: column 14: unexpected character ;
+    line 53: bad field 0
+    line 54: unknown command stop
+
+waterworks:
+Simulate the water supply of some villages, minute by minute. Water is counted in whole litres. A TIME is written D:HH:MM, with the day D, a number from 1 to 99, the hour HH from 00 to 23 and the minute MM from 00 to 59, both with two digits. A NAME, also where the form says TANK, PIPE, PUMP or VILLAGE, is a small letter a-z followed by at most 11 small letters and digits. An ACTION is open, close, start or stop. LEVEL is from 0 to 1000000, a SIDE is above or below.
+
+  new
+  tank NAME SIZE CONTENT                 SIZE is from 1 to 1000000, CONTENT from 0 to SIZE
+  pipe NAME FROM TO RATE                 FROM and TO are NAMEs, RATE is from 1 to 10000
+  pump NAME FROM TO RATE WARMUP          WARMUP is from 0 to 60
+  village NAME TANK USE USE USE USE      USE is from 0 to 10000
+  rule NAME if TANK SIDE LEVEL then ACTION NAME
+  drop NAME
+  at TIME ACTION NAME
+  open PIPE
+  close PIPE
+  start PUMP
+  stop PUMP
+  fail PUMP TIME
+  log WORD                               WORD is on or off
+  run TIME
+  until TANK SIDE LEVEL TIME
+  show
+  plans
+  chart TANK STEP                        STEP is from 1 to 1440
+  report
+  forecast TIME
+  reserve TANK TIME
+  way VILLAGE
+
+In the beginning, and after new, there is nothing, the log is off, and the present time is 1:00:00.
+
+The error "NAME is there already" is the first one for tank, pipe, pump, village and rule: tanks, pipes, pumps, villages and rules that are there all have different names, and none of them is called river or drain. In other places, "no tank NAME", "no pipe NAME", "no pump NAME", "no village NAME" and "no rule NAME" are the errors if there is nothing of this sort with the name. "time TIME is over" is the error if the TIME is not later than the present time; the TIME is printed as D:HH:MM without leading zeros in D.
+
+tank adds a tank. pipe adds a pipe, which is open; pump adds a pump, which is off. FROM is a tank or river, TO is a tank or drain; the river never gets empty, and the drain takes everything. Errors for pipe and pump, after the first one: "no tank NAME" for the first of FROM and TO with which this is not so; "FROM and TO are the same" with these words, if they are the same tank. village adds a village that takes its water from a TANK. The four USEs are the litres it wants in every minute from 00:00 to 05:59, from 06:00 to 11:59, from 12:00 to 17:59 and from 18:00 to 23:59. Error: "no tank NAME".
+
+A pump is off, warming, running or broken. The ACTION start makes a pump that is off warming, and it is running WARMUP minutes later; with the WARMUP 0 it is running at once. stop makes a pump off that is warming or running. open and close open and close a pipe. If an ACTION finds a pump or pipe in another state than said here, it has no effect. As commands, start and stop then have the error "pump NAME is STATE", with the four words above for the STATE, open and close the error "pipe NAME is open" or "pipe NAME is closed". The error before it is "no pump NAME" or "no pipe NAME".
+
+rule adds a rule that does the ACTION with the pipe or pump that is named last. Errors: "NAME is there already"; "no tank NAME"; "tank NAME holds only SIZE", if the LEVEL is greater than the SIZE; "no pipe NAME" for open and close, "no pump NAME" for start and stop. drop takes a rule away. Error: "no rule NAME".
+at plans an ACTION for a TIME. Errors: "time TIME is over"; "no pipe NAME" or "no pump NAME", as for rule.
+fail makes a pump broken, whatever its state was, until this TIME; then it is off. Errors: "no pump NAME"; "pump NAME is broken"; "time TIME is over".
+
+run goes on to this TIME. Error: "time TIME is over". What happens in every minute, in this order ("in order" always means the order in which things were added):
+  1. The time goes up by one minute. All that follows happens at this new time.
+  2. For all pumps, in order: if it is warming and its warming is over now, it is running; if it is broken until now, it is off.
+  3. The ACTIONs planned for this time are done, in order.
+  4. The water flows. Every open pipe and every running pump wants to take its RATE out of FROM, and every village its USE for this time out of its TANK. If a tank holds less than all who take from it want together, each of them gets CONTENT * WANT / SUM litres, rounded down, SUM being all that is wanted from this tank; the litres that are left over are given out one by one to those who want more than 0, in order (pipes, pumps and villages together). All this is calculated with the contents before the flow; only then everything is taken out of the tanks, and what the pipes and pumps have taken is put into their TO. What is then above the SIZE of a tank is lost.
+  5. The rules are looked at, in order. A rule is true if the TANK holds more than LEVEL for above, or less than LEVEL for below. If it is true and was not true when it was looked at in the minute before, or if it is true and looked at for the first time, its ACTION is done.
+
+While the log is on, these lines are printed when time goes on (by run or until), each at its place in the order above:
+  "TIME pump NAME is running"           at 2, not for pumps with the WARMUP 0
+  "TIME pump NAME is repaired"          at 2
+  "TIME plan: ACTION NAME"              at 3, with " (no effect)" behind it if it has none
+  "TIME tank NAME overflows"            at the end of 4, for tanks in order, if the tank loses water but did not in the minute before
+  "TIME village NAME is short"          then for villages in order, if it got less than it wanted, but not in the minute before
+  "TIME village NAME has enough"        in the same place, if it got all, but not in the minute before
+  "TIME rule NAME: ACTION NAME"         at 5, with " (no effect)" as for plans
+
+until goes on until the TANK holds more (above) or less (below) than LEVEL after a minute, or until the TIME is reached; at least one minute passes. It prints "TANK is SIDE LEVEL at TIME" with the present time, or "TANK is not SIDE LEVEL until TIME" if this was not so in any minute. Errors: "no tank NAME"; "tank NAME holds only SIZE" as for rule; "time TIME is over".
+
+show prints "time TIME", then for every tank, in order, "NAME [GAUGE] CONTENT/SIZE CHANGE". The NAME is filled up with spaces to the length of the longest name of a tank; the GAUGE has 20 characters, first a # for every full twentieth of the SIZE that is in the tank, then points; CHANGE is the difference to the content one minute before, as "+5", "-5" or "=" if there is none, or if no minute has passed since the tank was added. Then up to four lines follow, each only if there is something for it: "open: NAME, NAME" with the open pipes, "running: NAME, NAME", "warming: NAME until TIME, NAME until TIME" and "broken: NAME until TIME, NAME until TIME" with the pumps in these states, all in order.
+
+plans prints the rules in order, as "rule NAME: if TANK SIDE LEVEL then ACTION NAME", and " (true)" behind it if it was true when it was last looked at; then the planned ACTIONs that are not done yet as "at TIME ACTION NAME", in the order of time, then in the order in which they were given. If there is nothing, it prints "no plans".
+
+chart shows how the content of a TANK went up and down: the contents at the present time, STEP minutes before, 2 * STEP minutes before and so on, back to the time at which the tank was added, but not more than 60 of them. Each has a column, the present one is the rightmost. There are ten lines; they begin with "100% |", " 90% |" and so on down to " 10% |", the number being right-aligned in three characters. In the line that begins with P there is a # in the column if the content is greater than (P - 10) percent of the SIZE, calculated exactly, else a space. The last line is "from TIME to TIME", with the times of the first and the last column. Error: "no tank NAME".
+
+report prints "time TIME" and then, always in order, for all tanks, then all pipes, all pumps and all villages:
+  "tank NAME: C of SIZE, A in, B out, L lost, lowest X, highest Y"      C is the content; A is all that was put in, also what was lost then; X and Y are the lowest and highest content since it was added
+  "pipe NAME: Q litres, open"                                           or closed
+  "pump NAME: Q litres, M minutes, K starts, STATE"                     M is the number of minutes in which it was running at 4, K the number of times it began to be warming, or running with the WARMUP 0
+  "village NAME: Q litres, R missing, M minutes short, P%"              P is the share of what it got in what it wanted, 100 if it wanted nothing
+
+forecast tells what will happen up to the TIME if no more commands are given. It changes nothing, and nothing is written by the log; the same for reserve. For every tank it prints "tank NAME: C, lowest X at TIME, highest Y at TIME", with the content at the end and the lowest and highest content between now and then, both included, with the first time of each; then for every village "village NAME: R missing", counted from now on. If there are neither, it prints "nothing to tell". Error: "time TIME is over".
+reserve looks for the content that a tank needs now, so that no village at all is short in any minute up to the TIME. It tries K * SIZE / 10, rounded down, for K from 0 to 10, instead of the present content, all else being as it is, and prints "TANK needs X" for the first one with which this is so, or "TANK cannot do it". Errors: "no tank NAME"; "time TIME is over".
+
+way prints a way from the river to a village through pipes and pumps, no matter whether they are open or running, as "river > PIPE > TANK > PUMP > TANK > VILLAGE" with their names. It is the way with the fewest pipes and pumps; among several, compare the first pipe or pump, counted from the river, that is different: the one added earlier counts. If there is none, it prints "no way to VILLAGE". Error: "no village NAME".
+
+Example input:
+
+    tank hill 6000 1500
+    tank low 3000 2400
+    pump big river low 40 10
+    pump lift low hill 30 0
+    pipe back hill low 5
+    pipe creek river low 8
+    village oak hill 4 30 20 25
+    village elm low 2 12 9 14
+    rule fill if hill below 1200 then start lift
+    rule full if hill above 5000 then stop lift
+    rule feed if low below 1500 then start big
+    rule rest if low above 2900 then stop big
+    at 1:07:00 close back
+    at 1:20:00 open back
+    log on
+    plans
+    show
+    run 1:07:30
+    show
+    start lift
+    fail big 1:09:00
+    fail big 1:10:00
+    until low below 500 2:00:00
+    reserve low 1:12:00
+    start big
+    forecast 2:06:00
+    run 1:18:00
+    plans
+    drop rest
+    until hill above 2999 1:20:00
+    log off
+    run 2:12:00
+    chart low 45
+    report
+    way oak
+    show
+    tank hill 5 5
+    pipe x low sea 5
+    rule y if low below 3001 then open back
+    rule y if low below 300 then open lift
+    run 2:12:00
+    village z low 1 2 3
+    swim
+Output:
+
+    rule fill: if hill below 1200 then start lift
+    rule full: if hill above 5000 then stop lift
+    rule feed: if low below 1500 then start big
+    rule rest: if low above 2900 then stop big
+    at 1:07:00 close back
+    at 1:20:00 open back
+    time 1:00:00
+    hill [#####...............] 1500/6000 =
+    low  [################....] 2400/3000 =
+    open: back, creek
+    1:00:34 rule fill: start lift
+    1:01:42 rule feed: start big
+    1:01:52 pump big is running
+    1:03:07 rule rest: stop big
+    1:03:36 rule full: stop lift
+    1:04:26 rule rest: stop big (no effect)
+    1:04:35 tank low overflows
+    1:07:00 plan: close back
+    1:07:14 rule fill: start lift
+    time 1:07:30
+    hill [###.................] 1179/6000 =
+    low  [###############.....] 2396/3000 -34
+    open: creek
+    running: lift
+    line 20: pump lift is running
+    line 22: pump big is broken
+    1:07:57 rule feed: start big (no effect)
+    low is below 500 at 1:08:26
+    low needs 2700
+    line 25: pump big is broken
+    tank hill: 1420, lowest 6 at 1:09:30, highest 1445 at 2:05:59
+    tank low: 13, lowest 8 at 1:08:41, highest 492 at 1:08:26
+    village oak: 15358 missing
+    village elm: 9680 missing
+    1:08:41 village elm is short
+    1:09:00 pump big is repaired
+    1:09:30 village oak is short
+    rule fill: if hill below 1200 then start lift (true)
+    rule full: if hill above 5000 then stop lift
+    rule feed: if low below 1500 then start big (true)
+    rule rest: if low above 2900 then stop big
+    at 1:20:00 open back
+    1:20:00 plan: open back
+    hill is not above 2999 until 1:20:00
+    100% |    # ####
+     90% | #  ######
+     80% |##  #######
+     70% |## ########
+     60% |###########
+     50% |###########
+     40% |###########
+     30% |############
+     20% |############
+     10% |#################################################
+    from 1:00:00 to 2:12:00
+    time 2:12:00
+    tank hill: 8 of 6000, 21839 in, 23331 out, 0 lost, lowest 6, highest 5016
+    tank low: 10 of 3000, 25586 in, 26987 out, 989 lost, lowest 8, highest 3000
+    pipe back: 5266 litres, open
+    pipe creek: 17280 litres, open
+    pump big: 3040 litres, 76 minutes, 1 starts, off
+    pump lift: 21839 litres, 1908 minutes, 2 starts, running
+    village oak: 18065 litres, 22631 missing, 1175 minutes short, 44%
+    village elm: 5148 litres, 13219 missing, 1640 minutes short, 28%
+    river > big > low > lift > hill > oak
+    time 2:12:00
+    hill [....................] 8/6000 =
+    low  [....................] 10/3000 =
+    open: back, creek
+    running: lift
+    line 37: hill is there already
+    line 38: no tank sea
+    line 39: tank low holds only 3000
+    line 40: no pipe lift
+    line 41: time 2:12:00 is over
+    line 42: wrong number of fields
+    line 43: unknown command swim
+
+crates:
+Keep the levels of a game in which a man pushes crates onto goals, play it, and find solutions. A NAME is a small letter a-z followed by at most 11 small letters and digits.
+
+A level is a map made of rows of characters, one for each cell:
+  X wall     _ free floor     o goal     c crate on the floor     C crate on a goal     m man on the floor     M man on a goal
+A map is as wide as its longest row; shorter rows are filled up with walls at their right end. Rows are numbered from the top, columns from the left, both from 1. Everything outside the map is wall.
+
+The man moves by one cell up, down, left or right. He cannot enter a wall. If there is a crate in the cell that he moves to, he pushes it one cell further in the same direction; this is a push. He cannot move if the cell behind the crate is a wall or has a crate, too. Every push is also a move. The position is solved when all crates are on goals.
+
+MOVES are written as one word with the letters u, d, l and r for the directions, where a number from 1 to 999 directly before a letter says how often it is done: 3ru is the same as rrru. In output pushes are written with the capital letters U, D, L and R, all other moves with small letters, and two or more moves that follow each other and have the same letter are always written with their number, as in "2r3Ru". In input a capital letter means the same as the small one.
+
+  level NAME                          begins a block; every line of it is a row of the map
+  levels
+  play NAME
+  try NAME MOVES
+  go MOVES
+  walk ROW COLUMN
+  push ROW COLUMN ROW COLUMN
+  undo N                              N is from 1 to 999
+  redo N
+  mark NAME
+  back NAME
+  show
+  moves
+  reach
+  trail
+  dead
+  check
+  bound
+  solve N                             N is from 1 to 60
+  scores
+
+ROW and COLUMN are numbers from 1 to 20. For all commands but level, levels, play, try and scores the first error after those for fields is "no level is open", if no level was opened with play yet.
+
+level keeps a new level. Errors: "level NAME is there already"; "map is empty"; "bad row TEXT" on the line of the first row that is not made of 1 to 20 of the characters above, with TEXT as typed, but without the spaces at its start and end; "more than 20 rows"; "N men instead of 1"; "no crates"; "more than 8 crates"; "N crates but M goals", if the numbers are not the same. (A crate or a man on a goal counts also as a goal.) If all is well, it prints "level NAME: H rows, W columns, N crates".
+levels prints the same line for every level, in ASCII order of the names, or "no levels".
+play opens a level, with crates and man as in its map, and begins a new game with it. Error: "no level NAME".
+
+go does the MOVES one after the other. If one of them is not possible, it ends there, and prints "stopped at move K: wall" or "stopped at move K: crate cannot move", K being the number of this move among the MOVES, counted from 1. The moves before it stay done.
+Whenever a push done by go, walk or push has made a position solved that was not solved before, it prints "solved with M moves, P pushes", the numbers of all moves and pushes in the game up to this one. go then continues with the rest of the MOVES.
+try does the MOVES in the level NAME, beginning with the position in its map, in the same way, but outside of any game: the present game, the scores and everything else stay as they are, and it prints only one line: the one with "stopped" if it ends early, else "solved after M moves, P pushes" if the position at the end is solved, else "not solved after M moves, P pushes". Error: "no level NAME".
+
+walk lets the man walk to a cell without pushing, with as few moves as possible. If there are several such ways, compare the first move that is different: d comes before l, l before r, r before u. (This is what "the first way" means from here on.) It prints "N moves: MOVES", or "0 moves" if he is there already. Errors: "no cell ROW COLUMN", if it is outside the map; "cell ROW COLUMN is not free", if there is a wall or a crate; "no way to ROW COLUMN".
+push brings the crate from the first cell to the second one, without pushing any other crate, with as few pushes as possible; how many moves this takes does not count. If there are several ways, the first way counts, comparing the directions of the pushes only. Before every push the man walks to the cell from which he pushes, as walk would do it. It prints "N pushes, M moves: MOVES", M being the number of all moves, pushes included. Errors: "no cell ROW COLUMN", for the first cell outside the map; "no crate at ROW COLUMN"; "cell ROW COLUMN is not free", if there is a wall or a crate in the second cell (also if it is the first cell again); "crate cannot get to ROW COLUMN".
+The lines printed by walk and push come before a line with "solved".
+
+undo takes back the last N moves. Error: "only K moves to take back", with K the number of moves in the game, if there are fewer. redo does the last N moves again that were taken back. Error: "only K moves to do again". When go, walk or push have done at least one move, there is nothing any more to do again. undo and redo print nothing, also when a position becomes solved.
+mark keeps the present position together with all moves that led to it under the NAME, instead of an older one. back returns to it, and then there is nothing to do again. play takes all marks away. Error for back: "no mark NAME".
+
+show prints the map with the present position, with the characters as above, and "M moves, P pushes, K of N crates on goals".
+moves prints "M moves: MOVES" with all moves of the game up to now, or "0 moves".
+reach prints the map like show, but with + in every cell that the man can walk to without a push, except his own one, whether it is a goal or not; then "N cells", their number.
+trail prints the map without the man and the crates, only with X, _ and o, but with a digit in every cell that the man has entered in the game up to now: how often he did, 9 also for more than 9. The cell where he began counts as entered once at the beginning.
+
+A cell that is no wall is dead if a crate that is there could not be pushed onto any goal, even if it were the only crate on the map and the man could always get to every cell that is no wall.
+dead prints the map without the man and the crates as for trail, but with x in the dead cells; then "N dead cells".
+check looks for trouble. It prints "crate at ROW COLUMN is on a dead cell" for each such crate, by rows from the top, and in a row from the left; then "block at ROW COLUMN" for every square of 2 by 2 cells on the map that has only walls and crates in it and at least one crate that is not on a goal, with its cell at the top left, in the same order. If there is none of all these, it prints "no trouble".
+bound tells how many pushes are needed at least. For a crate and a goal, the distance is the smallest number of pushes to bring the crate there if it were the only one on the map and the man could always get to every cell that is no wall. Every crate gets a goal of its own, so that the sum of the distances is as small as possible. It prints "at least N pushes" with this sum, or "cannot be solved" if there is no way to do this.
+
+solve looks for a solution from the present position on with at most N pushes, and does not change the game. It takes the one with the fewest pushes; how many moves it takes does not count. If there are several, compare the first push that is different: the one whose crate is in the higher row comes first, then the one whose crate is further left, then the direction in the order d, l, r, u. Before every push the man walks as walk would do it. It prints "P pushes, M moves: MOVES", or "solved already", or "no solution with N pushes".
+
+scores prints for every level, in ASCII order of the names, "NAME: solved K times, best M moves, P pushes" or "NAME: not solved". K says how often a line "solved with" was printed for it, and M and P are those of the line with the fewest moves, or with the fewest pushes if several have as few moves. If there are no levels, it prints "no levels".
+
+Example input:
+
+    level cellar
+      XXXXX
+      X_m_XXX
+      X_co__X
+      X_c___X
+      XX_o_XX
+      XXXXX
+    end
+    play cellar
+    show
+    solve 20
+    bound
+    dead
+    reach
+    walk 4 2
+    go 2u2rd5l
+    go r2d
+    moves
+    check
+    trail
+    undo 3
+    redo 1
+    undo 9
+    mark here
+    push 3 3 3 4
+    push 4 3 5 4
+    show
+    back here
+    solve 9
+    go 2dRd2r2ulD2luR2l
+    redo 1
+    check
+    levels
+    scores
+    try cellar 2l
+    try cellar rdldrDl
+    try cellar l2dRd2r2ulD2luR
+    level attic
+      Xmc_o
+      _
+      Xoc
+    end
+    level stairs
+      XX
+      XcM
+      X-c
+    end
+    level attic
+      mcco
+    end
+    play attic
+    walk 1 5
+    push 1 2 1 3
+    push 1 3 1 1
+    walk 2 1
+    undo 5
+    back here
+    solve 0
+    climb
+    scores
+Output:
+
+    level cellar: 6 rows, 7 columns, 2 crates
+    XXXXXXX
+    X_m_XXX
+    X_co__X
+    X_c___X
+    XX_o_XX
+    XXXXXXX
+    0 moves, 0 pushes, 0 of 2 crates on goals
+    3 pushes, 15 moves: l2dRd2r2ulD2luR
+    at least 3 pushes
+    XXXXXXX
+    XxxxXXX
+    Xx_o_xX
+    Xx___xX
+    XXxoxXX
+    XXXXXXX
+    9 dead cells
+    XXXXXXX
+    X+m+XXX
+    X+c+++X
+    X+c+++X
+    XX+++XX
+    XXXXXXX
+    13 cells
+    3 moves: l2d
+    stopped at move 7: crate cannot move
+    12 moves: l2d2u2rdLr2d
+    crate at 3 2 is on a dead cell
+    XXXXXXX
+    X221XXX
+    X212__X
+    X1_1__X
+    XX_1_XX
+    XXXXXXX
+    1 pushes, 2 moves: dR
+    line 26: crate cannot get to 5 4
+    XXXXXXX
+    X___XXX
+    X_mC__X
+    X_c___X
+    XX_o_XX
+    XXXXXXX
+    3 moves, 1 pushes, 1 of 2 crates on goals
+    3 pushes, 14 moves: 2dRd2r2ulD2luR
+    solved with 15 moves, 3 pushes
+    stopped at move 16: wall
+    line 31: only 0 moves to do again
+    no trouble
+    level cellar: 6 rows, 7 columns, 2 crates
+    cellar: solved 1 times, best 15 moves, 3 pushes
+    stopped at move 2: wall
+    stopped at move 7: crate cannot move
+    solved after 15 moves, 3 pushes
+    level attic: 3 rows, 5 columns, 2 crates
+    line 46: bad row X-c
+    line 48: level attic is there already
+    line 52: no way to 1 5
+    line 53: no crate at 1 2
+    line 54: cell 1 1 is not free
+    line 55: no way to 2 1
+    line 56: only 0 moves to take back
+    line 57: no mark here
+    line 58: bad field 0
+    line 59: unknown command climb
+    attic: not solved
+    cellar: solved 1 times, best 15 moves, 3 pushes
+
+workshop:
+Keep the parts, recipes, purchases and sales of a workshop. A NAME, also where the form says PART, SUPPLIER or CUSTOMER, is a small letter a-z followed by at most 15 small letters, digits and -. A COUNT is a number from 1 to 99999. A PRICE is a number, or a number followed directly by a point and exactly two digits; it is from 0.01 to 99999.99. Sums of money are always printed with two digits after the point, such as 0.50 or -12.00. "In 12 characters" means right-aligned, with spaces before it (longer ones take the room they need). "By name" means in ASCII order of the names.
+
+  part PART LOW                              LOW is from 0 to 99999
+  recipe PART COUNT                          begins a block
+  supplier SUPPLIER DAYS                     DAYS is from 1 to 99
+  offer SUPPLIER PART COUNT PRICE
+  stock PART COUNT PRICE
+  order SUPPLIER PART COUNT
+  cancel NUMBER                              NUMBER is from 1 to 99999
+  day N                                      N is from 1 to 9999
+  make PART TIMES                            TIMES is from 1 to 999
+  build PART COUNT
+  sell PART COUNT PRICE CUSTOMER
+  scrap PART COUNT
+  list
+  lots PART
+  history PART
+  orders
+  tree PART
+  used PART
+  best PART COUNT
+  plan PART COUNT
+  needs PART COUNT
+  low
+  sales
+  customers
+  classes
+
+The errors "no part PART" and "no supplier SUPPLIER" come first for all commands with such fields, except that the SUPPLIER is not looked for in supplier, nor the PART in part; if there are both fields, they are looked at from left to right.
+
+part adds a part, of which at least LOW pieces should be there. If it is there already, only LOW is changed. supplier adds a supplier who needs so many DAYS to deliver, or changes the DAYS of one that is there (orders already made keep their day).
+
+recipe says how a PART is made: once done, the recipe gives COUNT pieces of it. Every line in the block is "COUNT PART", what is needed for this. It replaces an older recipe of the PART. After the error "no part PART" for the first line, all lines of the block are looked at, and for every line at fault its first error is printed: "wrong number of fields", "bad field FIELD", "no part PART", "PART is there twice" if a line above it in the block, without an error, has the same PART. If there was none, these errors follow on the line with recipe: "recipe is empty"; "PART would need itself", if the PART of the recipe is in one of its lines, or is needed to make one of the parts there, directly or through other recipes.
+
+The pieces of a part lie in lots. A lot has the day on which it came, a number of pieces, a value, and a source. Whenever pieces are taken away, they are taken from the oldest lot first, that is the one that was added first. If a lot is used up, it is gone, and its whole value goes with it; if K of its N pieces are taken, their value is VALUE * K / N, rounded down to whole hundredths, and the rest of the value stays in the lot. The value of the pieces taken is the sum over all lots from which they come.
+
+offer says that a SUPPLIER sells the PART for this PRICE each, if at least COUNT pieces are ordered together. It replaces an older offer of this SUPPLIER for the same PART and COUNT. For an order of K pieces, the offer counts that has the greatest COUNT among those with a COUNT not greater than K, and the total is K * PRICE.
+stock adds a lot with the source "stock", which has the value COUNT * PRICE.
+order orders pieces and prints "order N: COUNT PART from SUPPLIER for TOTAL, day D". The orders are numbered 1, 2, 3 and so on; D is the present day plus the DAYS of the supplier. Error, after those above: "SUPPLIER does not sell COUNT PART", if no offer counts for it, with the number, as in "smith does not sell 5 bolt".
+cancel cancels an order. Errors: "no order N"; "order N has arrived"; "order N is cancelled".
+day goes on to this day; the first day is 1. All orders whose day is reached then arrive, in the order of their days, then of their numbers: each one becomes a lot with the source "order N", with the total as its value and its day D as day, and "day D: order N, COUNT PART" is printed. Error: "day N is over", if N is not greater than the present day.
+
+make does the recipe of the PART TIMES times at once: for every line of the recipe, in order, TIMES * COUNT pieces are taken away; then all that is made becomes one lot, with the source "made" and the sum of the values of what was taken as its value. It prints "made N PART for VALUE". Errors: "PART has no recipe"; "N PART missing" for the first line of the recipe for which there are not enough pieces, N being the number that is missing.
+sell sells pieces for a PRICE each to a CUSTOMER, and prints "sold for TOTAL, gain G", the gain being TOTAL minus the value of the pieces taken. scrap throws pieces away and prints "lost VALUE". Error for both: "only N PART there", if there are fewer than COUNT.
+
+plan finds out what must be done to make at least COUNT more pieces of a PART with a recipe, when other parts are taken from what is there as far as possible. It works like this, with a list of the pieces that are there now and are not given away yet:
+  To make K pieces of a part, its recipe must be done as few times as gives at least K; call this T times. For every line of the recipe, in order, get T * COUNT pieces of its part. After that comes the step "make T times PART". What the recipe gives in excess of K is then put on the list as not given away.
+  To get K pieces of a part, take as many as possible of those not given away. If this is not enough and the part has a recipe, make the pieces that are missing. If it has no recipe, they are missing.
+For the PART itself, nothing is taken from the list: COUNT pieces are made. plan prints the steps in this order, one line for each, as "make T times PART (N)", with N the number of pieces that this gives. Then for every part of which pieces are missing, by name, with K the sum of all missing pieces, it prints "missing K PART: order N from SUPPLIER for TOTAL", which is the best way to buy them (see best), or "missing K PART: no offer". The last line is "nothing missing", or "cost TOTAL, D days", with the sum of these totals and the greatest DAYS of these suppliers, or "cannot be bought" if one of them has no offer. Orders under way are not looked at. Error: "PART has no recipe".
+needs prints the same as plan would print if there were no pieces of any part, but without the lines for steps, and with the word "need" instead of "missing" at the beginning of the lines. Error: "PART has no recipe".
+build does the steps that plan would print, each one like make, and prints what make prints for each. Errors: "PART has no recipe"; "N OTHER missing" for the first part, by name, of which plan would find pieces missing.
+
+best shows how to buy at least COUNT pieces of a PART. For every SUPPLIER with an offer for the PART, the numbers of pieces to be looked at are COUNT, if an offer counts for it, and the COUNTs of all his offers for this PART that are greater. The one with the lowest total is taken, among several the smallest one. It prints for every SUPPLIER "SUPPLIER: N for TOTAL, D days", the lowest total first, then the fewest DAYS, then by name. The first line is the best way to buy. If there are none, it prints "no offer".
+
+list prints for every part, by name, "PART COUNT VALUE" and, if it is so, ", K ordered" with the pieces in all orders that are on their way, and then ", low" if COUNT plus K is less than LOW. The PART is filled up with spaces to the length of the longest name of a part (the word total included), COUNT is in 8 characters and VALUE in 12, with one space between them. The last line is "total" in the same form, with the sums over all parts. If there are no parts, it prints "no parts"; the same is true for low.
+lots prints for the lots of the PART, the oldest first, "day D: COUNT for VALUE, SOURCE", or "no lots".
+history prints for everything that changed the number of pieces of the PART, in order, "day D: CHANGE = COUNT, WHAT", with CHANGE as +5 or -5, COUNT the number afterwards, and WHAT one of "stock", "order N", "made", "for OTHER" (taken to make this part), "sold to CUSTOMER" and "scrapped". For a delivery D is the day for which the order was announced. If there is nothing, it prints "no history".
+orders prints for every order that is on its way, by day, then by number, "order N: COUNT PART from SUPPLIER for TOTAL, day D", or "no orders".
+tree prints the PART and all that it is made of: "PART" in the first line, then for every line of its recipe, in order, "COUNT PART" with two spaces before it, each one followed in the same way by what this part is made of, with two more spaces, and so on. If a recipe gives more than one piece, " (gives N)" follows after the name of the part.
+used prints all parts for which the PART is needed, by name: "OTHER: directly" if it is in the recipe of the OTHER part, "OTHER: through THIRD" if it is not, but needed to make something in this recipe; the THIRD is the first part in the recipe for which it is needed. If there are none, it prints "not used".
+low prints for every part, by name, for which COUNT plus K as in list is less than LOW, "PART: N below LOW" with the difference N, and after it, if it has a recipe, ", make T times", as few as give at least N; else, if there is an offer, ", order M from SUPPLIER for TOTAL", the best way to buy N; else ", no offer". If there are none, it prints "nothing low".
+sales prints for every part that was sold "PART: N sold, INCOME - COST = GAIN, P%", with the pieces, the sum of the totals, the sum of the values taken, the gain, and P the share of the gain in the INCOME; if the gain is negative, P is calculated without its sign and has a - before it (but not before 0). The highest gain comes first, then by name. The last line is "all: ..." in the same form. If nothing was sold, it prints "no sales"; the same is true for customers.
+customers prints for every CUSTOMER "CUSTOMER: TOTAL in K sales, mostly PART", with the sum he paid, the number of sell commands, and the PART on which he spent most (the first by name, if there are several). The highest TOTAL comes first, then by name.
+classes puts the parts that have a value above 0 in classes. They are ordered by the value of all their lots, the highest first, then by name. A part is in class A if the values of all parts before it together are less than 70 percent of the value of all, else in class B if they are less than 90 percent, else in class C. It prints "CLASS PART VALUE P%", with PART filled up to the longest name among these, VALUE in 12 characters, and P the share of its value in the value of all. If there are none, it prints "nothing of value".
+
+Example input:
+
+    part cart 2
+    part wheel 0
+    part axle 4
+    part board 10
+    part nail 100
+    part iron 0
+    part rope 5
+    recipe cart 1
+      4 wheel
+      2 axle
+      6 board
+      40 nail
+    end
+    recipe wheel 2
+      3 board
+      1 iron
+      15 nail
+    end
+    recipe axle 3
+      2 iron
+    end
+    supplier smith 3
+    supplier mill 5
+    supplier fair 9
+    offer smith iron 1 4.50
+    offer smith nail 100 0.05
+    offer smith nail 1000 0.03
+    offer mill board 1 2.20
+    offer mill board 20 1.75
+    offer fair iron 10 3
+    offer fair nail 50 0.05
+    tree cart
+    used iron
+    needs cart 1
+    best nail 610
+    best iron 8
+    order smith nail 1000
+    order mill board 18
+    order mill board 30
+    order smith iron 5
+    cancel 2
+    stock nail 40 0.06
+    stock iron 1 4
+    day 5
+    orders
+    make wheel 1
+    plan cart 1
+    make cart 1
+    day 6
+    list
+    build cart 1
+    lots wheel
+    history wheel
+    lots nail
+    sell cart 1 95 anna
+    sell wheel 1 5.50 bert
+    stock wheel 3 7.35
+    sell wheel 1 8 bert
+    sell wheel 3 5 carl
+    scrap nail 7
+    scrap rope 1
+    low
+    sales
+    customers
+    classes
+    list
+    recipe iron 1
+      2 rope
+      1 ropes
+      0 nail
+      3 rope
+    end
+    recipe iron 1
+      1 cart
+    end
+    order fair iron 5
+    make rope 2
+    build cart 3
+    cancel 1
+    day 6
+    paint cart
+Output:
+
+    cart
+      4 wheel (gives 2)
+        3 board
+        1 iron
+        15 nail
+      2 axle (gives 3)
+        2 iron
+      6 board
+      40 nail
+    axle: directly
+    cart: through wheel
+    wheel: directly
+    need 12 board: order 12 from mill for 26.40
+    need 4 iron: order 4 from smith for 18.00
+    need 70 nail: order 70 from fair for 3.50
+    cost 47.90, 9 days
+    smith: 1000 for 30.00, 3 days
+    fair: 610 for 30.50, 9 days
+    fair: 10 for 30.00, 9 days
+    smith: 8 for 36.00, 3 days
+    order 1: 1000 nail from smith for 30.00, day 4
+    order 2: 18 board from mill for 39.60, day 6
+    order 3: 30 board from mill for 52.50, day 6
+    order 4: 5 iron from smith for 22.50, day 4
+    day 4: order 1, 1000 nail
+    day 4: order 4, 5 iron
+    order 3: 30 board from mill for 52.50, day 6
+    line 46: 3 board missing
+    make 2 times wheel (4)
+    make 1 times axle (3)
+    make 1 times cart (1)
+    missing 12 board: order 12 from mill for 26.40
+    cost 26.40, 5 days
+    line 48: 4 wheel missing
+    day 6: order 3, 30 board
+    axle         0         0.00, low
+    board       30        52.50
+    cart         0         0.00, low
+    iron         6        26.50
+    nail      1040        32.40
+    rope         0         0.00, low
+    wheel        0         0.00
+    total     1076       111.40
+    made 4 wheel for 20.80
+    made 3 axle for 9.00
+    made 1 cart for 38.80
+    no lots
+    day 6: +4 = 4, made
+    day 6: -4 = 0, for cart
+    day 4: 970 for 29.10, order 1
+    sold for 95.00, gain 56.20
+    line 56: only 0 wheel there
+    sold for 8.00, gain 0.65
+    line 59: only 2 wheel there
+    lost 0.21
+    line 61: only 0 rope there
+    axle: 3 below 4, make 1 times
+    cart: 2 below 2, make 2 times
+    rope: 5 below 5, no offer
+    cart: 1 sold, 95.00 - 38.80 = 56.20, 59%
+    wheel: 1 sold, 8.00 - 7.35 = 0.65, 8%
+    all: 2 sold, 103.00 - 46.15 = 56.85, 55%
+    anna: 95.00 in 1 sales, mostly cart
+    bert: 8.00 in 1 sales, mostly wheel
+    A board        31.50 36%
+    A nail         28.89 33%
+    A wheel        14.70 16%
+    B iron          9.00 10%
+    C axle          3.00 3%
+    axle         1         3.00, low
+    board       18        31.50
+    cart         0         0.00, low
+    iron         2         9.00
+    nail       963        28.89
+    rope         0         0.00, low
+    wheel        2        14.70
+    total      986        87.09
+    line 69: no part ropes
+    line 70: bad field 0
+    line 71: rope is there twice
+    line 73: iron would need itself
+    line 76: fair does not sell 5 iron
+    line 77: rope has no recipe
+    line 78: 15 board missing
+    line 79: order 1 has arrived
+    line 80: day 6 is over
+    line 81: unknown command paint

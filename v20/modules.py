@@ -514,6 +514,8 @@ class Joined:
             for c in ast.walk(s):
                 if isinstance(c, ast.ClassDef):
                     c.home_ = f.name
+                if hasattr(c, "file_"):
+                    del c.file_
             body.append(s)
         return ast.Module(body, [])
 
@@ -522,7 +524,9 @@ class Joined:
         if g is self.main or not isinstance(n.ctx, ast.Load):
             raise Refused(n.lineno, "this use of a file is not supported yet")
         g.value = f"file{MARK}{g.number}{MARK}"
-        return ast.copy_location(ast.Name(g.value, ast.Load()), n)
+        new = ast.copy_location(ast.Name(g.value, ast.Load()), n)
+        new.file_ = g  # until the tree is stored
+        return new
 
     def add_values(self, rest):
         wanted = {n.attr for _, s in rest for n in ast.walk(s) if isinstance(n, ast.Attribute)}
@@ -627,6 +631,22 @@ class Rename:
                 return self.made(got, n, env)
         n.value = self.visit(n.value, env)
         return n
+
+    def v_For(self, n, env):
+        """A loop over files of the program is written out: `for m in (add, show): m.register(commands)`."""
+        x = n.iter
+        if isinstance(x, ast.Name) and x.id not in env:
+            got = self.w.follow(self.f, x.id)
+            made = [s for f, s in self.w.order if isinstance(got, tuple) and got[0] == "own" and f is got[1] and isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and s.targets[0].id == got[2]]
+            x, home = (made[0].value, got[1]) if len(made) == 1 and got[2] not in got[1].changed else (x, None)
+        else:
+            home = self.f
+        if home and isinstance(n.target, ast.Name) and isinstance(x, (ast.Tuple, ast.List)) and x.elts and not n.orelse and not any(isinstance(b, (ast.Break, ast.Continue)) for s in n.body for b in ast.walk(s)):
+            those = [getattr(e, "file_", None) or self.w.chain(e, env if home is self.f else {}, home) if isinstance(e, (ast.Name, ast.Attribute)) else None for e in x.elts]
+            if all(isinstance(g, File) for g in those):
+                body = [self.visit(s, env | {n.target.id: g}) for g in those for s in pickle.loads(pickle.dumps(n.body))]
+                return ast.copy_location(ast.If(ast.copy_location(ast.Constant(True), n), body, []), n)
+        return self.each(n, env)
 
     def v_ExceptHandler(self, n, env):
         if n.name:

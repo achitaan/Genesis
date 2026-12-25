@@ -1578,7 +1578,9 @@ def b_format(s, e):
 
 def stop(s, e):
     for a in e.args:
-        s.ev(a)
+        flow(s.ev(a), s.exits)
+    if not e.args:
+        flow(T("none"), s.exits)
     e.never = True
     e.cg = lambda: f"exit_({s.g(e.args[0]) if e.args else 'None()'}, {e.lineno})"
     return T("none")

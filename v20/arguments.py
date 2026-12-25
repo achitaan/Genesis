@@ -116,10 +116,24 @@ class Action:
 
 class Parser:
     def __init__(self, real, call):
+        self.fails = getattr(call, "fails", None)
         self.real, self.call, self.actions, self.groups, self.defaults, self.subs = real, call, [], [], {}, {}
 
 
 MAKES = {"add_subparsers", "add_parser", "add_argument_group", "add_mutually_exclusive_group"}
+
+
+def blocks(home):
+    """The lists of statements of a function or module, without those of functions inside it: a parser may be made in a try."""
+    out, todo = [], [home]
+    while todo:
+        n = todo.pop()
+        for part in ("body", "orelse", "finalbody"):
+            if isinstance(b := getattr(n, part, None), list):
+                out.append(b)
+                todo += [s for s in b if not isinstance(s, (ast.FunctionDef, ast.ClassDef))]
+        todo += getattr(n, "handlers", [])
+    return out
 
 
 class Unfold:
@@ -133,10 +147,11 @@ class Unfold:
     def run(self):
         makes = lambda s: isinstance(s, (ast.Assign, ast.AnnAssign)) and isinstance(s.value, ast.Call) and self.full(s.value.func) == "argparse.ArgumentParser"
         for home in [self.module, *(f for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef))]:
-            if any(makes(s) for s in home.body):
-                self.parsers, self.local = set(), {}
-                home.body[:] = self.block(list(home.body))
-                self.sweep(home.body)
+            for body in blocks(home):
+                if any(makes(s) for s in body):
+                    self.parsers, self.local = set(), {}
+                    body[:] = self.block(list(body))
+                    self.sweep(body)
         self.sweep(self.module.body)
 
     def sweep(self, body):
@@ -298,10 +313,66 @@ class Unfold:
         return out
 
 
+def own_parsers(module, full):
+    """class Parser(argparse.ArgumentParser) with an error() of its own: the class becomes the function error()."""
+    for c in list(module.body):
+        if not isinstance(c, ast.ClassDef) or len(c.bases) != 1 or full(c.bases[0]) != "argparse.ArgumentParser" or c.keywords or c.decorator_list:
+            continue
+        body = [s for s in c.body if not isinstance(s, ast.Pass) and not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
+        refuse = lambda n: Refused(n.lineno, "in a class based on ArgumentParser only error(self, message) that ends the program or raises an exception is supported yet")
+        f = body[0] if body else None
+        if len(body) > 1 or f and not (isinstance(f, ast.FunctionDef) and f.name == "error" and len(f.args.args) == 2 and not f.decorator_list and not f.args.defaults):
+            raise refuse(body[-1])
+        if f:
+            me, message = (a.arg for a in f.args.args)
+            own = lambda n, name: isinstance(n, ast.Attribute) and n.attr == name and isinstance(n.value, ast.Name) and n.value.id == me
+            code = lambda text, at: placed(ast.parse(text, mode="eval").body, at)
+
+            class Own(ast.NodeTransformer):
+                def visit_Call(self, n):
+                    self.generic_visit(n)
+                    if own(n.func, "print_usage") and len(n.args) <= 1:
+                        new = code("print(usage_, end='')", n)
+                        new.keywords += [ast.copy_location(ast.keyword("file", a), a) for a in n.args]
+                        return new
+                    if own(n.func, "format_usage") and not n.args:
+                        return code("usage_", n)
+                    if own(n.func, "exit") and len(n.args) <= 2 and not n.keywords:
+                        new = code("args_exit_(0, '')", n)
+                        new.args[:len(n.args)] = n.args
+                        return new
+                    if isinstance(n.func, ast.Attribute) and n.func.attr == "error" and ast.unparse(n.func.value) in ("super()", f"super({c.name}, {me})") and len(n.args) == 1:
+                        new = code("args_error_(usage_, prog_, 0)", n)
+                        new.args[2] = n.args[0]
+                        return new
+                    return n
+
+                def visit_Attribute(self, n):
+                    self.generic_visit(n)
+                    return code("prog_", n) if own(n, "prog") else n
+            f = Own().visit(f)
+            last = f.body[-1]
+            ends = isinstance(last, ast.Raise) or isinstance(last, ast.Expr) and isinstance(last.value, ast.Call) and ast.unparse(last.value.func) in ("args_exit_", "args_error_", "sys.exit")
+            if not ends or any(isinstance(n, ast.Name) and n.id == me for n in ast.walk(f)) or any(isinstance(n, ast.Return) for n in ast.walk(f)):
+                raise refuse(f)
+            f.name = f"args_error_{c.name}_"
+            f.args = placed(ast.parse(f"def f(usage_, prog_, {message}): pass").body[0].args, f)
+            f.returns = None
+        module.body[module.body.index(c):module.body.index(c) + 1] = [f] if f else []
+        for n in ast.walk(module):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == c.name:
+                n.func, n.fails = copy.deepcopy(c.bases[0]), f and f.name
+        for n in ast.walk(module):
+            for part in ("annotation", "returns"):
+                if isinstance(x := getattr(n, part, None), ast.Name) and x.id == c.name:
+                    setattr(n, part, copy.deepcopy(c.bases[0]))
+
+
 def arguments(shims, path):
     module, full = shims.module, shims.full
     if not any((full(n) or "").startswith("argparse.") for n in ast.walk(module) if isinstance(n, (ast.Name, ast.Attribute))):
         return
+    own_parsers(module, full)
     stores = [n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)]
     consts = {s.targets[0].id: s.value for s in module.body if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and stores.count(s.targets[0].id) == 1}
     doc = ast.get_docstring(module, clean=False)
@@ -402,6 +473,23 @@ def arguments(shims, path):
         """One list of statements: takes out what describes parsers and writes parse_args as a call."""
         parsers, groups, subs = {}, {}, {}
         keep = []
+
+        def parents(call):
+            """The parsers in parents=[...], which only lend their options."""
+            for k in [k for k in call.keywords if k.arg == "parents"]:
+                if not isinstance(k.value, (ast.List, ast.Tuple)) or not all(isinstance(x, ast.Name) and x.id in parsers for x in k.value.elts):
+                    raise refuse(call, "parents of this argparse call are not parsers made beside it, which is not supported yet")
+                call.keywords.remove(k)
+                return [parsers[x.id] for x in k.value.elts]
+            return []
+
+        def inherit(p, those):
+            for q in those:
+                q.lends = True
+                mine = {id(a): copy.copy(a) for a in q.actions}
+                p.actions += mine.values()
+                p.groups += [(required, [mine[id(a)] for a in those]) for required, those in q.groups]
+                p.defaults |= q.defaults
         for s in body:
             call = s.value if isinstance(s, (ast.Assign, ast.AnnAssign, ast.Expr)) else None
             target = s.targets[0].id if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) else s.target.id if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name) else None
@@ -411,16 +499,18 @@ def arguments(shims, path):
             f = call.func
             on = f.value.id if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) else None
             if full(f) == "argparse.ArgumentParser" and target:
+                lent = parents(call)
                 kw = known(call.keywords, call)
                 if call.args or set(kw) - {"prog", "description", "epilog", "usage", "formatter_class", "add_help", "allow_abbrev"}:
                     raise refuse(call, "these options of ArgumentParser are not supported yet")
                 kw.setdefault("prog", Path(path).name)
-                p = parsers[target] = Parser(argparse.ArgumentParser(**kw), call)
+                p = parsers[target] = Parser(argparse.ArgumentParser(**kw, parents=[q.real for q in lent]), call)
                 p.abbrev = kw.get("allow_abbrev", True)
                 if kw.get("add_help", True):
                     a = Action()
                     a.kind, a.real, a.at = "help", p.real._actions[0], call
                     p.actions.append(a)
+                inherit(p, lent)
                 p.name = target
                 continue
             if on in parsers and f.attr == "add_argument":
@@ -451,13 +541,15 @@ def arguments(shims, path):
                 continue
             if on in subs and f.attr == "add_parser":
                 p = subs[on]
+                lent = parents(call)
                 kw = known(call.keywords, call)
-                q = Parser(p.sub.real.add_parser(value(call.args[0]), **kw), call)
+                q = Parser(p.sub.real.add_parser(value(call.args[0]), **kw, parents=[q.real for q in lent]), call)
                 q.abbrev, q.name = kw.get("allow_abbrev", True), target
                 if kw.get("add_help", True):
                     a = Action()
                     a.kind, a.real, a.at = "help", q.real._actions[0], call
                     q.actions.append(a)
+                inherit(q, lent)
                 p.subs[value(call.args[0])] = q
                 for x in kw.get("aliases", ()):
                     p.subs[x] = q
@@ -472,6 +564,8 @@ def arguments(shims, path):
         body[:] = keep or [placed(ast.Pass(), body[0])]
         for p in parsers.values():
             if any(q is p for r in parsers.values() for q in r.subs.values()):
+                continue
+            if getattr(p, "lends", False) and not any(isinstance(n, ast.Name) and n.id == p.name for n in ast.walk(home)):
                 continue
             for q in [p, *p.subs.values()]:
                 if hasattr(q, "sub") and q.sub is not None and not q.subs:
@@ -536,7 +630,7 @@ def arguments(shims, path):
                 else:
                     os.environ["COLUMNS"] = old
             prog = q.real.prog
-            say = lambda message: f"args_say_({usage!r}, {prog!r}, {message}); raise SystemExit(2)"
+            say = lambda message: f"{p.fails or 'args_say_'}({usage!r}, {prog!r}, {message}); raise SystemExit(2)"
             options, kinds, places = {}, [], []
             lines, first, before = [], [], []
             for i, a in enumerate(q.actions):
@@ -661,7 +755,7 @@ def arguments(shims, path):
                                         m.id = x.id
                         return c
                     if f.attr == "error" and len(n.args) == 1:
-                        c = give(f"args_error_({p.usage!r}, {p.real.prog!r}, X)")
+                        c = give(f"{p.fails or 'args_error_'}({p.usage!r}, {p.real.prog!r}, X)")
                         c.args[2] = n.args[0]
                         return c
                     if f.attr in ("print_help", "print_usage") and not n.args and not n.keywords:
@@ -703,8 +797,9 @@ def arguments(shims, path):
     split(module)
     Unfold(module, full, value).run()
     for home in [module, *(f for f in ast.walk(module) if isinstance(f, ast.FunctionDef))]:
-        if any(isinstance(s, (ast.Assign, ast.AnnAssign)) and isinstance(s.value, ast.Call) and full(s.value.func) == "argparse.ArgumentParser" for s in home.body):
-            scope(home.body, home)
+        for body in blocks(home):
+            if any(isinstance(s, (ast.Assign, ast.AnnAssign)) and isinstance(s.value, ast.Call) and full(s.value.func) == "argparse.ArgumentParser" for s in body):
+                scope(body, home)
     if not done:
         raise Refused(1, "this use of argparse is not supported yet")
     errors = [n for n in ast.walk(module) if isinstance(n, (ast.Name, ast.Attribute)) and full(n) == "argparse.ArgumentTypeError"]
@@ -717,7 +812,7 @@ def arguments(shims, path):
                     a.returns = None
     for n in errors:
         n.__class__, n._fields, n.id = ast.Name, ast.Name._fields, "ArgumentTypeError_"
-    source = "import sys\n" + ("class ArgumentTypeError_(Exception): pass\n" if errors else "") + SCAN + "def args_error_(usage, prog, message):\n    args_say_(usage, prog, message)\n    raise SystemExit(2)\n" + "\n".join(out)
+    source = "import sys\n" + ("class ArgumentTypeError_(Exception): pass\n" if errors else "") + SCAN + "def args_error_(usage, prog, message):\n    args_say_(usage, prog, message)\n    raise SystemExit(2)\n" + ("def args_exit_(status, message):\n    if message: sys.stderr.write(message)\n    raise SystemExit(status)\n" if any(isinstance(n, ast.Name) and n.id == "args_exit_" for n in ast.walk(module)) else "") + "\n".join(out)
     for s in list(ast.walk(module)):
         for part in ("body", "orelse", "finalbody"):
             if isinstance(getattr(s, part, None), list):

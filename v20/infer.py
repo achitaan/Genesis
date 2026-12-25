@@ -123,6 +123,7 @@ class Infer:
         self.n = 0
         homes = {n.name: n.home_ for n in ast.walk(module) if isinstance(n, ast.ClassDef) and getattr(n, "home_", "__main__") != "__main__"}
         self.rx, self.qualified = {}, QUALIFIED | {n: f"{home}.{n}" for n, home in homes.items()}
+        self.exits = T()  # what the program is ended with, for SystemExit.code
         self.vol, self.volv = set(), set()  # what a suspended generator may change at any time
         stores = [n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)]
         self.consts = {s.targets[0].id: s.value for s in module.body if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and stores.count(s.targets[0].id) == 1}
@@ -2883,6 +2884,13 @@ class Infer:
         if len(objs) > 1 or objs and len(b.kinds - {"none"}) > 1 and e.attr in b.p(next(iter(objs))).cls.props:
             b = self.only(e.value, b, objs, f".{e.attr}", "AttributeError")
             return self.arms(e, e.value, b, lambda x: ast.Attribute(x, e.attr, ast.Load()))
+        if b.kinds == {"exc"} and e.attr == "code":
+            if self.exits.kinds - {"int", "str", "none"}:
+                raise Refused(e.lineno, "the exit status is neither a whole number nor text, which is not supported here yet")
+            if not self.exits.kinds:
+                raise Dead("nothing ends the program with a status")
+            e.cg = lambda: f"exit_code_<{ctype(self.exits)}>({self.g(e.value)}, {e.lineno})"
+            return self.exits
         f = self.field(e, b)
         e.cg = lambda: f"{self.g(e.value)}->m_{e.attr}"
         if (c := (e.value.nar if getattr(e.value, "nar", None) is not None else b)) and any(e.attr in getattr(c.p(k).cls.node, "late", ()) for k in c.kinds if k.startswith("obj:")):
@@ -3936,7 +3944,11 @@ class Infer:
         if not isinstance(x, ast.Name) or x.id not in self.excs or len(args) > 1 and (x.id == "SystemExit" or any(isinstance(a, ast.Starred) for a in args)) or isinstance(s.exc, ast.Call) and s.exc.keywords:
             raise Refused(s.lineno, "this raise is not supported yet")
         for a in args:
-            self.ev(a)
+            t = self.ev(a)
+            if x.id == "SystemExit":
+                flow(t, self.exits)
+        if x.id == "SystemExit" and not args:
+            flow(T("none"), self.exits)
         s.exc_name, s.arg, s.args = x.id, args[0] if args else None, args
         return None
 

@@ -993,3 +993,470 @@ from dataclasses import dataclass
 @dataclass
 class K:
     n: int
+
+### arg_register
+=== main.py
+from __future__ import annotations
+import argparse
+import sys
+from cmds import add, show
+from errors import UsageError
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise UsageError(message)
+def build() -> argparse.ArgumentParser:
+    parser = Parser(prog="tool", description="A tool.")
+    subs = parser.add_subparsers(dest="command", required=True)
+    for module in (add, show):
+        module.register(subs)
+    return parser
+def main(argv: list[str]) -> int:
+    try:
+        args = build().parse_args(argv)
+        return args.run(args)
+    except UsageError as e:
+        print("usage error", file=sys.stderr)
+        return 2
+print(main(["add", "x", "--count", "3"]), main(["show", "--all"]), main(["nope"]), main(["add"]))
+=== errors.py
+class UsageError(Exception):
+    pass
+=== cmds/__init__.py
+=== cmds/add.py
+from __future__ import annotations
+import argparse
+def register(subs: argparse._SubParsersAction) -> None:
+    p = subs.add_parser("add", help="add")
+    p.add_argument("name")
+    p.add_argument("--count", type=int, default=1)
+    p.set_defaults(run=run)
+def run(args: argparse.Namespace) -> int:
+    print("add", args.name, args.count)
+    return 0
+=== cmds/show.py
+import argparse
+def register(subs):
+    p = subs.add_parser("show", help="show")
+    p.add_argument("--all", action="store_true")
+    p.set_defaults(run=run)
+def run(args: argparse.Namespace) -> int:
+    print("show", args.all)
+    return 1
+
+### arg_register_direct
+=== main.py
+import argparse
+import sys
+import commands
+from options import add_common
+def build():
+    parser = argparse.ArgumentParser(prog="tool")
+    add_common(parser)
+    subs = parser.add_subparsers(dest="command", required=True)
+    commands.register_add(subs)
+    commands.register_show(subs)
+    return parser
+args = build().parse_args(["--quiet", "show", "--format", "json", "a", "b"])
+print(args.command, args.quiet, args.func(args))
+args = build().parse_args(["add", "x"])
+print(args.command, args.quiet, args.func(args))
+=== options.py
+import argparse
+FORMATS = ("text", "json")
+def add_common(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--quiet", action="store_true")
+def add_format(parser: argparse.ArgumentParser, default="text"):
+    parser.add_argument("--format", choices=FORMATS, default=default)
+=== commands.py
+from argparse import Namespace
+from options import add_format
+def register_add(subs):
+    p = subs.add_parser("add")
+    p.add_argument("name")
+    p.set_defaults(func=cmd_add)
+def register_show(subs):
+    p = subs.add_parser("show")
+    p.add_argument("names", nargs="*")
+    add_format(p)
+    p.set_defaults(func=cmd_show)
+def cmd_add(args: Namespace):
+    return "added " + args.name
+def cmd_show(args: Namespace):
+    return args.format + ":" + ",".join(args.names)
+
+### arg_table
+=== main.py
+import argparse
+import sys
+from handlers import HANDLERS
+from cli import build_parser
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    return HANDLERS[args.command](args)
+print(main(["add", "x"]))
+print(main(["list", "-v", "-v", "--tag", "a", "--tag", "b"]))
+print(main())
+=== cli.py
+import argparse
+def positive(text):
+    n = int(text)
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be positive")
+    return n
+def build_parser():
+    parser = argparse.ArgumentParser(description="x")
+    sub = parser.add_subparsers(dest="command", metavar="COMMAND", required=True)
+    add = sub.add_parser("add")
+    add.add_argument("name")
+    add.add_argument("--n", type=positive, default=1)
+    lst = sub.add_parser("list")
+    lst.add_argument("-v", action="count", default=0)
+    lst.add_argument("--tag", action="append", default=[], metavar="TAG")
+    return parser
+=== handlers.py
+def add(args):
+    return args.name * args.n
+def lister(args):
+    return args.v, args.tag
+HANDLERS = {"add": add, "list": lister}
+
+### arg_parser_in_file
+=== main.py
+from cli import parse_args, Usage
+import sys
+try:
+    a = parse_args(["sum", "--by", "2", "f"])
+    print(a.command, a.by, a.files)
+    a = parse_args(["--bad"])
+except Usage as e:
+    sys.exit(2)
+=== cli.py
+import argparse
+class Usage(Exception):
+    pass
+class ArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise Usage(message)
+def parse_args(argv):
+    parser = ArgumentParser(add_help=False)
+    parser.add_argument("command", choices=["sum", "avg"])
+    parser.add_argument("--by", type=int)
+    parser.add_argument("files", nargs="+")
+    return parser.parse_args(argv)
+
+### own_parser_exit
+=== main.py
+import argparse, sys
+class P(argparse.ArgumentParser):
+    """Exits with 3."""
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(3, f"{self.prog}: error: {message}\n")
+p = P(prog="t")
+p.add_argument("--n", type=int, default=0)
+p.add_argument("--k", choices=["a", "b"])
+g = p.add_mutually_exclusive_group()
+g.add_argument("--x", action="store_true")
+g.add_argument("--y", action="store_true")
+for argv in (["--n", "3"], ["--n", "z"], ["--k", "c"], ["--x", "--y"], ["q"]):
+    try:
+        print(p.parse_args(argv).n)
+    except SystemExit as e:
+        print("exit", e.code)
+p.error("last")
+
+### own_parser_super
+=== main.py
+import argparse
+from cli import ToolParser, make
+print(make().parse_args(["add", "1", "2"]).values)
+make().parse_args(["add"])
+=== cli.py
+import argparse
+import sys
+class ToolParser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        print("sorry:", message)
+        super().error(message)
+def make() -> ToolParser:
+    parser = ToolParser(prog="tool")
+    subs = parser.add_subparsers(dest="command")
+    add = subs.add_parser("add")
+    add.add_argument("values", nargs="+", type=int)
+    return parser
+
+### loop_over_files
+=== main.py
+from steps import first, second
+import steps.third
+STEPS = (first, second, steps.third)
+total = 0
+for step in STEPS:
+    if step.WEIGHT > 1:
+        total += step.run(total + 1) * step.WEIGHT
+    print(step.__name__, total)
+def names():
+    out = []
+    for s in [first, second]:
+        out.append(s.__name__ + str(s.WEIGHT))
+    return out
+print(names(), {s.__name__: s.run(1) for s in (first, second)} if False else "")
+=== steps/__init__.py
+=== steps/first.py
+WEIGHT = 1
+def run(x):
+    return x
+=== steps/second.py
+WEIGHT = 2
+def run(x):
+    return x * 2
+=== steps/third.py
+WEIGHT = 3
+def run(x):
+    return x * 3
+
+### arg_parents
+=== main.py
+import argparse
+common = argparse.ArgumentParser(add_help=False)
+common.add_argument("--v", action="count", default=0)
+g = common.add_mutually_exclusive_group()
+g.add_argument("--a", action="store_true")
+g.add_argument("--b", dest="bee", default="q")
+common.set_defaults(kind="k")
+p = argparse.ArgumentParser(prog="t", parents=[common])
+p.add_argument("x")
+r = p.parse_args(["--v", "--v", "z"])
+print(r.v, r.a, r.bee, r.kind, r.x)
+q = argparse.ArgumentParser(prog="u", parents=[common])
+s = q.parse_args(["--a"])
+print(s.a, s.v)
+q.print_help()
+q.parse_args(["--a", "--b", "3"])
+
+### arg_table_of_functions
+=== main.py
+import sys
+from cli import main
+sys.exit(main(["scale", "a", "--by", "3/2", "--format", "md"]))
+=== cli.py
+import argparse
+import commands
+from kinds import fraction, FORMATS
+COMMANDS = {
+    "scale": commands.scale,
+    "list": commands.list_all,
+}
+def _parser():
+    parser = argparse.ArgumentParser(prog="kit", description=__doc__)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--format", choices=sorted(FORMATS), default="text")
+    subs = parser.add_subparsers(dest="command", required=True)
+    scale = subs.add_parser("scale", parents=[common])
+    scale.add_argument("name")
+    scale.add_argument("--by", type=fraction, required=True)
+    subs.add_parser("list", parents=[common])
+    return parser
+def main(argv=None):
+    args = _parser().parse_args(argv)
+    handler = COMMANDS[args.command]
+    return handler(args)
+=== kinds.py
+import argparse
+from fractions import Fraction
+import formats
+FORMATS = {"text": formats.text, "md": formats.markdown}
+def fraction(text):
+    try:
+        return Fraction(text)
+    except (ValueError, ZeroDivisionError):
+        raise argparse.ArgumentTypeError(f"not a number: {text}") from None
+=== formats.py
+def text(rows):
+    return "\n".join(rows)
+def markdown(rows):
+    return "\n".join("- " + r for r in rows)
+=== commands.py
+from kinds import FORMATS
+def scale(args):
+    print(FORMATS[args.format]([args.name, str(args.by * 2)]))
+    return 0
+def list_all(args):
+    print(FORMATS[args.format](["x"]))
+    return 0
+
+### reporters
+=== main.py
+from reports import make_report, REPORTS
+from model import Item, Inventory
+inv = Inventory([Item("a", 2), Item("b", 3)])
+for name in sorted(REPORTS):
+    print(name, repr(make_report(name, inv)))
+try:
+    make_report("zz", inv)
+except KeyError as e:
+    print("no", e)
+=== model.py
+from dataclasses import dataclass, field
+@dataclass(frozen=True)
+class Item:
+    name: str
+    count: int
+@dataclass
+class Inventory:
+    items: list[Item] = field(default_factory=list)
+    def total(self) -> int:
+        return sum(i.count for i in self.items)
+=== reports/__init__.py
+from model import Inventory
+from .base import Report
+from .text import TextReport
+from .json_report import JsonReport
+REPORTS: dict[str, type[Report]] = {"text": TextReport, "json": JsonReport}
+def make_report(name: str, inv: Inventory) -> str:
+    return REPORTS[name](inv).render()
+=== reports/base.py
+from model import Inventory
+class Report:
+    def __init__(self, inv: Inventory) -> None:
+        self.inv = inv
+    def render(self) -> str:
+        raise NotImplementedError
+=== reports/text.py
+from .base import Report
+class TextReport(Report):
+    def render(self) -> str:
+        return "\n".join(f"{i.name:<3}{i.count:>4}" for i in self.inv.items) + f"\n={self.inv.total()}"
+=== reports/json_report.py
+import json
+from .base import Report
+class JsonReport(Report):
+    def render(self) -> str:
+        return json.dumps({"items": [{"name": i.name, "count": i.count} for i in self.inv.items], "total": self.inv.total()}, indent=1)
+
+### recursive_parts
+=== main.py
+from lang import evaluate
+print(evaluate("1+(2*3)-4"), evaluate("f(2,3)+1"))
+try:
+    evaluate("1+")
+except SyntaxError as e:
+    print("syntax", e)
+except ValueError as e:
+    print("value", e)
+=== lang/__init__.py
+from lang.parser import parse
+from lang.runtime import run
+def evaluate(text):
+    return run(parse(text))
+=== lang/lexer.py
+import re
+TOKEN = re.compile(r"\s*(?:(\d+)|(\w+)|(.))")
+def tokens(text):
+    out = []
+    for m in TOKEN.finditer(text):
+        if m.group(1):
+            out.append(("num", int(m.group(1))))
+        elif m.group(2):
+            out.append(("name", m.group(2)))
+        else:
+            out.append(("op", m.group(3)))
+    out.append(("end", ""))
+    return out
+=== lang/nodes.py
+from dataclasses import dataclass
+from typing import Union
+@dataclass
+class Number:
+    value: int
+@dataclass
+class Binary:
+    op: str
+    left: "Node"
+    right: "Node"
+@dataclass
+class Call:
+    name: str
+    args: list["Node"]
+Node = Union[Number, Binary, Call]
+=== lang/parser.py
+from . import lexer
+from .nodes import Binary, Call, Node, Number
+class Parser:
+    def __init__(self, text: str):
+        self.toks = lexer.tokens(text)
+        self.i = 0
+    def peek(self):
+        return self.toks[self.i]
+    def take(self):
+        t = self.toks[self.i]
+        self.i += 1
+        return t
+    def expr(self) -> Node:
+        left = self.term()
+        while self.peek() in (("op", "+"), ("op", "-")):
+            op = self.take()[1]
+            left = Binary(op, left, self.term())
+        return left
+    def term(self) -> Node:
+        left = self.atom()
+        while self.peek() == ("op", "*"):
+            self.take()
+            left = Binary("*", left, self.atom())
+        return left
+    def atom(self) -> Node:
+        kind, value = self.take()
+        if kind == "num":
+            return Number(value)
+        if kind == "name":
+            self.take()
+            args = [self.expr()]
+            while self.peek() == ("op", ","):
+                self.take()
+                args.append(self.expr())
+            self.take()
+            return Call(value, args)
+        if value == "(":
+            inner = self.expr()
+            self.take()
+            return inner
+        raise ValueError(f"unexpected {value!r}")
+def parse(text: str) -> Node:
+    return Parser(text).expr()
+=== lang/runtime.py
+from .nodes import Binary, Call, Number
+FUNCTIONS = {"f": lambda a, b: a * 10 + b}
+def run(node):
+    match node:
+        case Number(value):
+            return value
+        case Binary("+", a, b):
+            return run(a) + run(b)
+        case Binary("-", a, b):
+            return run(a) - run(b)
+        case Binary(_, a, b):
+            return run(a) * run(b)
+        case Call(name, args):
+            return FUNCTIONS[name](*[run(a) for a in args])
+    raise TypeError(node)
+
+### settings_object
+=== main.py
+from settings import settings, Settings
+import engine
+settings.verbose = True
+engine.go(2)
+print(engine.LOG, Settings().verbose, settings)
+=== settings.py
+from dataclasses import dataclass
+@dataclass
+class Settings:
+    verbose: bool = False
+    depth: int = 3
+settings = Settings()
+=== engine.py
+from settings import settings
+LOG = []
+def go(n):
+    if settings.verbose:
+        LOG.append(f"go {n * settings.depth}")

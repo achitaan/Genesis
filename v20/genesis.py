@@ -215,6 +215,8 @@ def keep_python(source, out):
         with open(out, "wb") as f:
             f.write(b"#!/usr/bin/env python3\n")
             with zipfile.ZipFile(f, "w") as z:
+                for d in sorted({d for p in paths for d in p.relative_to(paths[0].parent).parents if d.name}):
+                    z.mkdir(str(d))  # Python finds no packages without __init__.py otherwise
                 for p in paths:
                     z.write(p, "__main__.py" if p == paths[0] else p.relative_to(paths[0].parent))
         Path(out).chmod(0o755)

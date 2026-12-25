@@ -1564,7 +1564,15 @@ struct StdinCur { int L; Str s; bool next() { s = readline_(L); return s.n; } St
 template <class T> [[noreturn]] None exit_(const T &x, int L) {
   if constexpr (is_un<T>::value) { std::visit([&](auto &&y) { exit_(y, L); }, x.v); __builtin_unreachable(); }
   else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) throw PyErr{E_Exit, x ? S_("1") : S_("0"), -1};
-  else if constexpr (std::is_same_v<T, Int>) throw PyErr{E_Exit, str_(x), -1}; else if constexpr (std::is_same_v<T, None>) throw PyErr{E_Exit, S_("0"), -1}; else throw PyErr{E_Exit, str_(x), L}; }
+  else if constexpr (std::is_same_v<T, Int>) throw PyErr{E_Exit, str_(x), -1}; else if constexpr (std::is_same_v<T, None>) throw PyErr{E_Exit, S_("0"), -1, -1}; else throw PyErr{E_Exit, str_(x), L}; }
+// The attribute code of a caught SystemExit.
+template <class T> T exit_code_(const PyErr &e, int L) {
+  if (e.kind != E_Exit) fail(E_Attr, concat(T_("'"), tyname_(e), T_("' object has no attribute 'code'")), L);
+  auto give = [&](auto x) -> T { if constexpr (std::is_same_v<T, decltype(x)>) return x; else if constexpr (in_un<decltype(x), T>::value) return co<T>(x); else stop("this exit status is not supported", L); };
+  if (e.many == -1) return give(None());
+  if (e.line < 0) return give(Int(atol(e.msg.s().c_str())));
+  return give(e.msg);
+}
 struct Depth { int L; Depth(int l) : L(l) { if (++d > max) { --d; fail(E_Recursion, "maximum recursion depth exceeded", l); } } ~Depth() { --d; } static inline int d = 0, max = 990; };
 inline None set_limit(Int n, int L) { if (n.v < 2) fail(E_Value, "recursion limit must be greater or equal than 1", L); Depth::max = n.small() ? (int)std::clamp<int64_t>(n.i() - 10, 1, 1000000) : 1000000; return {}; }
 template <class A, class... K> HOT bool isk(const A &x) {

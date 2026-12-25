@@ -1,0 +1,1 @@
+calc o.txt --formulas --format csv --out o.csv

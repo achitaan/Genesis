@@ -1,0 +1,1 @@
+board --by priority "id>9 and(blocked=yes)and not owner~I"

@@ -1,0 +1,4 @@
+recipe Bread
+ serves 2
+ use 500 g flour
+end

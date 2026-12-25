@@ -16,6 +16,8 @@ sudo apt-get install g++-14 libgmp-dev      # Python 3.13 is also needed to run 
 ./genesis20 wait program.py                                                      # wait for it; succeeds only if the program as it is now is built
 ```
 
+A program may be split over several files. Name the main one, and the compiler follows the imports to the other files and packages of the program.
+
 A program is much more likely to build if its author knows that a build follows. This was enough in two tests: "The compiler does not support everything in Python. The usual cure is plainer code for that step."
 
 ## What it guarantees
@@ -58,6 +60,8 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | The same changes, by sessions that knew nothing of a build | 32 of 32 | 32 | 800 | 0 |
 | [Eight changes in a row to two programs](../study20/series), compiler 6c7570c, by sessions that built each version | 63 of 64 | 64 | 1,024 | 0 |
 | The same changes, by sessions that knew nothing of a build | 47 of 64 | 47 | 752 | 0 |
+| [Programs of several files](../study20/several/tasks), compiler 83571b9, authors who knew | 15 of 16 | 16 | 640 | 0 |
+| The same tasks, authors who did not know | 8 of 16 | 13 | 520 | 0 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 0 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
@@ -368,6 +372,36 @@ The fair measure is a new test: four new [tasks](../study20/files2/tasks) by a s
 
 The regression check for this version was lighter than a full run of `test.py`: of 887 earlier test programs, 231 that use files, options, regular expressions or JSON were run. For all 887 the generated code was compared with that of the version before. It changed for 65, and all of those were run. One failed, and is fixed.
 
+### Programs of several files
+
+Until here a program had to be one file. Now the compiler follows the imports between the files of a program, puts them into one, and keeps the names of different files apart, so two files may each have a class `Entry`. It runs the top level of each file at its first import, as Python does. Packages, relative imports, `import x as y`, `from x import *`, imports inside functions, circular imports, `TYPE_CHECKING` and loops over modules work. Errors name the file and the line. `--check`, `--background`, `--same-as` and `--fallback` cover all files of a program.
+
+[several.txt](programs/several.txt) holds small programs for this. As a larger check, a script split earlier test programs into 3 to 5 files each. All 151 splits build and match CPython.
+
+The fair measure is again a new test: four [tasks](../study20/several/tasks) by a separate session (a recipe book, database migrations, an issue tracker, a spreadsheet), each to be written as a package or several modules, with 40 cases each, and eight new sessions with compiler 83571b9.
+
+| | Native builds | Plain Python |
+|---|---:|---:|
+| Programs that build at the first attempt | **15 of 16** | 8 of 16, built afterwards |
+| Programs that build in the end | 16 of 16 | |
+| Builds that differ from CPython on the cases | 0 of 640 | 0 of 320 |
+| Results that differ from the reference programs, first versions | 22 of 640 | 27 of 640 |
+| Average time per session for the four programs | 9.5 minutes | 9.2 minutes |
+| Of that, waiting for builds | 12 to 21 seconds | none |
+| Files in a program | 12 to 22 | 16 to 27 |
+| One run of a program on a case, on average | 2.7 to 4.5 ms | 35 to 66 ms |
+
+- **The one refusal was a fault of the compiler.** The program had a method of its own named `open`, and the compiler took the built-in `open` for unsupported.
+- **The results that differ come mostly from the tasks.** Every session differs in kitchen case 06, and seven of eight in the same five spreadsheet cases, where the task does not settle which side row numbers are set to. They differ in the same way under CPython, so they say nothing about the compiler.
+- **Runs are short.** The times per run are mostly startup, which is where Python loses most. They say nothing about long computations.
+- **The compiler was adapted to one property of these tasks before the test.** All four reference programs were refused at first, because their commands register their own options with `argparse`. Support for that was added with new small programs. Only the messages of the refusals were read, not the reference programs. The sessions did not depend on it: the version before (32705bb) builds the same 15 of the 16 native programs.
+- **What the sessions knew.** The instructions told both groups not to read notes. Unlike in the last two tests, their commands were not searched to confirm it.
+- **One program was handed in twice**, for a change to a comment. Its first version built too.
+
+The refused programs showed five gaps, which are closed now: a method named like a built-in function, `from . import x` in the `__init__.py` of the same package, exception classes that pass several values on to `super().__init__`, methods such as `Fraction.__floor__` called by name, and `dict(x, a=1, **y)`. With that all 16 native programs and 13 of the 16 plain ones build. The other three are refused for `getattr` with a computed name on a tuple, a computed default, and `+=` on a variable that holds values of different types.
+
+`test.py` ran in full on 32705bb: 1,068 of 1,069 tests passed, and the one that failed, `--fallback` for programs with folders, is fixed. The changes after that had a lighter check. For the five fixes the generated code of 1,077 earlier programs was compared. It changed for 504, and those were run again, the programs of the last two tests on a third of their cases. None behaves differently from before the fixes.
+
 ### Wrong output without an error
 
 This is the worst kind of fault, because nothing shows that it happened. After the first set of longer programs exposed three, a search with the new programs, hand-written probes and random programs found twelve more kinds. All were in the earlier versions, and all are fixed:
@@ -490,6 +524,7 @@ In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as f
 
 ## Limits
 
+- In programs of several files, a module can't be used as a value in every way Python allows, and `__file__` and `python -m` were not tested. A file that is imported only inside a function and prints at its top level is refused.
 - The common file functions work, as listed in [files.txt](programs/files.txt). `configparser`, `types.SimpleNamespace`, `csv.field_size_limit` and the module `posixpath` are refused.
 - Not supported: `complex`, `cmath`, `logging`, `pprint`, `ast`, `shlex.shlex`, most modules not named here, metaclasses, descriptors, `yield` of a generator expression, and decorators that are not known or defined in the program. A generator that is left early inside `try` with `finally` stops the program with a message.
 - Supported in part: `re` (a pattern put together at run time can't look back or have a number of groups that no pattern in the program has), `bytes`, `bytearray`, `hashlib` (MD5, SHA and BLAKE2), `base64` and `zlib` checksums (written in Python over lists of numbers, so slow), `csv` (default quoting), `json` (no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), files, `argparse` and `pathlib` (the common parts), and `array`.
@@ -511,6 +546,7 @@ In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as f
 | Command line and reports | [genesis.py](genesis.py), [errors.py](errors.py) |
 | Comparing a build with CPython | [check.py](check.py), [explore.py](explore.py), [cases.py](cases.py), [sandbox.py](sandbox.py) |
 | Builds in the background | [background.py](background.py) |
+| Programs of several files | [modules.py](modules.py) |
 | Rewrites into simpler Python | [desugar.py](desugar.py), [extras.py](extras.py), [methods.py](methods.py) |
 | Rewrites for classes and for `with`, setters and keyword arguments | [classes.py](classes.py), [rewrites.py](rewrites.py) |
 | Library functions and classes written in Python, classes based on collections, copies of functions | [templates.py](templates.py), [library.py](library.py) |

@@ -1,0 +1,10 @@
+table a
+ id bigint key
+ x bigint
+ y text null default 'none'
+ z varchar(9) default 'a'
+ w bool null default false
+ v date
+ index y
+ unique y, x
+ unique x, y

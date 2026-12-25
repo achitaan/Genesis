@@ -1,0 +1,10 @@
+# costs of the trip
+decimals B 2
+A1: Item
+B1: Price
+A2: Train
+B2: 120.5
+A3: Hotel, 3 nights
+B3: = 3*75
+A4: Each
+B4: =SUM(B2:B3)/7

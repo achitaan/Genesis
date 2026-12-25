@@ -627,6 +627,8 @@ def files(shims):
                 got[k] = made("os_getenv_('TMPDIR', '/tmp')" if p.split("=")[1] == "T" else p.split("=")[1].strip(), call)
         return got if set(got) == set(names) else None
     own = {f.name for f in ast.walk(module) if isinstance(f, (ast.FunctionDef, ast.ClassDef))}
+    methods = {id(f) for c in ast.walk(module) if isinstance(c, ast.ClassDef) for f in c.body}
+    named = {f.name for f in ast.walk(module) if isinstance(f, (ast.FunctionDef, ast.ClassDef)) and id(f) not in methods}
     paths = {full(n).split(".")[-1] for n in ast.walk(module) if isinstance(n, (ast.Name, ast.Attribute)) and (full(n) or "").startswith("pathlib.")}
     if paths - PURE - POSIX:
         raise Refused(1, f"pathlib.{sorted(paths - PURE - POSIX)[0]} is not supported yet")
@@ -751,7 +753,7 @@ def files(shims):
             name = full(f) if isinstance(f, (ast.Name, ast.Attribute)) else None
             if name is None and isinstance(f, ast.Attribute) and f.attr == "get" and full(f.value) == "os.environ":
                 name = "os.environ.get"
-            if name in ("open", "io.open") and "open" not in own and n.args:
+            if name in ("open", "io.open") and "open" not in named and n.args:
                 return opened(n, n.args[0], n.args[1:], n.keywords)
             if name == "os.fdopen" and n.args:
                 return opened(n, ast.copy_location(ast.Constant("<file>"), n), n.args[1:], n.keywords, made("F - 3", n, F=n.args[0]))

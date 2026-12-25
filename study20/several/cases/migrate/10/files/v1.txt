@@ -1,0 +1,36 @@
+# web shop, version 1
+table customers
+  id int key
+  email varchar(80) unique
+  name text
+  born date null
+  index name
+
+table orders
+  id bigint key
+  customer int -> customers.id
+  placed timestamp
+  state varchar(10) default 'new'
+  paid bool default false
+  index customer, placed
+  index state
+
+table items
+  id bigint key
+  order_id bigint -> orders.id
+  article int -> articles.id
+  amount int default 1
+  price decimal(8,2)
+  unique order_id, article
+
+table articles
+  id int key
+  title varchar(60)
+  price decimal(8,2) default 0
+  notes text null
+
+table visits
+  id int key
+  page text
+  seen timestamp
+  index page

@@ -482,7 +482,8 @@ class Shims:
             elif isinstance(s, ast.ImportFrom):
                 self.froms.update({a.asname or a.name: f"{s.module}.{a.name}" for a in s.names})
         self.used, self.after = {}, []
-        self.stored = {n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(module) if isinstance(n, ast.arg)} | {n.name for n in ast.walk(module) if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+        methods = {id(f) for c in ast.walk(module) if isinstance(c, ast.ClassDef) for f in c.body}  # their names hide nothing
+        self.stored = {n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(module) if isinstance(n, ast.arg)} | {n.name for n in ast.walk(module) if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and id(n) not in methods}
 
     def full(self, n):
         if isinstance(n, ast.Name):
@@ -738,6 +739,22 @@ class Shims:
                     if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "setattr" and len(c.args) == 3 and not c.keywords and isinstance(c.args[0], (ast.Name, ast.Attribute)) and isinstance(c.args[1], ast.Constant) and isinstance(c.args[1].value, str) and c.args[1].value.isidentifier():
                         ss[i] = ast.copy_location(ast.Assign([ast.copy_location(ast.Attribute(c.args[0], c.args[1].value, ast.Store()), y)], c.args[2]), y)
         self.returned_names()
+        rounds = {"__floor__": "math_lib_.floor", "__ceil__": "math_lib_.ceil", "__trunc__": "math_lib_.trunc", "__round__": "round", "__abs__": "abs"}
+        rounds = {k: v for k, v in rounds.items() if not any(isinstance(f, ast.FunctionDef) and f.name == k for f in ast.walk(self.module)) and v not in self.stored}
+        for n in ast.walk(self.module):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in rounds and not n.args and not n.keywords and not (isinstance(n.func.value, ast.Call) and ast.unparse(n.func.value.func) == "super"):
+                # x.__floor__() of a number is math.floor(x).
+                n.args, n.func = [n.func.value], placed(ast.parse(rounds[n.func.attr], mode="eval").body, n)
+                if isinstance(n.func, ast.Attribute) and "math_lib_" not in self.mods:
+                    self.mods["math_lib_"] = "math"
+                    at = next((i for i, s in enumerate(self.module.body) if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)) and not (isinstance(s, ast.ImportFrom) and s.module == "__future__")), 0)
+                    self.module.body.insert(at, ast.copy_location(ast.Import([ast.copy_location(ast.alias("math", "math_lib_"), n)]), self.module.body[at]))
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and self.full(n.func) == "dict" and len(n.args) < 2 and any(k.arg is None for k in n.keywords) and not any(isinstance(a, ast.Starred) for a in n.args):
+                # dict(x, a=1, **y) is {**dict(x), "a": 1, **y}.
+                first = [ast.copy_location(ast.Call(n.func, n.args, []), n)] if n.args else []
+                keys = [None] * len(first) + [k.arg and ast.copy_location(ast.Constant(k.arg), k) for k in n.keywords]
+                values = first + [k.value for k in n.keywords]
+                n.__class__, n._fields, n.keys, n.values = ast.Dict, ast.Dict._fields, keys, values
         for n in ast.walk(self.module):
             if isinstance(n, ast.Call):
                 # f(*(a, b)) is f(a, b).

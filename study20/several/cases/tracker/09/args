@@ -1,0 +1,1 @@
+list "not status=open and not owner=zoe" --format json

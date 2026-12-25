@@ -1,0 +1,1 @@
+calc e.txt --format json --range C3:E9

@@ -1,0 +1,1 @@
+shop "5-Minute Omelette:4" --format markdown --out out/deep/list.md --aisles shop/aisles.txt

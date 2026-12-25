@@ -1,0 +1,1 @@
+shop --all "Dal Plate:4" "Yoghurt Dip" "Dal Plate" --aisles shop/aisles.txt --format markdown

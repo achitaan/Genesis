@@ -1,0 +1,1 @@
+copy --out x.txt b.txt A1 A2

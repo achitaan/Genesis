@@ -323,11 +323,16 @@ class Joined:
 
     def part(self, g, name, s, lazy):
         """What `from g import name` gives."""
-        if name in self.globals(g):
+        under = g.package and self.local(f"{g.name}.{name}")
+        if under and g.state == "running" and not lazy and not self.bound_already(g, name):
+            return self.load(f"{g.name}.{name}", s.lineno, lazy)  # also in the __init__.py that has just begun
+        if name in self.globals(g) and not isinstance(g.names.get(name), File):
             if g.state == "running" and not lazy and not self.bound_already(g, name):
                 raise Refused(s.lineno, f"{g.name} imports this file before it has defined {name}, so Python can't import {name} from it here")
             return Link(g, name)
-        if g.package and self.local(f"{g.name}.{name}"):
+        if isinstance(g.names.get(name), File):
+            return g.names[name]
+        if under:
             return self.load(f"{g.name}.{name}", s.lineno, lazy)
         raise Refused(s.lineno, f"cannot import name '{name}' from '{g.name}'")
 

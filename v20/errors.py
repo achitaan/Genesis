@@ -78,6 +78,14 @@ class Errors:
             text += self.stmts(f"{me}.args = T", old, T=self.at(ast.Tuple(list(args), ast.Load()), old))
         return text
 
+    def given(self, me, rest, c):
+        """The text of what BaseException.__init__ does with all arguments in the variable rest."""
+        told = "native_told_repr" if self.builtin(c.name) == "KeyError" else "native_told"
+        text = f"{me}.message_ = {told}({rest}[0]) if len({rest}) == 1 else native_told_repr({rest}) if {rest} else ''"
+        if self.shown:
+            text += f"\n{me}.shown_ = '(' + native_told_repr({rest}[0]) + ')' if len({rest}) == 1 else native_told_repr({rest})"
+        return text + (f"\n{me}.args = {rest}" if self.args else "")
+
     def data(self, c):
         cs, at, stmts, me = self.cs, self.at, self.stmts, self.me
         up = self.base[c.name] if self.base[c.name] in self.names else None
@@ -89,7 +97,9 @@ class Errors:
         this = self
         init = have.get("__init__")
         if init is not None:
-            if init.args.vararg and any(isinstance(n, ast.Name) and n.id == init.args.vararg.arg for n in ast.walk(init)) and not up:
+            rest = init.args.vararg and init.args.vararg.arg
+            whole = lambda v: rest and len(v.args) == 1 and not v.keywords and ast.unparse(v.args[0]) == f"*{rest}"  # super().__init__(*lines)
+            if rest and not up and any(isinstance(n, ast.Name) and n.id == rest for n in ast.walk(init)) and not any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "__init__" and whole(n) for n in ast.walk(init)):
                 raise Refused(c.lineno, "this exception class is not supported yet")
             found = []
 
@@ -104,6 +114,8 @@ class Errors:
                             found.append(n)
                             if up and not plain:
                                 return n
+                            if whole(v):
+                                return stmts(this.given(me(init), rest, c), n)
                             if v.keywords or any(isinstance(x, ast.Starred) for x in v.args):
                                 raise Refused(n.lineno, "this exception message is not supported yet")
                             return this.keep(me(init), v.args, n, c)
@@ -121,9 +133,7 @@ class Errors:
         elif not up or getattr(c, "keyed", False):
             line = {n for n in self.names if c.name in self.chain(n)}
             if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in line and len(n.args) > 1 for n in ast.walk(self.module)):
-                told = "native_told_repr" if self.builtin(c.name) == "KeyError" else "native_told"
-                d.body += stmts(f"def __init__(self, *given_):\n self.message_ = {told}(given_[0]) if len(given_) == 1 else native_told_repr(given_) if given_ else ''"
-                                + ("\n self.shown_ = '(' + native_told_repr(given_[0]) + ')' if len(given_) == 1 else native_told_repr(given_)" if self.shown else "") + ("\n self.args = given_" if self.args else ""), c)
+                d.body += stmts("def __init__(self, *given_):\n " + self.given("self", "given_", c).replace("\n", "\n "), c)
             else:
                 d.body += stmts("def __init__(self, message_=''): pass", c)
                 d.body[-1].body = self.keep("self", [at(ast.Name("message_", ast.Load()), c)], c, c)

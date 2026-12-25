@@ -1,0 +1,127 @@
+SHEET - a spreadsheet kept in a text file
+
+sheet reads a text file with the cells of a spreadsheet, works out its formulas exactly, shows the result in several formats, and changes and copies cells.
+
+1. COMMAND LINE
+    python3 sheet/main.py COMMAND [ARGUMENT...] [OPTION...]
+    calc  FILE                    [--range AREA] [--format grid|csv|json] [--formulas] [--out F]
+    get   FILE CELL...
+    set   FILE CELL=CONTENT...
+    copy  FILE AREA CELL
+    check FILE
+COMMAND comes first; options may stand before, between and after the arguments. An option's value is the next argument (`--option=value`, shortened options, an
+option given twice and arguments or values that start with `-` do not occur). The default format is grid. `...` means one or more. CELL is a letter A to Z (the
+column) and a row number from 1 to 999 without leading zeros, such as `B12`. AREA is a CELL or two corners `A1:C5`; any two opposite corners in any order mean
+the same area. Command line arguments have no `$` in them.
+
+2. THE FILE
+White space at both ends of a line is dropped; then empty lines and lines that start with `#` are ignored. Every other line is one of:
+    CELL: CONTENT        what is in a cell; not empty; no cell twice
+    decimals COLUMN N    numbers in this column are shown with N decimals, N from 0 to 6; no column twice
+White space before and after the `:` may be missing or longer and is not part of the content; the words of a decimals line are separated by white space. Cells
+that are not in the file are empty. The content is
+- a formula if it starts with `=`;
+- a number if all of it is of the form `12`, `-3`, `0.25` or `-1.5` (an optional `-`, digits, and optionally a point with digits after it);
+- the truth value TRUE or FALSE if it is exactly that word;
+- text in all other cases. If it starts with `'` the text is what follows that first `'`, so `'12` is the text `12` and `'` alone is the empty text. `set` and
+  `copy` write the file anew: the decimals lines sorted by column as `decimals B 2`, then the cells sorted by row and then column as `B2: CONTENT` with the
+  content as it was given, without white space at its ends. Comments and empty lines are lost.
+
+3. FORMULAS
+After the `=` stands one expression. White space between its parts is allowed, but not inside a number, word, reference, or two-character sign. From the loosest
+to the tightest binding:
+    a = b   a <> b   a < b   a <= b   a > b   a >= b     comparison; at most one, so `1<2<3` is not an expression
+    a & b                                                joins texts
+    a + b   a - b
+    a * b   a / b
+    -a                                                   may be repeated: `2*--3`
+    number (`2`, `0.5`)   "text" (`""` inside stands for one `"`)   TRUE   FALSE   reference   FUNCTION(a, b...)   (a)
+Operators of one line are worked out from left to right. A reference is a CELL or an area `A1:B3`, written without white space; in both, `$` may stand before
+the letter and before the number (`$A$1:B$3`). It matters for `copy` only. `#REF!` may stand in a formula in place of a reference. A FUNCTION is one or more
+letters A to Z, directly or after white space followed by `(`; it may have no arguments. All of this is upper case. Everything else is a wrong formula, for
+example `=a1`, `=A1000`, `=A01`, `=+1`, `=1+`, `=.5`, `=TOTAL` or `=`. Values are numbers, texts, truth values, "empty" and errors. Numbers are exact fractions,
+nothing is rounded on the way: `=1/3*3` is 1.
+- `+ - * /` and `-a` want numbers; empty counts as 0; a text (also `'12`) or truth value gives #VALUE!. Dividing by 0 gives #DIV/0!.
+- `&` turns both sides into text: a number as it is shown without a decimals line (section 4), TRUE or FALSE, empty as the empty text.
+- Comparisons: two numbers, two texts (character by character in ASCII order, so upper case comes before lower case) or two truth values, FALSE being less than
+  TRUE. If exactly one side is empty it counts as the empty text beside a text and otherwise as 0; two empty sides are both 0. If the kinds then differ, `=` is
+  FALSE, `<>` is TRUE, and the others give #VALUE!.
+- A reference to a CELL (or an area of one cell) is the value of that cell. An area of more cells gives #VALUE! wherever a function does not ask for one.
+- If the whole formula gives empty (such as `=B9`), the value of its cell is the number 0. An error in anything that is worked out becomes the result. Sides of
+  an operator and arguments are worked out from left to right and the first error counts, so all errors of `a` and `b` come before a #VALUE! or #DIV/0! of `a/b`
+  itself; of these two, #VALUE! comes first. The errors are:
+    #SYNTAX!  the formula is wrong              #VALUE!   wrong kind of value or number of arguments
+    #REF!     `#REF!` in a formula              #DIV/0!   division by 0, or AVG of no numbers
+    #NAME!    a function that does not exist    #N/A!     LOOKUP found nothing
+    #CYCLE!   the cell uses itself
+A cell uses itself if following references from formula to formula one comes back to it. Every reference that is written counts, also in an IF branch that is
+not chosen, but wrong formulas have none. Such a cell has #CYCLE! whatever its formula would give. Cells that are not on such a circle get #CYCLE! only as any
+error is passed on.
+
+4. FUNCTIONS
+An unknown function gives #NAME!, then a wrong number of arguments #VALUE!, both before any argument is worked out. Then the arguments are worked out from left
+to right, and each is checked for the right kind of value before the next one is worked out.
+- SUM, COUNT, AVG, MIN, MAX (one or more arguments): take together numbers from all arguments, from left to right. An argument that is just a reference (to a
+  cell or an area; also with parentheses around it) gives the numbers in its cells; cells with anything else are skipped, but the first cell with an error, row
+  by row, gives that error. Any other argument is worked out and must be a number (empty is 0), else #VALUE!. COUNT is how many numbers there are, AVG their
+  mean. Without any number SUM, COUNT, MIN and MAX are 0.
+- IF(c, a, b): c must be a truth value, else #VALUE!. Only the chosen one of a and b is worked out.
+- AND, OR (one or more arguments), NOT(a): truth values, else #VALUE!. AND and OR work out all arguments, checking each before going on to the next.
+- ABS(a). ROUND(a, n): rounded to n decimals, halves away from zero; n is a whole number from 0 to 6, else #VALUE!. Empty is 0 in both.
+- LOOKUP(key, AREA, AREA): key is worked out first. The others must be references (`#REF!` is none) with the same number of cells, else #VALUE!. Goes through
+  the first area row by row, skipping empty cells and cells with errors, to the first cell for which `key = cell` is TRUE. The result is the value of the cell
+  at the same position, counted row by row, in the second area. #N/A! if there is none. How a number is shown: rounded to 6 decimals, halves away from zero,
+  then without zeros at the end of the decimals and without a bare point: `2.5`, `-0.333333`, `40`. In a column with a decimals line it is rounded in the same
+  way to N decimals and all N are shown: `2.50`. A number that is rounded to zero has no `-`. Texts are shown as they are, truth values as TRUE and FALSE,
+  errors by their code, empty cells as nothing. This changes only what is shown, not what is calculated.
+
+5. COMMANDS
+- calc: shows the area of --range, or from A1 to the last column and the last row in which the file has a cell (just A1 if it has none). With --formulas the
+  contents as written stand in place of the values. With --out the result is written to that file (its folder exists; an existing file is replaced) and stdout
+  is `wrote F`.
+- calc, grid: a line of column letters, then a line per row that starts with the row number. All columns, that of the row numbers with an empty heading
+  included, are as wide as their longest entry or heading and separated by two spaces. Numbers are set to the right, everything else to the left; with
+  --formulas everything to the left. Spaces at the end of a line are dropped.
+- calc, csv: a line per row, fields separated by `,`; no headings. A field that contains `,` or `"` is put in `"`, with every `"` inside doubled.
+- calc, json: a list of the cells of the area that are not empty in the file, row by row: `{"cell": "A1", "content": "=B1/2", "value": "2.50"}`, always all
+  three keys and all texts, value as shown (--formulas changes nothing). Indented by 2 spaces per level, every list element and member on lines of their own,
+  `": "` after keys, `[]` alone if there are none.
+- get: for each CELL, in the order given, a line `CELL = VALUE` as shown (so after an empty text there is a space at the end), or `CELL empty` if the file does
+  not have it.
+- set: puts contents into cells, from left to right. The argument is split at its first `=`: `B1==A1*2` sets the formula `=A1*2`. White space at the ends of the
+  content is dropped; an empty content removes the cell. Writes the file and then prints for each argument the same line as `get`, with the values after all
+  changes.
+- copy: copies AREA so that its top left corner comes to CELL. The contents are all read before any is put. Empty cells empty their targets. In formulas each
+  corner of each reference moves as far as the cell does, except letters and numbers after a `$`. If a corner would leave A to Z or 1 to 999, the whole
+  reference (also `A1:B3`) becomes `#REF!`. Nothing else in a formula changes, not even white space or the order of corners; wrong formulas are copied
+  unchanged. Prints `copied K cells`, K being the size of the area. If the copy does not fit on the sheet, it prints `does not fit`, status 4.
+- check: a line `CELL CODE` for each cell with an error, such as `B2 #DIV/0!`, row by row, status 1. If there are none, `ok, K cells` with the number of cells
+  in the file, status 0.
+
+6. EXIT STATUS
+- 0: done. 1: `check` found errors. 4: `copy` does not fit. Errors in cells do not matter for the status of the other commands.
+- 2: wrong usage: unknown or missing command, option or argument, a surplus argument, or one of the wrong form (contents can have any form). This is found
+  before the file is read. Stdout is empty.
+- 3: the file does not exist: stdout is `error FILE:0`; or a line is none of those in section 2: `error FILE:LINE` with the first such line, counting all lines
+  from 1; for a cell or column given twice it is the second one. Whenever the status is not 0 no file is written or changed. Every line of output and of written
+  files ends with a newline.
+
+7. EXAMPLE
+The file trip.txt is:
+    # costs of the trip
+    decimals B 2
+    A1: Item
+    B1: Price
+    A2: Train
+    B2: 120.5
+    A3: Hotel, 3 nights
+    B3: = 3*75
+    A4: Each
+    B4: =SUM(B2:B3)/7
+`python3 sheet/main.py calc trip.txt` prints
+       A                B
+    1  Item             Price
+    2  Train            120.50
+    3  Hotel, 3 nights  225.00
+    4  Each              49.36
+and changes no file.

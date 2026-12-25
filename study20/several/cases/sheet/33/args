@@ -1,0 +1,1 @@
+calc b.txt --range 'A1:$C$3'

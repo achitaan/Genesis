@@ -1,0 +1,39 @@
+table a was b
+  id int key
+  b_id int -> b.id
+  id text
+  n varchar(3) default 'it''s'
+  m varchar(3) default 'i''s'
+  index n, q, r
+  k int default 1.5 unique -> d.id
+table b
+  id bigint key
+  a_id bigint -> a.id
+  d decimal(4,1) default true
+  z bool default 'true' -> b.d
+table a
+  id int key
+table empty
+table c
+  x int
+  y date default 2020
+  t text default 'free text # here'
+  e int -> empty.id
+  n int -> c.x
+  self int -> c.self
+  unique e
+  unique n
+  s int unique
+  unique s
+table d
+  id int key
+  id2 int key
+  back int -> d.id
+table a_b
+  id int key
+  c text
+  index c
+table a2
+  id int key
+  b int unique
+  index b

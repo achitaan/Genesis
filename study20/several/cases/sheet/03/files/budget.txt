@@ -1,0 +1,8 @@
+# plan
+decimals C 1
+A3: 3
+A4: 4
+B1: 1.25
+C1: 1.5
+B3: =B$1*$A3 + B1
+D9: note

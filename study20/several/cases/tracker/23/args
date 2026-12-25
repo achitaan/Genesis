@@ -1,0 +1,1 @@
+list "needs=6 or needs=7 or(id>=40 and blocked=no)" --format json

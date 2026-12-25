@@ -1,0 +1,213 @@
+recipe Dish 1
+  serves 2
+  tags odd, t1
+  use 37 g item b
+  use 1/4 cup item b
+  use 2 item b
+  step Do step 1.
+end
+recipe Dish 2
+  serves 3
+  tags even, t2
+  use 74 g item c
+  use 2/5 cup item c
+  use 3 item c
+  step Do step 2.
+end
+recipe Dish 3
+  serves 4
+  tags odd, t0
+  use 111 g item d
+  use 3/6 cup item d
+  use 1 item d
+  step Do step 3.
+end
+recipe Dish 4
+  serves 5
+  tags even, t1
+  use 148 g item e
+  use 4/3 cup item e
+  use 2 item a
+  with 1 dish 2
+  step Do step 4.
+end
+recipe Dish 5
+  serves 1
+  tags odd, t2
+  use 185 g item f
+  use 5/4 cup item a
+  use 3 item b
+  with 2 dish 2
+  step Do step 5.
+end
+recipe Dish 6
+  serves 2
+  tags even, t0
+  use 222 g item g
+  use 6/5 cup item b
+  use 1 item c
+  with 3 dish 3
+  step Do step 6.
+end
+recipe Dish 7
+  serves 3
+  tags odd, t1
+  use 259 g item a
+  use 7/6 cup item c
+  use 2 item d
+  with 4 dish 3
+  step Do step 7.
+end
+recipe Dish 8
+  serves 4
+  tags even, t2
+  use 296 g item b
+  use 8/3 cup item d
+  use 3 item a
+  with 1 dish 4
+  step Do step 8.
+end
+recipe Dish 9
+  serves 5
+  tags odd, t0
+  use 333 g item c
+  use 9/4 cup item e
+  use 1 item b
+  with 2 dish 4
+  step Do step 9.
+end
+recipe Dish 10
+  serves 1
+  tags even, t1
+  use 370 g item d
+  use 10/5 cup item a
+  use 2 item c
+  with 3 dish 5
+  step Do step 10.
+end
+recipe Dish 11
+  serves 2
+  tags odd, t2
+  use 407 g item e
+  use 11/6 cup item b
+  use 3 item d
+  with 4 dish 5
+  step Do step 11.
+end
+recipe Dish 12
+  serves 3
+  tags even, t0
+  use 444 g item f
+  use 12/3 cup item c
+  use 1 item a
+  with 1 dish 6
+  step Do step 12.
+end
+recipe Dish 13
+  serves 4
+  tags odd, t1
+  use 481 g item g
+  use 13/4 cup item d
+  use 2 item b
+  with 2 dish 6
+  step Do step 13.
+end
+recipe Dish 14
+  serves 5
+  tags even, t2
+  use 518 g item a
+  use 14/5 cup item e
+  use 3 item c
+  with 3 dish 7
+  step Do step 14.
+end
+recipe Dish 15
+  serves 1
+  tags odd, t0
+  use 555 g item b
+  use 15/6 cup item a
+  use 1 item d
+  with 4 dish 7
+  step Do step 15.
+end
+recipe Dish 16
+  serves 2
+  tags even, t1
+  use 592 g item c
+  use 16/3 cup item b
+  use 2 item a
+  with 1 dish 8
+  step Do step 16.
+end
+recipe Dish 17
+  serves 3
+  tags odd, t2
+  use 629 g item d
+  use 17/4 cup item c
+  use 3 item b
+  with 2 dish 8
+  step Do step 17.
+end
+recipe Dish 18
+  serves 4
+  tags even, t0
+  use 666 g item e
+  use 18/5 cup item d
+  use 1 item c
+  with 3 dish 9
+  step Do step 18.
+end
+recipe Dish 19
+  serves 5
+  tags odd, t1
+  use 703 g item f
+  use 19/6 cup item e
+  use 2 item d
+  with 4 dish 9
+  step Do step 19.
+end
+recipe Dish 20
+  serves 1
+  tags even, t2
+  use 740 g item g
+  use 20/3 cup item a
+  use 3 item a
+  with 1 dish 10
+  step Do step 20.
+end
+recipe Dish 21
+  serves 2
+  tags odd, t0
+  use 777 g item a
+  use 21/4 cup item b
+  use 1 item b
+  with 2 dish 10
+  step Do step 21.
+end
+recipe Dish 22
+  serves 3
+  tags even, t1
+  use 814 g item b
+  use 22/5 cup item c
+  use 2 item c
+  with 3 dish 11
+  step Do step 22.
+end
+recipe Dish 23
+  serves 4
+  tags odd, t2
+  use 851 g item c
+  use 23/6 cup item d
+  use 3 item d
+  with 4 dish 11
+  step Do step 23.
+end
+recipe Dish 24
+  serves 5
+  tags even, t0
+  use 888 g item d
+  use 24/3 cup item e
+  use 1 item a
+  with 1 dish 12
+  step Do step 24.
+end

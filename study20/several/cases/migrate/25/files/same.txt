@@ -1,0 +1,5 @@
+# same
+ table  people was persons
+id int key
+nick varchar(20) unique was name
+age  int  null

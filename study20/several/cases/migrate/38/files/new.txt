@@ -1,0 +1,6 @@
+table a
+ nr int key
+table people
+ nr int key
+ nick varchar(20) unique
+ age int null -> a.nr

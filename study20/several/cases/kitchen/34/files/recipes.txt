@@ -1,0 +1,72 @@
+# The family book
+recipe Flat Bread
+  serves 6
+  tags bread, quick, vegan
+  use 1/2 kg Flour
+  use 300 ml water
+  use 1 1/2 tsp salt
+  use 2 tbsp olive oil
+  step Mix everything and knead for 10 minutes.
+  step Rest it, then fry "dry" in a hot pan.
+end
+
+recipe Vegetable stock
+  serves 10
+  tags basic, vegan
+  use 2 onion
+  use 3 carrot
+  use 1/4 celery root
+  use 3 l water
+  use 2 tsp salt
+end
+
+recipe Lentil Soup
+  serves 4
+  tags soup, vegan
+  use 250 g red lentils
+  use 1 onion
+  use 2 1/2 carrot
+  with 3 vegetable STOCK
+  use 1 tbsp olive oil
+  step Fry the onion.
+  step Add   the rest and boil for 15 minutes.   
+  # taste it here
+  step Serve with bread \ rice.
+end
+
+recipe Dal Plate
+  tags dinner
+  with 1 Lentil Soup
+  with 1.5 Flat Bread
+  use 50 g yoghurt
+  use 1/3 lemon
+  serves 1
+end
+
+recipe Yoghurt Dip
+	serves 3
+	use 1 cup yoghurt
+	use 2 tsp lemon juice
+	use 1/2 tsp salt
+	use 10 g mint
+	step Stir.
+end
+
+recipe Grandma's Pancakes
+  serves 4
+  tags breakfast, quick
+  use 200 g flour
+  use 1 1/2 cup milk
+  use 2 egg
+  use 0.5 tsp salt
+  use 25 g butter
+  step Whisk, rest, fry.
+end
+
+recipe 5-Minute Omelette
+  serves 1
+  tags breakfast, quick
+  use 3 egg
+  use 10 g butter
+  use 1 tbsp milk
+end

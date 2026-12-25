@@ -1,0 +1,9 @@
+recipe One
+ serves 2
+ use 1 egg
+end
+recipe Two
+ serves 1
+ use 1 1/0 egg
+end
+recipe Three

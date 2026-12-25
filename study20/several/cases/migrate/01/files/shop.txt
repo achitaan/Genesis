@@ -1,0 +1,4 @@
+table users was people
+  id int key
+  name varchar(40)
+  active bool default true

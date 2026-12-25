@@ -1,0 +1,127 @@
+TRACKER - the open issues of a project in a folder of text files
+
+tracker keeps bugs and tasks ("issues") of one project as text files, enforces the rules for working on them, records who changed what on which day, and finds and
+reports issues.
+
+1. COMMAND LINE
+    python3 tracker/main.py COMMAND [ARGUMENT...] [OPTION...]
+    init   NAME               --people P,P... [--labels L,L...]
+    new    TITLE              --by P --on DATE [--priority N] [--owner P] [--labels L,L...]
+    set    ID FIELD=VALUE...  --by P --on DATE
+    say    ID TEXT            --by P --on DATE
+    show   ID                 [--format text|markdown|json]
+    list   [QUERY]            [--sort KEY,KEY...] [--format table|csv|json]
+    board  [QUERY]            [--by status|priority|owner|label]
+    batch
+Every command also takes `--store DIR`, the folder of the project; without it `issues`. DIR has no `/` at its end. Options without brackets are required. COMMAND comes
+first; options may stand before, between and after the arguments. An option's value is the next argument (`--option=value`, shortened options, an option given twice and
+arguments or values that start with `-` do not occur). The defaults are --priority 3, --sort id, --by status for board, and text or table for --format.
+
+2. VALUES
+- NAME, TITLE and TEXT are any text. White space at the ends is dropped, runs of it become one space, and something must remain.
+- P (a person) and L (a label) are a letter a-z followed by any number of a-z, 0-9 and `-`; the word none is not allowed.
+- DATE is an existing day written `2026-03-09`. The program never uses today's date.
+- N, the priority, is 1 to 5. ID is a number from 1 to 9999 without leading zeros and without `#`.
+- Lists are separated by commas; white space around the parts does not matter. --people and --labels of init must not name anything twice, and there must be at least
+  one person. In all other lists the parts are sorted (labels in ASCII order, IDs by number) and repeated ones count once. An empty text is an empty list.
+- The status of an issue is open, active, done or dropped. An issue is closed if it is done or dropped.
+
+3. THE STORE
+DIR/project.txt has exactly the three lines `name: NAME`, `people: ann, bob` and `labels: bug, docs`, in the order given to init. The issues are DIR/0001.txt,
+DIR/0002.txt and so on, numbered without a gap (the number has at least four digits):
+    title: Crash on save
+    status: active
+    priority: 1
+    owner: ann
+    labels: bug, ui
+    needs: 2, 5
+    (an empty line)
+    2026-03-09 bob: opened
+    2026-03-10 ann: status open -> active
+These six fields in this order, an empty line, and one line `DATE P: EVENT` per event, the oldest first, at least one. Parts of lists are separated by a comma and a
+space. If a list or the owner is empty, the line is just `labels:`, `needs:`, `owner:` without a space. An issue is created on the day of its first event and updated on
+the day of its last. Every command except init and batch first reads the whole store. If DIR/project.txt does not exist it prints `no project in DIR`. If a file does
+not have the form above, with values allowed by section 2, it prints `broken DIR/FILE` for the first such file, project.txt first, then the issues by number. The status
+is then 3. (Files that have the right form also fit together: no unknown person, label or issue occurs in them.)
+
+4. COMMANDS THAT CHANGE
+If a rule forbids something, the only output is `refused: REASON`, the status is 4 and no file changes, also not for the parts of a `set` that would have been allowed.
+The reasons are checked in the order in which they are described here. Files that change are written in exactly the form of section 3; no other files are touched.
+- init: makes DIR if needed and writes project.txt. Prints `started NAME`. Refused if DIR/project.txt exists: `DIR has a project`.
+- new: adds an open issue without needs, with the next number and the event `opened`. Prints `added #ID`. Refused: `unknown person P` if --by, then --owner, is not one
+  of the project's people; `unknown label L` for the first (in sorted order) that is not one of its labels.
+- say: adds the event `says TEXT` and prints `#ID noted`. Allowed for closed issues too. Refused, in this order: `no issue ID`; `unknown person P` for --by;
+  `#ID was changed on DATE` if --on is before the day the issue was updated, which is that DATE.
+- set: first the same three reasons as for `say`. Then the changes are made from left to right, each with these steps:
+    1. If the field already has the value, nothing happens and nothing is recorded or printed for it.
+    2. For all fields but status: reason `#ID is done` or `#ID is dropped` if the issue is closed at this moment.
+    3. The reasons of the field, as below. Then the field is set, with the event `FIELD OLD -> NEW`, for example `priority 3 -> 1`,
+       `labels none -> bug, ui`, `needs 2 -> 2, 5`; an empty value is written `none`.
+- After a `set`, one line `#ID EVENT` is printed for each event, or `no change` if there is none; then no file is written either. The fields of set are:
+- title: a TITLE. priority: 1 to 5. owner: a person, or empty for nobody; reason `unknown person P`. labels: a list, or empty; reason `unknown label L` for the first
+  that is unknown.
+- status: from open to active or dropped, from active to open, done or dropped, from done or dropped to open; else reason `#ID cannot go from OLD to NEW`. To done only
+  if all issues it needs are closed; else reason `#ID waits for #2, #5` with those that are not, by number. An issue may be opened again although others need it.
+- needs: a list of IDs, or empty; reason `no issue N` for the first that does not exist; then `#ID would need itself` if one of them is this issue or needs it, directly
+  or through others.
+- A FIELD=VALUE is split at the first `=`, and white space at the ends of VALUE is dropped. An unknown field or a VALUE that is not of the form in section 2 is wrong
+  usage, found before anything else.
+
+5. QUERIES AND SORTING
+A query is made of comparisons `FIELD OP VALUE`, joined with `and` and `or`, negated with `not` before a comparison, another `not` or a parenthesis, and grouped with
+`(` and `)`. `not` binds tightest, then `and`, then `or`. White space between the parts is optional where they can be told apart. A VALUE is a word made of letters,
+digits, `_`, `.` and `-`, or any text without `"` between two `"`; after an OP even `and`, `or` and `not` are values. The operators:
+    =   !=              all fields; != is the exact opposite of =
+    ~                   title, owner, label: contains VALUE, upper and lower case being the same
+    <   <=   >   >=     id, priority, created, updated
+- id, priority, needs: VALUE is a number from 1 to 9999 without leading zeros. `needs=5`: 5 is one of the needed issues.
+- title: `=` compares the whole title, upper and lower case being different. owner, label: VALUE is any text; `label=bug`: bug is one of the labels. An issue without
+  owner or labels counts as having the owner or the label none.
+- status: VALUE is one of the four. created, updated: VALUE is a DATE. blocked: VALUE is yes or no; whether at least one needed issue is not closed.
+- Everything else is wrong usage. Without a QUERY all issues are found. --sort: a KEY is id, title (upper and lower case being the same), status (open, active, done,
+  dropped), priority, owner (nobody comes first), created or updated, each with `:desc` after it for the opposite order. The first KEY decides, then the next; what is
+  still equal is sorted by id, always from the lowest.
+
+6. REPORTS
+- show, text: `#3 TITLE`, then lines `status: active`, `priority: 1`, `owner: ann`, `labels: bug, ui`, `needs: #2 done, #5 open` (each with its status),
+  `needed by: #7, #9` (issues that need this one directly, by number), with `none` for anything empty; an empty line; then the lines of the events as in the file.
+- show, markdown: `# TITLE (#3)`, an empty line, `| Field | Value |`, `| --- | --- |`, and a line `| status | active |` for each of the same six, also in lower case;
+  then for each day with events an empty line, `## DATE`, an empty line, and a line `- **ann** EVENT` for each event. Nothing is escaped.
+- show, json: an object with the keys id, title, status, priority, owner, labels, needs, created, updated, events; id, priority and the IDs in needs are numbers, owner
+  is `""` for nobody, labels and needs are lists, events is a list of objects with the keys day, person, text.
+- list, json: a list of the same objects without events. Json is indented by 2 spaces per level, every list element and member on a line of its own, `": "` after keys,
+  `[]` for an empty list.
+- list, table: a heading `ID  PRI  STATUS  OWNER  TITLE` and a line per issue, in columns separated by two spaces and set to the left, each but the last as wide as its
+  longest entry or heading; no spaces are added after the title; nobody is `none`. At the end `K issues` (also `1 issues`); if none is found this is the only line.
+- list, csv: the line `id,title,status,priority,owner,labels,needs,created,updated`, then a line per issue; lists as in the files (`bug, ui`), empty values empty; a
+  value that contains `,` or `"` is put in `"`, with every `"` inside doubled.
+- board: the name of the project, then a line `GROUP: K (#1, #4)` for every group, with the number and the IDs of the issues found, by number; without issues just
+  `GROUP: 0`. Groups are the four statuses in the order of section 2, the priorities 1 to 5, or the people or the labels in the order of project.txt followed by none.
+  An issue stands under each of its labels.
+
+7. BATCH AND EXIT STATUS
+batch reads commands from stdin, one per line, and runs them one after the other in the store given to batch, each exactly as if it were run alone with what the lines
+before it have written. A line is the command line after `main.py`: words separated by spaces, with parts in `'` or `"` quoted as in a shell; `\`, `$` and backquotes do
+not occur. Empty lines and lines whose first character other than white space is `#` are skipped. The commands print as usual. The first command with a status other
+than 0 ends the run: after its output comes `stopped at line L` (all lines of stdin counted from 1), and batch ends with that status; what earlier lines have written
+stays. In a line, `--store`, the command batch and a quote that is not closed are wrong usage.
+- 0: done, also if nothing is found or changed.
+- 2: wrong usage: an unknown or missing command, option or argument, a surplus argument, or a value of the wrong form. This is found before the store is read. Stdout is
+  empty (but see batch).
+- 3: no project, or a broken file. 4: refused, also `no issue ID` for show, as `refused: no issue ID`. Apart from batch, no file is written or changed if the status is
+  not 0. Every line of output and of written files ends with a newline.
+
+8. EXAMPLE
+`python3 tracker/main.py set 1 owner=ann priority=1 status=active --by ann --on 2026-03-10` prints the three lines `#1 owner none -> ann`, `#1 priority 3 -> 1` and
+`#1 status open -> active`. The files issues/project.txt, issues/0001.txt before and issues/0001.txt after the run:
+    name: Notes app             title: Crash on save            title: Crash on save
+    people: ann, bob            status: open                    status: active
+    labels: bug, docs           priority: 3                     priority: 1
+                                owner:                          owner: ann
+                                labels: bug                     labels: bug
+                                needs:                          needs:
+                                (an empty line)                 (an empty line)
+                                2026-03-09 bob: opened          2026-03-09 bob: opened
+                                                                2026-03-10 ann: owner none -> ann
+                                                                2026-03-10 ann: priority 3 -> 1
+                                                                2026-03-10 ann: status open -> active

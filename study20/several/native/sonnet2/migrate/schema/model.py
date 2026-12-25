@@ -1,0 +1,82 @@
+"""Tables, columns and indexes."""
+
+
+class Column:
+    """`default` and `ref_table` are empty where there is none."""
+
+    def __init__(self, name: str, kind: str, line: int):
+        self.name = name
+        self.kind = kind
+        self.line = line
+        self.key = False
+        self.null = False
+        self.unique = False
+        self.default = ""
+        self.ref_table = ""
+        self.ref_column = ""
+        self.was = ""
+
+
+class Index:
+    """`from_column` marks the index of a `unique` modifier."""
+
+    def __init__(self, unique: bool, columns: list[str], line: int, from_column: bool):
+        self.unique = unique
+        self.columns = columns
+        self.line = line
+        self.from_column = from_column
+
+    def name(self, table: str) -> str:
+        prefix = "uq_" if self.unique else "ix_"
+        return prefix + table + "_" + "_".join(self.columns)
+
+    def identity(self, table: str) -> str:
+        """Equal for indexes of the same kind, table and columns."""
+        kind = "unique" if self.unique else "index"
+        return kind + " " + table + " " + ",".join(self.columns)
+
+
+class Table:
+    def __init__(self, name: str, was: str, line: int):
+        self.name = name
+        self.was = was
+        self.line = line
+        self.columns: list[Column] = []
+        self.indexes: list[Index] = []
+
+    def has_column(self, name: str) -> bool:
+        for column in self.columns:
+            if column.name == name:
+                return True
+        return False
+
+    def column(self, name: str) -> Column:
+        """The first column of that name, which must exist."""
+        for column in self.columns:
+            if column.name == name:
+                return column
+        raise KeyError(name)
+
+    def key_name(self) -> str:
+        for column in self.columns:
+            if column.key:
+                return column.name
+        return ""
+
+
+class Schema:
+    def __init__(self):
+        self.tables: list[Table] = []
+        self.by_name: dict[str, Table] = {}
+
+    def add(self, table: Table) -> None:
+        self.tables.append(table)
+        if table.name not in self.by_name:
+            self.by_name[table.name] = table
+
+    def index_identities(self) -> set[str]:
+        found: set[str] = set()
+        for table in self.tables:
+            for index in table.indexes:
+                found.add(index.identity(table.name))
+        return found

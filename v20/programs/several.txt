@@ -1460,3 +1460,97 @@ LOG = []
 def go(n):
     if settings.verbose:
         LOG.append(f"go {n * settings.depth}")
+
+### method_named_open
+=== main.py
+import book
+from pathlib import Path
+class Door:
+    def __init__(self): self.n = 0
+    def open(self, k): self.n += k; return self
+    def read(self): return self.n
+    def print(self, x): return f"<{x}>"
+d = Door()
+print(d.open(3).read(), d.print(2))
+book.save("t.txt", "a\nb\n")
+print(book.load("t.txt"))
+Path("t.txt").unlink()
+=== book.py
+def load(path):
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    except OSError:
+        return None
+def save(path, text):
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+### package_table
+=== main.py
+from pack import TABLE
+from pack.one import show
+print(TABLE["one"](2), show(1), TABLE["two"](1))
+=== pack/__init__.py
+from . import one, two
+from pack import three
+TABLE = {"one": one.show, "two": two.show, "three": three.show}
+=== pack/one.py
+def show(x):
+    return "one", x
+=== pack/two.py
+from . import one
+from pack import three
+def show(x):
+    return "two", one.show(x), three.show(x)
+=== pack/three.py
+def show(x):
+    return "three", x
+
+### floors
+=== main.py
+from fractions import Fraction
+import math
+x = Fraction(7, 2)
+print(x.__floor__(), (x * -1).__floor__(), x.__ceil__(), math.floor(x), (2.5).__floor__(), x.__round__(), x.__trunc__(), abs(x))
+from half import up
+print(up(x))
+=== half.py
+def up(v):
+    return (v * 100 + 1).__floor__()
+
+### failure_lines
+=== main.py
+from failures import Failure, BadFile, NotPossible
+def f(k):
+    if k == 0: raise Failure("a", "b")
+    if k == 1: raise BadFile("p", 3)
+    if k == 2: raise NotPossible("x")
+    raise Failure()
+for k in range(4):
+    try:
+        f(k)
+    except Failure as e:
+        print(e.status, e.lines, "|".join(e.lines), str(e), type(e).__name__)
+=== failures.py
+class Failure(Exception):
+    """A command that cannot be done."""
+    status = 1
+    def __init__(self, *lines):
+        super().__init__(*lines)
+        self.lines = lines
+class BadFile(Failure):
+    status = 3
+    def __init__(self, path, line):
+        super().__init__(f"error {path}:{line}")
+class NotPossible(Failure):
+    status = 4
+
+### dict_with_more
+=== main.py
+def g(x): return x + 1
+def h(x): return x * 2
+SPECS = {"a": ({"r": g}, {"o": h}), "b": ({}, {})}
+req, opt = SPECS["a"]
+d = dict(req, store=h, **opt)
+print(sorted(d), d["store"](4), d["r"](1), len(dict({"z": 1}, y=2)), dict({"z": 1}, **{"q": 5}))

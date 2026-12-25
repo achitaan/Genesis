@@ -1,0 +1,9 @@
+table people
+  nick varchar(20) unique null
+  id int key
+  age bigint default 0
+  town text null default 'Ulm'
+  index age, nick
+table notes
+  id int key
+  about int -> people.id

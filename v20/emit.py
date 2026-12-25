@@ -2,6 +2,7 @@
 import ast
 
 from infer import cstr, declines
+import types_
 from types_ import Refused, ctype, merged, of, structures
 
 
@@ -66,7 +67,7 @@ class Emit:
             for sig, _ in self.special(c):
                 extra += f" {sig};"
             if self.copies and not getattr(c.node, "enum", False):
-                extra += f" void m_deep(const Ref<O_{c.name}> &r, Copies &m, int L); void m_copy(const Ref<O_{c.name}> &r);"
+                extra += f" void z_deep(const Ref<O_{c.name}> &r, Copies &m, int L); void z_copy(const Ref<O_{c.name}> &r);"
             head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name.removesuffix("$data"))}; int64_t rc = 0; static constexpr int cid = {ids[c.name]}; {"static constexpr bool was_tuple = true;" if "astuple_" in c.methods else ""} static constexpr bool kin(int i) {{ return {' || '.join(f'i == {ids[k]}' for k in sorted(getattr(c.node, 'family', ())) if k in ids and k != c.name) or 'false'}; }} {'static constexpr bool also_plain = true; ' if getattr(c.node, 'plain', None) else ''}{fields}{extra} }};")
         for v in s.main.vars:
             if v in shared and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None) and v.t.kinds:
@@ -82,8 +83,8 @@ class Emit:
                 head.append(f"{ret} O_{c.name}::{rest} {{ {code} }}")
             if self.copies and not getattr(c.node, "enum", False):  # a member of an Enum is its own copy
                 fields = [n for n, t in c.fields.items() if t.kinds]
-                head.append(f"void O_{c.name}::m_deep(const Ref<O_{c.name}> &r, Copies &m, int L) {{ {' '.join(f'r->m_{n} = deep_(m_{n}, m, L);' for n in fields)} }}")
-                head.append(f"void O_{c.name}::m_copy(const Ref<O_{c.name}> &r) {{ {' '.join(f'r->m_{n} = m_{n};' for n in fields)} }}")
+                head.append(f"void O_{c.name}::z_deep(const Ref<O_{c.name}> &r, Copies &m, int L) {{ {' '.join(f'r->m_{n} = deep_(m_{n}, m, L);' for n in fields)} }}")
+                head.append(f"void O_{c.name}::z_copy(const Ref<O_{c.name}> &r) {{ {' '.join(f'r->m_{n} = m_{n};' for n in fields)} }}")
         head += [r.code() for r in s.rx.values()]
         head[at:at] = structures()
         tail = """
@@ -130,38 +131,38 @@ int main(int argc, char **argv) {
         if len(fields) != len(c.order):
             return out
         text = lambda m: (lambda f, me: f"{f}({me}); return Str();" if not c.methods[m].ret.kinds else f"return {f}({me});" if c.methods[m].ret.kinds <= {"str"} else f"return want<Str>({f}({me}), {c.methods[m].node.lineno}, E_Type, \"{m} returned non-string\");")
-        use("__str__", "Str m_str()", text("__str__"))
-        if not use("__repr__", "Str m_repr()", text("__repr__")) and c.data:
+        use("__str__", "Str z_str()", text("__str__"))
+        if not use("__repr__", "Str z_repr()", text("__repr__")) and c.data:
             for n in fields:
                 if n not in c.hide["repr"]:
                     self.s.printable(c.fields[n], c.node.lineno)
             parts = ", ".join(f"T_(\"{', ' if i else ''}{n}=\"), repr_(m_{n})" for i, n in enumerate(n for n in fields if n not in c.hide["repr"]))
-            out.append(("Str m_repr()", f"return concat(T_(\"{c.name}(\"), {parts}{', ' if parts else ''}T_(\")\"));"))
+            out.append(("Str z_repr()", f"return concat(T_(\"{c.name}(\"), {parts}{', ' if parts else ''}T_(\")\"));"))
         if "astuple_" in c.methods and "__eq__" not in c.methods and "__hash__" not in c.methods:
             # A named tuple kept as an object still equals a plain tuple with the same items.
-            out.append(("auto m_tuple() const", f"return {self.tie(fields)};"))
+            out.append(("auto z_tuple() const", f"return {self.tie(fields)};"))
         fields = [n for n in fields if n not in c.hide["compare"]]
-        if not use("__lt__", f"bool m_lt(const {me}& o)", two) and c.cmp:
-            out.append((f"bool m_lt(const {me}& o)", f"return lt({self.tie(fields)}, {self.tie(fields, 'o->')}, 0);"))
+        if not use("__lt__", f"bool z_lt(const {me}& o)", two) and c.cmp:
+            out.append((f"bool z_lt(const {me}& o)", f"return lt({self.tie(fields)}, {self.tie(fields, 'o->')}, 0);"))
         elif "__lt__" in c.methods and declines(c.methods["__lt__"]):
             out.append(("bool m_unsure_lt()", "return true;"))
         for m, how in (("__bool__", "truth({})"), ("__len__", "truth({})")):
             if m in c.methods:
-                use(m, "bool m_truth()", lambda f, me, how=how: "return " + how.format(f"{f}({me})") + ";")
+                use(m, "bool z_truth()", lambda f, me, how=how: "return " + how.format(f"{f}({me})") + ";")
                 break
-        eq = use("__eq__", f"bool m_eq(const {me}& o)", two)
+        eq = use("__eq__", f"bool z_eq(const {me}& o)", two)
         if eq and getattr(c.methods["__eq__"].node, "unsure", False):
             out.append(("bool m_unsure()", "return true;"))
         if not eq and c.data and not c.byid:
-            out.append((f"bool m_eq(const {me}& o)", f"return eq({self.tie(fields)}, {self.tie(fields, 'o->')});"))
+            out.append((f"bool z_eq(const {me}& o)", f"return eq({self.tie(fields)}, {self.tie(fields, 'o->')});"))
         if getattr(self.s, "hashes", False):
             if not use("__hash__", "int64_t m_pyhash(int L)", lambda f, me: f"return pyhash_of({f}({me}), L);"):
                 if c.frozen and not eq and c.data and not c.byid:
                     out.append(("int64_t m_pyhash(int L)", f"return pyhash({self.tie(fields)}, L);"))
                 elif c.byid or not eq and not c.data:
                     out.append(("void m_plain_id()", ""))
-        if not use("__hash__", "uint64_t m_hash()", lambda f, me: f"return hash_({f}({me}));") and (eq or c.data and not c.byid):
-            out.append(("uint64_t m_hash()", f"return hash_({self.tie(fields)});" if c.frozen and not eq else f"fail(E_Type, \"unhashable type: '{c.name}'\", 0);"))
+        if not use("__hash__", "uint64_t z_hash()", lambda f, me: f"return hash_({f}({me}));") and (eq or c.data and not c.byid):
+            out.append(("uint64_t z_hash()", f"return hash_({self.tie(fields)});" if c.frozen and not eq else f"fail(E_Type, \"unhashable type: '{c.name}'\", 0);"))
         return out
 
     @staticmethod
@@ -327,7 +328,7 @@ int main(int argc, char **argv) {
             if "is outside the" not in s.why:
                 self.s.doubts.append((s.lineno, s.why))
             return f'stop({cstr("this step always fails: " + s.why)}, {s.lineno}); __builtin_unreachable();'
-        e = Refused(s.lineno, s.why or "this statement can never succeed with the types found here")
+        e = Refused(s.lineno, s.why or "this statement can never succeed with the types found here. " + types_.MIXED)
         e.always = True
         raise e
 

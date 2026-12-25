@@ -27,10 +27,21 @@ class Refused(Exception):
         self.line, self.msg = line, msg
 
 
+# Said where values of several types meet in one variable, because the line where that shows is seldom the one that causes it.
+MIXED = ("If it only ever holds one of these, then values of different types were mixed on their way to it, "
+         "for example in f(*values), in a list of different things or in a call through a table; pass that value separately there")
+
+
+def why(kind):
+    if kind.startswith("late:"):
+        return f"{kind[5:]} may not have been set yet where it is read here, for example in an object that is made without __init__ or filled with setattr; that is not supported"
+    return f"{kind} is not supported here"
+
+
 class Again(Refused):
     """The types show that a call must be written out in another way: start again, knowing that."""
     def __init__(self, e, kind):
-        super().__init__(e.lineno, f"{kind} is not supported here")
+        super().__init__(e.lineno, why(kind))
         self.hint = kind, *place(e)
 
 

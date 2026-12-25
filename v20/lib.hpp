@@ -411,11 +411,11 @@ template <class T> T deep_(const T &x, Copies &m, int L) {
     return copied(x, m, n, [&](auto &r) { for (auto &e : x->e) if (e.on) { if constexpr (std::is_same_v<D<decltype(e.v)>, Unit>) r->set(deep_(e.k, m, L), Unit()); else r->set(deep_(e.k, m, L), deep_(e.v, m, L)); } });
   }
   else if constexpr (requires { x->cap; }) { if (auto p = copy_of(x, m)) return *p; return copied(x, m, mk<D<decltype(*x)>>(), [&](auto &r) { r->cap = x->cap; for (auto &a : x->v) r->v.push_back(deep_(a, m, L)); }); }
-  else if constexpr (requires(T r) { x->m_deep(r, m, L); }) { if (auto p = copy_of(x, m)) return *p; return copied(x, m, mk<D<decltype(*x)>>(), [&](auto &r) { x->m_deep(r, m, L); }); }
+  else if constexpr (requires(T r) { x->z_deep(r, m, L); }) { if (auto p = copy_of(x, m)) return *p; return copied(x, m, mk<D<decltype(*x)>>(), [&](auto &r) { x->z_deep(r, m, L); }); }
   else return x;
 }
 template <class T> T deepcopy_(const T &x, int L) { Copies m; return deep_(x, m, L); }
-template <class T> T copy_obj(const T &x) { if constexpr (!requires(T r) { x->m_copy(r); }) return x; else { auto r = mk<D<decltype(*x)>>(); x->m_copy(r); return r; } }
+template <class T> T copy_obj(const T &x) { if constexpr (!requires(T r) { x->z_copy(r); }) return x; else { auto r = mk<D<decltype(*x)>>(); x->z_copy(r); return r; } }
 
 // ---------- * arguments ----------
 [[noreturn]] void arity_fail(const char *name, std::initializer_list<const char *> params, size_t most, size_t own, size_t given, int L);

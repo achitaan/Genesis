@@ -460,7 +460,7 @@ template <class T> HOT bool truth(const T &x) {
   else if constexpr (std::is_same_v<T, Int>) return x.v != 0;
   else if constexpr (std::is_same_v<T, double>) return x != 0;
   else if constexpr (is_ex<T>) return cmpx(x, Int(0)) != 0;
-  else if constexpr (requires { x->m_truth(); }) return x->m_truth();
+  else if constexpr (requires { x->z_truth(); }) return x->z_truth();
   else if constexpr (std::is_same_v<T, Delta>) return x.d || x.us;
   else if constexpr (std::is_same_v<T, Str>) return x.n != 0;
   else if constexpr (std::is_same_v<T, None>) return false;
@@ -521,16 +521,16 @@ template <class A, class B> HOT bool eq(const A &a, const B &b) {
     if constexpr (is_counter<A> && std::is_same_v<A, B>) if (a->mode == 2 && b->mode == 2) return cnt_le(a, b, 0) && cnt_le(b, a, 0);
     return a->same(*b);
   }
-  else if constexpr (is_tup<B>::value && requires { a->m_tuple(); }) return eq(a->m_tuple(), b);
-  else if constexpr (is_tup<A>::value && requires { b->m_tuple(); }) return eq(a, b->m_tuple());
-  else if constexpr (is_ref<A>::value && std::is_same_v<A, B>) { if constexpr (requires { a->m_eq(b); }) return a.p == b.p || a->m_eq(b); else return a.p == b.p; }
-  else if constexpr (requires { a->m_eq(b); b->m_eq(a); }) {  // the method of a derived class goes first; the other one is only asked after NotImplemented
-    auto ask = [](const auto &x, const auto &y) { if constexpr (requires { x->m_unsure(); }) { DECLINED = false; bool r = x->m_eq(y); return r || !std::exchange(DECLINED, false) ? r : y->m_eq(x); } else return x->m_eq(y); };
+  else if constexpr (is_tup<B>::value && requires { a->z_tuple(); }) return eq(a->z_tuple(), b);
+  else if constexpr (is_tup<A>::value && requires { b->z_tuple(); }) return eq(a, b->z_tuple());
+  else if constexpr (is_ref<A>::value && std::is_same_v<A, B>) { if constexpr (requires { a->z_eq(b); }) return a.p == b.p || a->z_eq(b); else return a.p == b.p; }
+  else if constexpr (requires { a->z_eq(b); b->z_eq(a); }) {  // the method of a derived class goes first; the other one is only asked after NotImplemented
+    auto ask = [](const auto &x, const auto &y) { if constexpr (requires { x->m_unsure(); }) { DECLINED = false; bool r = x->z_eq(y); return r || !std::exchange(DECLINED, false) ? r : y->z_eq(x); } else return x->z_eq(y); };
     if constexpr (requires { a.p->cid; b.p->cid; }) { if constexpr (std::remove_pointer_t<D<decltype(b.p)>>::kin(std::remove_pointer_t<D<decltype(a.p)>>::cid)) return ask(b, a); else return ask(a, b); }
     else return ask(a, b);
   }
-  else if constexpr (requires { a->m_eq(b); }) return a->m_eq(b);
-  else if constexpr (requires { b->m_eq(a); }) return b->m_eq(a);
+  else if constexpr (requires { a->z_eq(b); }) return a->z_eq(b);
+  else if constexpr (requires { b->z_eq(a); }) return b->z_eq(a);
   else return false;
 }
 template <class A, class B> HOT bool lt(const A &a, const B &b, int L);
@@ -569,7 +569,7 @@ template <class A, class B> HOT bool lt(const A &a, const B &b, int L) {
     if constexpr (is_dict<A>) no_order(a, b, L);
     else return a->live < b->live && a->subset(*b);
   }
-  else if constexpr (requires { a->m_lt(b); }) { if constexpr (requires { a->m_unsure_lt(); }) try { return a->m_lt(b); } catch (PyErr &e) { if (!is_declined(e)) throw; no_order(a, b, L); } else return a->m_lt(b); }
+  else if constexpr (requires { a->z_lt(b); }) { if constexpr (requires { a->m_unsure_lt(); }) try { return a->z_lt(b); } catch (PyErr &e) { if (!is_declined(e)) throw; no_order(a, b, L); } else return a->z_lt(b); }
   else no_order(a, b, L);
 }
 template <class A, class B> HOT bool le(const A &a, const B &b, int L) {
@@ -606,7 +606,7 @@ template <class... T> uint64_t hash_(const std::tuple<T...> &t);
 template <class S> uint64_t hash_(const Fn<S> &f) { return mix(f.id); }
 template <class T> uint64_t hash_(const Vt<T> &t);
 template <class... T> uint64_t hash_(const Un<T...> &u) { return std::visit([](auto &&x) { return hash_(x); }, u.v); }
-template <class T> uint64_t hash_(const Ref<T> &r) { if constexpr (enumish<Ref<T>>) return hash_(r->m_value); else if constexpr (requires { r->m_hash(); }) return r->m_hash(); else if constexpr (is_table<Ref<T>>::value) {
+template <class T> uint64_t hash_(const Ref<T> &r) { if constexpr (enumish<Ref<T>>) return hash_(r->m_value); else if constexpr (requires { r->z_hash(); }) return r->z_hash(); else if constexpr (is_table<Ref<T>>::value) {
     if constexpr (requires { requires std::is_same_v<D<decltype(r->e[0].v)>, Unit>; }) {
       // The same items give the same hash in whatever order they were added.
       if (r->mode == 4) { uint64_t h = r->live * 0x9e3779b97f4a7c15ull; for (auto &x : r->e) if (x.on) h += mix(x.h ^ 0x517cc1b727220a95ull); return mix(h); }
@@ -1105,7 +1105,7 @@ template <class T> HOT void put(std::string &o, const T &x) {
   else if constexpr (std::is_same_v<T, Frac>) put_frac(o, x);
   else if constexpr (std::is_same_v<T, PyErr>) { untold(x.msg); if (x.kind == E_Dead) unknown_error(x.line); o.append(x.msg.p, x.msg.n); }
   else if constexpr (is_un<T>::value) std::visit([&](auto &&y) { put(o, y); }, x.v);
-  else if constexpr (requires { x->m_str(); }) put(o, x->m_str());
+  else if constexpr (requires { x->z_str(); }) put(o, x->z_str());
   else put_repr(o, x);
 }
 template <class C> void put_seq(std::string &o, const C &c, char a, char b) { o += a; bool f = true; for (auto &x : c) { if (!f) o += ", "; f = false; put_repr(o, x); } o += b; }
@@ -1142,7 +1142,7 @@ template <class T> void put_repr(std::string &o, const T &x) {
   else if constexpr (is_table<T>::value) put_tab(o, x);
   else if constexpr (tup_of<T>::ok) { o += '['; size_t i = 0; std::apply([&](auto &&...a) { ((o += i++ ? ", " : "", put_repr(o, a)), ...); }, x->v); o += ']'; }
   else if constexpr (requires { x->cap; }) { o += "deque("; put_seq(o, x->v, '[', ']'); if (x->cap) { o += ", maxlen="; put_int(o, *x->cap); } o += ')'; }
-  else if constexpr (requires { x->m_repr(); }) put(o, x->m_repr());
+  else if constexpr (requires { x->z_repr(); }) put(o, x->z_repr());
   else if constexpr (seq_of<T>::ok) put_seq(o, x->v, '[', ']');
   else if constexpr (std::is_same_v<T, PyErr>) { untold(x.msg); untold(x.args); Str n = tyname_(x); o.append(n.p, n.n); o += '('; if (x.many > 0) o.append(x.args.p, x.args.n); else if (x.kind == E_Overflow && x.msg.n > 3 && !memcmp(x.msg.p, "(34", 3)) o.append(x.msg.p + 1, x.msg.n - 2); else if (x.kind == E_Key || (x.kind == E_InvalidOp || x.kind == E_DivZero) && x.msg.n && x.msg.p[0] == '[') o.append(x.msg.p, x.msg.n); else if (!x.many) put_repr(o, x.msg); o += ')'; }
   else if constexpr (std::is_same_v<T, RangeCur>) { o += "range("; put_int(o, x.a); o += ", "; put_int(o, x.b); if (cmp(x.c, Int(1)) != 0) { o += ", "; put_int(o, x.c); } o += ')'; }

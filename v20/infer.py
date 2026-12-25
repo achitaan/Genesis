@@ -3649,12 +3649,12 @@ class Infer:
             return self.st
         both = k & val.kinds  # What the left side may be besides a container that changes in place.
         if op == "Add" and "list" in k and both & {"str", "tuple"} or op == "BitOr" and both >= {"set", "dict"} or k & {"set", "dict"} and both & NUM and op in ("BitOr", "BitAnd", "Sub", "BitXor"):
-            raise Refused(s.lineno, f"{ast.unparse(t)} may be {' or '.join(sorted(k))} here, and {ast.unparse(s)} works differently for each")
+            raise Refused(s.lineno, f"{ast.unparse(t)} may be {' or '.join(sorted(k))} here, and {ast.unparse(s)} works differently for each. {ty.MIXED}")
         if op == "Add" and "list" in k and not k & NUM and (not isinstance(t, ast.Attribute) or k == {"list"} or val.kinds == {"list"} and k <= {"list", "none", "str"}):
             b = self.only(src, cur, {"list"}, "+=")
             if "str" in k and getattr(src, "nar", None) is not None:
                 if "none" in k:
-                    raise Refused(s.lineno, f"{ast.unparse(t)} may be {' or '.join(sorted(k))} here, and {ast.unparse(s)} works differently for each")
+                    raise Refused(s.lineno, f"{ast.unparse(t)} may be {' or '.join(sorted(k))} here, and {ast.unparse(s)} works differently for each. {ty.MIXED}")
                 src.nar_msg = 'can only concatenate str (not \\"list\\") to str'
             p = resized(b.p("list"))
             el = self.elem(s.value, val)
@@ -3677,7 +3677,8 @@ class Infer:
             s.how = op
             return self.st
         if isinstance(t, ast.Attribute) and "list" in k:
-            raise Refused(s.lineno, "+= on a list attribute is not supported yet; use extend")
+            names = " or ".join(sorted("object of the program" if x.startswith("obj:") else x for x in k))
+            raise Refused(s.lineno, f"{ast.unparse(t)} may be {names} here, and += is not supported for that" + (f". {ty.MIXED}" if len(k) > 1 else "; use extend"))
         # Reuse the binary operator rules on a synthetic expression.
         if not hasattr(s, "bin"):
             s.bin = ast.copy_location(ast.BinOp(src, s.op, s.value), s)

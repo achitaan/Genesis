@@ -94,7 +94,7 @@ def analyse(path, start=0, lenient=False):
                     if s.doubts:
                         # Python would hardly fail here. More likely the types are wrong, and then the program must not be built.
                         line, why = min(s.doubts)
-                        raise Refused(line, f"this step can never succeed with the types found here: {why}")
+                        raise Refused(line, f"this step can never succeed with the types found here: {why}. {types_.MIXED}")
                     return s
                 except Again as e:
                     new = getattr(e, "hints", {e.hint}) - hints

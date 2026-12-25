@@ -48,7 +48,7 @@ template <class T> int64_t pyhash(const T &a, int L) {
       return h == ~0ull ? 590923713 : (int64_t)h;
     } else { hash_(a); return 0; }
   } else if constexpr (requires { a->m_plain_id(); }) return (int64_t)(hash_(a) | 2);
-  else if constexpr (requires { a->m_hash(); }) { a->m_hash(); stop("hash() of this value is not supported yet", L); }
+  else if constexpr (requires { a->z_hash(); }) { a->z_hash(); stop("hash() of this value is not supported yet", L); }
   else if constexpr (is_list<T>::value) { hash_(a); return 0; }
   else if constexpr (requires { a->cap; }) { hash_(a); return 0; }
   else if constexpr (requires { hash_(a); a.id; }) return (int64_t)(a.id * 16 + 5872027);

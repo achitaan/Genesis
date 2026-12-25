@@ -1,0 +1,118 @@
+Please change the finished program "library" as follows. Everything that is not named here stays exactly as it is, and the words of the old specification keep their meaning.
+
+1. Days of grace. kind can have one more field at its end, GRACE, a number from 0 to 30; without it GRACE is 0. If a loan is late by not more than GRACE open days, its fee is 0; if it is late by more, all open days count for the fee as before. This is so wherever a fee for a late loan is calculated (return, account, late), and with the GRACE that the kind has at that time. The number of days is still printed as before, so that return can print "late by 2 days, fee 0.00". A kind command without GRACE for a kind that is there already sets its GRACE to 0.
+
+2. Damaged books. return can have a third field, which must be the word damaged (any other word is a bad field). Errors and the first line that is printed ("in time" or "late by ...") are the same as without it. Then the member also pays for the damage: half of the PRICE of the book, rounded down to whole hundredths, but only so much that the fee for the late loan and the damage together are not more than the PRICE. It is added to his debts (in money it counts with the fees), and "damage AMOUNT" is printed as a second line, also if it is 0.00. In history "damage AMOUNT for BOOK" is the next entry, after "returned BOOK" and after "fee AMOUNT for BOOK" if there is one; it is left out if the damage is 0.
+   The copy is not free then, but in repair until a certain day: the present day plus 7, or the first open day after that if it is closed on this day (as known at the time of the return). In repair it is neither on the shelf nor lent nor held. When this day comes, the copy is free, in the sense of the old specification. This happens in the command day, as a new part of what is done on every day, before the two parts that are there already: for all books by name, for each one all copies by number, if the copy is in repair until this day, it is free. Nothing is printed for this, but only the line about a copy held for the next one, if somebody waits, with "day DAY: " before it as always.
+   look prints such a copy as "copy N: in repair until day D". shelf gets a last column "repair", with the number of copies of each book in repair and the sum in the line total, but only if at least one copy is in repair at the moment.
+
+3. Members who do not come. The program counts for every member how often he did not come for a copy that was held for him, that is, how often "MEMBER did not come for BOOK" was printed. The first line of account has ", did not come N times" at its end if this number is not 0.
+   reserve has a new error, "MEMBER did not come N times", if the number is 2 or more. It comes directly after "no book BOOK", before the other errors of reserve. Nothing else is forbidden to such a member, and what he has reserved already stays.
+   The new command "pardon MEMBER" sets the number to 0 again and prints "N times forgiven" with the old number. Like pay it is only possible when the library is open. Errors: "closed on day DAY", "no member MEMBER", then "MEMBER always came" if the number is 0.
+
+Example input:
+
+    kind novel 5 1 0.50 2
+    kind film 2 0 1
+    group adult 3 100 20
+    book emma novel austen 9.99 1 Emma
+    book north film hitchcock 3 1 North by Northwest
+    member anna adult
+    member bert adult
+    member carl adult
+    weekday 7 closed
+    lend anna emma
+    lend bert north
+    reserve carl emma
+    reserve carl north
+    day 5
+    return bert north damaged
+    shelf
+    look north
+    day 8
+    account anna
+    return anna emma damaged
+    history anna
+    remove north 1
+    day 13
+    day 18
+    day 20
+    account carl
+    reserve carl emma
+    lend anna emma
+    lend bert north
+    reserve carl emma
+    reserve carl nothing
+    day 21
+    pardon carl
+    day 22
+    pardon carl
+    pardon carl
+    reserve carl emma
+    day 29
+    late
+    return anna emma broken
+    return bert north
+    return anna emma
+    kind novel 5 1 0.50
+    kind novel 5 1 0.50 31
+    shelf
+    money
+Output:
+
+    copy 1 until day 6
+    copy 1 until day 3
+    place 1
+    place 1
+    day 4: north of bert is late
+    late by 2 days, fee 2.00
+    damage 1.00
+    book  copies shelf lent held waiting repair
+    emma       1     0    1    0       1      0
+    north      1     0    0    0       1      1
+    total      2     0    1    0       2      1
+    north: North by Northwest, by hitchcock, film, 3.00
+    copy 1: in repair until day 12
+    waiting: carl
+    lent 1 times
+    day 7: emma of anna is late
+    anna, adult, owes 0.00
+    emma copy 1 until day 6, late by 1 days, fee 0.00
+    late by 1 days, fee 0.00
+    damage 4.99
+    day 1: lent emma until day 6
+    day 8: returned emma
+    day 8: damage 4.99 for emma
+    line 22: copy 1 is not on the shelf
+    day 12: copy 1 of north held for carl until day 16
+    day 15: copy 1 of emma held for carl until day 18
+    day 17: carl did not come for north
+    day 19: carl did not come for emma
+    carl, adult, owes 0.00, did not come 2 times
+    line 27: carl did not come 2 times
+    copy 1 until day 25
+    copy 1 until day 22
+    line 30: carl did not come 2 times
+    line 31: no book nothing
+    line 33: closed on day 21
+    2 times forgiven
+    line 36: carl always came
+    place 1
+    day 23: north of bert is late
+    day 26: emma of anna is late
+    member book  due days  fee
+    bert   north  22    6 3.00
+    anna   emma   25    3 1.50
+    total               9 4.50
+    line 40: bad field broken
+    late by 6 days, fee 3.00
+    late by 3 days, fee 1.50
+    copy 1 of emma held for carl until day 32
+    line 44: bad field 31
+    book  copies shelf lent held waiting
+    emma       1     0    0    1       0
+    north      1     1    0    0       0
+    total      2     1    0    1       0
+    group members  fees paid  owed
+    adult       3 12.49 0.00 12.49
+    total       3 12.49 0.00 12.49

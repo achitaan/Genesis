@@ -51,6 +51,8 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | The same tasks, authors who did not know | 8 of 16, all correct | 8 | 536 | 0 |
 | [Seventeenth set of longer programs](../study20/longer17/tasks.txt), compiler 0d8cc94, authors who knew | 16 of 16, all correct | 16 | 1,072 | 0 |
 | The same tasks, authors who did not know | 6 of 16, all correct | 6 | 402 | 0 |
+| [Changes to the 32 told programs](../study20/edits), compiler 0d8cc94, made by sessions that had to build them | 32 of 32 | 32 | 800 | 0 |
+| The same changes, by sessions that knew nothing of a build | 32 of 32 | 32 | 800 | 0 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 0 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
@@ -181,7 +183,27 @@ What still separates this from plain Python:
 - **The author has to know.** Of the programs written without that knowledge, 18 of 32 are refused. A session can fix those, see the fifteenth set, but it is a step that Python does not need.
 - **Each change needs a build** of 15 to 30 seconds, and of minutes for a few programs with complicated types. Python starts at once.
 - **The check is as good as its sample.** It reached a median of 96% of the lines, and at least 89%. What happens on other lines or only with much larger input is not checked.
-- **Only one kind of program was tried**: new, written by Opus or Sonnet at medium effort, up to 1,500 lines, from standard input to standard output. Third-party packages, networks and windows are not supported, and later changes to a finished program were not tested.
+- **Only one kind of program was tried**: new, written by Opus or Sonnet at medium effort, up to 1,500 lines, from standard input to standard output. Third-party packages, networks and windows are not supported. Later changes to finished programs are in the next section.
+
+### Changing finished programs
+
+Most real work is on programs that exist already. A separate session wrote [a change request](../study20/edits/changes) for each of the eight tasks of the sixteenth and seventeenth sets, such as shared locks for the job scheduler or `undo` for the matrices, with a reference solution and 200 inputs. Eight new sessions then each changed eight finished programs that another session had written. Four of them had to build each changed program natively. The other four worked only in Python and were not told about a compiler. Both groups started from the same 32 programs, which all built, because their authors had been told.
+
+| | Native builds | Plain Python |
+|---|---:|---:|
+| Answers that differ from the reference programs | 4 of 800 | 4 of 800 |
+| Changed programs that build at the first attempt | **32 of 32** | **32 of 32**, built afterwards |
+| Builds that differ from CPython in separate runs | 0 of 800 | 0 of 800 |
+| Lines added or changed per program | 113 | 115 |
+| Average time per session, for all eight changes | **9.4 minutes** | **6.0 minutes** |
+| Of that, building | 3.4 minutes | none |
+
+- **Correctness is the same.** The 4 answers are the same in both groups, two each in the same two starting programs for `rules`: they report another error than the reference for a line with two mistakes.
+- **Nothing was refused**, also where the author did not know about the compiler. A change seems to follow the style of the program around it. This was only seen for programs that built before.
+- **The builds cost 55% more time.** They took 15 to 68 seconds each, with a median of 22, check included, on four cores that eight sessions shared. They explain the whole difference. Two of the 34 were unnecessary: a session built two programs before its change was in.
+- **The changed programs run 2.1 to 12.2 times as fast as in CPython**, with a median of 4.4, on the large inputs of the earlier sets. At that speed a build of 22 seconds pays for itself once the program would have run for about 28 seconds in Python.
+
+Four sessions per group are few, so the times are rough. The requests were precise, and each program was changed once. A long series of changes, or changes to a program whose author never knew about the compiler, was not tested.
 
 ### Wrong output without an error
 

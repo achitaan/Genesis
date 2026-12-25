@@ -1,0 +1,141 @@
+Please change the finished program "rules" as follows. Everything that is not named here stays exactly as it is, and the words of the old specification keep their meaning.
+
+1. Counting in a COND. There is a new form of COND, in all places where a COND can stand:
+     VARIABLE is count ATOM
+   as in "N is count road(X, _, _)". It is this form whenever the word directly after the is is count; count does not become a reserved word by this, and can still be the NAME of a relation or a value everywhere else (all other NAMEs after an is are unexpected, as before). After count an ATOM must follow.
+   The VARIABLE gets the number of facts, given or derived, that the ATOM fits, each fact counted once, 0 if there are none; or, if the VARIABLE is known already, it must be equal to this number. The VARIABLEs in the ATOM must be known from an earlier COND, as in a not ATOM, and a _ is allowed. (So in "N is count p(N)" the N is not known, if no earlier COND has it.) After the COND the VARIABLE on the left side is known.
+   The ATOM belongs to the ATOMs of the text for "no relation RELATION" and "RELATION has N terms". For the layers such an ATOM counts like one in a not ATOM: the layer of the relation before the if is at least one more than its layer, and the error is the same, "RELATION depends on its own negation". For the order of the VARIABLEs in answers the one before the is comes first, then those of the ATOM.
+   The commands rules and check use the form "N is count road(X, _, _)", with the spaces of the other forms. In why it is one of the CONDs that are not proofs: it does not count for the height, and is printed with the values in place of the VARIABLEs, like "3 is count road(aby, _, _)".
+
+2. Marks. Three new commands without fields:
+   - mark remembers everything as it is now, and prints "mark N", N being the number of marks there are now. Any number of marks can be there.
+   - back makes everything as it was at the newest mark, that is, the given facts, the rules, the nevers, the relations with their numbers of terms (one that began to be there after the mark is not there any more), and the numbers that the next rule and the next never will get. The mark is gone then. It prints "back at mark N", N being the number that mark had printed for it.
+   - keep takes away the newest mark and changes nothing else. It prints "N marks left".
+   The error for back and keep is "no mark", if there is none.
+
+3. facts can have a second field, given or derived (any other word is a bad field). Then only the facts of this sort are printed, in the same order and form as before, and "N facts" is the number of those printed. The errors stay the same, also "too many facts".
+
+4. ask and suppose now print at most 20 answers. If there are more, the first 20 are printed, then "M more" with the number of those not printed, and then as before "N answers" with the number of all.
+
+Example input:
+
+    fact road(aby, bex), road(aby, cole), road(bex, cole), town(aby), town(bex), town(cole), town(dale)
+    rule ways(X, N) if town(X), N is count road(X, _)
+    rule busy(X) if ways(X, N), N >= 2
+    rule same(X, Y) if town(X), town(Y), X < Y, ways(X, N), N is count road(Y, _)
+    rule road(X, Y) if town(X), town(Y), 0 is count busy(_)
+    rule road(X, Y) if town(X), town(Y), N is count busy(_)
+    rules
+    ask ways(X, N)
+    ask N is count busy(_), M is count road(_, cole)
+    mark
+    fact road(dale, aby), road(dale, bex), river(rhine)
+    drop rule 2
+    rule quiet(X) if town(X), not road(X, _)
+    mark
+    forget town(_)
+    facts ways
+    back
+    facts ways derived
+    facts road given
+    facts road lost
+    ask river(X)
+    why ways(dale, 2)
+    back
+    ask river(X)
+    relations
+    rule quiet(X) if town(X), N is count road(X, _), N = 0
+    why quiet(dale)
+    back
+    mark
+    keep
+    keep
+    ask town(X), town(Y), town(Z), X != Y, Y != Z
+    ask N is count road(X, _)
+    ask N is count town
+    ask N is many town(_)
+    ask N is count + 1
+Output:
+
+    7 new facts
+    rule 1
+    rule 2
+    rule 3
+    line 5: column 40: unexpected is
+    line 6: road depends on its own negation
+    rule 1: ways(X, N) if town(X), N is count road(X, _)
+    rule 2: busy(X) if ways(X, N), N >= 2
+    rule 3: same(X, Y) if town(X), town(Y), X < Y, ways(X, N), N is count road(Y, _)
+    X = aby, N = 2
+    X = bex, N = 1
+    X = cole, N = 0
+    X = dale, N = 0
+    4 answers
+    N = 1, M = 2
+    1 answers
+    mark 1
+    3 new facts
+    rule 4
+    mark 2
+    4 facts gone
+    0 facts
+    back at mark 2
+    ways(aby, 2)
+    ways(bex, 1)
+    ways(cole, 0)
+    ways(dale, 2)
+    4 facts
+    road(aby, bex), given
+    road(aby, cole), given
+    road(bex, cole), given
+    road(dale, aby), given
+    road(dale, bex), given
+    5 facts
+    line 20: bad field lost
+    X = rhine
+    1 answers
+    ways(dale, 2), by rule 1
+      town(dale), given
+      2 is count road(dale, _)
+    back at mark 1
+    line 24: no relation river
+    busy/1: 0 given, 1 derived, layer 1
+    road/2: 3 given, 0 derived, layer 0
+    same/2: 0 given, 1 derived, layer 1
+    town/1: 4 given, 0 derived, layer 0
+    ways/2: 0 given, 4 derived, layer 1
+    rule 4
+    quiet(dale), by rule 4
+      town(dale), given
+      0 is count road(dale, _)
+      0 = 0
+    line 28: no mark
+    mark 1
+    0 marks left
+    line 31: no mark
+    X = aby, Y = bex, Z = aby
+    X = aby, Y = bex, Z = cole
+    X = aby, Y = bex, Z = dale
+    X = aby, Y = cole, Z = aby
+    X = aby, Y = cole, Z = bex
+    X = aby, Y = cole, Z = dale
+    X = aby, Y = dale, Z = aby
+    X = aby, Y = dale, Z = bex
+    X = aby, Y = dale, Z = cole
+    X = bex, Y = aby, Z = bex
+    X = bex, Y = aby, Z = cole
+    X = bex, Y = aby, Z = dale
+    X = bex, Y = cole, Z = aby
+    X = bex, Y = cole, Z = bex
+    X = bex, Y = cole, Z = dale
+    X = bex, Y = dale, Z = aby
+    X = bex, Y = dale, Z = bex
+    X = bex, Y = dale, Z = cole
+    X = cole, Y = aby, Z = bex
+    X = cole, Y = aby, Z = cole
+    16 more
+    36 answers
+    line 33: X is not known
+    line 34: town has 1 terms
+    line 35: column 10: unexpected many
+    line 36: column 16: unexpected +

@@ -1,0 +1,117 @@
+Please change the finished program "grades" as follows. Everything that is not named here stays exactly as it is, and the words of the old specification keep their meaning.
+
+1. Late marks. mark can have one more field at its end, which must be the word late (any other word is a bad field): "mark COURSE PART K STUDENT POINTS late". The lines of a marks block can have it in the same way: "STUDENT POINTS late". The mark is a late one then; a new mark for the same piece takes the place of the old one in this respect, too.
+   The new command "late COURSE N", with N from 0 to 100, says that late marks in this course lose N percent: the share of such a piece is its POINTS divided by MOST, times (100 - N) / 100. This share is used everywhere, also for finding out which ones are dropped. N is 0 for a new course; it is used for all late marks that are there, also older ones, until it is set again; closing the course does not change it. The command prints nothing; its only error after those for the fields is "no course COURSE".
+   If a mark takes the place of an older one and the POINTS are others, or one of the two is late and the other one is not, "STUDENT: POINTS instead of POINTS" is printed, with " late" directly behind the POINTS of each one that is late, as in "anna: 7 instead of 7 late". (POINTS above MOST are an error as before.)
+   In standing the line of a part has ", N late" at its end if N, the number of the student's late marks in this part, is not 0. Dropped ones count, too.
+
+2. Moving up. When somebody who waits should move up, two of the errors of enrol are now checked again: first "STUDENT needs COURSE with GRADE", then "STUDENT would have N credits". If one of them applies, he leaves the waiting line without getting the seat, "STUDENT cannot move up into COURSE: MESSAGE" is printed, with the text of the error as MESSAGE, and it is the turn of the next one who waits, as long as there are free seats and somebody waits.
+
+3. At most three tries. enrol has a new error, "STUDENT had COURSE 3 times already", if the student has 3 results in this course. It stands between "STUDENT waits for COURSE already" and "STUDENT needs COURSE with GRADE". It is not checked for those who move up.
+
+4. change STUDENT COURSE COURSE is a new command: the student goes from the first COURSE, in which he must be, to the second one. After "no student STUDENT" and "no course COURSE" for both, the errors are "STUDENT is not in COURSE" for the first COURSE (also if he only waits for it); "both courses are the same"; then all errors of enrol for the second one in their order, with the CREDITS counted as if he were not in the first COURSE any more. Without an error he leaves the first COURSE with all marks there, then the same happens and is printed as by enrol for the second one (so he may have to wait there), and after that those who wait for the first COURSE move up as by leave.
+
+5. sheet can have a second field, which must be the word total (any other word is a bad field). Then the lines of the students are sorted by their (rounded) total, the highest first, those with the same total by name, and those without a total at the end by name. All other parts of the output stay the same.
+
+Example input:
+
+    student anna Anna Berg
+    student bert Bert van Dyk
+    student carl Carl Ito
+    student dora Dora Lund
+    course maths 10 2 Numbers and Shapes
+    course art 8 2 Colours
+    course music 25 1 Sounds
+    course sport 15 9 Running
+    part maths tests 60 3 20 1
+    part maths essay 40 1 10 0
+    part art works 100 2 10 0
+    part music songs 100 1 10 0
+    part sport runs 100 1 10 0
+    late maths 20
+    enrol anna maths
+    enrol bert maths
+    enrol carl maths
+    enrol dora maths
+    enrol anna art
+    enrol bert art
+    marks maths tests 1
+      anna 15 late
+      bert 16
+      carl 12 late
+      bert 16 late
+      anna 15 soon
+    end
+    mark maths tests 2 anna 11
+    mark maths tests 2 bert 18
+    mark maths essay 1 bert 9 late
+    mark maths essay 1 bert 9
+    standing anna maths
+    sheet maths total
+    sheet maths name
+    enrol carl music
+    enrol carl sport
+    change carl maths art
+    change anna maths maths
+    change anna maths music
+    change anna maths sport
+    need maths art B
+    leave bert maths
+    late maths 101
+    late chess 5
+    close music
+    close art
+    term second
+    enrol anna art
+    close art
+    term third
+    enrol anna art
+    close sport
+    close art
+    term fourth
+    enrol anna art
+    enrol bert maths
+Output:
+
+    anna is in maths, 1 seats free
+    bert is in maths, 0 seats free
+    carl waits for maths at place 1
+    dora waits for maths at place 2
+    anna is in art, 1 seats free
+    bert is in art, 0 seats free
+    line 24: carl is not in maths
+    bert: 16 late instead of 16
+    line 26: bad field soon
+    bert: 9 instead of 9 late
+    tests: 60.0%, weight 60, 2 of 3, 1 dropped, 1 late
+    essay: -, weight 40, 0 of 1, 0 dropped
+    now: 60.0% D
+    student  tests  essay  total  grade
+    bert      90.0   90.0   90.0      A
+    anna      60.0      -   60.0      D
+    mean 75.0
+    waiting: carl, dora
+    line 34: bad field name
+    carl is in music, 0 seats free
+    carl is in sport, 8 seats free
+    line 37: carl is not in maths
+    line 38: both courses are the same
+    anna waits for music at place 1
+    carl cannot move up into maths: carl would have 50 credits
+    dora moves up into maths
+    line 40: anna is not in maths
+    line 43: bad field 101
+    line 44: no course chess
+    carl: 0.0% F
+    anna: 0.0% F
+    bert: 0.0% F
+    line 47: maths is running
+    anna is in art, 1 seats free
+    anna: 0.0% F
+    line 50: maths is running
+    anna is in art, 1 seats free
+    carl: 0.0% F
+    anna: 0.0% F
+    line 54: maths is running
+    line 55: anna had art 3 times already
+    line 56: bert needs art with B

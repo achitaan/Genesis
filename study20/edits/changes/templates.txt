@@ -1,0 +1,135 @@
+Please change the finished program "templates" as follows. Everything that is not named here stays exactly as it is, and the words of the old specification (NAME, PARAM, EXPR, PRIMARY, KIND and so on) keep their meaning.
+
+1. PARAMs with a default. In the command template every PARAM can now also be written as PARAM=TEXT, without spaces around the =. The TEXT is everything behind the first = of the field, up to the next space; it may be empty. It becomes a number or a text in the same way as a TEXT in a data block, but [ and { are only texts here. If the part before the = is not a NAME, the error is "bad field FIELD" with the whole field, at the same place in the order as before.
+   The errors that are printed directly after "template without end" are now: "PARAM is there twice" for the first PARAM that is repeated (only the names count, so that x and x=5 are the same PARAM); then the new "PARAM has no default" for the first PARAM without a default that stands after one with a default. As before, both come before the errors for the lines of the block, which are then not printed.
+   render and call can give fewer values than there are PARAMs: the values go to the PARAMs from left to right, and those that are left have their defaults. For a template that has defaults, the message for a wrong number of values is now "TEMPLATE takes N to M values", N being the number of PARAMs without a default and M the number of all PARAMs, at all places where "TEMPLATE takes N values" could come up to now. For all other templates it stays "TEMPLATE takes N values". (The form of render does not change: "render x" gives no values.)
+   show prints every PARAM in the first line as it was typed, with its = and TEXT.
+
+2. Two new statements, "% skip" and "% leave". They stand for themselves, nothing follows them. skip ends the present turn of the innermost for around it, which goes on with its next value; leave ends this for completely, and the template goes on after the end of the for. Only a for whose lines before its else contain the statement, directly or inside of other statements, counts here; for the lines in the else part of a for, it is the next for further outside. If there is no such for in this template, the error is "skip does not fit here" or "leave does not fit here"; it comes before the errors for reading what follows, as for else and end. A template that is called cannot end a for of the template that calls it.
+   Lines given before a skip or leave are kept: a prefix or join that is ended by it still does its work with the lines that were given inside of it up to then. The variables keep the values that they have at this moment. Both statements count as one line for "too many steps" whenever their turn comes. show prints them as "% skip" and "% leave".
+
+3. The filter money now writes the whole part with a comma before each group of three digits, counted from the point: 123456789 gives 1,234,567.89, and -100000 gives -1,000.00.
+
+4. A new filter with two ARGs, replace A B: the text V in which every place where the text A stands is replaced by the text B, going from left to right (places that overlap one replaced before do not count). If A is empty, the text V is unchanged. V, A and B must be numbers or texts, and are checked in this order; if the result has more than 10000 characters, the message is "text too long".
+
+5. A new command "calls TEMPLATE". Error, after those for the fields: "no template TEMPLATE". It prints two lines: "TEMPLATE calls A, B", with all different names that stand in the call statements of this template, by name, each one that no template has at the moment with " (not there)" behind it; and "TEMPLATE is called by A, B", with all templates that have a call statement for this one, by name (this can be the template itself). If there are none, the list is the word nothing. calls becomes a known command word with this; its fields are checked like those of show.
+
+Example input:
+
+    data shop
+      sums: [
+        - 123456789
+        - -5
+        - 0
+        - 250000
+        - 7
+      ]
+    end
+    template line sum mark=* note=
+      {mark} {sum | money | right 14}{note}
+    end
+    template bill sums most=3
+      % for s, n in sums
+        % if n > most
+          % call line with "0", "="
+          % leave
+        % end
+        % join " / "
+          no. {n}
+          % if s = 0
+            % skip
+          % end
+          % call line with s, "+", " euro-cents" | replace "-" " "
+        % end
+      % else
+        none
+      % end
+      % call total with sums
+    end
+    template total sums
+      % call line with sums | sum
+    end
+    render bill with shop.sums
+    render bill with shop.sums, 9
+    render bill
+    show line
+    show bill
+    calls line
+    calls total
+    calls bill
+    render line with 5, "a", "b", "c"
+    render total with 5, 6
+    render line with 700
+    template wrong a=1 b
+      % leave
+    end
+    template wrong a a=1 b
+    end
+    template wrong 1=a
+    end
+    template wrong x=1
+      % for a in x
+        % leave now
+      % else
+        % leave
+      % end
+      % skip x
+    end
+    calls wrong
+    print "a-b--c" | replace "--" 7
+    print "abc" | replace "" "x"
+    print "abc" | replace 1
+Output:
+
+    data shop: 5 values
+    template line: 1 lines
+    template bill: 16 lines
+    template total: 1 lines
+    line 34: stopped at line 11: money cannot take text
+    no. 1 / +   1,234,567.89 euro cents
+    no. 2 / +          -0.05 euro cents
+    no. 3
+    no. 4 / +       2,500.00 euro cents
+    no. 5 / +           0.07 euro cents
+    *   1,237,067.91
+    line 36: bill takes 1 to 2 values
+    template line sum mark=* note=
+      {mark} {sum | money | right 14}{note}
+    end
+    template bill sums most=3
+      % for s, n in sums
+        % if n > most
+          % call line with "0", "="
+          % leave
+        % end
+        % join " / "
+          no. {n}
+          % if s = 0
+            % skip
+          % end
+          % call line with s, "+", " euro-cents" | replace "-" " "
+        % end
+      % else
+        none
+      % end
+      % call total with sums
+    end
+    line calls nothing
+    line is called by bill, total
+    total calls line
+    total is called by bill
+    bill calls line, total
+    bill is called by nothing
+    line 42: line takes 1 to 3 values
+    line 43: total takes 1 values
+    *           7.00
+    line 45: b has no default
+    line 48: a is there twice
+    line 50: bad field 1=a
+    line 54: column 13: unexpected now
+    line 56: leave does not fit here
+    line 58: skip does not fit here
+    line 60: no template wrong
+    "a-b7c"
+    "abc"
+    line 63: column 24: unexpected end

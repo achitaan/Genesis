@@ -1,0 +1,14 @@
+book a T1 2027-07-01 2027-07-05 1
+book b T1 2027-07-08 2027-07-12 1
+book c T2 2027-07-01 2027-07-06 1
+book d T2 2027-07-08 2027-07-12 1
+book e T3 2027-07-06 2027-07-07 1
+book fits-two tent 2027-07-06 2027-07-08 1
+book then-three tent 2027-07-05 2027-07-07 2
+book next tent 2027-07-07 2027-07-08 2
+book season-edge tent 2027-09-14 2027-09-16 2
+cancel 3 2027-06-30
+book again tent 2027-07-02 2027-07-04 2
+book caravan caravan 2027-10-30 2027-11-01 1
+book caravan caravan 2027-10-25 2027-10-27 1
+book caravan caravan 2027-10-27 2027-10-30 1

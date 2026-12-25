@@ -1,0 +1,9 @@
+book Leap hut 2028-02-28 2028-03-01 1
+cancel 1 2028-02-28
+pay 1 5
+invoice 1
+book Next hut 2028-02-29 2028-03-01 1
+invoice 2
+report 2028-02-28 2028-03-02
+report 2027-12-31 2027-12-31
+report 2027-12-31 2027-12-31 csv

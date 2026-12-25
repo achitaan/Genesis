@@ -1,0 +1,30 @@
+service F-1 ferry 234567 7.25 0.00
+  call FER - 07:30
+  call ISL 08:25 -
+service F-2 ferry 234567 7.25 0.00
+  call ISL - 07:37
+  call FER 08:32 -
+service F-3 ferry 234567 7.25 0.00
+  call FER - 10:15
+  call ISL 11:10 -
+service F-4 ferry 234567 7.25 0.00
+  call ISL - 10:22
+  call FER 11:17 -
+service F-5 ferry 234567 7.25 0.00
+  call FER - 13:00
+  call ISL 13:55 -
+service F-6 ferry 234567 7.25 0.00
+  call ISL - 13:07
+  call FER 14:02 -
+service F-7 ferry 234567 7.25 0.00
+  call FER - 15:45
+  call ISL 16:40 -
+service F-8 ferry 234567 7.25 0.00
+  call ISL - 15:52
+  call FER 16:47 -
+service F-9 ferry 234567 7.25 0.00
+  call FER - 18:30
+  call ISL 19:25 -
+service F-10 ferry 234567 7.25 0.00
+  call ISL - 18:37
+  call FER 19:32 -

@@ -1,0 +1,3 @@
+mass C 12
+reaction a: C + O2 -> CO2
+want CO2 44.009 g

@@ -1,0 +1,19 @@
+$ORIGIN x.
+$TTL 1w2d3h4m5s
+t(SOA ns.t
+  t ; comment ) inside (
+
+  007 1m1m 0002 ; more ( ) "
+  3 4) ( )
+   
+()
+	  NS	ns.t
+*.t 5 ( TXT ) "a b"c"d;"   ( ; end
+) ; x
+$TTL 0
+$ORIGIN t.x.
+5 5 A 5.5.5.5
+$ORIGIN ns.x.
+$ORIGIN x.
+ns.t A 0.0.0.0
+NS.T.X. A 255.255.255.255

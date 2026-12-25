@@ -1,0 +1,2 @@
+zone example.org
+rename old NEW

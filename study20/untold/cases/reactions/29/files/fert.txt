@@ -1,0 +1,15 @@
+mass N 14
+mass H 1
+mass O 16
+mass P 31
+reaction map: NH3 + H3PO4 -> NH4H2PO4
+want NH4H2PO4 25 kg at 92 %
+reaction dap: NH3 + H3PO4 -> (NH4)2HPO4
+want (NH4)2HPO4 25 kg at 92 %
+reaction nitrate: NH3 + HNO3 -> NH4NO3
+want NH4NO3 50 kg at 97.25 %
+reaction urea: NH3 + CO2 -> CO(NH2)2 + H2O
+want CO(NH2)2 1000 kg at 66.6 %
+have NH3 500 kg
+have CO2 800 kg
+got CO(NH2)2 790 kg

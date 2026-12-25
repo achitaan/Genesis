@@ -1,0 +1,1152 @@
+service A-1 bus 345 4.94 0.28
+  call LU - 08:39
+  call MI 09:23 09:24
+  call MU 09:58 09:58
+  call LE 10:25 10:25
+  call LO 10:52 10:52
+  call KI 11:23 -
+service A-2 bus 345 4.94 0.28
+  call KI - 08:46
+  call LO 09:17 09:17
+  call LE 09:44 09:44
+  call MU 10:11 10:11
+  call MI 10:45 10:46
+  call LU 11:30 -
+service A-3 bus 345 4.94 0.28
+  call LU - 10:39
+  call MI 11:23 11:24
+  call MU 11:58 11:58
+  call LE 12:25 12:25
+  call LO 12:52 12:52
+  call KI 13:23 -
+service A-4 bus 345 4.94 0.28
+  call KI - 10:46
+  call LO 11:17 11:17
+  call LE 11:44 11:44
+  call MU 12:11 12:11
+  call MI 12:45 12:46
+  call LU 13:30 -
+service A-5 bus 345 4.94 0.28
+  call LU - 12:39
+  call MI 13:23 13:24
+  call MU 13:58 13:58
+  call LE 14:25 14:25
+  call LO 14:52 14:52
+  call KI 15:23 -
+service A-6 bus 345 4.94 0.28
+  call KI - 12:46
+  call LO 13:17 13:17
+  call LE 13:44 13:44
+  call MU 14:11 14:11
+  call MI 14:45 14:46
+  call LU 15:30 -
+service A-7 bus 345 4.94 0.28
+  call LU - 14:39
+  call MI 15:23 15:24
+  call MU 15:58 15:58
+  call LE 16:25 16:25
+  call LO 16:52 16:52
+  call KI 17:23 -
+service A-8 bus 345 4.94 0.28
+  call KI - 14:46
+  call LO 15:17 15:17
+  call LE 15:44 15:44
+  call MU 16:11 16:11
+  call MI 16:45 16:46
+  call LU 17:30 -
+service A-9 bus 345 4.94 0.28
+  call LU - 16:39
+  call MI 17:23 17:24
+  call MU 17:58 17:58
+  call LE 18:25 18:25
+  call LO 18:52 18:52
+  call KI 19:23 -
+service A-10 bus 345 4.94 0.28
+  call KI - 16:46
+  call LO 17:17 17:17
+  call LE 17:44 17:44
+  call MU 18:11 18:11
+  call MI 18:45 18:46
+  call LU 19:30 -
+service A-11 bus 345 4.94 0.28
+  call LU - 18:39
+  call MI 19:23 19:24
+  call MU 19:58 19:58
+  call LE 20:25 20:25
+  call LO 20:52 20:52
+  call KI 21:23 -
+service A-12 bus 345 4.94 0.28
+  call KI - 18:46
+  call LO 19:17 19:17
+  call LE 19:44 19:44
+  call MU 20:11 20:11
+  call MI 20:45 20:46
+  call LU 21:30 -
+service B-1 tram 123456 5.09 0.80
+  call MA - 06:17
+  call KA 06:23 06:25
+  call MO 06:28 -
+service B-2 tram 123456 5.09 0.80
+  call MO - 06:24
+  call KA 06:27 06:29
+  call MA 06:35 -
+service B-3 tram 123456 5.09 0.80
+  call MA - 07:17
+  call KA 07:23 07:25
+  call MO 07:28 -
+service B-4 tram 123456 5.09 0.80
+  call MO - 07:24
+  call KA 07:27 07:29
+  call MA 07:35 -
+service B-5 tram 123456 5.09 0.80
+  call MA - 08:17
+  call KA 08:23 08:25
+  call MO 08:28 -
+service B-6 tram 123456 5.09 0.80
+  call MO - 08:24
+  call KA 08:27 08:29
+  call MA 08:35 -
+service B-7 tram 123456 5.09 0.80
+  call MA - 09:17
+  call KA 09:23 09:25
+  call MO 09:28 -
+service B-8 tram 123456 5.09 0.80
+  call MO - 09:24
+  call KA 09:27 09:29
+  call MA 09:35 -
+service B-9 tram 123456 5.09 0.80
+  call MA - 10:17
+  call KA 10:23 10:25
+  call MO 10:28 -
+service B-10 tram 123456 5.09 0.80
+  call MO - 10:24
+  call KA 10:27 10:29
+  call MA 10:35 -
+service B-11 tram 123456 5.09 0.80
+  call MA - 11:17
+  call KA 11:23 11:25
+  call MO 11:28 -
+service B-12 tram 123456 5.09 0.80
+  call MO - 11:24
+  call KA 11:27 11:29
+  call MA 11:35 -
+service B-13 tram 123456 5.09 0.80
+  call MA - 12:17
+  call KA 12:23 12:25
+  call MO 12:28 -
+service B-14 tram 123456 5.09 0.80
+  call MO - 12:24
+  call KA 12:27 12:29
+  call MA 12:35 -
+service B-15 tram 123456 5.09 0.80
+  call MA - 13:17
+  call KA 13:23 13:25
+  call MO 13:28 -
+service B-16 tram 123456 5.09 0.80
+  call MO - 13:24
+  call KA 13:27 13:29
+  call MA 13:35 -
+service B-17 tram 123456 5.09 0.80
+  call MA - 14:17
+  call KA 14:23 14:25
+  call MO 14:28 -
+service B-18 tram 123456 5.09 0.80
+  call MO - 14:24
+  call KA 14:27 14:29
+  call MA 14:35 -
+service B-19 tram 123456 5.09 0.80
+  call MA - 15:17
+  call KA 15:23 15:25
+  call MO 15:28 -
+service B-20 tram 123456 5.09 0.80
+  call MO - 15:24
+  call KA 15:27 15:29
+  call MA 15:35 -
+service B-21 tram 123456 5.09 0.80
+  call MA - 16:17
+  call KA 16:23 16:25
+  call MO 16:28 -
+service B-22 tram 123456 5.09 0.80
+  call MO - 16:24
+  call KA 16:27 16:29
+  call MA 16:35 -
+service B-23 tram 123456 5.09 0.80
+  call MA - 17:17
+  call KA 17:23 17:25
+  call MO 17:28 -
+service B-24 tram 123456 5.09 0.80
+  call MO - 17:24
+  call KA 17:27 17:29
+  call MA 17:35 -
+service B-25 tram 123456 5.09 0.80
+  call MA - 18:17
+  call KA 18:23 18:25
+  call MO 18:28 -
+service B-26 tram 123456 5.09 0.80
+  call MO - 18:24
+  call KA 18:27 18:29
+  call MA 18:35 -
+service B-27 tram 123456 5.09 0.80
+  call MA - 19:17
+  call KA 19:23 19:25
+  call MO 19:28 -
+service B-28 tram 123456 5.09 0.80
+  call MO - 19:24
+  call KA 19:27 19:29
+  call MA 19:35 -
+service B-29 tram 123456 5.09 0.80
+  call MA - 20:17
+  call KA 20:23 20:25
+  call MO 20:28 -
+service B-30 tram 123456 5.09 0.80
+  call MO - 20:24
+  call KA 20:27 20:29
+  call MA 20:35 -
+service B-31 tram 123456 5.09 0.80
+  call MA - 21:17
+  call KA 21:23 21:25
+  call MO 21:28 -
+service B-32 tram 123456 5.09 0.80
+  call MO - 21:24
+  call KA 21:27 21:29
+  call MA 21:35 -
+service C-1 train 12346 5.58 1.51
+  call NA - 05:04
+  call NI 05:33 05:34
+  call LI 05:46 -
+service C-2 train 12346 5.58 1.51
+  call LI - 05:11
+  call NI 05:23 05:24
+  call NA 05:53 -
+service C-3 train 12346 5.58 1.51
+  call NA - 08:24
+  call NI 08:53 08:54
+  call LI 09:06 -
+service C-4 train 12346 5.58 1.51
+  call LI - 08:31
+  call NI 08:43 08:44
+  call NA 09:13 -
+service C-5 train 12346 5.58 1.51
+  call NA - 11:44
+  call NI 12:13 12:14
+  call LI 12:26 -
+service C-6 train 12346 5.58 1.51
+  call LI - 11:51
+  call NI 12:03 12:04
+  call NA 12:33 -
+service C-7 train 12346 5.58 1.51
+  call NA - 15:04
+  call NI 15:33 15:34
+  call LI 15:46 -
+service C-8 train 12346 5.58 1.51
+  call LI - 15:11
+  call NI 15:23 15:24
+  call NA 15:53 -
+service D-1 tram 27 4.00 1.69
+  call KA - 08:43
+  call KO 09:03 09:03
+  call MU 09:12 09:12
+  call NE 09:35 09:40
+  call ME 09:46 09:51
+  call LA 10:08 -
+service D-2 tram 27 4.00 1.69
+  call LA - 08:50
+  call ME 09:07 09:12
+  call NE 09:18 09:23
+  call MU 09:46 09:46
+  call KO 09:55 09:55
+  call KA 10:15 -
+service D-3 tram 27 4.00 1.69
+  call KA - 10:13
+  call KO 10:33 10:33
+  call MU 10:42 10:42
+  call NE 11:05 11:10
+  call ME 11:16 11:21
+  call LA 11:38 -
+service D-4 tram 27 4.00 1.69
+  call LA - 10:20
+  call ME 10:37 10:42
+  call NE 10:48 10:53
+  call MU 11:16 11:16
+  call KO 11:25 11:25
+  call KA 11:45 -
+service D-5 tram 27 4.00 1.69
+  call KA - 11:43
+  call KO 12:03 12:03
+  call MU 12:12 12:12
+  call NE 12:35 12:40
+  call ME 12:46 12:51
+  call LA 13:08 -
+service D-6 tram 27 4.00 1.69
+  call LA - 11:50
+  call ME 12:07 12:12
+  call NE 12:18 12:23
+  call MU 12:46 12:46
+  call KO 12:55 12:55
+  call KA 13:15 -
+service D-7 tram 27 4.00 1.69
+  call KA - 13:13
+  call KO 13:33 13:33
+  call MU 13:42 13:42
+  call NE 14:05 14:10
+  call ME 14:16 14:21
+  call LA 14:38 -
+service D-8 tram 27 4.00 1.69
+  call LA - 13:20
+  call ME 13:37 13:42
+  call NE 13:48 13:53
+  call MU 14:16 14:16
+  call KO 14:25 14:25
+  call KA 14:45 -
+service D-9 tram 27 4.00 1.69
+  call KA - 14:43
+  call KO 15:03 15:03
+  call MU 15:12 15:12
+  call NE 15:35 15:40
+  call ME 15:46 15:51
+  call LA 16:08 -
+service D-10 tram 27 4.00 1.69
+  call LA - 14:50
+  call ME 15:07 15:12
+  call NE 15:18 15:23
+  call MU 15:46 15:46
+  call KO 15:55 15:55
+  call KA 16:15 -
+service D-11 tram 27 4.00 1.69
+  call KA - 16:13
+  call KO 16:33 16:33
+  call MU 16:42 16:42
+  call NE 17:05 17:10
+  call ME 17:16 17:21
+  call LA 17:38 -
+service D-12 tram 27 4.00 1.69
+  call LA - 16:20
+  call ME 16:37 16:42
+  call NE 16:48 16:53
+  call MU 17:16 17:16
+  call KO 17:25 17:25
+  call KA 17:45 -
+service D-13 tram 27 4.00 1.69
+  call KA - 17:43
+  call KO 18:03 18:03
+  call MU 18:12 18:12
+  call NE 18:35 18:40
+  call ME 18:46 18:51
+  call LA 19:08 -
+service D-14 tram 27 4.00 1.69
+  call LA - 17:50
+  call ME 18:07 18:12
+  call NE 18:18 18:23
+  call MU 18:46 18:46
+  call KO 18:55 18:55
+  call KA 19:15 -
+service D-15 tram 27 4.00 1.69
+  call KA - 19:13
+  call KO 19:33 19:33
+  call MU 19:42 19:42
+  call NE 20:05 20:10
+  call ME 20:16 20:21
+  call LA 20:38 -
+service D-16 tram 27 4.00 1.69
+  call LA - 19:20
+  call ME 19:37 19:42
+  call NE 19:48 19:53
+  call MU 20:16 20:16
+  call KO 20:25 20:25
+  call KA 20:45 -
+service D-17 tram 27 4.00 1.69
+  call KA - 20:43
+  call KO 21:03 21:03
+  call MU 21:12 21:12
+  call NE 21:35 21:40
+  call ME 21:46 21:51
+  call LA 22:08 -
+service D-18 tram 27 4.00 1.69
+  call LA - 20:50
+  call ME 21:07 21:12
+  call NE 21:18 21:23
+  call MU 21:46 21:46
+  call KO 21:55 21:55
+  call KA 22:15 -
+service D-19 tram 27 4.00 1.69
+  call KA - 22:13
+  call KO 22:33 22:33
+  call MU 22:42 22:42
+  call NE 23:05 23:10
+  call ME 23:16 23:21
+  call LA 23:38 -
+service D-20 tram 27 4.00 1.69
+  call LA - 22:20
+  call ME 22:37 22:42
+  call NE 22:48 22:53
+  call MU 23:16 23:16
+  call KO 23:25 23:25
+  call KA 23:45 -
+service E-1 tram 12457 3.37 0.41
+  call NE - 08:35
+  call MO 09:07 09:09
+  call MA 09:30 09:30
+  call LI 09:56 09:56
+  call LU 10:28 -
+service E-2 tram 12457 3.37 0.41
+  call LU - 08:42
+  call LI 09:14 09:14
+  call MA 09:40 09:40
+  call MO 10:01 10:03
+  call NE 10:35 -
+service E-3 tram 12457 3.37 0.41
+  call NE - 10:35
+  call MO 11:07 11:09
+  call MA 11:30 11:30
+  call LI 11:56 11:56
+  call LU 12:28 -
+service E-4 tram 12457 3.37 0.41
+  call LU - 10:42
+  call LI 11:14 11:14
+  call MA 11:40 11:40
+  call MO 12:01 12:03
+  call NE 12:35 -
+service E-5 tram 12457 3.37 0.41
+  call NE - 12:35
+  call MO 13:07 13:09
+  call MA 13:30 13:30
+  call LI 13:56 13:56
+  call LU 14:28 -
+service E-6 tram 12457 3.37 0.41
+  call LU - 12:42
+  call LI 13:14 13:14
+  call MA 13:40 13:40
+  call MO 14:01 14:03
+  call NE 14:35 -
+service E-7 tram 12457 3.37 0.41
+  call NE - 14:35
+  call MO 15:07 15:09
+  call MA 15:30 15:30
+  call LI 15:56 15:56
+  call LU 16:28 -
+service E-8 tram 12457 3.37 0.41
+  call LU - 14:42
+  call LI 15:14 15:14
+  call MA 15:40 15:40
+  call MO 16:01 16:03
+  call NE 16:35 -
+service E-9 tram 12457 3.37 0.41
+  call NE - 16:35
+  call MO 17:07 17:09
+  call MA 17:30 17:30
+  call LI 17:56 17:56
+  call LU 18:28 -
+service E-10 tram 12457 3.37 0.41
+  call LU - 16:42
+  call LI 17:14 17:14
+  call MA 17:40 17:40
+  call MO 18:01 18:03
+  call NE 18:35 -
+service F-1 train 23456 3.75 1.55
+  call MA - 05:26
+  call LO 06:06 06:06
+  call MO 06:26 -
+service F-2 train 23456 3.75 1.55
+  call MO - 05:33
+  call LO 05:53 05:53
+  call MA 06:33 -
+service F-3 train 23456 3.75 1.55
+  call MA - 08:46
+  call LO 09:26 09:26
+  call MO 09:46 -
+service F-4 train 23456 3.75 1.55
+  call MO - 08:53
+  call LO 09:13 09:13
+  call MA 09:53 -
+service F-5 train 23456 3.75 1.55
+  call MA - 12:06
+  call LO 12:46 12:46
+  call MO 13:06 -
+service F-6 train 23456 3.75 1.55
+  call MO - 12:13
+  call LO 12:33 12:33
+  call MA 13:13 -
+service F-7 train 23456 3.75 1.55
+  call MA - 15:26
+  call LO 16:06 16:06
+  call MO 16:26 -
+service F-8 train 23456 3.75 1.55
+  call MO - 15:33
+  call LO 15:53 15:53
+  call MA 16:33 -
+service F-9 train 23456 3.75 1.55
+  call MA - 18:46
+  call LO 19:26 19:26
+  call MO 19:46 -
+service F-10 train 23456 3.75 1.55
+  call MO - 18:53
+  call LO 19:13 19:13
+  call MA 19:53 -
+service G-1 bus 13456 3.43 1.36
+  call MO - 11:05
+  call KO 11:42 11:42
+  call LA 12:03 12:08
+  call LI 12:12 -
+service G-2 bus 13456 3.43 1.36
+  call LI - 11:12
+  call LA 11:16 11:21
+  call KO 11:42 11:42
+  call MO 12:19 -
+service G-3 bus 13456 3.43 1.36
+  call MO - 13:05
+  call KO 13:42 13:42
+  call LA 14:03 14:08
+  call LI 14:12 -
+service G-4 bus 13456 3.43 1.36
+  call LI - 13:12
+  call LA 13:16 13:21
+  call KO 13:42 13:42
+  call MO 14:19 -
+service G-5 bus 13456 3.43 1.36
+  call MO - 15:05
+  call KO 15:42 15:42
+  call LA 16:03 16:08
+  call LI 16:12 -
+service G-6 bus 13456 3.43 1.36
+  call LI - 15:12
+  call LA 15:16 15:21
+  call KO 15:42 15:42
+  call MO 16:19 -
+service G-7 bus 13456 3.43 1.36
+  call MO - 17:05
+  call KO 17:42 17:42
+  call LA 18:03 18:08
+  call LI 18:12 -
+service G-8 bus 13456 3.43 1.36
+  call LI - 17:12
+  call LA 17:16 17:21
+  call KO 17:42 17:42
+  call MO 18:19 -
+service G-9 bus 13456 3.43 1.36
+  call MO - 19:05
+  call KO 19:42 19:42
+  call LA 20:03 20:08
+  call LI 20:12 -
+service G-10 bus 13456 3.43 1.36
+  call LI - 19:12
+  call LA 19:16 19:21
+  call KO 19:42 19:42
+  call MO 20:19 -
+service G-11 bus 13456 3.43 1.36
+  call MO - 21:05
+  call KO 21:42 21:42
+  call LA 22:03 22:08
+  call LI 22:12 -
+service G-12 bus 13456 3.43 1.36
+  call LI - 21:12
+  call LA 21:16 21:21
+  call KO 21:42 21:42
+  call MO 22:19 -
+service G-13 bus 13456 3.43 1.36
+  call MO - 23:05
+  call KO 23:42 23:42
+  call LA 24:03 24:08
+  call LI 24:12 -
+service G-14 bus 13456 3.43 1.36
+  call LI - 23:12
+  call LA 23:16 23:21
+  call KO 23:42 23:42
+  call MO 24:19 -
+service H-1 ferry 1346 1.92 0.38
+  call MU - 04:53
+  call NE 05:04 05:09
+  call KO 05:51 05:51
+  call MA 06:24 06:26
+  call LO 06:53 06:53
+  call LE 07:00 -
+service H-2 ferry 1346 1.92 0.38
+  call LE - 05:00
+  call LO 05:07 05:07
+  call MA 05:34 05:36
+  call KO 06:09 06:09
+  call NE 06:51 06:56
+  call MU 07:07 -
+service H-3 ferry 1346 1.92 0.38
+  call MU - 05:53
+  call NE 06:04 06:09
+  call KO 06:51 06:51
+  call MA 07:24 07:26
+  call LO 07:53 07:53
+  call LE 08:00 -
+service H-4 ferry 1346 1.92 0.38
+  call LE - 06:00
+  call LO 06:07 06:07
+  call MA 06:34 06:36
+  call KO 07:09 07:09
+  call NE 07:51 07:56
+  call MU 08:07 -
+service H-5 ferry 1346 1.92 0.38
+  call MU - 06:53
+  call NE 07:04 07:09
+  call KO 07:51 07:51
+  call MA 08:24 08:26
+  call LO 08:53 08:53
+  call LE 09:00 -
+service H-6 ferry 1346 1.92 0.38
+  call LE - 07:00
+  call LO 07:07 07:07
+  call MA 07:34 07:36
+  call KO 08:09 08:09
+  call NE 08:51 08:56
+  call MU 09:07 -
+service H-7 ferry 1346 1.92 0.38
+  call MU - 07:53
+  call NE 08:04 08:09
+  call KO 08:51 08:51
+  call MA 09:24 09:26
+  call LO 09:53 09:53
+  call LE 10:00 -
+service H-8 ferry 1346 1.92 0.38
+  call LE - 08:00
+  call LO 08:07 08:07
+  call MA 08:34 08:36
+  call KO 09:09 09:09
+  call NE 09:51 09:56
+  call MU 10:07 -
+service H-9 ferry 1346 1.92 0.38
+  call MU - 08:53
+  call NE 09:04 09:09
+  call KO 09:51 09:51
+  call MA 10:24 10:26
+  call LO 10:53 10:53
+  call LE 11:00 -
+service H-10 ferry 1346 1.92 0.38
+  call LE - 09:00
+  call LO 09:07 09:07
+  call MA 09:34 09:36
+  call KO 10:09 10:09
+  call NE 10:51 10:56
+  call MU 11:07 -
+service H-11 ferry 1346 1.92 0.38
+  call MU - 09:53
+  call NE 10:04 10:09
+  call KO 10:51 10:51
+  call MA 11:24 11:26
+  call LO 11:53 11:53
+  call LE 12:00 -
+service H-12 ferry 1346 1.92 0.38
+  call LE - 10:00
+  call LO 10:07 10:07
+  call MA 10:34 10:36
+  call KO 11:09 11:09
+  call NE 11:51 11:56
+  call MU 12:07 -
+service H-13 ferry 1346 1.92 0.38
+  call MU - 10:53
+  call NE 11:04 11:09
+  call KO 11:51 11:51
+  call MA 12:24 12:26
+  call LO 12:53 12:53
+  call LE 13:00 -
+service H-14 ferry 1346 1.92 0.38
+  call LE - 11:00
+  call LO 11:07 11:07
+  call MA 11:34 11:36
+  call KO 12:09 12:09
+  call NE 12:51 12:56
+  call MU 13:07 -
+service H-15 ferry 1346 1.92 0.38
+  call MU - 11:53
+  call NE 12:04 12:09
+  call KO 12:51 12:51
+  call MA 13:24 13:26
+  call LO 13:53 13:53
+  call LE 14:00 -
+service H-16 ferry 1346 1.92 0.38
+  call LE - 12:00
+  call LO 12:07 12:07
+  call MA 12:34 12:36
+  call KO 13:09 13:09
+  call NE 13:51 13:56
+  call MU 14:07 -
+service H-17 ferry 1346 1.92 0.38
+  call MU - 12:53
+  call NE 13:04 13:09
+  call KO 13:51 13:51
+  call MA 14:24 14:26
+  call LO 14:53 14:53
+  call LE 15:00 -
+service H-18 ferry 1346 1.92 0.38
+  call LE - 13:00
+  call LO 13:07 13:07
+  call MA 13:34 13:36
+  call KO 14:09 14:09
+  call NE 14:51 14:56
+  call MU 15:07 -
+service H-19 ferry 1346 1.92 0.38
+  call MU - 13:53
+  call NE 14:04 14:09
+  call KO 14:51 14:51
+  call MA 15:24 15:26
+  call LO 15:53 15:53
+  call LE 16:00 -
+service H-20 ferry 1346 1.92 0.38
+  call LE - 14:00
+  call LO 14:07 14:07
+  call MA 14:34 14:36
+  call KO 15:09 15:09
+  call NE 15:51 15:56
+  call MU 16:07 -
+service H-21 ferry 1346 1.92 0.38
+  call MU - 14:53
+  call NE 15:04 15:09
+  call KO 15:51 15:51
+  call MA 16:24 16:26
+  call LO 16:53 16:53
+  call LE 17:00 -
+service H-22 ferry 1346 1.92 0.38
+  call LE - 15:00
+  call LO 15:07 15:07
+  call MA 15:34 15:36
+  call KO 16:09 16:09
+  call NE 16:51 16:56
+  call MU 17:07 -
+service H-23 ferry 1346 1.92 0.38
+  call MU - 15:53
+  call NE 16:04 16:09
+  call KO 16:51 16:51
+  call MA 17:24 17:26
+  call LO 17:53 17:53
+  call LE 18:00 -
+service H-24 ferry 1346 1.92 0.38
+  call LE - 16:00
+  call LO 16:07 16:07
+  call MA 16:34 16:36
+  call KO 17:09 17:09
+  call NE 17:51 17:56
+  call MU 18:07 -
+service H-25 ferry 1346 1.92 0.38
+  call MU - 16:53
+  call NE 17:04 17:09
+  call KO 17:51 17:51
+  call MA 18:24 18:26
+  call LO 18:53 18:53
+  call LE 19:00 -
+service H-26 ferry 1346 1.92 0.38
+  call LE - 17:00
+  call LO 17:07 17:07
+  call MA 17:34 17:36
+  call KO 18:09 18:09
+  call NE 18:51 18:56
+  call MU 19:07 -
+service H-27 ferry 1346 1.92 0.38
+  call MU - 17:53
+  call NE 18:04 18:09
+  call KO 18:51 18:51
+  call MA 19:24 19:26
+  call LO 19:53 19:53
+  call LE 20:00 -
+service H-28 ferry 1346 1.92 0.38
+  call LE - 18:00
+  call LO 18:07 18:07
+  call MA 18:34 18:36
+  call KO 19:09 19:09
+  call NE 19:51 19:56
+  call MU 20:07 -
+service I-1 ferry 12367 3.64 1.74
+  call LA - 07:34
+  call NI 08:06 08:08
+  call KE 08:25 -
+service I-2 ferry 12367 3.64 1.74
+  call KE - 07:41
+  call NI 07:58 08:00
+  call LA 08:32 -
+service I-3 ferry 12367 3.64 1.74
+  call LA - 08:19
+  call NI 08:51 08:53
+  call KE 09:10 -
+service I-4 ferry 12367 3.64 1.74
+  call KE - 08:26
+  call NI 08:43 08:45
+  call LA 09:17 -
+service I-5 ferry 12367 3.64 1.74
+  call LA - 09:04
+  call NI 09:36 09:38
+  call KE 09:55 -
+service I-6 ferry 12367 3.64 1.74
+  call KE - 09:11
+  call NI 09:28 09:30
+  call LA 10:02 -
+service I-7 ferry 12367 3.64 1.74
+  call LA - 09:49
+  call NI 10:21 10:23
+  call KE 10:40 -
+service I-8 ferry 12367 3.64 1.74
+  call KE - 09:56
+  call NI 10:13 10:15
+  call LA 10:47 -
+service I-9 ferry 12367 3.64 1.74
+  call LA - 10:34
+  call NI 11:06 11:08
+  call KE 11:25 -
+service I-10 ferry 12367 3.64 1.74
+  call KE - 10:41
+  call NI 10:58 11:00
+  call LA 11:32 -
+service I-11 ferry 12367 3.64 1.74
+  call LA - 11:19
+  call NI 11:51 11:53
+  call KE 12:10 -
+service I-12 ferry 12367 3.64 1.74
+  call KE - 11:26
+  call NI 11:43 11:45
+  call LA 12:17 -
+service I-13 ferry 12367 3.64 1.74
+  call LA - 12:04
+  call NI 12:36 12:38
+  call KE 12:55 -
+service I-14 ferry 12367 3.64 1.74
+  call KE - 12:11
+  call NI 12:28 12:30
+  call LA 13:02 -
+service I-15 ferry 12367 3.64 1.74
+  call LA - 12:49
+  call NI 13:21 13:23
+  call KE 13:40 -
+service I-16 ferry 12367 3.64 1.74
+  call KE - 12:56
+  call NI 13:13 13:15
+  call LA 13:47 -
+service I-17 ferry 12367 3.64 1.74
+  call LA - 13:34
+  call NI 14:06 14:08
+  call KE 14:25 -
+service I-18 ferry 12367 3.64 1.74
+  call KE - 13:41
+  call NI 13:58 14:00
+  call LA 14:32 -
+service I-19 ferry 12367 3.64 1.74
+  call LA - 14:19
+  call NI 14:51 14:53
+  call KE 15:10 -
+service I-20 ferry 12367 3.64 1.74
+  call KE - 14:26
+  call NI 14:43 14:45
+  call LA 15:17 -
+service I-21 ferry 12367 3.64 1.74
+  call LA - 15:04
+  call NI 15:36 15:38
+  call KE 15:55 -
+service I-22 ferry 12367 3.64 1.74
+  call KE - 15:11
+  call NI 15:28 15:30
+  call LA 16:02 -
+service I-23 ferry 12367 3.64 1.74
+  call LA - 15:49
+  call NI 16:21 16:23
+  call KE 16:40 -
+service I-24 ferry 12367 3.64 1.74
+  call KE - 15:56
+  call NI 16:13 16:15
+  call LA 16:47 -
+service I-25 ferry 12367 3.64 1.74
+  call LA - 16:34
+  call NI 17:06 17:08
+  call KE 17:25 -
+service I-26 ferry 12367 3.64 1.74
+  call KE - 16:41
+  call NI 16:58 17:00
+  call LA 17:32 -
+service I-27 ferry 12367 3.64 1.74
+  call LA - 17:19
+  call NI 17:51 17:53
+  call KE 18:10 -
+service I-28 ferry 12367 3.64 1.74
+  call KE - 17:26
+  call NI 17:43 17:45
+  call LA 18:17 -
+service I-29 ferry 12367 3.64 1.74
+  call LA - 18:04
+  call NI 18:36 18:38
+  call KE 18:55 -
+service I-30 ferry 12367 3.64 1.74
+  call KE - 18:11
+  call NI 18:28 18:30
+  call LA 19:02 -
+service I-31 ferry 12367 3.64 1.74
+  call LA - 18:49
+  call NI 19:21 19:23
+  call KE 19:40 -
+service I-32 ferry 12367 3.64 1.74
+  call KE - 18:56
+  call NI 19:13 19:15
+  call LA 19:47 -
+service I-33 ferry 12367 3.64 1.74
+  call LA - 19:34
+  call NI 20:06 20:08
+  call KE 20:25 -
+service I-34 ferry 12367 3.64 1.74
+  call KE - 19:41
+  call NI 19:58 20:00
+  call LA 20:32 -
+service I-35 ferry 12367 3.64 1.74
+  call LA - 20:19
+  call NI 20:51 20:53
+  call KE 21:10 -
+service I-36 ferry 12367 3.64 1.74
+  call KE - 20:26
+  call NI 20:43 20:45
+  call LA 21:17 -
+service I-37 ferry 12367 3.64 1.74
+  call LA - 21:04
+  call NI 21:36 21:38
+  call KE 21:55 -
+service I-38 ferry 12367 3.64 1.74
+  call KE - 21:11
+  call NI 21:28 21:30
+  call LA 22:02 -
+service I-39 ferry 12367 3.64 1.74
+  call LA - 21:49
+  call NI 22:21 22:23
+  call KE 22:40 -
+service I-40 ferry 12367 3.64 1.74
+  call KE - 21:56
+  call NI 22:13 22:15
+  call LA 22:47 -
+service J-1 tram 123456 4.20 0.15
+  call MO - 05:43
+  call NE 06:06 -
+service J-2 tram 123456 4.20 0.15
+  call NE - 05:50
+  call MO 06:13 -
+service J-3 tram 123456 4.20 0.15
+  call MO - 06:43
+  call NE 07:06 -
+service J-4 tram 123456 4.20 0.15
+  call NE - 06:50
+  call MO 07:13 -
+service J-5 tram 123456 4.20 0.15
+  call MO - 07:43
+  call NE 08:06 -
+service J-6 tram 123456 4.20 0.15
+  call NE - 07:50
+  call MO 08:13 -
+service J-7 tram 123456 4.20 0.15
+  call MO - 08:43
+  call NE 09:06 -
+service J-8 tram 123456 4.20 0.15
+  call NE - 08:50
+  call MO 09:13 -
+service J-9 tram 123456 4.20 0.15
+  call MO - 09:43
+  call NE 10:06 -
+service J-10 tram 123456 4.20 0.15
+  call NE - 09:50
+  call MO 10:13 -
+service J-11 tram 123456 4.20 0.15
+  call MO - 10:43
+  call NE 11:06 -
+service J-12 tram 123456 4.20 0.15
+  call NE - 10:50
+  call MO 11:13 -
+service J-13 tram 123456 4.20 0.15
+  call MO - 11:43
+  call NE 12:06 -
+service J-14 tram 123456 4.20 0.15
+  call NE - 11:50
+  call MO 12:13 -
+service J-15 tram 123456 4.20 0.15
+  call MO - 12:43
+  call NE 13:06 -
+service J-16 tram 123456 4.20 0.15
+  call NE - 12:50
+  call MO 13:13 -
+service J-17 tram 123456 4.20 0.15
+  call MO - 13:43
+  call NE 14:06 -
+service J-18 tram 123456 4.20 0.15
+  call NE - 13:50
+  call MO 14:13 -
+service J-19 tram 123456 4.20 0.15
+  call MO - 14:43
+  call NE 15:06 -
+service J-20 tram 123456 4.20 0.15
+  call NE - 14:50
+  call MO 15:13 -
+service J-21 tram 123456 4.20 0.15
+  call MO - 15:43
+  call NE 16:06 -
+service J-22 tram 123456 4.20 0.15
+  call NE - 15:50
+  call MO 16:13 -
+service J-23 tram 123456 4.20 0.15
+  call MO - 16:43
+  call NE 17:06 -
+service J-24 tram 123456 4.20 0.15
+  call NE - 16:50
+  call MO 17:13 -
+service J-25 tram 123456 4.20 0.15
+  call MO - 17:43
+  call NE 18:06 -
+service J-26 tram 123456 4.20 0.15
+  call NE - 17:50
+  call MO 18:13 -
+service K-1 ferry 2345 4.17 1.42
+  call LO - 04:53
+  call LU 05:20 05:20
+  call MU 05:44 05:44
+  call LE 05:54 05:54
+  call NE 06:05 -
+service K-2 ferry 2345 4.17 1.42
+  call NE - 05:00
+  call LE 05:11 05:11
+  call MU 05:21 05:21
+  call LU 05:45 05:45
+  call LO 06:12 -
+service K-3 ferry 2345 4.17 1.42
+  call LO - 06:53
+  call LU 07:20 07:20
+  call MU 07:44 07:44
+  call LE 07:54 07:54
+  call NE 08:05 -
+service K-4 ferry 2345 4.17 1.42
+  call NE - 07:00
+  call LE 07:11 07:11
+  call MU 07:21 07:21
+  call LU 07:45 07:45
+  call LO 08:12 -
+service K-5 ferry 2345 4.17 1.42
+  call LO - 08:53
+  call LU 09:20 09:20
+  call MU 09:44 09:44
+  call LE 09:54 09:54
+  call NE 10:05 -
+service K-6 ferry 2345 4.17 1.42
+  call NE - 09:00
+  call LE 09:11 09:11
+  call MU 09:21 09:21
+  call LU 09:45 09:45
+  call LO 10:12 -
+service K-7 ferry 2345 4.17 1.42
+  call LO - 10:53
+  call LU 11:20 11:20
+  call MU 11:44 11:44
+  call LE 11:54 11:54
+  call NE 12:05 -
+service K-8 ferry 2345 4.17 1.42
+  call NE - 11:00
+  call LE 11:11 11:11
+  call MU 11:21 11:21
+  call LU 11:45 11:45
+  call LO 12:12 -
+service K-9 ferry 2345 4.17 1.42
+  call LO - 12:53
+  call LU 13:20 13:20
+  call MU 13:44 13:44
+  call LE 13:54 13:54
+  call NE 14:05 -
+service K-10 ferry 2345 4.17 1.42
+  call NE - 13:00
+  call LE 13:11 13:11
+  call MU 13:21 13:21
+  call LU 13:45 13:45
+  call LO 14:12 -
+service K-11 ferry 2345 4.17 1.42
+  call LO - 14:53
+  call LU 15:20 15:20
+  call MU 15:44 15:44
+  call LE 15:54 15:54
+  call NE 16:05 -
+service K-12 ferry 2345 4.17 1.42
+  call NE - 15:00
+  call LE 15:11 15:11
+  call MU 15:21 15:21
+  call LU 15:45 15:45
+  call LO 16:12 -
+service K-13 ferry 2345 4.17 1.42
+  call LO - 16:53
+  call LU 17:20 17:20
+  call MU 17:44 17:44
+  call LE 17:54 17:54
+  call NE 18:05 -
+service K-14 ferry 2345 4.17 1.42
+  call NE - 17:00
+  call LE 17:11 17:11
+  call MU 17:21 17:21
+  call LU 17:45 17:45
+  call LO 18:12 -
+service L-1 train 1234567 1.01 1.12
+  call MI - 09:07
+  call KI 09:32 09:34
+  call MA 10:01 10:01
+  call MU 10:30 -
+service L-2 train 1234567 1.01 1.12
+  call MU - 09:14
+  call MA 09:43 09:43
+  call KI 10:10 10:12
+  call MI 10:37 -
+service L-3 train 1234567 1.01 1.12
+  call MI - 11:07
+  call KI 11:32 11:34
+  call MA 12:01 12:01
+  call MU 12:30 -
+service L-4 train 1234567 1.01 1.12
+  call MU - 11:14
+  call MA 11:43 11:43
+  call KI 12:10 12:12
+  call MI 12:37 -
+service L-5 train 1234567 1.01 1.12
+  call MI - 13:07
+  call KI 13:32 13:34
+  call MA 14:01 14:01
+  call MU 14:30 -
+service L-6 train 1234567 1.01 1.12
+  call MU - 13:14
+  call MA 13:43 13:43
+  call KI 14:10 14:12
+  call MI 14:37 -
+service L-7 train 1234567 1.01 1.12
+  call MI - 15:07
+  call KI 15:32 15:34
+  call MA 16:01 16:01
+  call MU 16:30 -
+service L-8 train 1234567 1.01 1.12
+  call MU - 15:14
+  call MA 15:43 15:43
+  call KI 16:10 16:12
+  call MI 16:37 -
+service L-9 train 1234567 1.01 1.12
+  call MI - 17:07
+  call KI 17:32 17:34
+  call MA 18:01 18:01
+  call MU 18:30 -
+service L-10 train 1234567 1.01 1.12
+  call MU - 17:14
+  call MA 17:43 17:43
+  call KI 18:10 18:12
+  call MI 18:37 -
+service L-11 train 1234567 1.01 1.12
+  call MI - 19:07
+  call KI 19:32 19:34
+  call MA 20:01 20:01
+  call MU 20:30 -
+service L-12 train 1234567 1.01 1.12
+  call MU - 19:14
+  call MA 19:43 19:43
+  call KI 20:10 20:12
+  call MI 20:37 -
+service L-13 train 1234567 1.01 1.12
+  call MI - 21:07
+  call KI 21:32 21:34
+  call MA 22:01 22:01
+  call MU 22:30 -
+service L-14 train 1234567 1.01 1.12
+  call MU - 21:14
+  call MA 21:43 21:43
+  call KI 22:10 22:12
+  call MI 22:37 -
+service L-15 train 1234567 1.01 1.12
+  call MI - 23:07
+  call KI 23:32 23:34
+  call MA 24:01 24:01
+  call MU 24:30 -
+service L-16 train 1234567 1.01 1.12
+  call MU - 23:14
+  call MA 23:43 23:43
+  call KI 24:10 24:12
+  call MI 24:37 -

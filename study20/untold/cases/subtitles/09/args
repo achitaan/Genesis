@@ -1,0 +1,1 @@
+check --max-line 30 --max-rate 12 --min-time 1500 one.srt two.vtt one.srt

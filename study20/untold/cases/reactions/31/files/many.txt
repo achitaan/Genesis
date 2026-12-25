@@ -1,0 +1,59 @@
+reaction batch-01: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 107 g
+have Al 59 g
+got Fe 51.1 g
+
+reaction batch-02: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 114 g
+have Al 58 g
+got Fe 54.2 g
+
+reaction batch-03: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 121 g
+have Al 57 g
+got Fe 59.3 g
+
+reaction batch-04: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 128 g
+have Al 56 g
+got Fe 66.4 g
+
+reaction batch-05: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 135 g
+have Al 55 g
+got Fe 75.5 g
+
+reaction batch-06: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 142 g
+have Al 54 g
+got Fe 86.6 g
+
+reaction batch-07: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 149 g
+have Al 53 g
+got Fe 59.7 g
+
+reaction batch-08: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 156 g
+have Al 52 g
+got Fe 74.8 g
+
+reaction batch-09: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 163 g
+have Al 51 g
+got Fe 51.9 g
+
+reaction batch-10: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 170 g
+have Al 50 g
+got Fe 70.10 g
+
+reaction batch-11: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 177 g
+have Al 49 g
+got Fe 51.11 g
+
+reaction batch-12: Fe2O3 + Al -> Al2O3 + Fe
+have Fe2O3 184 g
+have Al 48 g
+got Fe 74.12 g

@@ -1,0 +1,18 @@
+; summer clean-up
+zone club.example
+rename web server
+remove youth NS ns1
+add news.club.example. A 192.0.2.50
+add mail A 192.0.2.11   ; lowest TTL
+add *.guest 1d TXT "wifi; free" ask
+zone example.org
+add @ MX 10 ns1
+  rename www site
+zone backup.example
+remove mail A 198.51.100.5
+add mail 2h A 198.51.100.6
+zone club.example
+add news TXT later
+remove off.sub CNAME
+remove ext.sub CNAME
+add ext.sub CNAME site.example.org.

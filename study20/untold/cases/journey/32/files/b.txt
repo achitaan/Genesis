@@ -1,0 +1,6 @@
+	service	K-9 bus 1234567 0.05 0.05  
+#x
+  stop B2 000 B  two
+ call A - 47:58
+walk A B2 007
+ call B2 47:59 -

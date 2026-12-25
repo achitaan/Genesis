@@ -1,0 +1,11 @@
+mass Xx 250.5
+mass H 1.01
+reaction complex: Fe^3+ + SCN^- -> [Fe(SCN)]^2+
+have Fe^3+ 50 mL 0.1 M
+have SCN^- 0.2 L 0.02 M
+reaction plating: Cu^2+ + e^- -> Cu
+want Cu 635 mg
+reaction salt: 2 Na + Cl2 -> 2 NaCl
+want NaCl 1 kg
+reaction new: XxO3 + H2 -> Xx + H2O
+want Xx 0.5 mol at 62.5 %

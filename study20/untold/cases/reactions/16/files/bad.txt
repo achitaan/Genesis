@@ -1,0 +1,4 @@
+want CO2 1 g
+mass c 12
+mass C 12 g
+mass C

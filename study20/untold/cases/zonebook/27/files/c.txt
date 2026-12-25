@@ -1,0 +1,5 @@
+zone example.org
+add a A 1.1.1.1
+
+add www 77 A 10.0.0.8
+remove nix A

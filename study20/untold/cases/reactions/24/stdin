@@ -1,0 +1,4 @@
+   reaction   spaced:	H2   +  O2   ->    H2O# comment
+	have H2 2.016 g#x
+have O2 0007.50 g
+want H2O 18.015 g at 100 %

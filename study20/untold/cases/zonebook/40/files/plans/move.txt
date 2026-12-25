@@ -1,0 +1,24 @@
+zone east.test
+rename pc1 desk1
+rename pc2 desk2
+rename pc3 desk3
+rename pc4 desk4
+rename pc5 desk5
+rename pc6 desk6
+rename pc7 desk7
+remove pc12 TXT
+remove m18 MX
+add m18 MX 7 desk2
+add pc8 A 10.3.9.9
+add pc8 9m TXT "moved here"
+zone west.test
+remove s5 CNAME
+add s5 CNAME desk6.east.test.
+remove s15 CNAME
+add s15 A 10.4.8.8
+rename mail post
+add mail CNAME post
+add *.dyn 1m A 10.4.7.7
+zone mid.test
+add t 5 TXT 1
+remove t TXT "1"

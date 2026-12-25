@@ -1,0 +1,1 @@
+phrases --length 2 --stop stop.txt --text in --group fam.txt --group fam2.txt

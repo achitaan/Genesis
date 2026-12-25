@@ -1,0 +1,32 @@
+$TTL 30m
+@ SOA ns1 hostmaster 98383 4h 1h 2w 10m
+  NS ns1
+  NS ns1.south.test.
+  MX 10 mail
+ns1 A 10.9.0.1
+mail A 10.9.0.2
+host2 A 10.14.12.194
+vpn.office CNAME host1
+host8 A 10.14.238.69
+  TXT "rack 9" "owner lee"
+bench.lab A 10.17.224.21
+host5 2h A 10.10.235.120
+  TXT "rack 9" "owner sam"
+host1 A 10.3.244.66
+host9 A 10.10.124.189
+  TXT "rack 5" "owner sam"
+print.office A 10.14.2.153
+cam.lab CNAME cam.lab
+host0 A 10.1.236.33
+host7 CNAME vpn.office
+host4 CNAME vpn.office
+cal 300 A 10.13.41.216
+  TXT "rack 8" "owner sam"
+db 2h A 10.4.54.251
+  5m A 10.0.50.223
+wiki A 10.10.125.130
+  TXT "rack 3" "owner kim"
+host6 2h A 10.1.94.87
+  5m A 10.4.127.58
+git CNAME db
+host3 A 10.4.70.133

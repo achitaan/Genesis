@@ -1,0 +1,8 @@
+# Tuesday bench
+reaction burner: H2 + O2 -> H2O
+have H2 3 g
+have O2 20 g
+got H2O 21.5 g
+reaction lime: CaCO3 -> CaO + CO2
+want CaO 5 kg at 80 %   # some is lost
+reaction odd: H2 + O2 -> CO2

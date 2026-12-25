@@ -1,0 +1,1 @@
+count --text in --stop stop.txt --group fam.txt --min 2 --by-text

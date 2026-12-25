@@ -1,0 +1,7 @@
+reaction dim0: NaCl + KBr -> AgNO3
+reaction zero: H2 + O2 + N2 -> H2O
+reaction signs: H2O + O2 -> H2O2 + H2
+reaction opposite: H2O + H2 -> O2
+reaction chargeonly: Fe^3+ -> Fe^2+
+reaction written-long: 10 C + 10 O2 -> 10 CO2
+want CO2 0.44009 kg

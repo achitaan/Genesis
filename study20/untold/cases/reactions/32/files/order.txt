@@ -1,0 +1,6 @@
+want CO2 1 g
+reaction a: C + O2 -> CO2
+reaction b: C - O2 -> CO2
+have C 5 g
+want CO2 5 g
+have C 5 cups

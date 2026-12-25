@@ -12610,3 +12610,237 @@ def main():
         for k in list(f): del f[k]
         f[7] = "s"; print(f, len(e))
 main()
+### same_object_mixed_1
+SOUND, GROUP, LAST = "sound", "group", "last"
+EDGE = (None, LAST)
+def items(text):
+    out = []
+    for c in text:
+        if c == "(": out.append(([(("x",), SOUND)], GROUP))
+        else: out.append(((c,), SOUND))
+    return out
+def side(text, edge):
+    return items(text) + [EDGE] * edge
+def count(xs):
+    return [x is EDGE for x in xs]
+print(count(side("a(b", True)), count([EDGE]), EDGE is EDGE)
+P = (1, 2)
+q = [P, (1, 2)]
+print(q[0] is P, [x is P for x in q])
+### same_object_mixed_2
+from collections import namedtuple
+from enum import Enum
+import copy
+NONE = (None, "none")
+EMPTY = ()
+P = namedtuple("P", "x y")
+ORIGIN = P(0, 0)
+class K(Enum):
+    A = (1, "a")
+    B = (2, None)
+class Obj: pass
+MISSING = object()
+MARK = Obj()
+BIG = ("k", [1, 2])
+def find(xs, what):
+    for i, x in enumerate(xs):
+        if x is what: return i
+    return -1
+def mixed(n):
+    out = []
+    for i in range(n):
+        if i % 4 == 0: out.append(NONE)
+        elif i % 4 == 1: out.append(([i], "list"))
+        elif i % 4 == 2: out.append((str(i), i))
+        else: out.append((i, None))
+    return out
+xs = mixed(9)
+print([x is NONE for x in xs], [x is not NONE for x in xs], find(xs, NONE))
+print([x == NONE for x in xs], NONE in xs, xs.index(NONE), xs.count(NONE))
+d = {NONE: 1, ("a", 2): 2, (1, None): 3}
+print([d.get(k) for k in [NONE, ("a", 2), (1, None), ("a", 3)]])
+s = {NONE, (3, None), ("6", 6)}
+print([x in s for x in [NONE, (3, None), ("6", 6), (4, None)]])
+row = [None, 5, "a", MISSING, MARK, 2.5, True, (), ("t",)]
+print([x is None for x in row], [x is MISSING for x in row], [x is MARK for x in row], [x is True for x in row])
+pts = [ORIGIN, P(1, 2), (0, 0, 0), None]
+print([p is ORIGIN for p in pts], [p is None for p in pts])
+ks = [K.A, K.B, (1, "a"), None]
+print([k is K.A for k in ks], [k == K.A for k in ks], [k == (1, "a") for k in ks])
+a = ("k", [1, 2]); hold = [BIG, a, ("k", None)]
+print([h is BIG for h in hold], [h == BIG for h in hold])
+def g(x=NONE):
+    return "default" if x is NONE else x
+print(g(), g(("a", "b")), g((None, "x")), g([1]))
+def pick(flag):
+    return NONE if flag else ("v", 3)
+print(pick(True) is NONE, pick(False) is NONE, pick(True)[0], pick(False)[1])
+class Node:
+    def __init__(self, v, nxt=None): self.v, self.nxt, self.tag = v, nxt, NONE
+n = Node((1, "z")); m = Node(3, n)
+print(m.tag is NONE, m.nxt is n, n.nxt is None, n.v is NONE); n.tag = ("other", 5); print(n.tag is NONE)
+t = [(1, True), (1, 1), (1, 1.0)]
+print([x is t[0] for x in t], [x == t[0] for x in t])
+### same_object_mixed_3
+import re, functools
+from dataclasses import dataclass, field
+from typing import Any, NamedTuple
+SKIP = ("skip", None)
+STOP = ("stop",)
+NOTHING = frozenset()
+DEFAULT = (0, 0)
+A, B = [], []
+class Tok(NamedTuple):
+    kind: str
+    value: Any
+END = Tok("end", None)
+@dataclass
+class Item:
+    key: tuple = SKIP
+    data: Any = STOP
+    more: list = field(default_factory=list)
+def tokens(text):
+    for w in text.split():
+        if w.isdigit(): yield Tok("num", int(w))
+        else: yield Tok("word", w)
+    yield END
+print([t is END for t in tokens("a 1 b")], [t.value is None for t in tokens("a 1")])
+table = {"a": (1, "x"), "b": SKIP, "c": ("c", [1]), "d": STOP}
+for k in "abcde":
+    v = table.get(k, STOP)
+    print(k, v is SKIP, v is STOP, v == ("stop",), v == STOP, v)
+items = [Item(), Item((1, 2), 5), Item(("a", None), [1]), Item(data=(3, 4))]
+print([(i.key is SKIP, i.data is STOP) for i in items])
+pair = (A, B)
+print(pair[0] is A, pair[0] is B, [q is A for q in pair], pair is (A, B) or pair == (A, B), (A, 1) == (B, 1))
+hold = [(A, 1), (B, 1), (None, 1), ("t", 2)]
+print([h is hold[0] for h in hold], hold.index((None, 1)))
+print([x == (1, 2) for x in [(1, 2), (1, 2.0), [1, 2], (1, "2"), (1,), None, 3]])
+print((1, 2) in [(1, 2.0), "x"], ("a",) in {("a",): 1, "a": 2}, (True, 1) in {(1, 1)}, {(1, "a"), (1.0, "a"), (True, "a")})
+ks = {(1, None): "x", (None, 1): "y", ("a", 1): "z", 1: "w"}
+print(ks.get((None, 1)), ks.get((1, None)), ks.get((1, 1)), ks.get(1), (None, 1) in ks)
+ks[(None, 1)] = "q"; print(len(ks), ks)
+def f(*args, **kw): return args is DEFAULT or args == DEFAULT, len(args)
+print(f(0, 0), f(), f(1, "a"))
+def walk(x, path=()):
+    if isinstance(x, dict):
+        for k, v in x.items(): yield from walk(v, path + (k,))
+    elif isinstance(x, list):
+        for i, v in enumerate(x): yield from walk(v, path + (i,))
+    else: yield path, x
+print(list(walk({"a": [1, {"b": None}], "c": "s"})), list(walk(3)))
+print([p == ("a", 0) for p, _ in walk({"a": [1, 2]})], [p == () for p, _ in walk(3)])
+@functools.lru_cache(None)
+def h(x): return (x, None) if x else SKIP
+print(h(0) is SKIP, h(1) is SKIP, h(0) is h(0), h(1) == (1, None))
+state = SKIP
+seen = []
+for n in range(4):
+    seen.append(state is SKIP)
+    state = (n, "n") if n % 2 == 0 else SKIP
+print(seen, state is SKIP)
+best = None
+for c in [(3, "c"), (1, None), (2, "b")]:
+    if best is None or c[0] < best[0]: best = c
+print(best, best is None)
+### usual_calls
+import sys
+sys.dont_write_bytecode = True
+import os, csv
+from collections import namedtuple
+csv.field_size_limit(2 ** 31 - 1)
+csv.field_size_limit(sys.maxsize)
+E = namedtuple("E", "time who")
+ENC = ("utf-8", "surrogateescape")
+OPT = {"encoding": "utf-8", "errors": "surrogateescape"}
+def put(events):
+    return sorted(dict.fromkeys(events), key=lambda e: e.time)
+class Args:
+    def __init__(self, first):
+        self.first, self.sets, self.keep, self.quiet, self.top = first, [], [], False, "x"
+    def set(self): return 1
+def parse(words):
+    a = Args("f"); words = list(words)
+    while words:
+        o = words.pop(0)
+        if o == "--quiet": setattr(a, o[2:], True)
+        elif o in ("--sets", "--keep"): getattr(a, o[2:]).append(words.pop(0))
+        else: setattr(a, o[2:], words.pop(0))
+    return a
+class Place:
+    ON, OFF, GONE = range(3)
+    X, Y = "x", 5
+    def __init__(self): self.state = self.OFF
+def main():
+    print(put([E(3, "a"), E(1, "b"), E(3, "a")]))
+    print(sorted(["b", "\u00e9", "a", "Z"], key=os.fsencode), os.fsencode("a\u00e9"), os.fsdecode(b"a\xc3\xa9"))
+    print(sys.getfilesystemencoding(), "\u00e9x".encode(sys.getfilesystemencoding(), "surrogateescape").decode("latin-1"))
+    print("\u00e9".encode(*ENC), b"\xc3\xa9".decode(*ENC), b"\xc3\xa9".decode(**OPT))
+    a = parse(["--sets", "p", "--quiet", "--keep", "k", "--sets", "q", "--top", "t"])
+    print(a.sets, a.keep, a.quiet, a.top)
+    print(Place.ON, Place.GONE, Place().state, Place.X, Place.Y, Place().state is Place.OFF)
+    d = b"one\ntwo\nthree"
+    print(d.rfind(b"\n"), d[:d.rfind(b"\n") + 1], d.rfind(b"zz"), d.rfind(b"o", 0, 5), d.rindex(b"t"), d.splitlines(), d.partition(b"\n"), d.rpartition(b"\n"), b"12".isdigit(), b"".isdigit(), b"a b  c".split(), d.removeprefix(b"one"), d.removesuffix(b"ee"), b"a,b,c".split(b",", 1), b" x ".isspace(), b"ab".isalpha(), b"a1".isalnum(), b"\r\na\rb\n".splitlines(True), d.startswith(b"o"), d.endswith(b"e"))
+main()
+### patterns_put_together
+import re
+NUMBER = "(0|[1-9][0-9]*)"
+WORD, SEP = "[a-z]+", "."
+PLAIN = "0|[1-9][0-9]*"
+PORTS = r"(tcp|udp)/({0})(?:-({0}))?".format(PLAIN)
+def addr(t):
+    m = re.fullmatch(r"\.".join([NUMBER] * 4), t)
+    return None if m is None else [int(x) for x in m.groups()]
+def port(t):
+    m = re.fullmatch(r"(tcp|udp)/({0})(?:-({0}))?".format(PLAIN), t)
+    return m and (m.group(1), m.group(2), m.group(3))
+def pair(t):
+    m = re.match("(?P<a>%s)%s(?P<b>%s)" % (WORD, re.escape(SEP), WORD), t)
+    return m.group("a") + "|" + m["b"] if m else "-"
+def loc(t):
+    WORDS = "x+"
+    return re.findall(f"{WORD}[0-9]{{2}}", t), re.sub(WORDS + "y", "<>", t)
+print(addr("1.2.30.4"), addr("01.2.3.4"), port("tcp/80-90"), port("udp/5"), port("x"), pair("ab.cd"), pair("ab-cd"), loc("ab12xxy"))
+print(re.fullmatch(PORTS, "tcp/7") is not None)
+### format_with_star
+import re
+class P:
+    def __init__(self, a, b): self.a, self.b = a, b
+    @property
+    def both(self): return self.a, self.b
+    def show(self): return "%s <%d:%s> %5.1f%%" % (self.a, *self.both[::-1], 2.5)
+print(P("x", 3).show(), "%s-%s" % (*P(1, 2).both,))
+w = [("n", (1, 2)), ("m", (3, 4))]
+print(["wheel %s: %s %s" % (n, *p) for n, p in w], "%d.%04d" % (*divmod(123456, 10000),))
+def lst(xs): return "%s, %s; %d" % (*xs, len(xs))
+print(lst(["a", "b"]))
+try: print(lst(["a"]))
+except TypeError as e: print("TypeError", e)
+try: print(lst(["a", "b", "c"]))
+except TypeError: print("TypeError")
+PARTS = ["a+", "b"]
+PARTS.append("c")
+print([bool(re.fullmatch("|".join(PARTS), t)) for t in ("aa", "c", "d")])
+### patterns_from_changed_lists_1
+import re
+PARTS = ["a+", "b"]
+PARTS.append("c")
+print([bool(re.fullmatch("|".join(PARTS), t)) for t in ("aa", "c", "d")])
+WORDS = {"x": "1"}
+WORDS["y"] = "2"
+print(re.findall("|".join(WORDS), "axby"))
+def add(): PARTS[0] = "z"
+add()
+print(re.sub("|".join(PARTS), "-", "zabc"))
+### patterns_from_changed_lists_2
+import re
+GROUPS = {"v": ["a", "e"], "c": ["t"]}
+GROUPS["v"].append("o")
+print(re.findall("|".join(GROUPS["v"]), "tomate"))
+T = ["x", "y"]
+def grow(t): t.append("z")
+grow(T)
+print(re.split("|".join(T), "1x2z3"))
+FIX = ["a.", "b+"]
+def f(t): return bool(re.fullmatch("|".join(FIX), t)), len(FIX), [x for x in FIX]
+print(f("ax"), f("bbb"), f("c"))

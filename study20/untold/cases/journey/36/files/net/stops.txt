@@ -1,0 +1,20 @@
+stop KA 8 Little Ash
+stop KE 5 Upper Beck
+stop KI 5 Lower Croft
+stop KO 8 Little Dale
+stop KU 8 Great Edge
+stop LA 12 Great Field
+stop LE 0 Upper Gate
+stop LI 5 Little Heath
+stop LO 5 Little Inch
+stop LU 3 Old Keld
+stop MA 5 Little Lea
+stop ME 0 Upper Mere
+stop MI 2 Old Nab
+stop MO 0 Little Oak
+stop MU 0 Lower Pike
+walk KA LE 42
+walk KE MA 25
+walk KU ME 36
+walk LA MI 21
+walk LO ME 28

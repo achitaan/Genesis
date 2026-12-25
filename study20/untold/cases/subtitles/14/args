@@ -1,0 +1,1 @@
+join --length 10 --output j.srt --length 5.25 a.srt b.srt c.srt a.srt

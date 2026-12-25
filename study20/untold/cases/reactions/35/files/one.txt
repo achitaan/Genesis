@@ -1,0 +1,2 @@
+reaction a: P4 + O2 -> P4O10
+have P4 5 g

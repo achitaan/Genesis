@@ -1,0 +1,16 @@
+1
+00:00:01,000 --> 00:00:01,400
+Hello.
+
+2
+00:00:01,300 --> 00:00:03,000
+This line is far too long for the small screen in our hall
+
+3
+00:00:02,900 --> 00:00:03,200
+Who said that?
+Not me.
+
+4
+00:00:02,000 --> 00:00:05,000
+Late

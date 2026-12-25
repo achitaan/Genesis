@@ -1,0 +1,1 @@
+stretch --pair 0:01=0:03.5 --pair 1:00:00=1:02:33,250 --out new long.srt

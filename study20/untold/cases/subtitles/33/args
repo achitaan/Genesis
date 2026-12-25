@@ -1,0 +1,1 @@
+shift --by -10 --until 20 --out s mix.vtt --to srt

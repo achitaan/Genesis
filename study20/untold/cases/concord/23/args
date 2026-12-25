@@ -1,0 +1,1 @@
+phrases --length 9 --text in/poem.txt --min 1 --format csv --case

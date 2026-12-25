@@ -1,0 +1,1 @@
+shift --by 5 --by -0.040 --out o --out o2 a.srt

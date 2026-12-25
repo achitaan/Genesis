@@ -1,0 +1,16 @@
+# written coefficients
+reaction same: 2 H2 + 2 Cl2 -> 4 HCl
+have H2 3 mol
+have Cl2 2 mol
+reaction partial: CH4 + 2 O2 -> CO2 + 2 H2O
+want CO2 1 kg
+reaction bad: 2 H2 + O2 -> H2O
+want H2O 1 g
+reaction choice: 2 KClO3 + 4 HCl -> 2 KCl + 2 ClO2 + Cl2 + 2 H2O
+have KClO3 12.26 g
+have HCl 30 mL 12 M
+reaction free: KClO3 + HCl -> KCl + ClO2 + Cl2 + H2O
+have KClO3 1 g
+reaction charge: Fe^2+ + 1 Ag^+ -> Fe^3+ + Ag
+want Ag 10.787 g
+reaction charge2: 1 Cu + 1 Ag^+ -> 1 Cu^2+ + 1 Ag

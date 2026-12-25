@@ -1,0 +1,13 @@
+$TTL 1h
+@     SOA ns1 admin ( 7 ; serial
+                      1d 2h 4w 5m )
+      NS  ns1
+ns1   A   10.0.0.1
+www   300 A 10.0.0.8
+old A 1.1.1.1
+old TXT x
+m 9 MX 5 old
+m MX 5 new
+m MX 6 old
+al CNAME old
+old NS old

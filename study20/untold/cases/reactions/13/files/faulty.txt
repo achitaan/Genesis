@@ -1,0 +1,14 @@
+have H2 1 g
+mass C 12
+mass C 12.5
+reaction ok: C + O2 -> CO2
+have C 1 kilo
+have C .5 g
+have C 5. g
+have C 0 g
+have 2C 1 g
+have e^- 1 mol
+want CO2 1 g at 101 %
+want CO2 1 g at 100 %
+want CO2 1 g
+have C 1 g extra

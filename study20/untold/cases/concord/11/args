@@ -1,0 +1,1 @@
+count --text in/sub --text in/poem.txt --case

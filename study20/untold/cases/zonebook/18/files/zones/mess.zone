@@ -1,0 +1,41 @@
+$TTL 60
+@ SOA a b 1 2 3 4 5
+sub SOA a b 1 2 3 4 5
+a A 1.2.3.4
+a 61 A 1.2.3.4
+a 62 A 1.2.3.5
+c CNAME a
+c TXT x
+d CNAME e
+d CNAME f
+e CNAME d
+f CNAME f
+g CNAME x.y
+x MX 1 y
+x MX 2 y
+x NS q.r
+t TXT u
+h MX 0 t
+h MX 0 c
+h MX 0 nix.nix.
+i CNAME w.v
+w.v TXT 1
+i2 CNAME v
+i3 MX 9 v
+*.s CNAME nope
+k CNAME z.s
+l MX 1 z.s
+b.a TXT 1
+a-b TXT 1
+a_b.a TXT 1
+10 A 9.9.9.9
+@ MX 100 a
+@ MX 20 b
+@ MX 20 a
+num A 10.0.0.2
+num A 9.200.0.2
+num A 10.0.0.10
+n TXT ""
+n TXT "a;b(c)" d
+n TXT "a" "d"
+n TXT Zed

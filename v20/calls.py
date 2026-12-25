@@ -1,5 +1,6 @@
 """Types, proof obligations and C++ for calls to builtins, methods and library functions."""
 import ast
+import builtins
 import datetime
 import re
 
@@ -2291,6 +2292,45 @@ SAFE = (ast.Expression, ast.Constant, ast.Name, ast.Load, ast.Store, ast.BinOp, 
         ast.GeneratorExp, ast.ListComp, ast.comprehension, ast.Attribute, ast.Call, ast.Subscript, ast.UnaryOp, ast.USub)
 
 
+READING = {"join", "items", "keys", "values", "get", "index", "count", "copy"}
+CHANGING = {"append", "extend", "insert", "add", "update", "remove", "discard", "pop", "popitem", "clear", "sort", "reverse", "setdefault"}
+
+
+def changing(s):
+    """Names of lists and dictionaries that the program may change: used in any way that is not surely only reading."""
+    if not hasattr(s, "changing_names"):
+        s.changing_names, reads = set(), set()
+        own = {n.name for n in ast.walk(s.module) if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+        for n in ast.walk(s.module):
+            name = lambda x: isinstance(x, ast.Name) and reads.add(id(x))
+            if isinstance(n, ast.Call):
+                if isinstance(n.func, ast.Attribute) and n.func.attr in READING:
+                    name(n.func.value)
+                if isinstance(n.func, ast.Attribute) and n.func.attr in ("join", "escape", "extend", "update") or isinstance(n.func, ast.Name) and n.func.id in dir(builtins) and n.func.id not in own and n.func.id != "iter":
+                    for a in n.args:
+                        name(a)
+            elif isinstance(n, (ast.For, ast.comprehension)):
+                name(n.iter)
+            elif isinstance(n, (ast.If, ast.While, ast.IfExp)):
+                name(n.test)
+            elif isinstance(n, ast.Compare):
+                for x in (n.left, *n.comparators):
+                    name(x)
+            elif isinstance(n, (ast.BinOp, ast.Starred)):
+                for x in ast.iter_child_nodes(n):
+                    name(x)
+            elif isinstance(n, ast.Subscript) and isinstance(n.ctx, ast.Load):
+                name(n.value)
+        for n in ast.walk(s.module):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and id(n) not in reads:
+                s.changing_names.add(n.id)
+            elif isinstance(n, ast.Subscript) and not isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name):
+                s.changing_names.add(n.value.id)
+            elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in CHANGING:
+                s.changing_names |= {x.id for x in ast.walk(n.func.value) if isinstance(x, ast.Name)}
+    return s.changing_names
+
+
 def constant(s, x, busy=()):
     """The value of an expression built only from constants, or None."""
     try:
@@ -2309,7 +2349,7 @@ def constant(s, x, busy=()):
                 env[n.id] = re
             elif n.id in s.consts and n.id not in busy:
                 env[n.id] = constant(s, s.consts[n.id], busy + (n.id,))
-                if env[n.id] is None:
+                if env[n.id] is None or isinstance(env[n.id], (list, dict, set)) and n.id in changing(s):
                     return None
             else:
                 return None

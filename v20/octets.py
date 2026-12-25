@@ -33,6 +33,47 @@ def index(self, x, start=0):
     i = self.find(x, start)
     if i < 0: raise ValueError('subsection not found')
     return i
+def rfind(self, x, start=0, end=None):
+    xs = [x] if isinstance(x, int) else x.xs
+    n = len(self.xs) if end is None else min(end, len(self.xs)) if end >= 0 else len(self.xs) + end
+    if start < 0: start = max(0, start + len(self.xs))
+    i = n - len(xs)
+    while i >= start:
+        if native_ofind(self.xs, xs, i, i + len(xs)) == i: return i
+        i -= 1
+    return -1
+def rindex(self, x):
+    i = self.rfind(x)
+    if i < 0: raise ValueError('subsection not found')
+    return i
+def partition(self, sep):
+    i = self.find(sep)
+    if i < 0: return KIND(self.xs[:]), KIND([]), KIND([])
+    return KIND(self.xs[:i]), KIND(sep.xs[:]), KIND(self.xs[i + len(sep.xs):])
+def rpartition(self, sep):
+    i = self.rfind(sep)
+    if i < 0: return KIND([]), KIND([]), KIND(self.xs[:])
+    return KIND(self.xs[:i]), KIND(sep.xs[:]), KIND(self.xs[i + len(sep.xs):])
+def splitlines(self, keepends=False):
+    out = []
+    i = last = 0
+    n = len(self.xs)
+    while i < n:
+        b = self.xs[i]
+        i += 1
+        if b != 10 and b != 13: continue
+        end = i - 1
+        if b == 13 and i < n and self.xs[i] == 10: i += 1
+        out.append(KIND(self.xs[last:i if keepends else end]))
+        last = i
+    if last < n: out.append(KIND(self.xs[last:]))
+    return out
+def isdigit(self): return len(self.xs) > 0 and all([48 <= b <= 57 for b in self.xs])
+def isspace(self): return len(self.xs) > 0 and all([b == 32 or 9 <= b <= 13 for b in self.xs])
+def isalpha(self): return len(self.xs) > 0 and all([65 <= b <= 90 or 97 <= b <= 122 for b in self.xs])
+def isalnum(self): return len(self.xs) > 0 and all([48 <= b <= 57 or 65 <= b <= 90 or 97 <= b <= 122 for b in self.xs])
+def removeprefix(self, x): return KIND(self.xs[len(x.xs):] if self.startswith(x) else self.xs[:])
+def removesuffix(self, x): return KIND(self.xs[:len(self.xs) - len(x.xs)] if self.endswith(x) else self.xs[:])
 def count(self, x):
     xs = [x] if isinstance(x, int) else x.xs
     if not xs: return len(self.xs) + 1
@@ -51,17 +92,30 @@ def join(self, parts):
         first = False
         out.extend(p.xs)
     return KIND(out)
-def split(self, sep):
+def split(self, sep=None, maxsplit=-1):
+    if sep is None: return self.words_(maxsplit)
     if not sep.xs: raise ValueError('empty separator')
     out = []
     last = 0
     i = native_ofind(self.xs, sep.xs, 0, len(self.xs))
-    while i >= 0:
+    while i >= 0 and (maxsplit < 0 or len(out) < maxsplit):
         out.append(KIND(self.xs[last:i]))
         last = i + len(sep.xs)
         i = native_ofind(self.xs, sep.xs, last, len(self.xs))
     out.append(KIND(self.xs[last:]))
     return out
+def words_(self, most):
+    out = []
+    i, n = 0, len(self.xs)
+    while True:
+        while i < n and (self.xs[i] == 32 or 9 <= self.xs[i] <= 13): i += 1
+        if i >= n: return out
+        if most >= 0 and len(out) >= most:
+            out.append(KIND(self.xs[i:]))
+            return out
+        last = i
+        while i < n and not (self.xs[i] == 32 or 9 <= self.xs[i] <= 13): i += 1
+        out.append(KIND(self.xs[last:i]))
 def replace(self, a, b): return KIND(octets_replace(self.xs, a.xs, b.xs))
 def rjust(self, n, fill): return KIND(fill.xs * max(0, n - len(self.xs)) + self.xs)
 def ljust(self, n, fill): return KIND(self.xs + fill.xs * max(0, n - len(self.xs)))

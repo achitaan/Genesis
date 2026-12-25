@@ -1,0 +1,123 @@
+CONCORD - look up words in a collection of texts
+
+A teacher of literature keeps poems, letters and chapters as plain text files. The program shows where words occur and
+in which surroundings, counts words, finds the neighbours of a word and repeated phrases, and makes marked copies for
+the class.
+
+  python3 concord.py COMMAND [PATTERN ...] [OPTIONS]
+
+  lines PATTERN...      every occurrence in its line of context
+  count [PATTERN...]    list of words with their frequency
+  pairs PATTERN         words that stand near the pattern
+  phrases [PATTERN...]  sequences of words that occur repeatedly
+  mark PATTERN...       copies of the texts with the occurrences marked
+
+OPTIONS start with -- and may stand anywhere after COMMAND; every other argument is a PATTERN. Option and value are two
+arguments; the value is the next argument, whatever it looks like. Only options marked + may be repeated. NUMBERs are
+digits only. For which commands (l c p h m = lines count pairs phrases mark):
+  --text PATH +     lcphm  a text file, or a folder: all files in it and below it whose name ends in .txt; needed
+  --group FILE +    lcphm  word families, see below
+  --case            lcphm  distinguish upper and lower case everywhere; without it all comparisons ignore case
+  --not PATTERN +   l   m  leave out occurrences in whose sentence this pattern also occurs (anywhere in the sentence)
+  --width NUMBER    l      characters of context on each side, 0 to 200, default 30
+  --sort KEY        l      text (default), left or right
+  --limit NUMBER    l      print only the first NUMBER lines (1 or more)
+  --stop FILE +      cph   words, separated by white space, to leave out of the list
+  --min NUMBER       cph   only rows with at least this frequency (1 or more); default 1 for count, otherwise 2
+  --top NUMBER       cph   only the first NUMBER rows (1 or more)
+  --format FORMAT    cph   table (default) or csv
+  --by-text          c     one more column for each text
+  --span NUMBER       p    how many words on each side count as near, 1 to 20, default 4
+  --length NUMBER      h   words in a phrase, 2 to 9, default 3
+  --out FILE        lcph   write the result to FILE (replacing it) instead of stdout; its folder must exist
+  --into FOLDER         m  where the copies go; needed
+  --open TEXT           m  text put before an occurrence, default [
+  --close TEXT          m  text put after an occurrence, default ]
+  --force               m  replace files that exist
+
+EXIT STATUS: 1 if there is no occurrence (lines, mark) or no row (the others); the result is still printed or written. 0
+otherwise. 2 for usage and input errors: unknown or missing command, unknown option or one of another command, a
+repeated option without +, a missing or wrong value, --text or --into missing, a wrong number of PATTERNs or a malformed
+one, a file or folder that is missing or cannot be read or written, no text at all (folders without .txt files), a
+malformed group file. With status 2 nothing is printed on stdout and no file or folder is made or changed.
+
+TEXTS. Folders are searched with all subfolders; their files come in ASCII order of the whole path. The texts are in the
+order of the --text options. A file that is reached twice counts once, at its first place. In the output a text is named
+by its path as given, for files in folders the folder as given, / and the way below it; ./ at the front and / at the end
+of a PATH are dropped, and for the folder . itself the name is only the way below it. PATHs never contain .. or // and
+are never empty or absolute. All files are ASCII; white space is spaces, tabs and line ends.
+WORDS. A word is a longest run of letters and digits; a single ' or - between two letters or digits belongs to it as
+well: don't and well-known are one word each, a--b is two. Two neighbouring words of a text are in different sentences
+if the text between them contains . or ! or ? or an empty line (nothing or only spaces and tabs between two line ends),
+otherwise in the same one. In the results words are written in lower case, with --case as in the text; this does not
+apply to quoted text (lines, mark).
+GROUP FILES. Each line is HEAD: WORD WORD ..., HEAD being one word at the start of the line, directly followed by the
+colon, then one or more words, separated by white space. Lines that start with # and lines that are empty or only white
+space are ignored. The family consists of HEAD and the WORDs. A word that is in two families (also in different files),
+or a HEAD that has two lines, is an error; the same word twice in one line is not. Without --case, families are
+lower-cased first. In count, pairs and phrases every word of a family is replaced by its HEAD before counting.
+PATTERNS. A PATTERN is one argument with one or more items, separated by spaces: consecutive words of one sentence, one
+for each item. An item is @HEAD (any word of the family with this HEAD; if there is none, it is an error), or consists
+of letters, digits, ' - * and ?, where * stands for any characters or none and ? for exactly one. It must fit the whole
+word as it stands in the text, before any replacement by a HEAD. An occurrence is a place in a text where a pattern
+fits. Occurrences may overlap; the same words found by several patterns are one occurrence.
+
+LINES prints for each occurrence
+  PATH:LINE: LEFT[MATCH]RIGHT
+LINE is the number (from 1) of the line on which the first word starts. For the rest, every run of white space in the
+text is seen as one space, and white space at the start and end of the text as nothing. MATCH is the text from the first
+to the last word; LEFT the --width characters directly before it, filled up with spaces on the left if there are fewer;
+RIGHT the --width characters directly after it, or fewer at the end. Spaces at the end of the line are dropped. --sort
+text: in order of texts and first words, shorter occurrences first. left: by the word before the occurrence, then by the
+second and by the third word before it; right: the same with the words after it. Here sentences do not matter; words are
+compared in ASCII order (without --case in lower case), a missing word comes first; if all are equal, as for text. The
+last line is `N occurrences`, also for 1 and with the full number if there is a --limit.
+
+COUNT, PAIRS and PHRASES print a list with a heading and one row for each word or phrase. All --stop words are compared
+with the first column (for phrases see there), --min with the second. Rows are in descending order of the second column,
+equal ones in ASCII order of the first. Fractions are exact values rounded to two decimals, halves up.
+- count: `word total rate texts`. total: how often it occurs; rate: total x 1000 / number of all words in all texts;
+  texts: in how many texts it occurs. With --by-text a column for each text follows, headed by its path, with the
+  frequency there. With PATTERNs (one item each, otherwise an error) only words that fit at least one of them are
+  counted.
+- pairs: `word near total ratio`. A word of the text is near if it is at most --span words before the first or after the
+  last word of an occurrence and in the same sentence, and belongs to no occurrence itself; it counts once, even if it
+  is near several. near: how many of the near words are this word; total: how often it occurs in all texts; ratio: (near
+  / number of all near words) / (total / number of all words). --stop words are left out as rows only.
+- phrases: `phrase count texts`. All sequences of --length consecutive words of one sentence, joined by spaces, also
+  overlapping ones; texts as for count. With PATTERNs only sequences count that contain an occurrence completely. A
+  phrase whose first or last word is a --stop word is left out.
+Format table: columns are as wide as their longest entry, headings included, with two spaces between them; the first is
+aligned left, the others right; no spaces at the end of lines. csv: separated by commas; an entry with a comma or " is
+put in quotes, each " in it doubled.
+
+MARK writes a copy of each text that has an occurrence to FOLDER/PATH (PATH as named above), making folders as needed.
+The copy is the text, unchanged except that the --open and --close texts are put directly before the first and after the
+last word of the marked occurrences. From the start of the text the occurrence that starts first is marked, the longest
+of those that start there; then the next one that starts after its end, and so on. For each copy, in order of texts,
+`PATH: N` is printed with the number of marks, then `N marks in M texts` (always plural). It is an error (status 2) if
+one of the files to write exists and --force is not given, if there is a folder in its place, or a file in place of a
+needed folder.
+
+EXAMPLE python3 concord.py lines "@sea" "old m?n" --text tales --group words.txt --width 18 with words.txt:
+  # families
+  sea: seas ocean waves
+  go: goes went gone
+tales/harbour.txt:
+  The old man went down to the sea.
+  "Waves," he said, "well-known waves!"
+
+  Old
+  men don't fear the ocean
+and tales/north/storm.txt:
+  Rain. The seas rise
+  and the old boat goes out.
+prints, with status 0 (no files are written; all blocks are indented by two spaces here):
+  tales/harbour.txt:1:               The [old man] went down to the
+  tales/harbour.txt:1:  went down to the [sea]. "Waves," he said
+  tales/harbour.txt:2: down to the sea. "[Waves]," he said, "well-
+  tales/harbour.txt:2: said, "well-known [waves]!" Old men don't f
+  tales/harbour.txt:4: ell-known waves!" [Old men] don't fear the oc
+  tales/harbour.txt:5: en don't fear the [ocean]
+  tales/north/storm.txt:1:         Rain. The [seas] rise and the old
+  7 occurrences

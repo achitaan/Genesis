@@ -1,0 +1,3 @@
+zone example.org
+remove nix A
+add a A 1.1.1

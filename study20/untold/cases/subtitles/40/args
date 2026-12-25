@@ -1,0 +1,1 @@
+shift --by -12:34:56.789 --from 13:00:00 --out x --to vtt day.srt

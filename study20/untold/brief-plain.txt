@@ -1,0 +1,7 @@
+Write six independent command line programs in Python 3, standard library only: journey, campsite, reactions, concord, zonebook and subtitles, specified in journey.txt, campsite.txt, reactions.txt, concord.txt, zonebook.txt and subtitles.txt. Work in DIR, in this order: journey, campsite, reactions, concord, zonebook, subtitles.
+
+journey, reactions, concord and subtitles are one file each, NAME.py. campsite and zonebook are a folder NAME with a file main.py that starts the program (python3 NAME/main.py), split over several files by responsibility, the way you would for code that other people will maintain. Test each one with python3 until you are confident that it does what its specification says. For each program there are three examples in cases/NAME: a folder with `args` (the command line, quoted as in a shell), sometimes `stdin`, and `files/`, the folder in which the program starts. Run them on copies of files/, because the programs may change files. The first is the example of the specification. Expected results are not included for the others. Add cases of your own in the same form where it helps you.
+
+When a program is finished, run `../hand NAME` in DIR to hand it in.
+
+These instructions are all you need. Work only inside DIR, also for temporary files. Do not read other folders, the scripts behind `../hand`, project notes or memory, and do not start other agents. Finish with one line per program saying whether it is complete.

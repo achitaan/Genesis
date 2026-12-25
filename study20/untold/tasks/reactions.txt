@@ -1,0 +1,130 @@
+REACTIONS - a calculator for the chemistry bench
+
+A small laboratory plans its syntheses on a worksheet: which reaction, what is in the bottles, how much
+product came out, how much is wanted. The program balances the equations and does the arithmetic.
+
+    python3 reactions.py [FILE...]
+
+Without FILE the worksheet is read from stdin. Several files are read in the order given as one worksheet, the
+lines of one after the lines of the other. There are no options: an argument that begins with "-" is a usage
+error. After a usage error, or if a file cannot be read, the exit status is 2 and stdout is empty. The program
+never writes a file.
+WORKSHEET
+"#" starts a comment that runs to the end of the line. A line is split into words at blanks and tabs. Lines
+without words are skipped. The others are:
+    mass SYMBOL NUMBER                 atomic mass of an element, in g/mol
+    reaction NAME: SIDE -> SIDE        starts a reaction
+    have FORMULA AMOUNT                a reactant that is in stock
+    got FORMULA AMOUNT                 a product that was really obtained
+    want FORMULA AMOUNT [at NUMBER %]  a product to be made
+The keywords, "->", "+", "at", "%" and the units are words of their own, so blanks are needed around them.
+- NUMBER is digits, or digits, a point and digits: 12, 0.50 (not .5 or 5.). Every NUMBER must be greater than
+  0; the one after "at" is at most 100.
+- INTEGER is digits without a leading zero, so it is at least 1.
+- NAME is one or more letters, digits, "_" or "-", directly followed by ":". Several reactions may have the
+  same name.
+- AMOUNT is "NUMBER UNIT" with the unit kg, g, mg, mol or mmol, or the volume of a solution,
+  "NUMBER L NUMBER M" or "NUMBER mL NUMBER M", where M is the concentration in mol per litre: "50 mL 0.1 M" is
+  0.005 mol.
+- SIDE is one or more terms with "+" between them. A term is a SUBSTANCE, or an INTEGER (its coefficient) as a
+  word of its own and then a SUBSTANCE.
+- SUBSTANCE is a FORMULA or the electron, written e^- .
+- FORMULA is one or more parts joined by "." and then perhaps a charge. A part is one or more units; a unit is
+  a SYMBOL, or one or more units in ( ) or in [ ]; after a unit an INTEGER may follow that multiplies it.
+  Every part except the first may begin with an INTEGER that multiplies the whole part. The charge is "^",
+  perhaps an INTEGER, and "+" or "-".
+  Examples: Fe2(SO4)3   CuSO4.5H2O   K4[Fe(CN)6]   SO4^2-   Na^+
+- SYMBOL is a capital letter and, if one follows, the small letter after it.
+
+"have", "got" and "want" belong to the nearest line above whose first word is "reaction". A line is faulty if
+it does not have one of these forms, if it is a "have", "got" or "want" with no such line above it, if it is a
+"mass" for a SYMBOL that a good "mass" line above has set already, or if it is a "want" in a reaction that has
+a good "want" already. If there are faulty lines, stdout has only one line for each of them, in order, and the
+exit status is 2:
+    FILE:LINE: not understood
+with FILE as on the command line ("-" for stdin), LINE counted from 1 in each file.
+MASSES
+A "mass" line counts for the whole worksheet, also for the reactions above it. It adds an element or replaces
+one of these:
+H 1.008, He 4.0026, Li 6.94, B 10.81, C 12.011, N 14.007, O 15.999, F 18.998, Na 22.990, Mg 24.305, Al 26.982,
+Si 28.085, P 30.974, S 32.06, Cl 35.45, K 39.098, Ca 40.078, Cr 51.996, Mn 54.938, Fe 55.845, Co 58.933, Ni
+58.693, Cu 63.546, Zn 65.38, Br 79.904, Ag 107.87, Sn 118.71, I 126.90, Ba 137.33, Pb 207.2.
+Charges have no influence on the mass; the electron has mass 0.
+BALANCING
+An equation is balanced if both sides have the same number of atoms of every element and the same total
+charge. If no term has a coefficient, the program finds the smallest whole coefficients, all at least 1, that
+balance it. If at least one term has a coefficient, the equation is taken as it stands, a term without one
+counting as 1; it is neither changed nor shortened.
+OUTPUT
+For every reaction, in order, the line "reaction NAME" and then these lines, each indented by two blanks.
+"Every" means in the order of the equation.
+1. The equation, coefficients of 1 left out: C3H8 + 5 O2 -> 3 CO2 + 4 H2O
+2. For every substance: "mass SUBSTANCE X g/mol".
+3. If the reaction has "have" lines (several for one substance are added up; a reactant without one is there
+   in plenty):
+   - "limiting SUBSTANCE": the reactant with a "have" line that is used up first, that is with the smallest
+     (mol in stock / coefficient); if equal, the first in the equation. The reaction runs until it is used up.
+   - for every reactant with a "have" line, what remains of it:
+     "left SUBSTANCE X mol Y g" (for the limiting one this is 0).
+   - for every product: "expect SUBSTANCE X mol Y g".
+   - for every product with "got" lines (added up as well):
+     "yield SUBSTANCE Z %", the amount got as a percentage of that expected.
+4. If it has a "want" line, for every reactant: "need SUBSTANCE X mol Y g", what it takes to make the wanted
+   amount. With "at P %" only P percent of the expected product is obtained, so the needs are divided by
+   P/100.
+
+If something is wrong with a reaction, "reaction NAME" is followed by just one line, "problem: TEXT" after two
+blanks, and the program goes on with the next reaction. TEXT is the first of these, in this order, that
+applies:
+- "unknown element SYMBOL": the first SYMBOL in the equation, read from left to right, that has no mass
+- "SUBSTANCE occurs twice": the first substance, read from left to right, that has stood in the equation
+  before, on either side, in the same spelling
+- "not balanced": coefficients are written, but the equation is not balanced
+- "more than one way to balance": no coefficients are written, and even if 0 and negative numbers were allowed
+  as coefficients, there would be two solutions, neither all 0, of which one is not a multiple of the other
+- "cannot be balanced": no coefficients are written, and none that are all at least 1 balance the equation
+- the first of the "have", "got" and "want" lines for which one applies, and there the first one:
+  "have FORMULA: not a reactant", "got FORMULA: not a product", "want FORMULA: not a product", or
+  "got FORMULA: nothing in stock" if the reaction has no "have" line. FORMULA is compared with the equation by
+  its spelling.
+
+After the last reaction, if any reaction without a problem has a "want" line: the line "shopping list" and
+then, for every substance except e^- in the "need" lines of all reactions, sorted by ASCII code,
+"SUBSTANCE MOL mol GRAMS g" after two blanks, with the needs added up. Here SUBSTANCE is filled up with blanks
+on the right to the longest one in the list, and MOL and GRAMS are filled up on the left to width 12.
+
+All calculation is exact; only printed numbers are rounded, half up: mol to 4 decimals, g to 3, g/mol to 3,
+percentages to 1. There are always that many decimals. The exit status is 1 if there was a problem, otherwise
+0. A worksheet without reactions gives no output and exit status 0.
+EXAMPLE
+Command: python3 reactions.py sheet.txt
+File sheet.txt:
+    # Tuesday bench
+    reaction burner: H2 + O2 -> H2O
+    have H2 3 g
+    have O2 20 g
+    got H2O 21.5 g
+    reaction lime: CaCO3 -> CaO + CO2
+    want CaO 5 kg at 80 %   # some is lost
+    reaction odd: H2 + O2 -> CO2
+Stdout (exit status 0, no files changed):
+    reaction burner
+      2 H2 + O2 -> 2 H2O
+      mass H2 2.016 g/mol
+      mass O2 31.998 g/mol
+      mass H2O 18.015 g/mol
+      limiting O2
+      left H2 0.2380 mol 0.480 g
+      left O2 0.0000 mol 0.000 g
+      expect H2O 1.2501 mol 22.520 g
+      yield H2O 95.5 %
+    reaction lime
+      CaCO3 -> CaO + CO2
+      mass CaCO3 100.086 g/mol
+      mass CaO 56.077 g/mol
+      mass CO2 44.009 g/mol
+      need CaCO3 111.4539 mol 11154.974 g
+    reaction odd
+      problem: cannot be balanced
+    shopping list
+      CaCO3     111.4539 mol    11154.974 g

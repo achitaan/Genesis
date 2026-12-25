@@ -1,0 +1,22 @@
+reaction unknown: UO2 + HF -> UF4 + H2O
+have UO2 5 g
+reaction later: XeF6 + H2O -> XeO3 + HF
+reaction twice: H2O + CO2 -> H2O + CO2
+reaction never: Fe -> Cu
+reaction mixed: H2O2 + O2 -> H2O
+reaction two: C + O2 -> CO + CO2
+reaction p1: H2 + O2 -> H2O
+have H2 1 g
+have O3 1 g
+want H2 1 g
+reaction p2: H2 + O2 -> H2O
+got H2O 5 g
+reaction p3: H2 + O2 -> H2O
+got O2 5 g
+have H2 1 g
+reaction p4: H2 + O2 -> H2O
+want O2 5 g
+have H2 1 g
+reaction fine: H2 + O2 -> H2O
+got H2O 5 g
+have H2 1 g

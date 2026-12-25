@@ -1,0 +1,7 @@
+stop A 1 A
+stop B 1 B
+service K bus 2 1.00 1.00
+call A - 10:00
+call B 10:30 -
+service M bus 12 1.00 1.00
+call A - 10:00

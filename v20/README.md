@@ -495,10 +495,39 @@ Seconds are medians of four programs, best of three runs each ([time_large.py](.
 
 - **For authors who know that a build comes next, the bar is met on this test:** every program built the first time, matched CPython and ran faster. One of the 24 was handed in twice because its author edited it afterwards.
 - **For Python written without that knowledge it is not met.** Half of the programs are refused. Four stop at `this statement can never succeed` in the main file, three use `os.fsencode`, two `exec`, one `sys.getfilesystemencoding`, one an attribute of a tuple that the compiler does not find, and one makes the compiler crash.
-- **One plain program builds and is wrong.** It compares with a constant tuple, `item is EDGE`. Where such a tuple is put into a list of tuples of other types, `is` is false. The build gave a wrong word without an error, or stopped with a false one, on 22 of 40 cases. `--check` refuses this build, but a build without `--check` does not. None of the native programs has it. It is not fixed in 3ee75e8.
+- **One plain program builds and is wrong.** It compares with a constant tuple, `item is EDGE`. Where such a tuple is put into a list of tuples of other types, `is` is false. The build gave a wrong word without an error, or stopped with a false one, on 22 of 40 cases. `--check` refuses this build, but a build without `--check` does not. None of the native programs has it. It was fixed afterwards, see the next section.
 - **The circuit simulator shows a limit of the speedup.** Its plain programs turn the circuit into Python code or functions first and need 0.58 seconds, so the native builds are only 1.7 times as fast as what a plain author wrote. In the other five tasks they are 4 to 13 times as fast.
 - **Writing took 13% longer**, and the wait for the last build was 9 to 14 seconds. With four sessions per group this is a rough figure.
-- **The commands of these sessions were not searched** for opened notes. Their instructions told them not to read any.
+- **The commands of these sessions were searched afterwards:** 150 of 152 tool calls were found, and none opened notes, the compiler or another session's folder.
+
+### One more round for authors who don't know about the build
+
+The weakest point above was Python written without knowing that a build follows. This round fixed the causes found there and then measured the gain on new tasks, with the compiler from before the round as the control.
+
+**What changed.**
+
+- **Two causes of wrong output without an error are gone.** `x is NAME`, where NAME is a constant tuple, was false once the tuple had been put among tuples of other types. The same fault hit functions with a constant tuple as a default value. The second was older: `re.findall("|".join(WORDS), text)` used the first contents of `WORDS` even when the program had changed the list since. One approximation remains: two equal tuples that were made separately count as the same object, where CPython says they are not.
+- **Refusals.** Of the 12 refused plain programs of the last test 6 are now accepted. Three of the others use `exec`, and three need larger changes. New are `os.fsencode` and `os.fsdecode`, `sys.getfilesystemencoding` and similar, more methods of bytes, `getattr(x, name).append(y)`, `f(*NAME)` with constants, patterns put together from constant texts, and `"%s %s" % (a, *b)`. The 18 plain programs of the last test that now build match CPython in all 720 runs, including the one that was wrong.
+
+All 1,111 tests of `test.py` pass, and none of 1,077 earlier test programs is newly refused.
+
+**The test.** The compiler was frozen first. Two sessions then wrote six new [tasks](../study20/untold/tasks): train connections, chemical reactions, a campsite's bookings, DNS zone files, words in context and film subtitles. Eight new sessions, 4 Opus and 4 Sonnet, [wrote](../study20/untold/plain) all six without hearing about a build. None of the 162 tool calls that were found opened notes, the compiler or another session's folder.
+
+| 48 plain programs, author not told | Compiler before the round | After the round |
+|---|---:|---:|
+| Build | 18 (38%) | **26 (54%)** |
+| Build and match CPython on all 40 cases | 13 (27%) | **18 (38%)** |
+| Build, but stop with `not supported` in some cases | 5 | 8 |
+| Build and give a wrong result without an error | 0 | 0 |
+
+- **The round helped:** 8 more programs build, and none that built before is refused now.
+- **It did not solve the problem.** In the last test 12 of 24 untold programs built with the older compiler. The same compiler builds 18 of 48 here. Each new set of tasks brings constructs that no earlier set had, so fixing the last set's causes raises the rate only a little on the next one.
+- **One missing feature stops 11 of the 22 refused programs:** reading stdin as Latin-1. With those lines replaced by hand, 7 of the 11 build and 4 stop at another cause. Of the 7, 6 match CPython in all cases, so this fix would give 24 of 48. This is an estimate made after seeing the results, not a test. It has not been added.
+- **Checks matter here.** `--check` with only the three example cases refuses 7 of the 8 builds that stop in some cases.
+- **With `--check --fallback`** every one of the 48 programs gives something that runs: 19 are native and 29 run with CPython. They match CPython in 1,913 of 1,920 runs. The other 7 runs belong to one native program and stop with an error.
+- The programs themselves differ from the reference in 30 of 1,920 results, 28 of them in one program that indents its lines differently.
+
+**Decision:** no more Python features for untold authors. Telling the author that a build follows gave 24 of 24 in the last test and 32 of 32 in two earlier ones, far more than any round of features. The compiler should be used that way, with `--check` and `--fallback` for programs from elsewhere.
 
 ### Wrong output without an error
 

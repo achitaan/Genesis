@@ -1664,14 +1664,38 @@ inline Dec num(const Dec &a) { return a; } inline Frac num(const Frac &a) { retu
 template <class T> const void *same_ptr(const T &a) {
   if constexpr (wrapped<T>) return same_ptr(plain(a)); else if constexpr (is_un<T>::value) return std::visit([](auto &&x) { return same_ptr(x); }, a.v);
   else if constexpr (is_ref<T>::value) return a.p; else return (const void *)hash_(a); }
+template <class T> struct vt_of { static constexpr bool value = is_vt<T>::value || is_tup<T>::value; };
+template <class T, class U> bool same_part(const T &a, const U &b);
+// Tuples are values here, so whether two are the same object is decided by their parts, whatever types the parts were given.
+template <class T, class U> bool same_tuple(const T &a, const U &b) {
+  if constexpr (is_tup<T>::value && is_tup<U>::value) {
+    if constexpr (std::tuple_size_v<T> != std::tuple_size_v<U>) return false;
+    else return [&]<size_t... I>(std::index_sequence<I...>) { return (same_part(std::get<I>(a), std::get<I>(b)) && ...); }(std::make_index_sequence<std::tuple_size_v<T>>());
+  } else if constexpr (is_tup<T>::value) return same_tuple(b, a);
+  else if constexpr (is_tup<U>::value) {
+    if (a.r->v.size() != std::tuple_size_v<U>) return false;
+    return [&]<size_t... I>(std::index_sequence<I...>) { return (same_part((typename T::E)a.r->v[I], std::get<I>(b)) && ...); }(std::make_index_sequence<std::tuple_size_v<U>>());
+  } else {
+    if ((const void *)a.r.p == (const void *)b.r.p) return true; if (a.r->v.size() != b.r->v.size()) return false;
+    for (size_t i = 0; i < a.r->v.size(); ++i) if (!same_part((typename T::E)a.r->v[i], (typename U::E)b.r->v[i])) return false;
+    return true;
+  }
+}
 template <class T, class U> HOT bool same_obj(const T &a, const U &b) {
   if constexpr (is_un<T>::value) return std::visit([&](auto &&x) { return same_obj(x, b); }, a.v);
   else if constexpr (is_un<U>::value) return std::visit([&](auto &&y) { return same_obj(a, y); }, b.v);
   else if constexpr ((std::is_same_v<T, bool> || std::is_same_v<T, Bool>) && (std::is_same_v<U, bool> || std::is_same_v<U, Bool>)) return (bool)a == (bool)b;
+  else if constexpr (wrapped<T> && wrapped<U> && std::is_same_v<T, U>) return same_obj(plain(a), plain(b));
+  else if constexpr (vt_of<T>::value && vt_of<U>::value) return same_tuple(a, b);
   else if constexpr (std::is_same_v<T, U>) {
     // Whether equal text is the same object is up to the implementation; here it is when the characters are shared.
     if constexpr (is_ref<T>::value) return a.p == b.p; else if constexpr (std::is_same_v<T, Str>) return a.p == b.p && a.n == b.n; else return eq(a, b);
   } else return false; }
+template <class T, class U> bool same_part(const T &a, const U &b) {
+  if constexpr (is_un<T>::value) return std::visit([&](auto &&x) { return same_part(x, b); }, a.v);
+  else if constexpr (is_un<U>::value) return std::visit([&](auto &&y) { return same_part(a, y); }, b.v);
+  else if constexpr (std::is_same_v<T, U> && !is_ref<T>::value && !vt_of<T>::value && !wrapped<T>) return eq(a, b);  // text and numbers by value
+  else return same_obj(a, b); }
 template <class T> bool is_exc(const T &x, std::initializer_list<int> ks) {
   if constexpr (is_un<T>::value) return std::visit([&](auto &&y) { return is_exc(y, ks); }, x.v);
   else if constexpr (std::is_same_v<T, PyErr>) { for (int k : ks) if (err_is(x.kind, k)) return true; return false; }

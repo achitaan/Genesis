@@ -1,0 +1,1 @@
+count --text corpus/1902 --text corpus --stop stop --group g/sea.txt --group g/look.txt --by-text --top 25

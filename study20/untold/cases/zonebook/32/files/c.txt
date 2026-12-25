@@ -1,0 +1,2 @@
+add a A 1.1.1.1
+zone example.org

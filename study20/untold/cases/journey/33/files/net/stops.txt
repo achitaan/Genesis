@@ -1,0 +1,10 @@
+stop KA 0 Lower Ash
+stop KE 3 Little Beck
+stop KI 5 Upper Croft
+stop KO 2 Upper Dale
+stop KU 5 Great Edge
+stop LA 8 Little Field
+stop LE 12 Little Gate
+stop LI 2 Upper Heath
+walk KA LA 30
+walk KU LE 20

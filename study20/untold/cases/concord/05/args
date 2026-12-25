@@ -1,0 +1,1 @@
+lines dog --sort left --width 12 --text in/poem.txt --text in/letter.txt --text in --limit 5

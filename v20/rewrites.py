@@ -715,6 +715,15 @@ class Rewrites:
                         f = this.d.fresh("format")
                         this.d.extra += stmts(f"def {f}(t_):\n if not isinstance(t_, tuple) or len(t_) < {count}: raise TypeError('not enough arguments for format string')\n if len(t_) > {count}: raise TypeError('not all arguments converted during string formatting')\n return {n.left.value!r} % ({', '.join(f't_[{i}]' for i in range(count))})", n)
                         return at(ast.Call(ast.Name(f, ast.Load()), [n.right], []), n)
+                # "%s at %d,%d" % (name, *place)
+                if isinstance(n.op, ast.Mod) and isinstance(n.left, ast.Constant) and isinstance(n.left.value, str) and isinstance(n.right, ast.Tuple) and sum(isinstance(x, ast.Starred) for x in n.right.elts) == 1:
+                    items, count = n.right.elts, n.left.value.replace("%%", "").count("%")
+                    rest = count - len(items) + 1
+                    if rest > 0 and "%(" not in n.left.value and "*" not in n.left.value:
+                        f, star = this.d.fresh("format"), next(i for i, x in enumerate(items) if isinstance(x, ast.Starred))
+                        values = [v for i in range(len(items)) for v in ([f"x{i}_[{k}]" for k in range(rest)] if i == star else [f"x{i}_"])]
+                        this.d.extra += stmts(f"def {f}({', '.join(f'x{i}_' for i in range(len(items)))}):\n if len(x{star}_) < {rest}: raise TypeError('not enough arguments for format string')\n if len(x{star}_) > {rest}: raise TypeError('not all arguments converted during string formatting')\n return {n.left.value!r} % ({', '.join(values)},)", n)
+                        return at(ast.Call(ast.Name(f, ast.Load()), [x.value if isinstance(x, ast.Starred) else x for x in items], []), n)
                 return n
 
             def visit_Call(self, n):
@@ -1606,6 +1615,8 @@ class Rewrites:
         texts = {n.value for n in ast.walk(self.module) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
         # Also "a b c".split() and a loop over "xyz", when every part names a field.
         texts |= {w for t in texts for ws in (t.replace(",", " ").split(), [*t]) if len(ws) > 1 and plain.issuperset(ws) for w in ws}
+        # Options: --only-new names the field only_new or only-new without its dashes.
+        texts |= {w for t in texts if t.startswith("-") for w in (t.lstrip("-"), t.lstrip("-").replace("-", "_")) if w in plain}
         this = self
         by = {c.name: c for c in self.classes}
         up = lambda c: [c] + [y for b in c.bases if isinstance(b, ast.Name) and b.id in by for y in up(by[b.id])]
@@ -1697,6 +1708,18 @@ class Rewrites:
                 if many is not None:
                     return self.generic_visit(many)
                 self.generic_visit(n)
+                if isinstance(n.func, ast.Attribute) and hasattr(n.func.value, "by_name"):
+                    # getattr(x, name).append(y): a call for each field, because the fields may have different types.
+                    def called_on(x):
+                        if isinstance(x, ast.IfExp):
+                            x.body, x.orelse = called_on(x.body), called_on(x.orelse)
+                            return x
+                        if isinstance(x, ast.Call) or x.attr in methods:
+                            this.missing_attribute(n, plain)
+                            return x if isinstance(x, ast.Call) else stmts("missing_attribute(K)", n, K=ast.Constant(x.attr))[0].value
+                        return at(ast.Call(at(ast.Attribute(x, n.func.attr, ast.Load()), n), copy.deepcopy(n.args), copy.deepcopy(n.keywords)), n)
+                    methods = n.func.value.by_name
+                    return called_on(n.func.value)
                 if not (isinstance(n.func, ast.Name) and n.func.id in ("getattr", "hasattr") and len(n.args) in (2, 3)):
                     return n
                 x, key = n.args[:2]
@@ -1737,6 +1760,7 @@ class Rewrites:
                     this.missing_attribute(n, plain)
                     for k in named:
                         out = stmts(f"X.{k} if K == {k!r} else R", n, X=x, K=key, R=out)[0].value
+                    out.by_name = {m.name for c in this.classes for m in c.body if isinstance(m, ast.FunctionDef)}
                     return out
                 if len(cs) != 1 or cs[0] is None:
                     raise Refused(n.lineno, "getattr with this name is not supported yet")

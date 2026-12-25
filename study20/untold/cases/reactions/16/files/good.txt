@@ -1,0 +1,2 @@
+reaction a: C + O2 -> CO2
+want CO2 1 g

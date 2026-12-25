@@ -1,0 +1,19 @@
+stop NW 3 New Way
+stop OL 4 Old Mill
+stop PK 2 Park
+service L1 train 7 5.00 1.00
+ call NW - 23:30
+ call OL 24:10 24:15
+ call PK 25:40 -
+service L2 train 1 5.00 1.00
+ call PK - 01:42
+ call NW 02:30 -
+service L3 coach 6 5.00 1.00
+ call NW - 24:20
+ call PK 47:59 -
+service L4 coach 6 5.55 1.05
+ call NW - 46:00
+ call OL 47:00 -
+service L5 coach 1 2.00 0.50
+ call OL - 00:00
+ call NW 00:45 -

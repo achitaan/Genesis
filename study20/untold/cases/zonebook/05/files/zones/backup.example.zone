@@ -1,0 +1,3 @@
+backup.example. 1d SOA ns1.club.example. root 4294967295 1 2 3 4
+@ 1d NS ns1.club.example.
+mail 1d A 198.51.100.5

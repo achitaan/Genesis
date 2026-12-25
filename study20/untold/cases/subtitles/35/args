@@ -1,0 +1,1 @@
+shift --in-place --by 0 ugly.srt ugly.vtt

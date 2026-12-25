@@ -1,0 +1,14 @@
+reaction alum: KAl(SO4)2.12H2O -> KAl(SO4)2 + H2O
+have KAl(SO4)2.12H2O 47.44 g
+got H2O 21 g
+reaction cobalt: [Co(NH3)6]Cl3 + NaOH -> Co(OH)3 + NH3 + NaCl
+want Co(OH)3 11 g
+reaction soap: (C17H35COO)3C3H5 + NaOH -> C17H35COONa + C3H5(OH)3
+have (C17H35COO)3C3H5 500 g
+have NaOH 80 g
+got C17H35COONa 430.5 g
+reaction double: Na2CO3.10H2O + CaCl2.2H2O -> CaCO3 + NaCl + H2O
+have Na2CO3.10H2O 28.6 g
+have CaCl2.2H2O 14.7 g
+reaction cluster: ((CH3)2[Si(OH)2])2 -> ((CH3)2SiO)2 + H2O
+want H2O 9 g

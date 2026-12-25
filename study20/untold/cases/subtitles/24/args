@@ -1,0 +1,1 @@
+shift --by 1 --out o a/x.srt b/x.vtt --to srt

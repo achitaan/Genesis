@@ -28,6 +28,7 @@ from idioms import Idioms  # noqa: E402
 from library import Library, placed  # noqa: E402
 from marks import Marks, causes  # noqa: E402
 from octets import Octets  # noqa: E402
+from usual import Usual  # noqa: E402
 from shims import Shims  # noqa: E402
 from shadow import unshadow  # noqa: E402
 from types_ import Again, Refused  # noqa: E402
@@ -93,6 +94,7 @@ def found(joined, path, start, lenient):
                 class_names(tree)
                 types_.shown.clear()
                 unshadow(tree)
+                Usual(tree).run()
                 Marks(tree).run()
                 Marks(tree).docs()
                 causes(tree)

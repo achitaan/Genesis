@@ -1,0 +1,6 @@
+got Se 7.21 g
+reaction tungsten: WO3 + H2 -> W + H2O
+want W 25 g at 99.5 %
+reaction tungstate: (NH4)10[H2W12O42].4H2O -> NH3 + WO3 + H2O
+have (NH4)10[H2W12O42].4H2O 100 g
+got WO3 88 g

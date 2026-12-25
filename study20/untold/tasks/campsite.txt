@@ -1,0 +1,130 @@
+CAMPSITE - the booking office of a small campsite
+
+A family runs a campsite. The file site.txt describes seasons, pitches and prices; the program quotes prices,
+books pitches, takes payments and prints invoices and reports.
+
+    python3 campsite/main.py COMMAND [WORD...]
+The program reads site.txt and, if it exists, bookings.txt in the current folder. There are no options.
+WORDS
+NAME: small letters, digits and "-", beginning with a small letter. INTEGER: digits without a leading zero, so
+at least 1. PITCH: a capital letter directly followed by an INTEGER, like T12. PERCENT: 0 or an INTEGER up to
+100, directly followed by "%". AMOUNT: digits, perhaps followed by a point and exactly two digits (18 or
+18.50). DATE: a day that exists, as YYYY-MM-DD. All sums of money are printed with two decimals. A stay from
+DATE to DATE has a night for each day from the first until the day before the second; the night has the date
+of that day.
+SITE.TXT
+One statement per line, words separated by blanks. "#" starts a comment up to the end of the line. Lines
+without words are skipped. A name must be defined by an earlier line before it is used.
+    season NAME DATE DATE           first and last night of a period (the last not before the first). A
+                                    season may have several such lines; no night may be in two periods.
+    category NAME G M AMOUNT        a kind of pitch: its price is for up to G guests, at most M are allowed
+                                    (INTEGERs, M not below G), each guest above G pays AMOUNT per night
+    price CATEGORY SEASON AMOUNT    a pitch of this category for a night in this season
+    pitch CATEGORY PITCH...         one or more; T3-T9 as one word means T3, T4 and so on to T9 (the same
+                                    letter twice, the second number not below the first)
+    extra NAME AMOUNT UNIT          can be booked with a stay; UNIT is stay, night, guest or guest-night
+    discount NAME PERCENT when CONDITION
+    tax AMOUNT                      per guest and night
+    cancel INTEGER PERCENT          fee, as part of the total, if cancelled INTEGER or more days before arrival
+CONDITION is made of tests, "and", "or" and parentheses; "and" binds more tightly than "or". Blanks around
+parentheses and OP may be left out. The tests are:
+    nights OP INTEGER   guests OP INTEGER   category is NAME   season is NAME   extra is NAME
+OP is < <= = >= or >. "season" is the season of the first night; "extra is" holds if that extra is booked. A
+line is faulty if it does not have one of these forms or breaks a rule given with it, if it uses a category,
+season or extra that is not defined yet, or if it sets something again: a category, extra or discount of the
+same name, a price for the same category and season, a cancel for the same number of days, the tax, or a
+pitch. If there is a faulty line, stdout has only "site.txt: line N: not understood" for the first one,
+whatever the command; if there is no site.txt, only "site.txt: missing". The exit status is 3 for both.
+PRICE OF A STAY
+Pitch: the price of every night by its season. Extra guests: guests above G, times nights, times their AMOUNT.
+Extras: AMOUNT times COUNT, and for "night" times nights, for "guest" times guests, for "guest-night" times
+both. Discount: of all discounts whose condition holds only the one with the highest PERCENT, the first in
+site.txt if equal; it is taken from the sum of pitch and extra guests. Tax: for all guests and nights.
+Discount and cancellation fee are rounded to cents, half a cent up.
+COMMANDS
+The checks of a command are made in the order given; the first that fails ends it with the line
+"refused: TEXT" and exit status 1. N for a booking is an INTEGER.
+quote CATEGORY FROM TO GUESTS [EXTRA...]
+    Prints the price of a stay. FROM and TO are DATEs, GUESTS is an INTEGER, EXTRA is NAME or NAME:COUNT
+    (COUNT an INTEGER, else 1), each NAME at most once. Checks: "unknown category CATEGORY";
+    "unknown extra NAME" (the first); "departure must be after arrival"; "not bookable on DATE" (the first
+    night that is in no season or has no price for the category); "at most M guests". Prints
+    "FROM to TO, nights: N, CATEGORY, guests: N" and then these lines, each made of two blanks, a text filled
+    up on the right to 28 characters (never cut) and an amount filled up on the left to 10:
+        SEASON N x PRICE            for each season in the stay, in order of its first night there; N nights
+        extra guests N x AMOUNT     only for guests above G; N is their number times nights
+        NAME N x AMOUNT             for each extra in the order given; N is all that multiplies AMOUNT
+        discount NAME PERCENT       only if there is one; the amount with "-" in front
+        tax N x AMOUNT              only if site.txt has a tax; N is guests times nights
+        total
+book GUEST PLACE FROM TO GUESTS [EXTRA...]
+    GUEST is any text without "|", not empty; PLACE is a CATEGORY or a PITCH. Checks: "unknown category PLACE"
+    or "unknown pitch PLACE"; the others of quote; "no free pitch". A pitch is free if no booking that is not
+    cancelled has a night of the stay there. For a CATEGORY the free pitch with the smallest gap is taken:
+    count the nights in the longest unbroken run of nights that contains the stay and in which every night is
+    in a season and not booked on that pitch; the lowest count wins, if equal the first pitch in site.txt. The
+    booking gets the next number, from 1. Prints "booking N: PITCH, total X".
+cancel N DATE
+    DATE is the day on which the guest cancels. Checks: "no booking N"; "booking N is cancelled"; "too late"
+    (DATE is after the arrival). Of the cancel lines whose number of days is not above the days from DATE to
+    the arrival, the one with the highest number gives the PERCENT of the fee; if there is none, it is 100%.
+    Prints "booking N: cancelled, fee X".
+pay N AMOUNT
+    Check: "no booking N". Adds AMOUNT to what is paid. Prints "booking N: paid X, due Y": X is all that has
+    been paid, Y is the total, or the fee if the booking is cancelled, minus X. Y may be negative (-5.00).
+invoice N
+    Check: "no booking N". Prints "invoice N: GUEST, PITCH", the output of quote for the stay and, in the same
+    form as the lines with amounts, "cancelled DATE, PERCENT" with the fee (only if it is cancelled), "paid"
+    and "due" (both as for pay).
+report FROM TO [csv]
+    Check: "end before start" (TO before FROM). For the nights from FROM up to and including TO, one row for
+    each category in the order of site.txt and a last row "total": offered (pitches times nights in a season),
+    sold (nights booked and not cancelled), percent (sold of offered, one decimal, half up; "-" if none are
+    offered) and income (only the prices of the pitches for the nights sold). Above them is a row with the
+    words category, offered, sold, percent and income. The first column is filled up on the right to 14
+    characters, the others on the left to 10. With csv the cells are not filled up but separated by ",".
+run FILE
+    Carries out the commands in FILE, one per line, each with the bookings as the ones before left them. Words
+    are separated by blanks; a word that begins with a double quote goes on to the next double quote, which
+    must be followed by a blank or the end of the line; the quotes do not count. Lines that are blank or have
+    "#" as their first character are skipped. The first command that fails ends the run, after the output of
+    those before, with "line N: refused: TEXT" (exit status 1) or, for a usage error, "line N: not understood"
+    (exit status 2). A run inside a run is a usage error.
+BOOKINGS.TXT
+One line per booking, by number: NUMBER|GUEST|PITCH|FROM|TO|GUESTS|EXTRAS|PAID|CANCELLED. EXTRAS is NAME:COUNT
+for each one in the order given, separated by ","; PAID has two decimals; CANCELLED is the DATE or nothing.
+Only this program writes the file, and it fits site.txt; that need not be checked. It is written if the
+command is book, cancel or pay, or a run with at least one of them, and the exit status is 0. In all other
+cases no file is created or changed, so a run that fails half way leaves nothing behind.
+
+USAGE ERRORS: no or an unknown command, a wrong number of words, a word that does not have its form, an extra
+given twice, or a FILE for run that cannot be read. The exit status is 2, and stdout is empty, except in a
+run. Usage errors on the command line come before errors in site.txt, and those before anything in the FILE of
+a run. A CATEGORY, PITCH or extra of the right form that does not exist is not a usage error.
+EXAMPLE
+Command: python3 campsite/main.py run day.txt
+File site.txt:
+    season summer 2027-06-01 2027-08-31   # and autumn?
+    category tent 2 5 6.50
+    price tent summer 26.00
+    pitch tent T1-T3
+    extra power 3.50 night
+    discount long 10% when nights >= 7 or (season is summer and guests=1)
+    tax 1.20
+File day.txt:
+    book "Anna Berg" tent 2027-06-05 2027-06-12 3 power
+    invoice 1
+Stdout (exit status 0):
+    booking 1: T1, total 254.45
+    invoice 1: Anna Berg, T1
+    2027-06-05 to 2027-06-12, nights: 7, tent, guests: 3
+      summer 7 x 26.00                182.00
+      extra guests 7 x 6.50            45.50
+      power 7 x 3.50                   24.50
+      discount long 10%               -22.75
+      tax 21 x 1.20                    25.20
+      total                           254.45
+      paid                              0.00
+      due                             254.45
+File bookings.txt afterwards (nothing else is changed):
+    1|Anna Berg|T1|2027-06-05|2027-06-12|3|power:1|0.00|

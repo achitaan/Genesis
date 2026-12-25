@@ -1,0 +1,9 @@
+reaction over: CaCO3 -> CaO + CO2
+have CaCO3 10 g
+got CaO 6.1 g
+got CO2 0.001 g
+want CO2 1 g at 0.5 %
+reaction coins: Ag + HNO3 -> AgNO3 + NO + H2O
+have Ag 31.1 g
+have HNO3 60 mL 8 M
+got AgNO3 48.02 g

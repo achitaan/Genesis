@@ -1,0 +1,4 @@
+category hut 1 1 0
+season all 2028-01-01 2028-12-31
+price hut all 9.99
+pitch hut A1

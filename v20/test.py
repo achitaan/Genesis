@@ -4,11 +4,13 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import background
 import check
 import genesis  # noqa: E402
 from types_ import Refused  # noqa: E402
@@ -143,6 +145,84 @@ def checks():
     return None
 
 
+def in_background():
+    """A background build counts for the version it was made from, and for no other."""
+    text = "import sys\nfor line in sys.stdin:\n    print(int(line) * 2)\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        src, out, sample = Path(tmp) / "p.py", Path(tmp) / "p", Path(tmp) / "sample"
+        sample.write_text("4\n")
+
+        def genesis_(*args):
+            r = subprocess.run([sys.executable, HERE / "genesis.py", *args, "-o", out], capture_output=True, text=True)
+            return r.returncode, r.stderr
+
+        def start(source):
+            src.write_text(source)
+            genesis_("build", "--background", "--check", "--sample", sample, src)
+
+        def runs():
+            return out.exists() and subprocess.run([out], input="5\n", capture_output=True, text=True).stdout
+
+        src.write_text(text)
+        if genesis_("wait", src)[0] != background.STALE:
+            return "waiting for nothing"
+        start(text)
+        code, said = genesis_("wait", src)
+        if code or "matches Python on" not in said or runs() != "10\n":
+            return f"a right build: {code} {said}"
+        # Edited while it is built.
+        start(text.replace("* 2", "* 3"))
+        if out.exists():
+            return "the program of an earlier version is still there"
+        src.write_text(text.replace("* 2", "* 4"))
+        code, said = genesis_("wait", src)
+        if code != background.STALE or "has changed" not in said:
+            return f"edited during the build: {code} {said}"
+        # Edited while someone waits for the build.
+        start(text.replace("* 2", "* 8"))
+        waiting = subprocess.Popen([sys.executable, HERE / "genesis.py", "wait", src, "-o", out], stderr=subprocess.PIPE, text=True)
+        time.sleep(1)
+        src.write_text(text)
+        said = waiting.communicate()[1]
+        if waiting.returncode != background.STALE or "has changed" not in said:
+            return f"edited during the wait: {waiting.returncode} {said}"
+        # A refused version, and a right one right after it: the refusal is told once, and the program is the new one.
+        start("import symtable\nprint(symtable.symtable('x = 1', 'f', 'exec'))\n" + text)
+        start(text.replace("* 2", "* 5"))
+        code, said = genesis_("wait", "--earlier", src)
+        if not code or "symtable" not in said:
+            return f"a refusal: {code} {said}"
+        code, said = genesis_("wait", src)
+        if code or "symtable" in said or runs() != "25\n":
+            return f"after a refusal: {code} {said}"
+        # The older of two builds ends last: here it is held up until the newer one is there.
+        start(text.replace("* 2", "* 6"))
+        old = background.builds(background.home(out))[-1]
+        background.result(old)
+        start(text.replace("* 2", "* 7"))
+        background.result(background.builds(background.home(out))[-1])
+        background.work(old)
+        if runs() != "35\n":
+            return f"an older build that ends last: {runs()}"
+        # The build is killed.
+        start(text.replace("* 2", "* 8"))
+        job = background.builds(background.home(out))[-1]
+        subprocess.run(["pkill", "-KILL", "-f", f"background.py {job}$"])
+        code, said = genesis_("wait", src)
+        if not code or "was stopped" not in said or out.exists():
+            return f"a killed build: {code} {said}"
+        # A build that was not made in the background takes the place of one that was.
+        start(text)
+        background.result(background.builds(background.home(out))[-1])
+        src.write_text(text.replace("* 2", "* 9"))
+        genesis_("build", src)
+        src.write_text(text)
+        code, said = genesis_("wait", src)
+        if code != background.STALE or runs() != "45\n":
+            return f"another build in its place: {code} {said}"
+    return None
+
+
 def main():
     bad = 0
     with ThreadPoolExecutor(os.cpu_count()) as ex:
@@ -175,7 +255,10 @@ def main():
     if problem := checks():
         bad += 1
         print(f"FAIL check: {problem}")
-    print(f"{len(SAME) + len(PROOFS) + len(REFUSED) + 2 - bad} passed, {bad} failed")
+    if problem := in_background():
+        bad += 1
+        print(f"FAIL background: {problem}")
+    print(f"{len(SAME) + len(PROOFS) + len(REFUSED) + 3 - bad} passed, {bad} failed")
     return bad != 0
 
 

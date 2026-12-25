@@ -11,6 +11,8 @@ sudo apt-get install g++-14 libgmp-dev      # Python 3.13 is also needed to run 
 ./genesis20 build --fallback program.py     # if it can't be compiled, say why and run it with CPython
 ./genesis20 build --check --sample input.txt program.py                          # only hand over a build that does what Python does
 ./genesis20 build --check --sample input.txt --same-as original.py edited.py     # the same for an edited copy
+./genesis20 build --background --check --sample input.txt program.py             # the same, but return at once
+./genesis20 wait program.py                                                      # wait for it; succeeds only if the program as it is now is built
 ```
 
 A program is much more likely to build if its author knows that a build follows. This was enough in two tests: "The compiler does not support everything in Python. The usual cure is plainer code for that step."
@@ -262,6 +264,34 @@ A separate session wrote two series of eight [change requests](../study20/series
 
 The limits are as before: four sessions per group, two programs, and precise requests. One session kept both programs from start to end, so a new author for each change was not tested.
 
+### Builds in the background
+
+`build --background` copies the program and its samples, starts the build and returns in about 0.1 seconds. `wait` waits for the result. [background.py](background.py) keeps two promises:
+
+- **A result counts only for the version it was built from.** The build works on its own copy, and its result carries a hash of that copy. If the program has changed since, `wait` says so and exits with status 3. The old executable is removed when a build starts, and an older build that ends late can't put its program there.
+- **A failure is not lost.** `wait` prints every result that has not been shown yet, and a build that was killed counts as failed. `wait --earlier` asks only about the versions before the newest one.
+
+The test in [test.py](test.py) covers a program edited during its build, one edited while `wait` is waiting, a refusal followed by a good version, two builds that end in the wrong order, and a killed build. The second case was wrong at first, and a review after the test below found it: `wait` could accept a program that was edited during the wait. The test below could not run into it, because no session edited during a wait.
+
+Eight new sessions made the same two series of changes as above. In the native group, handing in a change started its build and gave out the next request at once ([next.py](../study20/series/background/next.py)), so a session was at most one change ahead of its last known result. No new request came while a build had failed, and the work counted as handed over only when the last version had passed.
+
+| | Background builds | Plain Python | Builds that wait, earlier test |
+|---|---:|---:|---:|
+| Average time per session, for all sixteen changes | **8.2 minutes** | 10.9 minutes, 9.1 in the earlier test | 14.0 minutes |
+| Fastest and slowest session | 8.0 and 8.4 | 8.0 and 16.7 | |
+| Of that, waiting for builds | **0.8 minutes** | none | 6.1 minutes |
+| Versions that build | 63 of 64 | 38 of 64, built afterwards | 63 of 64 at the first attempt |
+| Programs that build after the last change | 8 of 8 | 1 of 8 | 8 of 8 |
+| Builds that differ from CPython in separate runs | 0 of 63 | | 0 of 64 |
+| Answers that differ from the reference programs | 4 of 1,024 | 24 of 1,024 | 4 of 1,024 |
+
+- **The extra time is about a tenth.** The waiting is 50 seconds of a session, or 11% on top of the other 7.4 minutes. 40 of the 50 are the two waits at the end of each series.
+- **This does not show that native builds are faster than Python.** One plain session took 16.7 minutes, as one did in the earlier test. Both Sonnet pairs took the same time in the two groups (8.0 and 8.2 minutes against 8.0 and 8.3), and the two Opus sessions with builds were faster than the two without. With four sessions per group, that is within chance.
+- **The price is a refusal that comes one change late.** One version was refused, for a dictionary view kept in a variable. Its session learned this with the next change, which had the same fault, so two hand-ins were refused for one cause. It corrected the newer version in 14 seconds. The refused version itself was never built.
+- **Correctness is as before.** 20 of the 24 wrong answers in plain Python come from two sessions that handed in a version before their edit was in. No native session did so this time, but nothing in the build would stop it.
+
+The sessions did not start builds or wait by themselves, the hand-in command did. All eight sessions ran at the same time on four cores together with the builds, which may have slowed both groups.
+
 ### Wrong output without an error
 
 This is the worst kind of fault, because nothing shows that it happened. After the first set of longer programs exposed three, a search with the new programs, hand-written probes and random programs found twelve more kinds. All were in the earlier versions, and all are fixed:
@@ -403,6 +433,7 @@ In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as f
 |---|---|
 | Command line and reports | [genesis.py](genesis.py), [errors.py](errors.py) |
 | Comparing a build with CPython | [check.py](check.py), [explore.py](explore.py) |
+| Builds in the background | [background.py](background.py) |
 | Rewrites into simpler Python | [desugar.py](desugar.py), [extras.py](extras.py), [methods.py](methods.py) |
 | Rewrites for classes and for `with`, setters and keyword arguments | [classes.py](classes.py), [rewrites.py](rewrites.py) |
 | Library functions and classes written in Python, classes based on collections, copies of functions | [templates.py](templates.py), [library.py](library.py) |

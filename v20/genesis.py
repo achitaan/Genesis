@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import background  # noqa: E402
 import check  # noqa: E402
 from clock import Clock  # noqa: E402
 from desugar import Desugar  # noqa: E402
@@ -202,7 +203,7 @@ def keep_python(source, out):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("command", choices=["prove", "build", "run"])
+    p.add_argument("command", choices=["prove", "build", "run", "wait"])
     p.add_argument("source")
     p.add_argument("-o", dest="out")
     p.add_argument("--strict", action="store_true", help="refuse a program unless everything is proved or handled")
@@ -210,12 +211,24 @@ def main():
     p.add_argument("--check", action="store_true", help="run the program on many inputs, in Python and as built, and refuse it if the results differ")
     p.add_argument("--sample", action="append", default=[], metavar="FILE", help="with --check: a file, or a folder of files, with typical input for the program; may be repeated")
     p.add_argument("--same-as", metavar="ORIGINAL", help="with --check: compare the build with this program instead, of which the source is an edited copy")
+    p.add_argument("--background", action="store_true", help="with build: build a copy of the program as it is now, and return at once; wait gives the result")
+    p.add_argument("--earlier", action="store_true", help="with wait: only the builds before the newest one")
     p.add_argument("args", nargs="*")
     a = p.parse_args()
+    if a.background and a.command != "build" or a.earlier and a.command != "wait":
+        p.error("--background goes with build, and --earlier with wait")
     if (a.sample or a.same_as) and not a.check or a.check and a.command != "build":
         p.error("--check goes with build, and --sample and --same-as go with --check")
     if a.fallback and (a.strict or a.command == "prove"):
         p.error("--fallback goes with build or run, and not with --strict")
+    out = a.out or Path(a.source).stem
+    if a.command == "wait":
+        return background.wait(a.source, out, a.earlier)
+    if a.background:
+        options = [x for x, on in (("--strict", a.strict), ("--fallback", a.fallback), ("--check", a.check)) if on]
+        background.start(a.source, out, check.read(a.sample), options, a.same_as, a.args)
+        print(f"{a.source}: building in the background. This version counts as built only when `wait` says so.", file=sys.stderr)
+        return 0
     python = check.Python(a.same_as or a.source, check.read(a.sample), a.args) if a.check else None
     try:
         s = analyse(a.source)
@@ -233,7 +246,6 @@ def main():
         if a.command == "prove":
             return 0
         if a.command == "build":
-            out = a.out or Path(a.source).stem
             if a.check:
                 return checked(a, s, out, python)
             build(s, a.source, out)

@@ -1,0 +1,8 @@
+include addresses.fw    # read already
+service web = tcp/80 tcp/443
+service dns = udp/53 tcp/53
+service mail = tcp/25 tcp/587 tcp/993
+service ssh = tcp/22
+service files = tcp/445 tcp/137-139 udp/137-138
+service games = udp/27000-27050 steam
+service steam = tcp/27015

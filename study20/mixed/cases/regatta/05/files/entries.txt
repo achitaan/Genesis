@@ -1,0 +1,15 @@
+regatta Harbour Week
+discards 4 8
+class Ope1 Open 1283
+class Ope2 Open 949
+class Ope3 Open 1126
+boat D7-1 Ope2 Quin Roe
+boat NED37-2 Ope3 Pia Ames
+boat IRL57-3 Ope1 Cy Stone
+boat NED12-4 Ope1 Ole Birk
+boat IRL25-5 Ope3 Pia Birk
+boat NED82-6 Ope2 Max Reed
+boat GBR56-7 Ope1 Ole Stone
+boat GBR84-8 Ope1 Tom Young
+boat IRL51-9 Ope2 Max Roe
+boat GBR52-10 Ope2 Nia Lee

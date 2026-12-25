@@ -1,0 +1,13 @@
+# id; rate; name
+ann;22.31;Ann Dale
+bob;25.64;Bob Stone
+cat;12.12;Cat Stone
+dan;23.82;Dan Kim
+eve;28.18;Eve Stone
+fay;26.31;Fay Dale
+gil;12.12;Gil Kim
+hue;12.03;Hue Stone
+ivy;26.56;Ivy Kim
+jan;16.16;Jan Kim
+kim;16.12;Kim van der Meer
+lou;22.46;Lou Kim

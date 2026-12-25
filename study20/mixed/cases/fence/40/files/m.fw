@@ -1,0 +1,12 @@
+include a.fw # first
+
+include ./a.fw
+service main = main2
+service main2 = tcp/0 !udp
+policy main default allow {
+  use main3
+
+  deny main -> any : main   log
+}
+policy main3 default deny {
+}

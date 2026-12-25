@@ -1,0 +1,199 @@
+race W11 West 10:05:00
+code D2-32 DSQ
+finish GBR51-21 10:28:09 2
+finish IRL38-36 10:28:32 2
+finish D76-27 10:27:46 2
+code D3-19 DNF
+finish GBR82-26 10:28:09 2
+finish GBR14-31 10:28:09 2
+code D24-29 DNE
+finish IRL66-28 10:27:46 2
+finish NED91-30 10:27:46 2
+finish NED61-33 10:28:09 2
+code NED94-34 DNS
+code GBR32-23 DNE
+code GBR38-22 RET
+finish GBR38-35 10:28:32 2
+finish D93-20 10:27:46 2
+race E12 East 11:30:00
+finish GBR8-8 12:16:14 4
+finish GBR95-17 12:09:48 4
+code IRL9-6 RDG
+finish IRL82-12 12:10:27 4
+code IRL10-9 RDG
+code D53-1 DNS
+code IRL58-2 DSQ
+code IRL69-13 RET
+finish GBR55-11 12:16:14 4
+finish GBR10-15 12:16:59 4
+finish D63-10 12:09:09 4
+code D29-5 RET
+code IRL69-16 DNC
+finish NED93-3 12:09:48 4
+finish GBR50-4 12:15:28 4
+finish IRL55-18 12:09:09 4
+race W12 West 11:35:00
+code IRL66-28 OCS
+finish NED91-30 12:09:44 3
+finish D3-19 12:10:18 3
+finish D93-20 12:09:10 3
+code NED94-34 RET
+finish GBR38-35 12:10:18 3
+finish D2-32 12:09:10 3
+code D24-29 DSQ
+finish NED29-24 11:57:46 2
+finish NED61-33 12:10:18 3
+finish GBR32-23 12:09:10 3
+finish NED39-25 12:10:18 3
+code IRL38-36 DSQ
+finish GBR38-22 12:10:18 3
+finish GBR14-31 12:09:10 3
+race E13 East 13:00:00
+code IRL82-12 RET
+finish GBR10-15 13:22:44 2
+finish IRL9-6 13:23:07 2
+finish D63-10 13:19:54 2
+finish IRL55-18 13:19:34 2
+code NED93-3 RET
+finish GBR95-17 13:20:13 2
+finish GBR55-11 13:22:44 2
+finish GBR8-8 13:23:29 2
+code IRL10-9 DNE
+finish IRL58-2 13:09:57 1
+finish D29-5 13:11:22 1
+finish GBR50-4 13:23:29 2
+finish IRL69-13 13:23:07 2
+code NED33-14 DNF
+finish D73-7 13:22:44 2
+finish IRL69-16 13:23:29 2
+code D53-1 DNF
+race W13 West 13:05:00
+finish D3-19 13:51:19 4
+code GBR38-35 RDG
+finish D2-32 13:52:04 4
+code GBR32-23 RET
+finish IRL38-36 13:52:04 4
+finish NED39-25 13:50:33 4
+finish IRL66-28 13:52:04 4
+finish GBR38-22 13:39:44 3
+finish NED29-24 13:51:19 4
+finish GBR51-21 13:50:33 4
+finish D76-27 13:50:33 4
+finish D24-29 13:52:04 4
+finish D93-20 13:50:33 4
+finish NED61-33 13:51:19 4
+finish NED94-34 13:51:19 4
+code NED91-30 RDG
+race E14 East 14:30:00
+finish D63-10 15:09:48 4
+penalty D63-10 100
+code IRL55-18 OCS
+finish D53-1 15:10:27 4
+finish GBR50-4 14:41:22 1
+code IRL69-13 DNF
+finish IRL10-9 15:16:59 4
+finish GBR10-15 15:15:28 4
+finish NED33-14 15:09:09 4
+finish D29-5 15:16:14 4
+code GBR8-8 DNF
+finish IRL9-6 15:16:14 4
+finish IRL58-2 15:09:48 4
+code GBR95-17 RET
+finish IRL69-16 15:15:28 4
+code IRL82-12 DNC
+finish D73-7 15:16:14 4
+code GBR55-11 OCS
+race W14 West 14:35:00
+finish IRL38-36 15:20:33 4
+finish D24-29 14:57:46 2
+finish GBR38-22 14:46:46 1
+code NED61-33 DNC
+finish GBR82-26 15:20:33 4
+code NED94-34 DSQ
+finish D93-20 14:46:34 1
+finish D3-19 15:20:33 4
+finish IRL66-28 15:09:44 3
+finish NED91-30 15:20:33 4
+code D76-27 DSQ
+code GBR14-31 DNC
+finish GBR38-35 15:22:04 4
+finish GBR51-21 15:22:04 4
+finish GBR32-23 15:21:19 4
+finish NED29-24 15:22:04 4
+finish D2-32 14:46:34 1
+race E15 East 16:00:00
+code IRL69-16 DNF
+code GBR8-8 DNE
+code NED93-3 DNC
+finish D29-5 16:22:44 2
+finish IRL55-18 16:19:54 2
+finish D73-7 16:11:44 1
+finish GBR55-11 16:22:44 2
+finish NED33-14 16:20:13 2
+code IRL9-6 RET
+code GBR50-4 DNS
+finish IRL82-12 16:20:13 2
+finish D53-1 16:19:34 2
+finish IRL58-2 16:20:13 2
+finish IRL10-9 16:11:44 1
+penalty IRL10-9 100
+finish IRL69-13 16:11:22 1
+finish GBR10-15 16:23:29 2
+race W15 West 16:05:00
+finish D24-29 16:50:33 4
+code D76-27 DNE
+finish D93-20 16:51:19 4
+finish GBR32-23 16:52:04 4
+finish NED29-24 16:51:19 4
+penalty NED29-24 20
+finish GBR82-26 16:50:33 4
+code IRL66-28 DNC
+finish D3-19 16:39:10 3
+finish NED61-33 16:16:34 1
+finish NED39-25 16:51:19 4
+code D2-32 DNF
+finish GBR38-22 16:51:19 4
+code NED91-30 DNE
+finish NED94-34 16:51:19 4
+finish IRL38-36 16:52:04 4
+code GBR51-21 OCS
+code GBR14-31 RDG
+code GBR38-35 OCS
+race E16 East 10:00:00
+finish D29-5 10:35:14 3
+finish GBR95-17 10:29:22 3
+finish D63-10 10:29:22 3
+finish IRL58-2 10:19:54 2
+finish D73-7 10:34:06 3
+finish NED33-14 10:30:20 3
+finish IRL9-6 10:11:44 1
+finish GBR50-4 10:22:44 2
+code IRL82-12 RET
+finish IRL10-9 10:11:22 1
+finish IRL55-18 10:29:51 3
+finish NED93-3 10:29:22 3
+finish IRL69-13 10:34:40 3
+finish IRL69-16 10:35:14 3
+finish D53-1 10:19:54 2
+finish GBR8-8 10:34:06 3
+finish GBR55-11 10:23:29 2
+code GBR10-15 DNE
+race W16 West 10:05:00
+finish D2-32 10:28:32 2
+finish NED91-30 10:28:09 2
+code GBR32-23 DSQ
+finish IRL66-28 10:28:09 2
+finish GBR82-26 10:16:23 1
+finish GBR14-31 10:27:46 2
+code NED61-33 RET
+code D93-20 DNS
+finish NED39-25 10:27:46 2
+finish GBR38-22 10:27:46 2
+finish NED29-24 10:28:09 2
+finish NED94-34 10:27:46 2
+finish GBR51-21 10:27:46 2
+finish GBR38-35 10:28:09 2
+finish D3-19 10:28:09 2
+finish D24-29 10:27:46 2
+code IRL38-36 DNS
+finish D76-27 10:16:34 1

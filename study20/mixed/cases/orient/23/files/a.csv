@@ -1,0 +1,7 @@
+
+class,place,card,name,club,status,time,behind
+Z,1,1,Ann,X,OK,0:00:00,0:00:00
+Z,2,2,Bob,X,OK,0:00:05,
+ b , 3 ,x, Cy , Y Z , OK , 12:00:00 ,junk
+Z,4,2,Bob,Y,OK,1:00:05,
+Z,007,2,Col,Y,OK,1:00:05,

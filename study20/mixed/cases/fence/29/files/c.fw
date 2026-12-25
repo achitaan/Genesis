@@ -1,0 +1,22 @@
+address a = b
+address b = 1.1.1.1 !c
+address c = a
+address user = a
+address self = self 1.1.1.1
+address fine = 1.1.1.1 !1.1.1.1
+service a = tcp
+service x = y a
+service y = x
+policy main default deny {
+  use one
+  allow fine -> fine : a
+}
+policy one default deny {
+  use two
+}
+policy two default deny {
+  use one
+  use a
+}
+policy a default deny {
+}

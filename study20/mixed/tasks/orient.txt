@@ -1,0 +1,129 @@
+orient - results, split times and series tables for an orienteering club
+
+Our club holds races in which runners visit numbered controls in a given order, with a card that
+records the time at each one. I need results, split times and the table of the series.
+
+    python3 orient.py results [options] COURSES ENTRIES CARDS...
+    python3 orient.py splits  [options] COURSES ENTRIES CARDS...
+    python3 orient.py series  [options] RESULTS...
+
+Options stand between the command and the files, in any order. If one is repeated, the last one
+counts, except for --class, where all count. CARDS... and RESULTS... are one or more files.
+
+INPUT FILES. Times of day are HH:MM:SS, always two digits each, 00:00:00 to 23:59:59. A NUMBER is
+one or more digits. Blanks at both ends of a line are ignored and blank lines are skipped.
+COURSES  # starts a comment to the end of the line. The other lines are, with blanks between:
+             course NAME CONTROL...
+             class NAME COURSE [limit MINUTES]
+         A NAME consists of letters, digits and -. A control is a number from 1 to 999 without
+         leading zeros and may occur more than once; there is at least one. COURSE is defined on an
+         earlier line, MINUTES is a NUMBER. No two courses have the same name, and no two classes.
+ENTRIES  The first line that is not blank is exactly card,name,club,class,start and each further
+         line has these five fields, separated by commas. There is no quoting; blanks around a
+         field are dropped. card is a number from 1 up without leading zeros, different on every
+         line; name and club are not empty; class is one of COURSES; start is a time or empty.
+CARDS    One record per line, with blanks between: the card number (written as in ENTRIES), then
+         S=TIME (may be missing), then CONTROL=TIME for each punch (none or more), then F=TIME (may
+         be missing). The times in a record do not decrease. CONTROL is a number as in COURSES,
+         perhaps one that is on no course. If a card has several records, in one file or in
+         several, only the last one counts, the files read in the order of the command line.
+
+THE RESULT OF A RUNNER. The start is S if the record has it, otherwise the start in ENTRIES. The
+controls of the course are looked for in their order: each one at the first punch with its number
+that comes after the punch of the last control found so far. If there is none, the control is
+missing, and the search for the next one goes on after the same punch as before. Other punches do
+not matter. The time is F minus the start, plus the penalty (see --missing). The status is
+the first of these that fits:
+    DNS   there is no record for the card
+    DNF   the record has no F
+    MP    controls are missing, and --missing is not given
+    NT    there is no start, or it is later than the first punch (or than F if there is no punch)
+    OVER  the class has a limit, and the time is longer than that many minutes
+    OK    everything else
+Runners of a class are ordered by status, first OK, then MP, OVER, NT, DNF, DNS; runners with OK by
+time; then by name; then by card number. Runners with OK have a place: 1 plus the number of those
+in the class with a shorter time, so equal times share a place. Names are always compared by ASCII
+codes. Durations are printed as H:MM:SS, hours without leading zeros: 0:05:12 or 12:00:00.
+
+results prints, for each class that has runners, in the order of COURSES, the line
+"Class NAME, course COURSE, N runners" (also "1 runners") and one line per runner:
+    PLACE. NAME (CLUB) TIME        for OK. For places after 1, " +BEHIND" follows, the time minus the
+                                   time of place 1; then, if controls are missing, " (N missing)".
+    -. NAME (CLUB) STATUS          for the others. For MP the missing controls follow in the order
+                                   of the course: "-. Eva Ort (Moor) MP 45 52".
+Last, if there are records with cards that are not in ENTRIES: "Unknown cards: 88 4099", rising.
+  --class CLASS       only this class; given several times, only these, still in the order of
+                      COURSES. The unknown cards are the same as without it.
+  --missing SECONDS   a NUMBER. Missing controls do not lead to MP; each adds this penalty.
+  --csv FILE          also writes the runners printed, in the same order, to FILE, which is
+                      replaced: the line class,place,card,name,club,status,time,behind and one line
+                      per runner with these fields, joined with commas. place, time and behind are
+                      empty if the status is not OK; behind is 0:00:00 for place 1.
+
+splits prints, for each class that has runners, in the order of COURSES, "Class NAME, course COURSE"
+and, for each runner with OK, "PLACE. NAME (CLUB) TIME" and below it a line for each control of the
+course and one for the finish: four blanks and "CONTROL LEG (RANK) TOTAL", with F as the CONTROL
+of the finish. LEG is the time since the control before it (or the start), TOTAL the time since
+the start. RANK is the place of LEG among the runners with OK in this class for the same leg,
+counted like the places. If LEG is slow, a ! follows directly after the ")". It is slow if it is
+more than PERCENT percent longer than the shortest LEG of these runners for the same leg. After the
+last runner, if there is any with OK, "Best legs: TIME", the sum of the shortest LEG of each leg.
+  --class CLASS       as for results
+  --slow PERCENT      a NUMBER, default 50
+  --dir DIR           writes each class to the file DIR/CLASS.txt instead of printing it, and prints
+                      only "wrote DIR/CLASS.txt" for each, DIR as given. Files are replaced; DIR
+                      and the folders above it are created if needed, but only if there is a class.
+
+series reads files as written by results --csv, one per race, in the order of the races. The first
+line that is not blank is exactly the heading above; the others have eight fields, separated as in
+ENTRIES: class is a NAME, name and club are not empty, status is one of the six and, if it is OK,
+place is a NUMBER of at least 1 and time a duration as printed above. The other fields are
+not checked. The same class, name and club are the same runner, who can occur only once in a file.
+For each race a runner gets points for OK, and 0 for any other status.
+  --points place|time   place (default): the points for the place in the table. time: 1000 times the
+                        shortest time with OK in this class and race, divided by the runner's
+                        time, rounded down; 1000 if the runner's time is 0:00:00.
+  --table N,N,...       NUMBERs, the points for place 1, 2 and so on, 0 for places after the end;
+                        default 25,20,16,13,11,10,9,8,7,6,5,4,3,2,1.
+  --best N              only the N best races of each runner count, a NUMBER of at least 1; of races
+                        with equal points the earlier ones count. By default all count.
+  --class CLASS         as for results, but it does not matter whether the class occurs
+Classes come in ASCII order: "Class NAME, N runners" and for each runner "PLACE. NAME (CLUB) TOTAL:
+P P" (on one line), one P per race: the points, or "-" if the runner is not in the results of the
+race; points that do not count are in parentheses, "(9)". Order: highest total first, then by name,
+then by club. Equal totals share a place, 1 plus the number of runners with a higher total.
+
+In all commands there is a blank line between two classes, and one between the classes and "Unknown
+cards". It is left out if one side is empty; stdout is empty if there is nothing to print.
+
+ERRORS are looked for in this order; the first one ends the program, and nothing else is printed.
+1. Wrong usage: a missing or unknown command, an unknown option or one of another command, a missing
+   or wrong value, a wrong number of files. Exit status 2, stdout empty.
+2. Each input file, in the order of the command line: if it cannot be read, exit status 2, stdout
+   empty. If a line is not as described, exit status 1 and only "FILE:LINE: bad line" for the first
+   such line, FILE as given, lines counted from 1 with the blank ones. If the heading of ENTRIES
+   or RESULTS is missing because all lines are blank, LINE is the number of lines plus 1.
+3. For results and splits, a --class that is not in COURSES: exit status 2, stdout empty.
+Files are written only after all this, and stdout only after the files. If a file or folder cannot
+be written, the exit status is 2 and stdout empty; files of --dir are written in the order of the
+classes, and those written before stay. Otherwise the exit status is 0.
+
+EXAMPLE: python3 orient.py results --csv race.csv courses.txt entries.csv cards.txt
+courses.txt:
+    course Long 31 45 52 31
+    class M21 Long limit 60
+entries.csv:
+    card,name,club,class,start
+    7,Eva Ort,Moor,M21,10:00:00
+    12,Al Lund,Pine,M21,10:02:00
+cards.txt:
+    7 31=10:05:12 45=10:09:40 52=10:15:00 F=10:21:00
+    12 31=10:07:00 45=10:10:30 52=10:15:10 31=10:19:59 F=10:22:30
+Output:
+    Class M21, course Long, 2 runners
+    1. Al Lund (Pine) 0:20:30
+    -. Eva Ort (Moor) MP 31
+race.csv afterwards:
+    class,place,card,name,club,status,time,behind
+    M21,1,12,Al Lund,Pine,OK,0:20:30,0:00:00
+    M21,,7,Eva Ort,Moor,MP,,

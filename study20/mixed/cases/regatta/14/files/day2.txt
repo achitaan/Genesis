@@ -1,0 +1,97 @@
+race J4 Junior 14:30:00
+finish NED57-3 15:00:58 2
+finish GBR53-5 15:00:31 2
+finish NED2-11 14:55:41 2
+finish GBR15-2 14:54:35 2
+finish GBR42-14 15:00:33 2
+finish IRL6-13 14:57:36 2
+finish GBR70-1 14:56:19 2
+code NED63-12 RET
+finish NED11-8 15:00:00 2
+finish IRL23-10 14:45:13 1
+finish NED22-9 14:55:26 2
+finish IRL88-6 14:54:02 2
+code D61-7 DNF
+finish NED36-4 15:01:47 2
+race S4 Senior 14:35:00
+finish GBR11-21 15:20:21 4
+finish IRL8-18 15:25:38 4
+finish NED84-17 15:22:29 4
+finish GBR86-20 15:17:37 4
+finish GBR5-16 15:15:24 4
+code IRL82-24 RDG
+finish NED67-25 15:18:36 4
+finish D81-26 15:11:39 3
+finish GBR1-22 15:08:37 3
+finish NED70-30 15:24:06 4
+finish NED59-23 15:23:37 4
+penalty NED59-23 20
+finish GBR2-19 14:45:30 1
+finish IRL27-27 15:15:08 4
+finish NED59-28 15:24:45 4
+finish GBR23-29 15:21:19 4
+race J5 Junior 16:00:00
+finish IRL88-6 16:55:32 4
+finish NED57-3 16:48:54 4
+finish D61-7 16:58:20 4
+finish IRL6-13 17:02:29 4
+finish GBR64-15 16:49:39 4
+code GBR70-1 DNF
+finish IRL23-10 16:58:11 4
+finish GBR15-2 16:55:57 4
+finish GBR42-14 16:36:23 3
+finish NED63-12 16:49:29 4
+finish NED2-11 16:31:47 2
+finish NED11-8 16:59:56 4
+finish NED22-9 17:00:37 4
+finish NED36-4 16:52:44 4
+penalty NED36-4 100
+finish GBR53-5 17:02:39 4
+race S5 Senior 16:05:00
+finish GBR1-22 16:33:06 3
+finish NED67-25 16:39:17 3
+finish GBR86-20 16:32:57 3
+finish IRL8-18 16:37:10 3
+finish NED59-23 16:15:32 1
+finish D81-26 16:45:59 3
+finish NED59-28 16:37:23 3
+code GBR23-29 DNE
+finish NED70-30 16:44:45 3
+finish GBR11-21 16:33:29 3
+finish GBR5-16 16:37:15 3
+finish NED84-17 16:17:16 1
+finish IRL27-27 16:42:12 3
+finish GBR2-19 16:28:23 2
+finish IRL82-24 16:46:09 3
+race J6 Junior 10:00:00
+finish GBR70-1 10:42:28 3
+finish GBR64-15 10:46:28 3
+finish IRL88-6 10:37:08 3
+code NED57-3 DSQ
+finish GBR53-5 10:35:45 3
+finish GBR42-14 10:45:01 3
+penalty GBR42-14 30
+finish D61-7 10:46:13 3
+code GBR15-2 DNF
+finish NED36-4 10:44:38 3
+finish NED11-8 10:15:25 1
+finish NED22-9 10:44:19 3
+code NED63-12 DNC
+finish NED2-11 10:13:41 1
+finish IRL23-10 10:39:45 3
+race S6 Senior 10:05:00
+finish IRL27-27 10:29:58 2
+finish IRL8-18 10:44:40 3
+finish NED70-30 10:40:43 3
+finish GBR23-29 10:37:24 3
+finish D81-26 10:32:08 2
+penalty D81-26 20
+finish IRL82-24 10:40:56 3
+code NED67-25 DNC
+finish NED59-23 10:41:24 3
+code NED59-28 DNF
+finish GBR11-21 10:41:18 3
+code NED84-17 RDG
+finish GBR2-19 10:32:51 3
+finish GBR1-22 10:25:39 2
+finish GBR5-16 10:36:31 3

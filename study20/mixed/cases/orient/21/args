@@ -1,0 +1,1 @@
+series --points time --best 3 r1.csv r2.csv r3.csv r4.csv r5.csv r6.csv

@@ -1,0 +1,8 @@
+# entries
+regatta Autumn Cup
+discards 3
+class Laser Dinghy 1100
+class Wayfarer Dinghy 1105
+boat G12 Laser Ann Lee
+boat G7 Laser Bo Kim
+boat W3 Wayfarer Cy Dale

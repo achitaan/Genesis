@@ -1,0 +1,1 @@
+series --best 3 --table 10,7,5,3,2,1 r1.csv r2.csv r3.csv r4.csv r5.csv

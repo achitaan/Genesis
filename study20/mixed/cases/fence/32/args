@@ -1,0 +1,1 @@
+test -p office -o new.txt main.fw missing.txt

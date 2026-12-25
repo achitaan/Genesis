@@ -1,0 +1,9 @@
+  # first
+
+ regatta 	 Long   Evening  Race
+class K1 Keel 900
+class N1 None 1000
+boat 7 K1  Jan   van  der Meer 
+race E1 Keel 18:00:00
+# next file goes on
+finish 7 18:59:59

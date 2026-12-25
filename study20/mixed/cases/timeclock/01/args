@@ -1,0 +1,1 @@
+pay clock --staff staff.txt --out slips --round 5 --overtime-after 8 --night 22:00-06:00 --holiday 2026-03-04 --skip-problems

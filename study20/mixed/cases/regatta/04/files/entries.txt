@@ -1,0 +1,8 @@
+regatta Harbour Week
+class Ope1 Open 1085
+boat NED91-1 Ope1 Max Ames
+boat D65-2 Ope1 Di Vance
+boat GBR95-3 Ope1 Ole Stone
+boat NED43-4 Ope1 Hal Stone
+boat NED19-5 Ope1 Gus Dunn
+boat IRL81-6 Ope1 Nia Cole

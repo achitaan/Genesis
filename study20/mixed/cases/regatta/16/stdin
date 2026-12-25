@@ -1,0 +1,70 @@
+regatta Harbour Week
+discards 1 2 3
+class Ope1 Open 954
+boat NED80-1 Ope1 Ida Dunn
+boat D91-2 Ope1 Flo Ames
+boat D36-3 Ope1 Ole Holm
+boat NED83-4 Ope1 Di Stone
+boat IRL84-5 Ope1 Di Holm
+boat NED88-6 Ope1 Pia Stone
+boat NED17-7 Ope1 Pia Holm
+boat NED50-8 Ope1 Pia Cole
+boat NED71-9 Ope1 Kai Birk
+race O1 Open 10:00:00
+finish NED50-8 10:20:05 2
+code D91-2 DSQ
+finish IRL84-5 10:20:44 2
+finish NED71-9 10:21:58 2
+finish NED80-1 10:22:06 2
+finish NED17-7 10:21:25 2
+finish NED88-6 10:11:59 1
+finish NED83-4 10:19:46 2
+penalty NED83-4 100
+finish D36-3 10:09:04 1
+race O2 Open 11:30:00
+finish D36-3 11:58:25 3
+finish NED71-9 12:02:14 3
+finish NED17-7 12:03:40 3
+finish NED50-8 11:56:57 3
+finish NED80-1 11:41:55 1
+penalty NED80-1 20
+finish NED83-4 11:57:54 3
+finish NED88-6 11:59:22 3
+finish IRL84-5 12:06:09 3
+code D91-2 DNF
+race O3 Open 13:00:00
+finish NED50-8 13:46:33 4
+code D36-3 DNC
+finish NED71-9 13:47:11 4
+finish NED83-4 13:09:31 1
+finish D91-2 13:42:44 4
+code NED17-7 DNE
+race O4 Open 14:30:00
+finish NED50-8 15:09:29 4
+finish D91-2 15:14:15 4
+finish NED71-9 15:08:13 4
+finish NED88-6 15:08:09 4
+finish NED83-4 14:48:34 2
+finish IRL84-5 15:03:14 3
+finish NED80-1 15:11:31 4
+finish D36-3 15:14:04 4
+finish NED17-7 15:05:48 4
+race O5 Open 16:00:00
+code NED50-8 DNF
+finish NED17-7 16:34:23 3
+finish NED83-4 16:32:00 3
+finish IRL84-5 16:27:31 3
+finish D36-3 16:27:42 3
+finish D91-2 16:28:22 3
+finish NED80-1 16:32:03 3
+finish NED88-6 16:26:48 3
+race O6 Open 10:00:00
+finish IRL84-5 10:09:30 1
+finish NED71-9 10:18:32 2
+finish NED80-1 10:19:23 2
+finish NED50-8 10:22:44 2
+finish NED17-7 10:09:35 1
+finish NED83-4 10:21:56 2
+finish D91-2 10:21:01 2
+finish NED88-6 10:20:24 2
+finish D36-3 10:21:45 2

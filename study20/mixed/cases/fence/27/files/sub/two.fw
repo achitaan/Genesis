@@ -1,0 +1,9 @@
+address = 1.2.3.4
+address ok = undefined-too
+include ../sub/three.fw
+include no.fw
+policy open default deny {
+  allow any -> any : any
+  } 
+policy open2 default deny {
+  allow any -> any

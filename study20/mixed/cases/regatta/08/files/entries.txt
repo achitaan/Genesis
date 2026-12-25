@@ -1,0 +1,27 @@
+regatta Harbour Week
+class Ope1 Open 1296
+boat NED51-1 Ope1 Kai Lee
+boat GBR22-2 Ope1 Di Dunn
+boat GBR10-3 Ope1 Kai Marsh
+boat NED75-4 Ope1 Ida Reed
+boat NED81-5 Ope1 Jo Reed
+boat D58-6 Ope1 Rex Roe
+boat NED73-7 Ope1 Bo Kim
+boat GBR21-8 Ope1 Ida Vance
+boat IRL10-9 Ope1 Lea Wick
+boat GBR6-10 Ope1 Ole Birk
+boat NED29-11 Ope1 Ed Dale
+boat GBR69-12 Ope1 Max Lee
+boat D21-13 Ope1 Gus Wick
+boat GBR8-14 Ope1 Ed Kim
+boat NED90-15 Ope1 Hal Kim
+boat D80-16 Ope1 Rex Ames
+boat D69-17 Ope1 Gus Ames
+boat IRL4-18 Ope1 Ann Cole
+boat GBR75-19 Ope1 Ann Stone
+boat NED63-20 Ope1 Ole Kim
+boat NED75-21 Ope1 Hal Wick
+boat IRL14-22 Ope1 Sue Birk
+boat GBR84-23 Ope1 Ann Reed
+boat NED50-24 Ope1 Kai Vance
+boat NED11-25 Ope1 Flo Roe

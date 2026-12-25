@@ -1,0 +1,1 @@
+merge clock/w1.log extra.log --out fixed/march.log --add '2026-03-07 08:00 ann in' --add '2026-03-07 12:00 ann out' --drop '2026-03-06 07:00 bob in'

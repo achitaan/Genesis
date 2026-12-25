@@ -1,0 +1,10 @@
+class A = a b y
+class B = b y a
+rule flip repeat: A > B / #_z
+class D = b a
+class E = a b
+rule even repeat: E > D / #_q
+rule osc-even repeat: b > c / #_ ! _#
+rule grow repeat: 0 > x / #_ ! #_xxxxxxxxxxxxxxxxxxxxxxxxx
+rule ab repeat: ab > ba
+rule none: z > z

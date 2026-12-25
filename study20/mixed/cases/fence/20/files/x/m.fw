@@ -1,0 +1,31 @@
+include common.fw
+policy main default allow {
+  use block
+  allow a -> b : tcp/1-10          # partly blocked
+  allow a -> b : tcp/1-5
+  deny a -> b : tcp/2-8 log
+  use block
+  deny 1.0.0.0/8 -> any : icmp
+  deny a -> any : icmp tcp
+  allow 1.0.0.0-1.0.0.9 -> b any : icmp
+  deny 1.0.0.3 -> 5.5.5.5 : udp
+  use rest
+}
+policy rest default deny {
+  allow any -> any : any
+  deny any -> any : any
+  use last
+}
+policy last default deny { 
+  allow 9.9.9.9 -> 9.9.9.9 : icmp
+}
+policy block default deny {
+  deny a -> b : tcp/3
+  deny c -> any : any
+}
+policy unused-one default deny {
+  use unused-two
+  allow lonely -> any : s3
+}
+policy unused-two default allow {
+}

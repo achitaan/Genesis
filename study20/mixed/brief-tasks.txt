@@ -1,0 +1,22 @@
+Write three programming tasks, with reference solutions, test cases and large inputs, for a study in which other sessions will solve them in Python 3 (standard library only). Work only in /tmp/tasks27/a, do not read other folders or project notes, and do not start other agents.
+
+The study is about programs that a person would really ask for: a small business, a club, a teacher, a scientist, a developer or an administrator with a concrete need. Choose three needs from different parts of life, such as a club or a household, a small business, and science or engineering. None of these, which earlier studies used, nor anything close to them: file sorter, CSV summaries by group, stock book, code samples in documents, configuration templates, release notes, log alerts, translation files, lending library, job scheduler, ciphers, belts, matrices, school grades, facts and rules, assembler, lifts, picture puzzles, bookkeeping with accounts, recipes, database migrations, issue tracker, spreadsheet.
+
+The three tasks have three shapes:
+1. ONE FILE, about 200 to 400 lines when solved well. It reads its input from stdin or from files named on the command line, with few or no options, does something with real substance (parsing, calculation, search, simulation, matching, planning), and prints a result.
+2. SEVERAL FILES, about 450 to 700 lines when solved well, so that a good programmer splits it. A solution is a folder NAME with main.py, which starts it (python3 NAME/main.py), and other files or packages beside it. It has parts that belong apart, such as a reader for an input language, a data model, rules or calculations, storage, reports in more than one format, commands.
+3. FILES AND OPTIONS, one file of about 250 to 450 lines when solved well: subcommands, flags, options with values, repeated options, defaults, and reading and writing several files or folders.
+
+Rules for the tasks:
+- Everything happens below the current folder. All paths given are relative. No network, no clock, no random numbers, no environment variables, no other programs, no file times or permissions. ASCII text.
+- The result of a run is the exit status, stdout and all files afterwards. These must follow from the specification without doubt, including order, number formats, rounding and what happens in each error case. Text on stderr is never compared, so for usage errors it is enough to give the exit status.
+- Say in which cases nothing may be written, and what the state is after an error half way.
+- Do not name Python modules or suggest an implementation or a division into files. Do not mention speed or large inputs.
+
+Files to write in /tmp/tasks27/a, for each task with a short lower-case NAME:
+- NAME.txt: the specification, 50 to 130 lines, complete and exact, with one worked example (command, files before, stdout, files after).
+- The reference solution, well structured: reference/NAME/main.py and its other files for shape 2, reference/NAME.py for shapes 1 and 3.
+- cases/NAME/01 to 40: one folder per test case with `args` (the command line, quoted as in a shell; an empty file if there are none), `stdin` if used, and `files/` (the folder the program starts in; it may be missing if there are none). Case 01 is the worked example and 02 and 03 are ordinary uses with other options or features; these three will be given to the solvers. The other 37 cover the whole specification: most of them ordinary use with varied options and larger input, about ten error cases, and edge cases that the specification settles.
+- large.py: `python3 large.py OUT` writes OUT/NAME/args, OUT/NAME/files/ and, if used, OUT/NAME/stdin for each of the three tasks: one valid, ordinary use on an input that a heavy user could have, big enough that the reference takes 1 to 5 seconds in Python. Use a fixed seed. Choose the size so that a plain, sensible solution finishes; it should not hang on one slow algorithm.
+
+Run your reference solution on all cases in fresh copies of `files/`, with `python3 -B`, and check the results against the specification by reading, not only by running. Then read each specification again as somebody who sees only the text and correct everything that could be read in two ways. Finish with one line per task: name, shape, what it is, files and lines of the reference, seconds of the large run.

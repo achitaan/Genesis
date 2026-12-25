@@ -1,0 +1,9 @@
+regatta Tie
+class X Open 1000
+boat B2 X Bo
+boat B10 X Cy
+boat B1 X Di
+discards 1
+race R1 Open 09:00:00
+code B1 DNF
+race R2 Open 10:00:00

@@ -1,0 +1,6 @@
+watch s bit
+step 40
+set hold=1
+step 20
+set hold=0
+step 5

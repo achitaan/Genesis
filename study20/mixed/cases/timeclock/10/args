@@ -1,0 +1,1 @@
+pay clock/ --staff staff.txt --out p --overtime-after 32 --overtime-rate 125 --from 2025-12-29 --to 2026-01-04 --person bob --person cat --night 20:30-23:15

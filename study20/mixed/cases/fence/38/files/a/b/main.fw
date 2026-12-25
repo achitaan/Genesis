@@ -1,0 +1,6 @@
+include ../defs.fw
+policy p2 default allow {
+  use p1
+  allow x -> any : web log
+  deny any -> x : any log
+}

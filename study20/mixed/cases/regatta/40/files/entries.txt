@@ -1,0 +1,41 @@
+regatta Harbour Week
+discards 4 9 14
+class Eas1 East 1137
+class Eas2 East 979
+class Wes1 West 1139
+boat D53-1 Eas2 Nia Vance
+boat IRL58-2 Eas2 Gus Young
+boat NED93-3 Eas2 Bo Cole
+boat GBR50-4 Eas1 Jo Wick
+boat D29-5 Eas1 Di Kim
+boat IRL9-6 Eas1 Tom Ames
+boat D73-7 Eas1 Rex Young
+boat GBR8-8 Eas1 Di Roe
+boat IRL10-9 Eas1 Tom Stone
+boat D63-10 Eas2 Ann Cole
+boat GBR55-11 Eas1 Jo Dunn
+boat IRL82-12 Eas2 Pia Cole
+boat IRL69-13 Eas1 Kai Ames
+boat NED33-14 Eas2 Ed Stone
+boat GBR10-15 Eas1 Cy Birk
+boat IRL69-16 Eas1 Max Wick
+boat GBR95-17 Eas2 Max Ames
+boat IRL55-18 Eas2 Rex Ames
+boat D3-19 Wes1 Rex Dale
+boat D93-20 Wes1 Max Lee
+boat GBR51-21 Wes1 Cy Kim
+boat GBR38-22 Wes1 Kai Kim
+boat GBR32-23 Wes1 Hal Birk
+boat NED29-24 Wes1 Quin Wick
+boat NED39-25 Wes1 Sue Lee
+boat GBR82-26 Wes1 Quin Vance
+boat D76-27 Wes1 Kai Marsh
+boat IRL66-28 Wes1 Lea Lee
+boat D24-29 Wes1 Ed Cole
+boat NED91-30 Wes1 Bo Kim
+boat GBR14-31 Wes1 Sue Kim
+boat D2-32 Wes1 Ed Vance
+boat NED61-33 Wes1 Gus Marsh
+boat NED94-34 Wes1 Jo Dale
+boat GBR38-35 Wes1 Ed Lee
+boat IRL38-36 Wes1 Cy Reed

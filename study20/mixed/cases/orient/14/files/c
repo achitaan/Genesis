@@ -1,0 +1,6 @@
+course A 31 32 31 33
+course 9-b 1 999
+class Z A limit 10
+class a 9-b limit 0
+class None A
+class B-1 A

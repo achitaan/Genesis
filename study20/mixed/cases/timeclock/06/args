@@ -1,0 +1,1 @@
+pay clock --staff staff.txt --out slips --skip-problems --round 15

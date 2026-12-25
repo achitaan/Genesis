@@ -1,0 +1,1 @@
+results --csv all.csv --missing 45 --class Open --class W21 --class M21 c.txt e.csv cards/1.txt cards/2.txt cards/3.txt cards/4.txt

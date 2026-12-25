@@ -1,0 +1,4 @@
+class,place,card,name,club,status,time,behind
+Z,1,1,Ann,X,OK,0:00:00,0:00:00
+Z,2,2,Bob,X,OK,0:00:05,
+Z,2,2,Cy,X,DNS,,

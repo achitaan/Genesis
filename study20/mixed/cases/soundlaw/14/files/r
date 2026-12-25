@@ -1,0 +1,10 @@
+class V = a e i u
+class C = p t k s
+rule once: V > o / o(C)_
+stage mid
+rule spread repeat: V > o / o(C)_
+rule flip: p > t
+stage	last
+rule osc repeat: k > s / #_ 
+rule chain repeat: tt > t
+rule count repeat: 0 > t / #_a, #t_a

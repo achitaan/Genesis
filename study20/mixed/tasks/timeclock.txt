@@ -1,0 +1,113 @@
+TIMECLOCK - from time clock files to payslips
+
+In a small bakery everybody presses a key on a time clock when they come, go and take a break. The program finds mistakes in the clock files, corrects them, adds up hours and writes payslips.
+
+  python3 timeclock.py check  PATH... [selection]
+  python3 timeclock.py merge  PATH... --out FILE [--add EVENT]... [--drop EVENT]...
+  python3 timeclock.py hours  PATH... [selection] [counting] [--by day|week] [--format text|csv]
+                              [--out FILE]
+  python3 timeclock.py pay    PATH... --staff FILE --out DIR [selection] [counting]
+                              [--overtime-after HOURS] [--overtime-rate PERCENT] [--holiday DATE]...
+                              [--holiday-rate PERCENT] [--night TIME-TIME] [--night-extra PERCENT]
+  selection:  [--from DATE] [--to DATE] [--person ID]... [--max-shift HOURS]
+  counting:   [--skip-problems] [--round MINUTES] [--paid-break MINUTES]
+
+COMMAND LINE
+The command comes first; PATHs and options follow in any order. An option takes the next argument as its value, except `--skip-problems`, which has none. `--add`, `--drop`, `--person` and `--holiday` collect all their values; of any other repeated option the last one counts. Every argument that starts with `-` is an option, and no value may start with `-`. Allowed values and defaults:
+  DATE        YYYY-MM-DD, an existing day from 2000 to 2099. TIME: HH:MM from 00:00 to 23:59
+  ID          one or more letters, digits or `_`; upper and lower case differ
+  EVENT       one argument with the four words of a line in a clock file, see below
+  --max-shift 1 to 48, default 16       --round 1, 5, 6, 10, 15 or 30, default 1 (written like this)
+  --paid-break 0 to 480, default 0      --overtime-after 0 to 168, default 40
+  --overtime-rate 100 to 500, default 150      --holiday-rate 100 to 500, default 200
+  --night     two different TIMEs, `22:00-06:00`; without it no minute is a night minute
+  --night-extra  0 to 500, default 25   --by default day   --format default text
+Numbers are whole and written with digits only. Exit status 2, with nothing on stdout and nothing written, for: a missing or unknown command, an option that the command does not have, a missing or wrong value, no PATH, a missing `--out` or `--staff` where it is shown without brackets, `--from` later than `--to`, a PATH or staff file that does not exist, an `--out` FILE that is a folder, an `--out` DIR that is a file, or an `--out` below something that is a file. These are found before all errors in the contents of files. Missing folders of `--out` are created when something is written.
+
+CLOCK FILES
+A PATH is a clock file, or a folder, which stands for all files directly in it whose names end in `.log`, by name in ASCII order (perhaps none). Each line is one event of four words, `DATE TIME ID ACTION`, separated by spaces or tabs, for example `2026-03-02 08:58 ann in`. ACTION is `in`, `out`, `break` (a break begins) or `back` (it ends). Blank lines and lines whose first character other than space or tab is `#` are skipped; space around a line does not matter. If a line is wrong, the program prints only `bad line NAME:N` for the first wrong line in reading order (N counts all lines from 1; NAME is the PATH as given, or for a file in a folder the PATH without a `/` at its end, `/` and the file name), exits with status 1 and writes nothing.
+
+All events of all PATHs are put together. Of identical events (all four words) only the first is kept. They are ordered by date and time, and those of the same minute stay in reading order.
+
+SHIFTS AND PROBLEMS
+The events of each person are followed in this order:
+- `in` starts a shift. If the person already has an open shift, that one gives the problem `shift not closed` and is left out.
+- `out` closes the open shift, and also a break that is still running. If the time from `in` to `out`, before any rounding, is more than `--max-shift` hours, there is the problem `shift longer than H hours` (H as a plain number), but the shift counts.
+- `break` starts a break in the open shift, `back` ends it. A `break` during a break, or a `back` outside one, gives the problem `break not possible` or `back not possible` and is ignored.
+- `out`, `break` or `back` without an open shift gives the problem `out without shift`, `break without shift` or `back without shift` and is ignored.
+- A shift that is still open after the last event gives `shift not closed` and is left out.
+The time of the two shift problems is that of the shift's `in`, otherwise that of the event. A shift belongs to the day of its `in`, even if it ends on the next day.
+
+`--from`, `--to` (both days included) and `--person` then choose shifts by their day and person, and problems by the day of their time and by person. Without `--person` all persons are chosen. Nothing else is used or reported from here on.
+
+CHECK prints a line `DATE TIME ID: PROBLEM` for each chosen problem, ordered by date and time, then ID, then PROBLEM (both in ASCII order), and last `N problems` (also `1 problems`). The exit status is 1 if there are any, otherwise 0.
+
+MERGE writes the events, put together and ordered as above, to FILE, one per line as `DATE TIME ID ACTION` with single spaces, without comments. The events of `--add` count as read after all files, in the order given. Then every event of `--drop` is taken out; one that is not there gives the only line `no event EVENT` (for the first such one, words separated by single spaces), exit status 1, and nothing is written. Problems do not matter here. It prints `N events`, the number written, with status 0. FILE may be one of the PATHs.
+
+HOURS and PAY count work. If there are chosen problems and no `--skip-problems`, they print only `N problems` (all chosen ones), write nothing and exit with status 1. With `--skip-problems` they go on with the chosen shifts. For each shift:
+- The times of `in`, `out`, `break` and `back` are each rounded to the nearest multiple of `--round` minutes after midnight, halves up; this may lead into the next day but does not change the day that the shift belongs to.
+- The break time is the sum of its breaks. The worked time is the time from `in` to `out` without the break time, plus the part of the break time that is paid: at most `--paid-break` minutes per shift.
+A week goes from Monday to Sunday. A shift belongs wholly to its day and the week of that day.
+
+HOURS prints the worked time, or writes the same lines to FILE if `--out` is given and then prints nothing; the exit status is 0. Persons without a chosen shift do not appear; the others are ordered by ID in ASCII order. KEY is the day or, with `--by week`, the Monday of the week; only days or weeks with a shift are listed, in order of time. Durations in text are H:MM, the hours without leading zeros.
+- text: for each person a line with the ID, then `  KEY H:MM` for each day or week, then `  total H:MM`.
+- csv: the heading `person,day,minutes` or `person,week,minutes`, then a line `ID,KEY,MINUTES` for each person and day or week. If there are no shifts, only the heading (text: nothing at all).
+
+PAY reads the staff file: lines `ID;RATE;NAME`, with optional space around the three parts. RATE is the pay per hour, digits with an optional point and one or two more digits (`14`, `14.5`, `14.50`). NAME is not empty and has no comma or semicolon. No ID appears twice (a second one is a wrong line). Blank lines and `#` lines are skipped. After the problems above are ruled out or skipped, a wrong line in it is reported as `bad line NAME:N` like one in a clock file; after that, if persons with a chosen shift are not in it, `not in staff file: ID` is printed for the first of them in ASCII order. Both print nothing else, write nothing and exit with status 1.
+
+For each person with a chosen shift there are four sums of minutes:
+- holiday: the worked time of the shifts whose day is given with `--holiday`; they count in no week
+- overtime: in each week, what the worked time of the other shifts exceeds `--overtime-after` hours by
+- regular: the rest of the worked time
+- night: the minutes of the shifts, holidays included, that lie in the `--night` window of any day (from the first TIME up to the second, through midnight if the second is earlier), without breaks, even paid ones. They are paid in addition to the three others.
+Each sum is paid as minutes / 60 * RATE * percent / 100, where the percent is 100 for regular, `--overtime-rate`, `--holiday-rate` and `--night-extra` for the others, rounded to whole cents, halves up. The gross pay is the sum of the four rounded amounts. Money always has two decimals.
+
+PAY writes `DIR/ID.txt` for each of these persons and `DIR/summary.csv`, replacing files of these names and leaving all others alone. It prints `ID GROSS` for each person in ASCII order and last `total GROSS`, and exits with status 0; without any shift only `total 0.00` and a summary with only its heading. The example shows both forms: in the payslip the shifts stand in order of time with their rounded times, whole break time and worked time, and `regular`, `overtime`, `holiday` and `night` lines, in this order, appear only if their minutes are not 0. The summary has the persons in ASCII order and the four sums in minutes. All lines written end with a newline.
+
+EXAMPLE
+The text in files and on stdout is indented by two spaces here.
+File staff.txt:
+  ann;12.50;Ann Lee
+  bob; 14 ; Bob Ray
+File clock/a.log:
+  # front door
+  2026-03-02 21:58 ann in
+  2026-03-03 01:00 ann break
+  2026-03-03 01:31 ann back
+  2026-03-03 06:33 ann out
+  2026-03-03 08:00 bob break
+  2026-03-03 08:02 bob in
+  2026-03-03 16:02 bob out
+File clock/b.log:
+  2026-03-04 07:00 ann in
+  2026-03-04 10:00 ann out
+  2026-03-03 16:02 bob out
+Command: python3 timeclock.py pay clock --staff staff.txt --out slips --round 5 --overtime-after 8 --night 22:00-06:00 --holiday 2026-03-04 --skip-problems
+Exit status 0, stdout:
+  ann 200.00
+  bob 112.00
+  total 312.00
+File slips/ann.txt afterwards:
+  Ann Lee (ann)
+  rate 12.50
+
+  2026-03-02 22:00-06:35 break 0:30 worked 8:05
+  2026-03-04 07:00-10:00 break 0:00 worked 3:00
+
+  regular 8:00 at 100% 100.00
+  overtime 0:05 at 150% 1.56
+  holiday 3:00 at 200% 75.00
+  night 7:30 at 25% 23.44
+  gross 200.00
+File slips/bob.txt afterwards:
+  Bob Ray (bob)
+  rate 14.00
+
+  2026-03-03 08:00-16:00 break 0:00 worked 8:00
+
+  regular 8:00 at 100% 112.00
+  gross 112.00
+File slips/summary.csv afterwards:
+  person,name,regular,overtime,holiday,night,gross
+  ann,Ann Lee,480,5,180,450,200.00
+  bob,Bob Ray,480,0,0,0,112.00

@@ -1,0 +1,16 @@
+regatta Tie
+class X Open 1000
+boat B2 X Bo
+boat B10 X Cy
+boat B1 X Di
+discards 1 2 3
+race R1 Open 09:00:00
+finish B2 09:30:00
+code B1 DNE
+race R2 Open 10:00:00
+finish B1 10:30:00
+finish B2 10:31:00
+race R3 Open 11:00:00
+code B1 DNE
+code B2 DNE
+finish B10 11:00:01

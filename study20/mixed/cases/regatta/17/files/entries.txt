@@ -1,0 +1,12 @@
+regatta Harbour Week
+discards 4
+class Ope1 Open 1215
+boat D1-1 Ope1 Jo Marsh
+boat IRL58-2 Ope1 Pia Cole
+boat NED73-3 Ope1 Pia Lee
+boat NED89-4 Ope1 Gus Lee
+boat GBR31-5 Ope1 Rex Stone
+boat D86-6 Ope1 Ann Dunn
+boat D65-7 Ope1 Rex Cole
+boat D13-8 Ope1 Sue Stone
+boat D25-9 Ope1 Ann Reed

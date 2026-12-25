@@ -1,0 +1,64 @@
+race O5 Open 16:00:00
+code GBR89-5 RET
+code NED21-2 DNF
+code D31-11 RET
+code GBR9-7 DNE
+code NED67-12 RDG
+code D39-8 RDG
+code IRL74-3 DNE
+finish GBR66-6 16:46:47 4
+code GBR94-9 DSQ
+finish IRL68-1 16:42:53 4
+code IRL87-10 DNS
+finish D20-14 16:41:25 4
+race O6 Open 10:00:00
+finish IRL87-10 10:11:32 1
+finish IRL74-3 10:38:59 4
+code GBR9-7 DNE
+code D39-8 DNS
+finish NED48-13 10:44:39 4
+code GBR66-6 RDG
+code GBR94-9 DSQ
+code D31-11 DNF
+finish NED21-2 10:39:23 4
+code NED67-12 OCS
+code GBR77-4 RET
+finish IRL68-1 10:49:14 4
+race O7 Open 11:30:00
+finish IRL87-10 11:59:06 3
+code NED67-12 OCS
+code GBR94-9 DNS
+code NED21-2 DNF
+code D31-11 DNE
+finish D39-8 12:04:15 3
+finish IRL74-3 12:08:56 3
+finish GBR66-6 12:03:48 3
+code D20-14 DNF
+finish GBR77-4 12:02:27 3
+code GBR9-7 DNC
+code GBR89-5 DNC
+race O8 Open 13:00:00
+code IRL74-3 OCS
+code IRL68-1 DNF
+code GBR66-6 RDG
+finish D20-14 13:31:34 3
+code GBR9-7 DSQ
+finish D39-8 13:34:31 3
+code GBR77-4 RET
+code NED21-2 OCS
+finish NED48-13 13:33:54 3
+code GBR89-5 RDG
+code D31-11 RDG
+finish GBR94-9 13:29:40 3
+code NED67-12 DSQ
+race O9 Open 14:30:00
+code GBR77-4 RDG
+finish IRL68-1 15:21:34 4
+finish GBR66-6 15:20:04 4
+code IRL74-3 DNF
+code GBR94-9 DNF
+finish NED21-2 15:09:50 4
+finish D20-14 14:58:51 3
+finish D31-11 15:07:37 4
+finish GBR89-5 14:46:58 2
+code GBR9-7 DNF

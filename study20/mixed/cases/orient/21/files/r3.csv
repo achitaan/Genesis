@@ -1,0 +1,42 @@
+class,place,card,name,club,status,time,behind
+M21,1,838,Lea Ek,OK North,OK,0:25:10,0:00:00
+M21,2,518,Cid Rud,Pine,OK,0:26:30,0:01:20
+M21,3,888,Ida Strand,OK North,OK,0:27:40,0:02:30
+M21,4,315,Ida Berg,Moor,OK,0:29:10,0:04:00
+M21,5,975,Ola Lie,Pine,OK,0:30:50,0:05:40
+M21,6,250,Una Rud,OK North,OK,0:31:20,0:06:10
+M21,7,277,Ann Holm,OK North,OK,0:31:30,0:06:20
+W21,1,331,Kai Lund,OK North,OK,0:25:20,0:00:00
+W21,2,255,Kai Holm,Moor,OK,0:25:30,0:00:10
+W21,3,350,Finn Ness,Pine,OK,0:27:10,0:01:50
+W21,4,613,Ola Berg,Moor,OK,0:27:30,0:02:10
+W21,5,858,Jon Vik,Fox Hill,OK,0:28:20,0:03:00
+W21,6,707,Dan Rud,Pine,OK,0:28:50,0:03:30
+W21,6,156,Roy Lund,Fox Hill,OK,0:28:50,0:03:30
+W21,8,932,Ida Lie,Moor,OK,0:29:10,0:03:50
+W21,8,458,Jon Ek,Moor,OK,0:29:10,0:03:50
+W21,10,695,Hal Lie,OK North,OK,0:29:30,0:04:10
+W21,11,589,Una Vik,Pine,OK,0:30:00,0:04:40
+W21,12,569,Ida Berg,Fox Hill,OK,0:30:10,0:04:50
+W21,13,851,Ann Lund,Moor,OK,0:30:20,0:05:00
+W21,,353,Hal Rud,Fox Hill,NT,,
+W21,,489,Sif Vik,Fox Hill,MP,,
+W21,,296,Cid Lie,Fox Hill,OVER,,
+W21,,105,Nils Lie,OK North,NT,,
+Open,1,510,Finn Ness,Fox Hill,OK,0:25:30,0:00:00
+Open,2,167,Tor Lund,OK North,OK,0:27:00,0:01:30
+Open,3,494,Hal Rud,OK North,OK,0:27:10,0:01:40
+Open,3,762,Hal Vik,Moor,OK,0:27:10,0:01:40
+Open,5,932,Sif Holm,OK North,OK,0:28:20,0:02:50
+Open,6,807,Kai Aas,Fox Hill,OK,0:28:50,0:03:20
+Open,7,703,Roy Berg,Pine,OK,0:29:50,0:04:20
+Open,8,590,Sif Vik,Pine,OK,0:30:20,0:04:50
+Open,9,821,Kai Rud,Pine,OK,0:30:30,0:05:00
+Open,10,925,Sif Berg,OK North,OK,0:31:10,0:05:40
+Open,11,448,Ida Dahl,Moor,OK,0:31:30,0:06:00
+M70,1,666,Gro Vik,Fox Hill,OK,0:25:30,0:00:00
+M70,2,909,Ann Holm,Fox Hill,OK,0:26:00,0:00:30
+M70,3,174,Dan Strand,OK North,OK,0:26:10,0:00:40
+M70,4,195,Tor Aas,Pine,OK,0:28:40,0:03:10
+M70,5,465,Lea Moe,Pine,OK,0:28:50,0:03:20
+M70,6,769,Dan Holm,Moor,OK,0:31:10,0:05:40

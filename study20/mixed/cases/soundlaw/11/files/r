@@ -1,0 +1,6 @@
+class V = a e i o u
+class C = p t k s l r n
+rule star: a > o / #(C)*_(CV)*#
+rule opt: e > i / _(C)(C)e#
+rule two: u > y / (CV)*CC_ , #_(C V)* t #
+rule left: i > j / #C(VC)*_V

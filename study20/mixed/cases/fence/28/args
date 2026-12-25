@@ -1,0 +1,1 @@
+test -o out.txt e.fw p

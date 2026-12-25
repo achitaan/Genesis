@@ -1,0 +1,121 @@
+race O1 Open 10:00:00
+finish IRL41-3 10:23:43 2
+finish IRL15-5 10:23:43 2
+finish D98-1 10:23:20 2
+finish GBR33-2 10:23:20 2
+finish NED95-4 10:23:43 2
+race O2 Open 11:30:00
+finish D98-1 12:18:14 4
+code NED95-4 DNC
+finish IRL15-5 12:18:14 4
+finish IRL41-3 12:17:27 4
+penalty IRL41-3 100
+finish GBR33-2 12:05:35 3
+race O3 Open 13:00:00
+finish D98-1 13:47:27 4
+finish IRL15-5 13:47:27 4
+finish NED95-4 13:48:14 4
+code GBR33-2 DNE
+finish IRL41-3 13:46:40 4
+race O4 Open 14:30:00
+finish NED95-4 14:53:20 2
+finish GBR33-2 14:41:51 1
+code D98-1 DNS
+code IRL41-3 OCS
+finish IRL15-5 14:54:07 2
+race O5 Open 16:00:00
+finish D98-1 16:11:40 1
+finish IRL41-3 16:23:20 2
+finish NED95-4 16:23:20 2
+code IRL15-5 DNC
+finish GBR33-2 16:23:43 2
+race O6 Open 10:00:00
+code D98-1 DNF
+finish GBR33-2 10:35:35 3
+code IRL41-3 DNC
+code IRL15-5 RDG
+race O7 Open 11:30:00
+finish NED95-4 11:53:43 2
+code D98-1 RDG
+finish IRL15-5 11:53:20 2
+finish GBR33-2 11:53:43 2
+finish IRL41-3 11:53:43 2
+race O8 Open 13:00:00
+finish GBR33-2 13:35:35 3
+finish IRL41-3 13:35:00 3
+finish D98-1 13:11:40 1
+code NED95-4 DNC
+finish IRL15-5 13:23:43 2
+race O9 Open 14:30:00
+finish IRL41-3 14:53:43 2
+finish IRL15-5 14:54:07 2
+finish NED95-4 14:41:40 1
+finish GBR33-2 14:54:07 2
+race O10 Open 16:00:00
+code D98-1 DNC
+finish GBR33-2 16:23:20 2
+finish IRL41-3 16:47:27 4
+finish IRL15-5 16:46:40 4
+finish NED95-4 16:47:27 4
+race O11 Open 10:00:00
+finish IRL15-5 10:23:20 2
+code D98-1 DNC
+finish GBR33-2 10:12:03 1
+finish IRL41-3 10:23:20 2
+finish NED95-4 10:23:43 2
+race O12 Open 11:30:00
+finish GBR33-2 12:18:14 4
+penalty GBR33-2 50
+finish IRL15-5 12:17:27 4
+code NED95-4 OCS
+finish IRL41-3 12:18:14 4
+finish D98-1 12:16:40 4
+race O13 Open 13:00:00
+code D98-1 OCS
+finish NED95-4 13:35:35 3
+finish GBR33-2 13:11:51 1
+finish IRL41-3 13:35:00 3
+finish IRL15-5 13:12:03 1
+race O14 Open 14:30:00
+code GBR33-2 DNF
+finish NED95-4 15:06:10 3
+finish IRL15-5 15:06:10 3
+finish D98-1 15:05:35 3
+code IRL41-3 OCS
+race O15 Open 16:00:00
+finish NED95-4 16:35:00 3
+finish IRL15-5 16:11:40 1
+finish GBR33-2 16:35:35 3
+finish D98-1 16:36:10 3
+code IRL41-3 RDG
+race O16 Open 10:00:00
+finish IRL41-3 10:35:35 3
+finish NED95-4 10:36:10 3
+finish GBR33-2 10:35:35 3
+code D98-1 OCS
+finish IRL15-5 10:35:35 3
+race O17 Open 11:30:00
+finish NED95-4 12:06:10 3
+code IRL15-5 DNC
+finish GBR33-2 12:06:10 3
+penalty GBR33-2 100
+finish IRL41-3 12:05:00 3
+finish D98-1 11:53:20 2
+race O18 Open 13:00:00
+finish D98-1 13:24:07 2
+code NED95-4 OCS
+finish IRL41-3 13:24:07 2
+finish GBR33-2 13:11:51 1
+finish IRL15-5 13:23:20 2
+race O19 Open 14:30:00
+finish IRL41-3 15:16:40 4
+finish NED95-4 15:18:14 4
+code IRL15-5 DNS
+finish D98-1 15:06:10 3
+finish GBR33-2 15:16:40 4
+race O20 Open 16:00:00
+finish GBR33-2 16:24:07 2
+finish IRL41-3 16:24:07 2
+code NED95-4 DNS
+finish IRL15-5 16:23:43 2
+finish D98-1 16:23:20 2

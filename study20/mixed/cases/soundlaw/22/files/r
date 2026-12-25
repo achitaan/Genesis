@@ -1,0 +1,6 @@
+class A = a e
+class K = i A o
+class N = u y w v
+rule   spaced   repeat  :K>N/_ x , x _ # !_xx
+   rule tight:N>K/#(N)_
+  class Z=1

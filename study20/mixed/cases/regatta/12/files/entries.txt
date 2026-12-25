@@ -1,0 +1,56 @@
+regatta Harbour Week
+class A1 A 1216
+class B1 B 1300
+class C1 C 1047
+class C2 C 1222
+class C3 C 991
+class D1 D 950
+class D2 D 891
+boat NED24-1 A1 Gus Ames
+boat NED15-2 A1 Gus Kim
+boat GBR69-3 A1 Kai Young
+boat NED81-4 A1 Tom Young
+boat D5-5 A1 Lea Birk
+boat NED26-6 A1 Quin Birk
+boat NED3-7 A1 Cy Holm
+boat D24-8 A1 Kai Roe
+boat GBR46-9 A1 Flo Roe
+boat NED4-10 A1 Hal Birk
+boat D25-11 A1 Di Vance
+boat GBR94-12 A1 Tom Dale
+boat IRL33-13 B1 Ann Kim
+boat NED51-14 B1 Bo Holm
+boat IRL36-15 B1 Rex Holm
+boat IRL65-16 B1 Max Lee
+boat D24-17 B1 Flo Dale
+boat NED52-18 B1 Hal Lee
+boat GBR38-19 B1 Max Kim
+boat GBR71-20 B1 Gus Dale
+boat GBR72-21 B1 Quin Cole
+boat GBR48-22 B1 Ole Reed
+boat D83-23 B1 Kai Dunn
+boat NED71-24 B1 Tom Reed
+boat D20-25 C1 Nia Wick
+boat D82-26 C1 Cy Kim
+boat D92-27 C3 Gus Wick
+boat D52-28 C1 Rex Young
+boat GBR52-29 C3 Tom Reed
+boat NED65-30 C3 Ole Young
+boat GBR21-31 C3 Cy Reed
+boat GBR6-32 C3 Rex Dale
+boat D21-33 C3 Bo Young
+boat IRL2-34 C1 Bo Wick
+boat D8-35 C2 Sue Roe
+boat GBR75-36 C2 Ida Dunn
+boat NED33-37 D2 Bo Cole
+boat D39-38 D1 Tom Reed
+boat IRL66-39 D2 Bo Ames
+boat GBR19-40 D1 Lea Dale
+boat NED53-41 D1 Max Holm
+boat D22-42 D2 Kai Stone
+boat GBR17-43 D2 Jo Roe
+boat IRL69-44 D1 Lea Holm
+boat IRL12-45 D2 Nia Ames
+boat GBR42-46 D1 Nia Wick
+boat GBR70-47 D2 Gus Holm
+boat D63-48 D1 Quin Young

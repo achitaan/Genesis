@@ -1,0 +1,1 @@
+hours clock --format csv --out h/hours.csv --from 2026-01-01

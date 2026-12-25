@@ -1,0 +1,10 @@
+# spring race
+course Long 31 45 52 31 60 77
+course Middle 31 45 60
+course Short 45 60      # beginners
+class M21 Long limit 90
+class W21 Middle limit 60
+class Open Short
+class M70 Short limit 45
+# end
+class M21 Short

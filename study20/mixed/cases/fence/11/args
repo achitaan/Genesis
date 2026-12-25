@@ -1,0 +1,1 @@
+audit -f json -o a.json school.fw

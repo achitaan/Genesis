@@ -1,0 +1,6 @@
+step 200
+set hold=1
+step 3
+expect word=0
+set hold=0
+step 100

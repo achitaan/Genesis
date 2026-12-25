@@ -1,0 +1,32 @@
+race D1 Dinghy 10:00:00
+finish IRL93-4 10:41:18 3
+finish NED13-2 10:22:26 2
+finish D98-1 10:38:06 3
+finish D78-3 10:36:03 3
+race K1 Keel 10:05:00
+finish D88-6 10:26:45 2
+finish IRL4-5 10:41:39 3
+finish NED98-7 10:42:11 3
+finish IRL30-8 10:41:36 3
+penalty IRL30-8 20
+race D2 Dinghy 11:30:00
+finish NED13-2 12:02:07 3
+finish D98-1 11:42:36 1
+finish D78-3 12:08:37 3
+finish IRL93-4 12:12:33 3
+penalty IRL93-4 30
+race K2 Keel 11:35:00
+finish NED98-7 12:20:47 4
+finish IRL4-5 12:17:31 4
+code IRL30-8 DSQ
+finish D88-6 12:15:22 4
+race D3 Dinghy 13:00:00
+code D78-3 DNS
+code IRL93-4 DNC
+finish D98-1 13:35:32 3
+finish NED13-2 13:48:13 4
+race K3 Keel 13:05:00
+finish D88-6 13:25:44 2
+finish IRL4-5 13:23:29 2
+finish IRL30-8 13:24:10 2
+finish NED98-7 13:23:27 2

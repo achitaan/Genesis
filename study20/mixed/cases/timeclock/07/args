@@ -1,0 +1,1 @@
+pay --staff staff.txt --out out/pay/jan clock --round 5 --paid-break 15 --holiday 2025-12-25 --holiday 2026-01-01 --holiday-rate 250 --night 22:00-06:00 --night-extra 30

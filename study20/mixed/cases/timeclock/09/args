@@ -1,0 +1,1 @@
+hours clock/w2.log clock/w1.log --format csv --by week --to 2026-01-03 --person ann --person gil --person zoe

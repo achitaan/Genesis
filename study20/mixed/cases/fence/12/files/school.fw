@@ -1,0 +1,21 @@
+# school firewall, checked every term
+include net/addresses.fw
+include net/services.fw
+
+policy guests default deny {
+  allow guests -> any !inside : web dns       # only the outside world
+  deny guests -> inside : any log
+}
+
+policy main default deny {
+  use guests
+  allow staff -> servers : web mail ssh
+  allow pupils -> webserver : web
+  deny pupils -> servers : any log
+  allow lab -> webserver : tcp/443            # pupils are allowed already
+  allow inside -> dnsserver : dns
+  deny lab -> filestore : tcp/445
+  allow staff !printer -> filestore : files
+  allow admin -> any : any log
+  allow inside !pupils -> any !inside : web
+}

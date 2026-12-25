@@ -1,0 +1,68 @@
+regatta Harbour Week
+discards 3 5 7
+class Red1 Red 1095
+class Red2 Red 858
+class Red3 Red 1134
+class Blu1 Blue 1270
+class Blu2 Blue 1093
+class Blu3 Blue 879
+boat GBR25-1 Red2 Pia Marsh
+boat D95-2 Red2 Jo Ames
+boat D36-3 Red1 Pia Young
+boat NED36-4 Red1 Lea Holm
+boat GBR37-5 Red2 Lea Marsh
+boat NED56-6 Red1 Cy Lee
+boat IRL13-7 Red1 Flo Birk
+boat IRL57-8 Red3 Rex Stone
+boat IRL64-9 Red3 Ole Reed
+boat NED19-10 Red1 Pia Roe
+boat NED25-11 Red1 Kai Wick
+boat NED17-12 Red3 Kai Stone
+boat IRL71-13 Red1 Ole Vance
+boat NED84-14 Red2 Nia Roe
+boat IRL50-15 Red3 Max Cole
+boat NED21-16 Red3 Sue Lee
+boat IRL69-17 Red3 Quin Kim
+boat GBR99-18 Red3 Rex Ames
+boat D64-19 Red3 Quin Ames
+boat GBR28-20 Red1 Di Ames
+boat GBR48-21 Red2 Hal Birk
+boat NED17-22 Red2 Ann Kim
+boat IRL86-23 Red3 Ida Dunn
+boat IRL60-24 Red1 Ann Reed
+boat NED14-25 Red3 Jo Stone
+boat IRL1-26 Red1 Pia Roe
+boat NED5-27 Red2 Tom Marsh
+boat NED85-28 Red1 Quin Marsh
+boat IRL16-29 Red3 Bo Cole
+boat GBR16-30 Red2 Gus Cole
+boat IRL79-31 Blu3 Quin Reed
+boat IRL41-32 Blu1 Gus Birk
+boat D31-33 Blu3 Tom Birk
+boat IRL50-34 Blu2 Tom Lee
+boat IRL52-35 Blu2 Bo Dunn
+boat IRL20-36 Blu3 Quin Holm
+boat IRL88-37 Blu2 Di Birk
+boat NED44-38 Blu2 Ida Vance
+boat IRL21-39 Blu1 Lea Dale
+boat D57-40 Blu1 Ole Wick
+boat NED58-41 Blu1 Di Lee
+boat GBR76-42 Blu3 Tom Vance
+boat D60-43 Blu3 Cy Kim
+boat IRL52-44 Blu3 Gus Birk
+boat GBR29-45 Blu1 Ann Cole
+boat IRL79-46 Blu3 Sue Birk
+boat GBR7-47 Blu2 Kai Stone
+boat D5-48 Blu3 Bo Ames
+boat GBR52-49 Blu1 Ida Dunn
+boat IRL59-50 Blu3 Flo Holm
+boat IRL99-51 Blu3 Hal Birk
+boat NED66-52 Blu3 Sue Lee
+boat NED73-53 Blu1 Lea Holm
+boat GBR5-54 Blu3 Hal Kim
+boat IRL36-55 Blu3 Jo Reed
+boat GBR7-56 Blu3 Ann Kim
+boat GBR43-57 Blu2 Lea Cole
+boat GBR79-58 Blu2 Cy Birk
+boat D56-59 Blu3 Ole Young
+boat D19-60 Blu1 Flo Reed

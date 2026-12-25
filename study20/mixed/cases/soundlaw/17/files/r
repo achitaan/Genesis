@@ -1,0 +1,5 @@
+rule x: a > 0
+stage A
+stage B
+rule y: b > 0 / _#
+stage x

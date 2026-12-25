@@ -1,0 +1,3 @@
+watch module x y end.q
+step 9
+expect end.input=0 x=6 y=9

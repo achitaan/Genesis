@@ -470,6 +470,36 @@ New test programs found two older faults, both fixed. `[lambda: t for t in ts]` 
 
 Checks of the final version: 608 programs of the test suite, chosen because they use files, have several files, or their generated code changed or copies a dictionary, and 56 programs of earlier trials on their 2,048 cases. All match. 20 test programs and 11 trial programs also ran under the address checker, and 57 more test programs did before the change to bytes. The full `test.py` was not run again. Of eight files of random programs two stop where CPython goes on, with a message that says so. The compiler from before this round stops at the same places.
 
+### A clean test on everything together
+
+After the work on speed the compiler was frozen at 3ee75e8, with all 1,103 tests of `test.py` passing. Two separate sessions wrote six [tasks](../study20/mixed/tasks) of kinds no earlier test had used, each with 40 cases and a large input. Two programs are one file (scores of a sailing regatta, sound changes between languages), two are several files (a circuit simulator, a firewall checker), and two have options and files (a bakery's time clock, orienteering results). Eight new sessions, 4 Opus and 4 Sonnet, wrote all six. Half were told that a native build comes next, half were not. Nothing in the compiler changed between the tasks and the results.
+
+| | Native builds | Plain Python |
+|---|---:|---:|
+| Programs that build at the first attempt | **24 of 24** | 12 of 24, built afterwards |
+| Builds that differ from CPython on the cases | **0 of 960** | 22 of 480, all in one program |
+| Results that differ from the reference programs | 1 of 960 | 4 of 960 |
+| Average time per session for the six programs | 11.2 minutes | 9.9 minutes |
+| Large inputs, build against the same program in CPython | **3.0 to 16.5 times, median 6.9** | |
+
+| Large input | Native program in CPython, seconds | Its build, seconds | Speedup of the four | Plain programs in CPython, seconds |
+|---|---:|---:|---|---:|
+| regatta | 1.82 | 0.44 | 3.0x, 4.1x, 4.4x, 5.4x | 1.90 |
+| soundlaw | 1.31 | 0.20 | 5.3x, 5.3x, 6.8x, 7.4x | 1.89 |
+| gates | 4.21 | 0.35 | 7.7x, 9.0x, 15.3x, 16.5x | 0.58 |
+| fence | 1.37 | 0.19 | 4.4x, 7.0x, 7.8x, 9.4x | 2.49 |
+| timeclock | 3.10 | 0.42 | 6.9x, 7.4x, 7.7x, 8.8x | 2.40 |
+| orient | 2.39 | 0.53 | 3.0x, 3.2x, 5.2x, 8.1x | 2.14 |
+
+Seconds are medians of four programs, best of three runs each ([time_large.py](../study20/mixed/time_large.py)).
+
+- **For authors who know that a build comes next, the bar is met on this test:** every program built the first time, matched CPython and ran faster. One of the 24 was handed in twice because its author edited it afterwards.
+- **For Python written without that knowledge it is not met.** Half of the programs are refused. Four stop at `this statement can never succeed` in the main file, three use `os.fsencode`, two `exec`, one `sys.getfilesystemencoding`, one an attribute of a tuple that the compiler does not find, and one makes the compiler crash.
+- **One plain program builds and is wrong.** It compares with a constant tuple, `item is EDGE`. Where such a tuple is put into a list of tuples of other types, `is` is false. The build gave a wrong word without an error, or stopped with a false one, on 22 of 40 cases. `--check` refuses this build, but a build without `--check` does not. None of the native programs has it. It is not fixed in 3ee75e8.
+- **The circuit simulator shows a limit of the speedup.** Its plain programs turn the circuit into Python code or functions first and need 0.58 seconds, so the native builds are only 1.7 times as fast as what a plain author wrote. In the other five tasks they are 4 to 13 times as fast.
+- **Writing took 13% longer**, and the wait for the last build was 9 to 14 seconds. With four sessions per group this is a rough figure.
+- **The commands of these sessions were not searched** for opened notes. Their instructions told them not to read any.
+
 ### Wrong output without an error
 
 This is the worst kind of fault, because nothing shows that it happened. After the first set of longer programs exposed three, a search with the new programs, hand-written probes and random programs found twelve more kinds. All were in the earlier versions, and all are fixed:

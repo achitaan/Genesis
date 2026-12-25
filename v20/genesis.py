@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import check  # noqa: E402
 from clock import Clock  # noqa: E402
 from desugar import Desugar  # noqa: E402
 from emit import Emit  # noqa: E402
@@ -203,8 +204,12 @@ def main():
     p.add_argument("-o", dest="out")
     p.add_argument("--strict", action="store_true", help="refuse a program unless everything is proved or handled")
     p.add_argument("--fallback", action="store_true", help="when a program can't be compiled, say why and let CPython run it")
+    p.add_argument("--check", action="store_true", help="run the program on many inputs, in Python and as built, and refuse it if the results differ")
+    p.add_argument("--sample", action="append", default=[], metavar="FILE", help="with --check: a file, or a folder of files, with typical input for the program; may be repeated")
     p.add_argument("args", nargs="*")
     a = p.parse_args()
+    if a.sample and not a.check or a.check and a.command != "build":
+        p.error("--check goes with build, and --sample with --check")
     if a.fallback and (a.strict or a.command == "prove"):
         p.error("--fallback goes with build or run, and not with --strict")
     try:
@@ -223,7 +228,10 @@ def main():
         if a.command == "prove":
             return 0
         if a.command == "build":
-            build(s, a.source, a.out or Path(a.source).stem)
+            out = a.out or Path(a.source).stem
+            if a.check:
+                return checked(a, s, out)
+            build(s, a.source, out)
             return 0
         with tempfile.TemporaryDirectory() as tmp:
             build(s, a.source, f"{tmp}/program")
@@ -237,6 +245,29 @@ def main():
             raise
         return refused(a, f"{a.source}: internal error: {type(e).__name__}: {e}")
     return 1
+
+
+def checked(a, s, out):
+    """Build, and hand the program over only if it does what Python does on every input tried."""
+    out = Path(out)
+    new = out.with_name(f".{out.name}.{os.getpid()}")
+    python = check.Python(a.source, check.read(a.sample), a.args)
+    try:
+        build(s, a.source, new)
+        found, reached = python.results()
+        if not found:
+            raise Refused(0, "the check could not run the program in Python")
+        r = check.compare(found, reached, new, a.source, a.args)
+        if r.differ:
+            example = out.with_name(out.name + ".input")
+            example.write_bytes(r.example[0])
+            return refused(a, f"{a.source}: {r.text()}. The input is in {example}")
+        new.replace(out)
+        print(f"{a.source}: {r.text()}", file=sys.stderr)
+        return 0
+    finally:
+        python.close()
+        new.unlink(missing_ok=True)
 
 
 def refused(a, why):

@@ -9,6 +9,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import check
 import genesis  # noqa: E402
 from types_ import Refused  # noqa: E402
 
@@ -120,6 +121,28 @@ def falls_back():
     return None
 
 
+def checks():
+    """--check hands over a build that does what Python does, and tells when another program does not."""
+    text = "import sys\nfor line in sys.stdin:\n    w = line.split()\n    if w and w[0] == 'twice':\n        print(int(w[1]) * 2)\n    else:\n        print('no', len(w))\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        src, other, sample = Path(tmp) / "p.py", Path(tmp) / "other", Path(tmp) / "sample"
+        src.write_text(text)
+        sample.write_text("twice 4\nx\n")
+        r = subprocess.run([sys.executable, HERE / "genesis.py", "build", "--check", "--sample", sample, src, "-o", f"{tmp}/x"], capture_output=True, text=True)
+        if r.returncode or "matches Python on" not in r.stderr or not Path(f"{tmp}/x").exists():
+            return f"a right build: {r.stderr}"
+        other.write_text(f"#!{sys.executable}\n" + text.replace("* 2", "+ 4"))
+        other.chmod(0o755)
+        python = check.Python(src, [b"twice 4\n"], runs=300)
+        try:
+            found = check.compare(*python.results(), other, src)
+        finally:
+            python.close()
+        if not found.differ or not found.example[0].startswith(b"twice"):
+            return f"a wrong build: {found.text()}"
+    return None
+
+
 def main():
     bad = 0
     with ThreadPoolExecutor(os.cpu_count()) as ex:
@@ -149,7 +172,10 @@ def main():
     if problem := falls_back():
         bad += 1
         print(f"FAIL fallback: {problem}")
-    print(f"{len(SAME) + len(PROOFS) + len(REFUSED) + 1 - bad} passed, {bad} failed")
+    if problem := checks():
+        bad += 1
+        print(f"FAIL check: {problem}")
+    print(f"{len(SAME) + len(PROOFS) + len(REFUSED) + 2 - bad} passed, {bad} failed")
     return bad != 0
 
 

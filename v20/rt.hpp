@@ -1517,7 +1517,9 @@ inline Str readline_(int L) { slurp(L); if (stdin_.at >= stdin_.all.n) return St
 inline Str input_(int L) { Str r = readline_(L); if (!r.n) fail(E_EOF, "EOF when reading a line", L); return r.p[r.n - 1] == '\n' ? r.sub(0, r.n - 1) : r; }
 struct StdinCur { int L; Str s; bool next() { s = readline_(L); return s.n; } Str get() { return s; } };
 template <class T> [[noreturn]] None exit_(const T &x, int L) {
-  if constexpr (std::is_same_v<T, Int>) throw PyErr{E_Exit, str_(x), -1}; else if constexpr (std::is_same_v<T, None>) throw PyErr{E_Exit, S_("0"), -1}; else throw PyErr{E_Exit, str_(x), L}; }
+  if constexpr (is_un<T>::value) { std::visit([&](auto &&y) { exit_(y, L); }, x.v); __builtin_unreachable(); }
+  else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) throw PyErr{E_Exit, x ? S_("1") : S_("0"), -1};
+  else if constexpr (std::is_same_v<T, Int>) throw PyErr{E_Exit, str_(x), -1}; else if constexpr (std::is_same_v<T, None>) throw PyErr{E_Exit, S_("0"), -1}; else throw PyErr{E_Exit, str_(x), L}; }
 struct Depth { int L; Depth(int l) : L(l) { if (++d > max) { --d; fail(E_Recursion, "maximum recursion depth exceeded", l); } } ~Depth() { --d; } static inline int d = 0, max = 990; };
 inline None set_limit(Int n, int L) { if (n.v < 2) fail(E_Value, "recursion limit must be greater or equal than 1", L); Depth::max = n.small() ? (int)std::clamp<int64_t>(n.i() - 10, 1, 1000000) : 1000000; return {}; }
 template <class A, class... K> HOT bool isk(const A &x) {

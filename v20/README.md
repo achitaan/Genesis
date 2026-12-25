@@ -463,7 +463,7 @@ The gain was then measured on programs that the round had not looked at: the rec
 - **No program is slower than CPython now.** Before, four of the 48 were. Over all 48 the median rose from 2.7 to 3.7 times.
 - **The 23 are not a clean test of the second change.** I had not profiled them, but they were in the group whose times led to it, and they do the same eight tasks. The clean figure is the 1.17 times of the first measurement, for the first set of changes.
 - **Times on this machine vary**, by up to a fifth between runs of the same build. Small differences mean nothing.
-- **What is left is mostly the operating system's work** of opening, reading and listing files, which is the same for both.
+- **The operating system sets a limit for programs with many small files.** In one file sorter and one release-notes program it now takes two thirds of the time, and the same in CPython. In the trackers it is a fifth, and in the migrations next to nothing, so there the program's own work still dominates.
 - Building a program takes as long as before.
 
 New test programs found two older faults, both fixed. `[lambda: t for t in ts]` gave every function its own value instead of the last one, and at the top level of a program garbage or a crash. And `open(path, newline=x)` with an `x` that is `None` at run time stopped with a false `TypeError`.

@@ -6,6 +6,8 @@
 #include <unistd.h>
 struct OpenFile { int fd = -1; std::string out; bool odd = false, fresh = true; };  // odd: positions in the text are not positions in the file
 inline std::vector<OpenFile> files_;
+inline std::vector<size_t> unsent;  // the files with something in out, some of them perhaps no more
+inline void keep(OpenFile &f) { if (f.out.empty()) unsent.push_back(&f - files_.data()); }  // before something is added to out
 [[noreturn]] COLD inline void os_fail(int n, const Str &path, int L, const Str *to = nullptr) {
   std::string why = strerror(n), m = "[Errno " + std::to_string(n) + "] " + why + ": ", a = "(" + std::to_string(n) + ", "; put_quoted(m, path); if (to) { m += " -> "; put_quoted(m, *to); }
   put_quoted(a, mkstr(why)); a += ')';
@@ -13,7 +15,7 @@ inline std::vector<OpenFile> files_;
   fail(PyErr{k, mkstr(m), L, 2, mkstr(a)});
 }
 inline void push_out(OpenFile &f) { size_t i = 0; while (i < f.out.size()) { ssize_t k = ::write(f.fd, f.out.data() + i, f.out.size() - i); if (k <= 0) break; i += k; } f.out.clear(); }
-inline None file_flush() { for (auto &f : files_) if (f.fd >= 0) push_out(f); return {}; }
+inline None file_flush() { if (!unsent.empty()) { for (size_t i : unsent) if (files_[i].fd >= 0) push_out(files_[i]); unsent.clear(); } return {}; }
 struct FilesEnd { FilesEnd() { at_end = [] { file_flush(); }; } };
 inline FilesEnd files_end;
 inline const char *cpath(const Str &p, std::string &s, int L) { s = p.s(); if (s.find('\0') != std::string::npos) fail(E_Value, "embedded null byte", L); return s.c_str(); }
@@ -68,10 +70,32 @@ inline std::string file_decode(OpenFile &f, std::string s, char enc, const std::
   }
   return out;
 }
+// All that is left of a file as text. Usual files are read straight into the buffer of the result.
+inline Str file_rest(Int id, const Str &enc, const Str &how, bool whole, int L) {
+  auto &f = files_[id.i()]; char e = coding(enc, L); struct stat st; file_flush();
+  if (e != 's' && !fstat(f.fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0) {
+    off_t at = lseek(f.fd, 0, SEEK_CUR); size_t room = at >= 0 && at < st.st_size ? st.st_size - at : 0, n = 0; Buf *b = newbuf(room + 1); ssize_t k;
+    while (n <= room && (k = ::read(f.fd, b->d + n, room + 1 - n)) > 0) n += k;
+    bool ascii = all_ascii(b->d, n); Str s(b, b->d, n); b->ascii = ascii; if (n) f.fresh = false;
+    if (n <= room && (ascii || e == 'u' && valid_utf8(b->d, n))) return n ? s : Str();
+    return mkstr(file_decode(f, s.s() + (n > room ? file_all(id) : ""), e, how.s(), whole, L));  // it grew while it was read, or is not plain
+  }
+  std::string raw = file_all(id), s = file_decode(f, raw, e, how.s(), whole, L); if (!raw.empty()) f.fresh = false; return mkstr(s);
+}
 // nl is t for the translation of all line ends, or the newline argument of open(), which may be empty.
+inline Str file_text(Int id, const Str &nl, const Str &enc, const Str &how, int L) {
+  Str s = file_rest(id, enc, how, true, L); if (nl.n != 1 || nl.p[0] != 't' || !memchr(s.p, '\r', s.n)) return s;
+  files_[id.i()].odd = true; std::string o; o.reserve(s.n);
+  for (size_t i = 0; i < s.n; ++i) if (s.p[i] != '\r') o += s.p[i]; else { o += '\n'; if (i + 1 < s.n && s.p[i + 1] == '\n') ++i; }
+  return mkstr(o);
+}
 inline Ref<List<Str>> file_lines(Int id, const Str &nl, const Str &enc, const Str &how, bool whole, int L) {
-  auto &f = files_[id.i()]; std::string end = nl.s(), raw = file_all(id), s = file_decode(f, raw, coding(enc, L), how.s(), whole, L); if (!raw.empty()) f.fresh = false;
-  auto r = mk<List<Str>>(); std::string one; auto cut = [&] { r->v.push_back(mkstr(one)); one.clear(); };
+  auto &f = files_[id.i()]; std::string end = nl.s(); Str all = file_rest(id, enc, how, whole, L); auto r = mk<List<Str>>();
+  if (end == "\n" || end == "t" && !memchr(all.p, '\r', all.n)) {  // the lines are parts of one buffer
+    for (size_t i = 0; i < all.n;) { auto q = (const char *)memchr(all.p + i, '\n', all.n - i); size_t k = q ? q - all.p + 1 - i : all.n - i; r->v.push_back(all.sub(i, k)); i += k; }
+    return r;
+  }
+  std::string s = all.s(), one; auto cut = [&] { r->v.push_back(mkstr(one)); one.clear(); };
   for (size_t i = 0; i < s.size(); ++i) {
     char c = s[i]; bool both = c == '\r' && i + 1 < s.size() && s[i + 1] == '\n';
     if (end == "t" && c == '\r') { if (both) ++i; c = '\n'; f.odd = true; }
@@ -82,9 +106,10 @@ inline Ref<List<Str>> file_lines(Int id, const Str &nl, const Str &enc, const St
   if (!one.empty()) cut();
   return r;
 }
-inline Ref<List<Int>> file_bytes(Int id, int) { std::string s = file_all(id); auto r = mk<List<Int>>(); for (unsigned char c : s) r->v.push_back(Int(c)); return r; }
+inline Ref<List<Int>> file_bytes(Int id, int) { std::string s = file_all(id); auto r = mk<List<Int>>(); size_t n = s.size(); r->v.resize(n); Int *to = r->v.data(); for (size_t i = 0; i < n; ++i) to[i].v = (int64_t)(unsigned char)s[i] * 2; return r; }
 inline None file_put(Int id, const Str &s, const Str &enc, const Str &how, int L) {
   auto &f = files_[id.i()]; char e = enc.n == 5 && !memcmp(enc.p, "utf-8", 5) ? 'u' : coding(enc, L);
+  keep(f);
   if (e == 's') { if (f.fresh && !lseek(f.fd, 0, SEEK_CUR)) f.out += "\xef\xbb\xbf"; f.odd = true; }
   f.fresh = false;
   if (e == 'u' || e == 's' || all_ascii(s.p, s.n)) f.out.append(s.p, s.n);
@@ -110,7 +135,7 @@ inline None out_bytes(Int fd, const Ref<List<Int>> &xs) {
   flush_out(); std::string s; for (auto &x : xs->v) s += (char)x.i(); fwrite(s.data(), 1, s.size(), stderr); return {};
 }
 inline bool is_tty(Int fd) { return isatty((int)fd.i()); }
-inline None file_putb(Int id, const Ref<List<Int>> &xs, int) { auto &f = files_[id.i()]; for (auto &x : xs->v) f.out += (char)x.i(); if (f.out.size() > 1 << 16) push_out(f); return {}; }
+inline None file_putb(Int id, const Ref<List<Int>> &xs, int) { auto &f = files_[id.i()]; keep(f); size_t at = f.out.size(), n = xs->v.size(); f.out.resize(at + n); const Int *v = xs->v.data(); for (size_t i = 0; i < n; ++i) f.out[at + i] = (char)v[i].i(); if (f.out.size() > 1 << 16) push_out(f); return {}; }
 inline None file_close(Int id, int) { auto &f = files_[id.i()]; push_out(f); ::close(f.fd); f.fd = -1; return {}; }
 // what: 0 exists, 1 a file, 2 a directory, 4 exists as a link or anything else, 5 a link; 3 the size and from 10 the other fields; 100 more to look at a link itself; from 1000 access().
 inline Int os_stat(const Str &path, Int what, int L) {

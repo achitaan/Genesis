@@ -415,7 +415,7 @@ The times above are mostly Python's startup. So the 16 native programs also ran 
 | migrate | 0.76 to 64.37 | 0.25 to 13.61 | 2.3x, 2.5x, 3.0x, 4.7x | 2.8x |
 | tracker | 0.61 to 0.91 | 0.24 to 0.44 | 1.8x, 2.6x, 2.6x, 2.7x | 2.6x |
 
-**The fair figure for longer runs is 1.8 to 12.1 times, median 4.6**, not the 13 to 15 times of the short runs. Programs that calculate gain most. The tracker opens and reads 9,999 small files, and the operating system takes the same time for that in both. A profile of one migrate program shows it joining texts and putting them into sets, which CPython also does in compiled code. The algorithm matters more than the compiler here: one session's migrate takes 64 seconds in Python and another's 0.8, for the same result.
+**The fair figure for longer runs is 1.8 to 12.1 times, median 4.6**, not the 13 to 15 times of the short runs. The [round after the next](#programs-that-mostly-handle-text-and-files) made the trackers and migrations faster. Programs that calculate gain most. The tracker opens and reads 9,999 small files, and the operating system takes the same time for that in both. A profile of one migrate program shows it joining texts and putting them into sets, which CPython also does in compiled code. The algorithm matters more than the compiler here: one session's migrate takes 64 seconds in Python and another's 0.8, for the same result.
 
 ### A series of changes to programs of several files
 
@@ -440,6 +440,35 @@ The next test repeats the series of changes from above with programs of several 
 - **What the sessions knew.** All their 409 recorded commands were searched. None opened the project's notes, the compiler or an earlier test.
 
 After the support for `posixpath` the tests did not run in full again. That change only touches programs that import this module: the syntax trees of all other programs in `study20` and `programs` are the same as before.
+
+### Programs that mostly handle text and files
+
+Trackers and migrations gained least on large inputs, so this round went to the speed of texts and files. Two [profiles](../study20/speed) came first, of the issue tracker and of the migration tool. There was room:
+
+- **Every opening of a file looked at all files opened before.** With 9,999 small files that took about half of the work of the trackers. Now only files with something left to write are looked at.
+- **Reading, splitting, joining and slicing texts** made more copies than needed. A text file is now read straight into the text, and its lines are parts of it.
+- **A search loop over a list** counted references for every item. It no longer does when nothing in the loop can change a collection.
+
+The gain was then measured on programs that the round had not looked at: the recipe books and spreadsheets, and the 32 programs with options and files from the two tests above, on [large inputs](../study20/speed/gen.py) for each. That first measurement ([first.json](../study20/speed/first.json)) showed a median gain of only 1.17 times for the 32, and that a few were no faster than CPython, before or after. The profiles of nine of them showed one cause: they open files as bytes, and `encode` and `decode` went byte by byte through a list. Both now handle a whole text at once, and so do writing bytes, `find`, `split` and `replace`. The table has the final version ([final.json](../study20/speed/final.json), from [time_speed.py](../study20/speed/time_speed.py)). Best of five runs, or three for CPython, startup included. Each cell is the median of its programs. Output, exit code and all files written are the same as CPython's in all 48.
+
+| Programs | Number | Speedup before | Speedup now | Now against before | Range now |
+|---|---:|---:|---:|---:|---:|
+| Issue tracker, tuned for | 4 | 2.7x | **4.3x** | 1.66x | 3.9x to 4.8x |
+| Migration tool, tuned for | 4 | 2.9x | **3.8x** | 1.28x | 2.8x to 4.8x |
+| Options and files, the 9 profiled after the first measurement | 9 | 1.2x | **3.3x** | 2.34x | 1.7x to 5.6x |
+| Options and files, the 23 never profiled | 23 | 2.3x | **3.2x** | 1.48x | 1.9x to 7.5x |
+| Recipe book and spreadsheet, never profiled | 8 | 8.5x | 8.7x | 1.06x | 6.1x to 12.0x |
+
+- **The gain carries over to other programs with files, but not to all programs.** The recipe books and spreadsheets are hardly faster, and 1.06 is within the noise.
+- **No program is slower than CPython now.** Before, four of the 48 were. Over all 48 the median rose from 2.7 to 3.7 times.
+- **The 23 are not a clean test of the second change.** I had not profiled them, but they were in the group whose times led to it, and they do the same eight tasks. The clean figure is the 1.17 times of the first measurement, for the first set of changes.
+- **Times on this machine vary**, by up to a fifth between runs of the same build. Small differences mean nothing.
+- **What is left is mostly the operating system's work** of opening, reading and listing files, which is the same for both.
+- Building a program takes as long as before.
+
+New test programs found two older faults, both fixed. `[lambda: t for t in ts]` gave every function its own value instead of the last one, and at the top level of a program garbage or a crash. And `open(path, newline=x)` with an `x` that is `None` at run time stopped with a false `TypeError`.
+
+Checks of the final version: 608 programs of the test suite, chosen because they use files, have several files, or their generated code changed or copies a dictionary, and 56 programs of earlier trials on their 2,048 cases. All match. 20 test programs and 11 trial programs also ran under the address checker, and 57 more test programs did before the change to bytes. The full `test.py` was not run again. Of eight files of random programs two stop where CPython goes on, with a message that says so. The compiler from before this round stops at the same places.
 
 ### Wrong output without an error
 
@@ -510,6 +539,8 @@ The eighth to thirteenth sets, their practice sets and the random programs found
 - `copy.deepcopy` copied the members of an `Enum`, and an empty dictionary view or range counted as true.
 
 None of the earlier comparisons had hit them. Programs in [programs](programs) guard them, and [fuzz/programs.py](fuzz/programs.py) writes random typed programs, compares them with CPython, and also checks the order in which steps run. Its last batches had no differences. More faults of this kind may remain, in combinations that neither the programs nor the random tests reach.
+
+The round on text and files found one more, in all earlier versions: functions made in a comprehension that keep its variable, as in `[lambda: t for t in ts]`, each kept their own value instead of the last one, and at the top level of a program they gave garbage or crashed.
 
 ### Other details
 

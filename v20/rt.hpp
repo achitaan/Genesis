@@ -138,6 +138,13 @@ inline Buf *newbuf(size_t n) {
   b->rc = 0; b->cap = n; b->ascii = false; b->d[n] = 0;
   return b;
 }
+// Copies a text that is mostly short, without a call for up to 16 bytes.
+HOT void copy(char *d, const char *p, size_t n) {
+  if (n > 16) memcpy(d, p, n);
+  else if (n >= 8) { uint64_t a, b; memcpy(&a, p, 8); memcpy(&b, p + n - 8, 8); memcpy(d, &a, 8); memcpy(d + n - 8, &b, 8); }
+  else if (n >= 4) { uint32_t a, b; memcpy(&a, p, 4); memcpy(&b, p + n - 4, 4); memcpy(d, &a, 4); memcpy(d + n - 4, &b, 4); }
+  else if (n) { char a = p[0], b = p[n / 2], c = p[n - 1]; d[0] = a; d[n / 2] = b; d[n - 1] = c; }
+}
 inline Str mkstr(const char *p, size_t n) {
   if (!n) return Str();
   Buf *b = newbuf(n); memcpy(b->d, p, n); b->ascii = all_ascii(p, n);
@@ -597,9 +604,10 @@ inline uint64_t hash_(const Frac &a) { return cmp(a.d, Int(1)) == 0 ? hash_(a.n)
 template <class T> requires(is_time<T>) uint64_t hash_(const T &a) { return mix(tkey(a).first * 0x9e3779b97f4a7c15ull ^ tkey(a).second); }
 inline uint64_t hash_(const Dec &a) { return hash_(fromq(toq(a))); }
 HOT uint64_t hash_(const Str &s) {
-  uint64_t h = s.n * 0x9e3779b97f4a7c15ull; size_t i = 0; uint64_t w;
-  for (; i + 8 <= s.n; i += 8) { memcpy(&w, s.p + i, 8); h = mix(h ^ w); }
-  w = 0; for (size_t k = 0; i < s.n; ++i, k += 8) w |= (uint64_t)(unsigned char)s.p[i] << k;
+  uint64_t h = s.n * 0x9e3779b97f4a7c15ull, w = 0; const char *p = s.p; size_t n = s.n;
+  if (n >= 8) { for (size_t i = 0; i + 8 < n; i += 8) { memcpy(&w, p + i, 8); h = mix(h ^ w); } memcpy(&w, p + n - 8, 8); }  // the last part may overlap the one before
+  else if (n >= 4) { uint32_t a, b; memcpy(&a, p, 4); memcpy(&b, p + n - 4, 4); w = (uint64_t)a << 32 | b; }
+  else if (n) w = (uint64_t)(unsigned char)p[0] << 16 | (uint64_t)(unsigned char)p[n / 2] << 8 | (unsigned char)p[n - 1];
   return mix(h ^ w);
 }
 inline uint64_t hash_(const Cls &c) { return hash_(c.name); }
@@ -762,7 +770,7 @@ template <class C> C slice_vec(const C &v, OI a, OI b, OI c, int L) {
 }
 template <class T> Ref<List<T>> slice(const Ref<List<T>> &x, OI a, OI b, OI c, int L) { return mk<List<T>>(slice_vec(x->v, a, b, c, L)); }
 template <class T> Vt<T> slice(const Vt<T> &x, OI a, OI b, OI c, int L) { return Vt<T>{mk<List<T>>(slice_vec(x.r->v, a, b, c, L))}; }
-inline Str slice(const Str &x, OI a, OI b, OI c, int L) {
+inline Str slice_any(const Str &x, OI a, OI b, OI c, int L) {
   int64_t s, e, st; bool as = x.ascii();
   if (slice_(a, b, c, as ? x.n : slen(x), s, e, st, L)) {
     if (s >= e) return Str();
@@ -773,6 +781,14 @@ inline Str slice(const Str &x, OI a, OI b, OI c, int L) {
   if (!as) while (i < x.n) { size_t k = u8len(x.p[i]); cs.push_back(x.sub(i, k)); i += k; }
   for (int64_t k = s; st > 0 ? k < e : k > e; k += st) { if (as) o += x.p[k]; else o.append(cs[k].p, cs[k].n); }
   return mkstr(o);
+}
+// x[a:b] of a text that is known to be ASCII, for a and b that are not huge.
+inline Str cut(const Str &x, int64_t a, int64_t b) {
+  int64_t n = x.n; if (a < 0) a = std::max<int64_t>(0, a + n); if (b < 0) b += n; if (b > n) b = n; return a < b ? x.sub(a, b - a) : Str();
+}
+HOT Str slice(const Str &x, OI a, OI b, OI c, int L) {
+  if (!c && x.b && x.b->ascii && (!a || a->small()) && (!b || b->small())) return cut(x, a ? a->i() : 0, b ? b->i() : INT64_MAX);
+  return slice_any(x, a, b, c, L);
 }
 [[noreturn]] void slice_fail(int64_t have, int64_t want, int L);
 template <class T> None del_slice(const Ref<List<T>> &x, OI a, OI b, OI c, int L) {
@@ -846,6 +862,8 @@ template <class K, class V> TabCur<K, V, 0> cur(const Ref<Dict<K, V>> &x, int L)
 inline StrCur cur(const Str &x, int) { return {x}; }
 template <class C> requires(is_cur<C>::value) C cur(C c, int) { return c; }
 template <class T, class... A> ArrCur<T, sizeof...(A)> arr(A &&...a) { return {{co<T>(std::forward<A>(a))...}}; }
+// Room for the items of a new list: as many as there will be if that is known, or a few.
+template <class C, class V> HOT void ready(const C &c, V &v) { if constexpr (requires { seq_of<D<decltype(c.r)>>::get(c.r).size(); }) v.reserve(seq_of<D<decltype(c.r)>>::get(c.r).size()); }
 template <class C> using El = D<decltype(std::declval<C &>().get())>;
 template <class C> struct EnumCur { C c; Int i; bool on = false; HOT bool next() { if (on) i = add(i, Int(1)); on = true; return c.next(); } auto get() { return std::tuple<Int, El<C>>(i, c.get()); } };
 template <class... C> struct ZipCur { std::tuple<C...> c; bool next() { return std::apply([](auto &...x) { return (x.next() && ...); }, c); } auto get() { return std::apply([](auto &...x) { return std::tuple<El<C>...>(x.get()...); }, c); } };
@@ -899,7 +917,8 @@ template <class T, class C> Ref<Iter<T>> iter_(C c, int L) {
 template <class K, class V, class X> None update_pairs(const Ref<Dict<K, V>> &d, X &&x, int L) { each(x, L, [&](auto &&y) { if constexpr (std::is_same_v<D<decltype(y)>, None>) stop("unreachable code reached", L); else d->set(co<K>(at<0>(y)), co<V>(at<1>(y))); return true; }); return {}; }
 template <class K, class V, class X> Ref<Dict<K, V>> dict_(X &&x, int L) {
   auto d = mk<Dict<K, V>>();
-  if constexpr (is_table<D<X>>::value) { for (auto &e : x->e) if (e.on) d->set(co<K>(e.k), co<V>(e.v)); } else update_pairs(d, x, L);
+  if constexpr (std::is_same_v<D<X>, Ref<Dict<K, V>>>) { d->e = x->e; d->tab = x->tab; d->live = x->live; d->first = x->first; d->used = x->used; }
+  else if constexpr (is_table<D<X>>::value) { for (auto &e : x->e) if (e.on) d->set(co<K>(e.k), co<V>(e.v)); } else update_pairs(d, x, L);
   return d;
 }
 
@@ -997,6 +1016,13 @@ template <class T, class F> None m_sort(const Ref<List<T>> &x, F key, bool rev, 
 
 // ---------- membership ----------
 inline bool in_range(Int x, RangeCur r) { return r.c.v > 0 ? cmp(r.a, x) <= 0 && cmp(x, r.b) < 0 && mod(sub(x, r.a), r.c, 0).v == 0 : cmp(x, r.a) <= 0 && cmp(x, r.b) > 0 && mod(sub(r.a, x), neg(r.c), 0).v == 0; }
+// Whether b is somewhere in a.
+inline bool holds(const Str &a, const Str &b) {
+  if (b.n != 1) return !b.n || (b.n <= a.n && memmem(a.p, a.n, b.p, b.n));
+  if (a.n > 16) return memchr(a.p, b.p[0], a.n);
+  for (size_t i = 0; i < a.n; ++i) if (a.p[i] == b.p[0]) return true;
+  return false;
+}
 template <class A, class B> bool in_(const A &a, const B &b, int L) {
   if constexpr (is_table<B>::value) {
     using K = D<decltype(b->e[0].k)>;
@@ -1004,7 +1030,7 @@ template <class A, class B> bool in_(const A &a, const B &b, int L) {
     else if constexpr (in_un<A, K>::value) return b->has(co<K>(a));
     else { if (!b->live) return false; bool r = false; for (auto &x : b->e) if (x.on && eq(a, x.k)) { r = true; break; } return r; }
   } else if constexpr (std::is_same_v<B, Str>) {
-    if constexpr (std::is_same_v<A, Str>) return a.n == 0 || (a.n <= b.n && memmem(b.p, b.n, a.p, a.n)); else if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return in_(x, b, L); }, a.v); else fail(E_Type, concat(T_("'in <string>' requires string as left operand, not "), tpname_(a)), L);
+    if constexpr (std::is_same_v<A, Str>) return holds(b, a); else if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return in_(x, b, L); }, a.v); else fail(E_Type, concat(T_("'in <string>' requires string as left operand, not "), tpname_(a)), L);
   } else if constexpr (tup_of<B>::ok) return std::apply([&](auto &&...x) { return (eq(a, x) || ...); }, tup_of<B>::get(b));
   else if constexpr (std::is_same_v<B, RangeCur>) { if constexpr (std::is_same_v<A, double>) return a == std::floor(a) && std::fabs(a) < 1e300 && in_range(fromq(mpq_class(a)).n, b); else if constexpr (is_num<A>) return in_range(num(a), b); else if constexpr (is_un<A>::value) return std::visit([&](auto &&x) { return in_(x, b, L); }, a.v); else return false; }
   else { bool r = false; each(b, L, [&](auto &&y) { return !(r = eq(a, y)); }); return r; }
@@ -1198,7 +1224,7 @@ __attribute__((noinline)) inline Str glue(const Piece *a, size_t k) {
   size_t n = 0; for (size_t i = 0; i < k; ++i) n += a[i].n;
   if (!n) return Str();
   Buf *b = newbuf(n); char *d = b->d;
-  for (size_t i = 0; i < k; ++i) { memcpy(d, a[i].p, a[i].n); d += a[i].n; }
+  for (size_t i = 0; i < k; ++i) { copy(d, a[i].p, a[i].n); d += a[i].n; }
   b->ascii = all_ascii(b->d, n); return Str(b, b->d, n);
 }
 template <class A> struct Shown { Str s; Shown(const A &x) : s(str_(x)) {} Piece piece() const { return {s.p, s.n}; } };
@@ -1320,9 +1346,22 @@ template <class T> Fv fmt_(const T &x0, const Str &spec, int L) {
   }
 }
 inline bool is_space_at(const Str &s, size_t i, size_t &k) { unsigned char c = s.p[i]; if (c < 0x80) { k = 1; return sp(c); } size_t j = i; uint32_t u = u8get(s.p, j); k = j - i; return in_ranges(uni_space, u); }
+// Collects parts of a text, and makes the list of them in one go.
+struct Parts {
+  const Str &s; size_t n = 0, a[32][2]; Vec<Str> v;
+  explicit Parts(const Str &x) : s(x) {}
+  HOT void add(size_t i, size_t k) { if (UNLIKELY(n == 32)) spill(0); a[n][0] = i; a[n++][1] = k; }
+  __attribute__((noinline)) void spill(int) {
+    size_t m = v.size(); if (m + n > v.capacity()) v.reserve(m ? 2 * (m + n) : n); v.resize(m + n); int64_t used = 0;
+    for (size_t i = 0; i < n; ++i) if (a[i][1]) { Str &x = v[m + i]; x.b = s.b; x.p = s.p + a[i][0]; x.n = a[i][1]; ++used; }
+    if (s.b) s.b->rc += used; n = 0;
+  }
+  Ref<List<Str>> list() { spill(0); auto r = mk<List<Str>>(); r->v.swap(v); return r; }
+};
 inline Ref<List<Str>> m_split(const Str &s, int) {
-  auto r = mk<List<Str>>(); r->v.reserve(8); size_t i = 0;
-  if (s.ascii()) { const char *p = s.p; size_t n = s.n; while (true) { while (i < n && sp(p[i])) ++i; if (i >= n) break; size_t j = i; while (i < n && !sp(p[i])) ++i; r->v.push_back(s.sub(j, i - j)); } return r; }
+  size_t i = 0;
+  if (s.ascii()) { Parts q(s); const char *p = s.p; size_t n = s.n; while (true) { while (i < n && sp(p[i])) ++i; if (i >= n) break; size_t j = i; while (i < n && !sp(p[i])) ++i; q.add(j, i - j); } return q.list(); }
+  auto r = mk<List<Str>>();
   size_t k; while (true) { while (i < s.n && is_space_at(s, i, k)) i += k; if (i >= s.n) break; size_t j = i; while (i < s.n && !is_space_at(s, i, k)) i += k; r->v.push_back(s.sub(j, i - j)); }
   return r;
 }
@@ -1334,9 +1373,9 @@ inline Ref<List<Str>> m_split(const Str &s, None, Int m, int L) { // whitespace,
 }
 inline Ref<List<Str>> m_split(const Str &s, const Str &d, Int m, int L) {
   if (!d.n) fail(E_Value, "empty separator", L);
-  auto r = mk<List<Str>>(); size_t i = 0; int64_t c = m.v < 0 ? INT64_MAX : m.i();
-  while (c-- > 0) { const char *q = d.n == 1 ? (const char *)memchr(s.p + i, d.p[0], s.n - i) : (const char *)memmem(s.p + i, s.n - i, d.p, d.n); if (!q) break; r->v.push_back(s.sub(i, q - s.p - i)); i = q - s.p + d.n; }
-  r->v.push_back(s.sub(i, s.n - i)); return r;
+  Parts r(s); size_t i = 0; int64_t c = m.v < 0 ? INT64_MAX : m.i();
+  while (c-- > 0) { const char *q = d.n == 1 ? (const char *)memchr(s.p + i, d.p[0], s.n - i) : (const char *)memmem(s.p + i, s.n - i, d.p, d.n); if (!q) break; r.add(i, q - s.p - i); i = q - s.p + d.n; }
+  r.add(i, s.n - i); return r.list();
 }
 template <class T> bool is_none(const T &x);
 inline Ref<List<Str>> m_split(const Str &s, const Str &d, int L) { return m_split(s, d, Int(-1), L); }
@@ -1442,7 +1481,7 @@ template <class X> Str m_join(const Str &s, X &&x, int L) {
     auto &v = x->v; if (v.empty()) return Str(); if (v.size() == 1) return v[0];
     size_t n = s.n * (v.size() - 1); for (auto &y : v) n += y.n; if (!n) return Str();
     Buf *b = newbuf(n); char *d = b->d; bool f = true;
-    for (auto &y : v) { if (!f && s.n) { memcpy(d, s.p, s.n); d += s.n; } f = false; if (y.n == 1) *d++ = y.p[0]; else { memcpy(d, y.p, y.n); d += y.n; } }
+    for (auto &y : v) { if (!f) { copy(d, s.p, s.n); d += s.n; } f = false; copy(d, y.p, y.n); d += y.n; }
     b->ascii = all_ascii(b->d, n); return Str(b, b->d, n);
   }
   Scratch q; std::string &o = q.o; bool f = true;
@@ -1704,3 +1743,31 @@ inline void on_big_stack(void (*f)()) {
   f();
 }
 template <class T> decltype(auto) as_un(const T &x) { if constexpr (wrapped<T>) return as_un(plain(x)); else if constexpr (is_un<T>::value) return (x.v); else return std::variant<T>(x); }
+// bytes are lists of numbers from 0 to 255 (octets.py). These do whole texts at once; e is utf-8, ascii or latin-1.
+inline bool octets_fit(const Str &s, const Str &e) {
+  if (e.n == 5 && e.p[0] == 'u' || s.ascii()) return true; if (e.p[0] != 'l') return false;
+  for (size_t i = 0; i < s.n; ++i) if ((unsigned char)s.p[i] >= 0xc4) return false;
+  return true;
+}
+inline Ref<List<Int>> octets_of_text(const Str &s, const Str &e) {
+  auto r = mk<List<Int>>(); bool plain = e.p[0] != 'l' || s.ascii(); r->v.resize(s.n); Int *to = r->v.data(); size_t k = 0;
+  for (size_t i = 0; i < s.n; ++i) { unsigned char c = s.p[i]; if (!plain && c >= 0x80) c = (c & 3) << 6 | ((unsigned char)s.p[++i] & 63); to[k++].v = (int64_t)c * 2; }
+  r->v.resize(k); return r;
+}
+// None if some part does not fit the encoding.
+template <class R> R octets_as_text(const Ref<List<Int>> &xs, const Str &e) {
+  const Int *v = xs->v.data(); size_t n = xs->v.size(), high = 0; if (!n) return R(Str());
+  uint64_t all = 0; for (size_t i = 0; i < n; ++i) { all |= v[i].v; high += v[i].v >= 256; }
+  if (all > 511 || all & 1 || high && e.p[0] == 'a') return R(None());
+  bool wide = high && e.p[0] == 'l'; Buf *b = newbuf(n + (wide ? high : 0)); char *q = b->d; Str s(b, b->d, n + (wide ? high : 0));
+  if (wide) for (size_t i = 0; i < n; ++i) { unsigned c = v[i].v >> 1; if (c < 128) *q++ = (char)c; else { *q++ = (char)(0xc0 | c >> 6); *q++ = (char)(0x80 | (c & 63)); } }
+  else for (size_t i = 0; i < n; ++i) q[i] = (char)(v[i].v >> 1);
+  b->ascii = !high; if (high && !wide && !valid_utf8(b->d, n)) return R(None());
+  return R(std::move(s));
+}
+inline Int octets_find(const Ref<List<Int>> &xs, const Ref<List<Int>> &part, Int from, Int to) {
+  const Int *a = xs->v.data(), *b = part->v.data(); int64_t k = part->v.size(), last = std::min(to.i(), (int64_t)xs->v.size()) - k;
+  if (!k) return Int(from.i() <= last ? from.i() : (int64_t)-1);
+  for (int64_t i = from.i(); i <= last; ++i) if (a[i].v == b[0].v) { int64_t j = 1; while (j < k && a[i + j].v == b[j].v) ++j; if (j == k) return Int(i); }
+  return Int((int64_t)-1);
+}

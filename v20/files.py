@@ -28,6 +28,11 @@ class TextFile_:
             self.loaded_ = True
     def rest_(self): return native_bytelen("".join(self.lines_[self.at_:])) if self.loaded_ else 0
     def read(self, size=-1):
+        if not self.loaded_ and not self.closed and (size is None or size < 0) and ("r" in self.mode or "+" in self.mode):
+            self.lines_ = []
+            self.at_ = 0
+            self.loaded_ = True
+            return native_ftext(self.id_, self.newline_, self.encoding, self.errors)
         self.load_(size is None or size < 0)
         text = "".join(self.lines_[self.at_:])
         self.at_ = len(self.lines_)
@@ -105,6 +110,7 @@ class BinaryFile_:
         self.load_()
         i = self.at_
         self.at_ = len(self.data_) if size is None or size < 0 else min(i + size, len(self.data_))
+        if i == 0 and self.at_ == len(self.data_): return self.data_
         return self.data_[i:self.at_]
     def read1(self, size=-1): return self.read(size)
     def readline(self):
@@ -126,7 +132,7 @@ class BinaryFile_:
         if self.loaded_:
             if self.at_ < len(self.data_): native_fseek(self.id_, self.at_ - len(self.data_), 1, 0)
             self.loaded_ = False
-        native_fputb(self.id_, list(data))
+        native_fputb(self.id_, data.xs)
         return len(data)
     def writelines(self, lines):
         for x in lines: self.write(x)
@@ -154,7 +160,7 @@ class BinaryFile_:
 class StreamBytes_:
     def __init__(self, fd): self.fd_ = fd
     def write(self, data):
-        native_outb(self.fd_, list(data))
+        native_outb(self.fd_, data.xs)
         return len(data)
     def writelines(self, lines):
         for x in lines: self.write(x)
@@ -610,7 +616,13 @@ def files(shims):
 
     def said(x, name, call):
         """An argument that is None by default, which stands for that name."""
-        return ast.copy_location(ast.Constant(name), call) if x is None or isinstance(x, ast.Constant) and x.value is None else x
+        name = ast.copy_location(ast.Constant(name), call)
+        if x is None or isinstance(x, ast.Constant) and x.value is None:
+            return name
+        if isinstance(x, (ast.Name, ast.Attribute)):  # it may be None at run time
+            none = ast.copy_location(ast.Compare(copy.deepcopy(x), [ast.Is()], [ast.copy_location(ast.Constant(None), call)]), call)
+            return ast.copy_location(ast.IfExp(none, name, x), call)
+        return x
 
     def want(*names):
         need.extend(n for n in names if n not in need)

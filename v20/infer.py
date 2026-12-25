@@ -108,7 +108,7 @@ class Infer:
         self.final = False
         self.known, self.closures = {}, []
         self.asked_for = []  # the expressions whose types are being found, from the outside in
-        self.quiet_ones, self.loud_parts, self.loud = {}, {}, None
+        self.quiet_ones, self.loud_parts, self.loud, self.tame_ones = {}, {}, None, {}
         self.refused, self.again = None, []
         for s in ast.walk(module):
             if isinstance(s, ast.ClassDef):
@@ -473,6 +473,59 @@ class Infer:
             if isinstance(n, ast.Subscript) and getattr(n.value, "ty", None) is not None and "dict" in n.value.ty.kinds and "default" in n.value.ty.p("dict").modes:
                 return True
         return False
+
+    def still(self, x):
+        """Whether nothing in x, an expression or a list of statements, can change a collection that exists already."""
+        if self.is_loud():
+            return False
+        if isinstance(x, list):
+            return all(map(self.still_step, x))
+        for n in ast.walk(x):
+            if isinstance(n, (ast.NamedExpr, ast.Lambda, ast.Yield, ast.YieldFrom, ast.Await)):
+                return False
+            entered = getattr(n, "entered", ())
+            if isinstance(n, ast.Call) and not getattr(n, "pure", False) and not entered or not all(map(self.tame, entered)):
+                return False
+            if isinstance(n, ast.Subscript) and getattr(n.value, "ty", None) is not None and "dict" in n.value.ty.kinds and "default" in n.value.ty.p("dict").modes:
+                return False
+        return True
+
+    def still_step(self, s):
+        if isinstance(s, (ast.Pass, ast.Break, ast.Continue)):
+            return True
+        if isinstance(s, ast.Return):
+            return s.value is None or self.still(s.value)
+        if isinstance(s, ast.If):
+            return self.still(s.test) and self.still(s.body) and self.still(s.orelse)
+        if isinstance(s, ast.For):
+            return isinstance(s.target, ast.Name) and self.still(s.iter) and self.still(s.body) and self.still(s.orelse)
+        if isinstance(s, ast.Assign):
+            return all(isinstance(t, ast.Name) for t in s.targets) and self.still(s.value)
+        return isinstance(s, ast.AugAssign) and self.scalar_step(s) and self.still(s.value)
+
+    def scalar_step(self, s):
+        t = getattr(s.target, "ty", None)
+        if t is None and self.var_of(s.target) is not None:
+            t = self.var_of(s.target).t
+        return isinstance(s.target, ast.Name) and t is not None and t.kinds <= {"int", "float", "str", "bool"}
+
+    def tame(self, g):
+        """Whether calling g only computes a value and leaves every collection alone."""
+        if g not in self.tame_ones:
+            seen, todo = {g}, [g]
+            while todo:
+                new = [h for h in todo.pop().direct if h not in seen]
+                seen.update(new)
+                todo += new
+            self.tame_ones[g] = not self.noisy(g) and all(self.scalar_step(n) for f in seen for n in ast.walk(f.node) if isinstance(n, ast.AugAssign))
+        return self.tame_ones[g]
+
+    def alias_of(self, target, el, code):
+        """The loop variable as another name for the item, for a loop in which the item stays where it is. None if it needs a copy of its own."""
+        v = self.var_of(target)
+        if v is None or v.boxed or v.flag or v.captured or ctype(v.t) != ctype(el) or not ctype(el).startswith(("Str", "Ref<", "Un<")):
+            return None
+        return f"auto&& {v.c} = {code};"
 
     def fails(self, e):
         return any(getattr(n, "nar", None) is not None or not all((getattr(n, "ok", None) or {}).values()) for n in ast.walk(e))
@@ -2936,6 +2989,8 @@ class Infer:
     def clauses(self, e, body):
         """Walk the clauses in order, then body, to a fixed point. Returns False if body never runs."""
         first = e.generators[0]
+        for v in self.targets(e):
+            v.local = True
         self.iterate(first.iter)
         ran = False
         head = self.st.copy()
@@ -3076,6 +3131,9 @@ class Infer:
         stop = self.dead_code(e.last) + "; " if e.dead else ""
         if depth == len(e.generators):
             return stop if depth == at else body
+        if depth == 0 and (boxes := "".join(self.decl(v) for v in self.targets(e) if v.boxed)):
+            return f"{{ {boxes}{self.loops_code(e, body, None)} }}"
+        depth = depth or 0
         g = e.generators[depth]
         self.n += 1
         c = f"c{self.n}"
@@ -3084,7 +3142,13 @@ class Infer:
             if depth and not hasattr(g.iter, "cg"):
                 return stop
             return f"only_empty({self.itcode(g.iter)}, {g.iter.lineno});"
-        out = f"{{ auto {c} = cur({self.itcode(g.iter)}, {g.iter.lineno}); while ({c}.next()) {{ {self.locals(g.target)} {self.put(g.target, g.iter.el, c + '.get()')} "
+        # Only what runs for each item matters: the rest of the clauses and what is made of the item.
+        parts = [e.key, e.value] if isinstance(e, ast.DictComp) else [e.elt]
+        parts += [x for h in e.generators[depth:] for x in h.ifs] + [h.iter for h in e.generators[depth + 1:]]
+        own = self.locals(g.target)
+        room = f"ready({c}, r{id(e) % 99991}->v); " if isinstance(e, ast.ListComp) and len(e.generators) == 1 and not g.ifs and not e.dead else ""
+        lent = not e.dead and not isinstance(e, ast.GeneratorExp) and all(map(self.still, parts)) and self.alias_of(g.target, g.iter.el, c + ".get()")
+        out = f"{{ auto {c} = cur({self.itcode(g.iter)}, {g.iter.lineno}); {room}while ({c}.next()) {{ {lent or own + ' ' + self.put(g.target, g.iter.el, c + '.get()')} "
         for x in g.ifs[:tests] if depth == at else g.ifs:
             out += f"if (!{self.truth(x)}) continue; "
         if depth == at:
@@ -3092,13 +3156,14 @@ class Infer:
         return out + self.loops_code(e, body, depth + 1) + " } }"
 
     def locals(self, target):
-        out = ""
-        for n in ast.walk(target):
-            if isinstance(n, ast.Name):
-                v = n.d.find().var
-                v.local = True
-                out += self.decl(v)
-        return out
+        """Declare what a clause binds, apart from what stored functions keep: that is shared by all items, and is declared before the loops."""
+        return "".join(self.decl(v) for v in self.names_of(target) if not v.boxed)
+
+    def names_of(self, target):
+        return list(dict.fromkeys(n.d.find().var for n in ast.walk(target) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)))
+
+    def targets(self, e):
+        return [v for g in e.generators for v in self.names_of(g.target)]
 
     def decl(self, v, init=""):
         """Declare a local. One that a stored function captures lives in a shared box, which outlives this call."""
@@ -3181,7 +3246,11 @@ class Infer:
                 g = e.generators[0]
                 ifs = "".join(f"if (!{self.truth(x)}) return {{}}; " for x in g.ifs)
                 it = self.itcode(g.iter)
-                return f"gen<{el}>(cur({it}, {e.lineno}), " + ty.kept(f"[&](auto&& x) -> std::optional<{el}> {{ {self.locals(g.target)} {self.put(g.target, g.iter.el, 'x')} {ifs}return {self.gs(e.elt, p.e)}; }}") + ")"
+                own = self.locals(g.target)
+                put = all(map(self.still, [e.elt, *g.ifs])) and self.alias_of(g.target, g.iter.el, "x") or f"{own} {self.put(g.target, g.iter.el, 'x')}"
+                code = ty.kept(f"[&](auto&& x) -> std::optional<{el}> {{ {''.join(f'auto& {v.c} = *{v.c}_b; ' for v in self.targets(e) if v.boxed)}{put} {ifs}return {self.gs(e.elt, p.e)}; }}")
+                boxes = "".join(f", {v.c}_b = hold<{ctype(v.t)}>()" for v in self.targets(e) if v.boxed)
+                return f"gen<{el}>(cur({it}, {e.lineno}), {code.replace('[&', '[&' + boxes, 1)})"
             return "push(" + ty.kept(f"[&](auto&& sink) {{ {self.loops_code(e, f'if (!sink({self.gs(e.elt, p.e)})) return;')} }}") + ")"
         e.cg = cg
         return t

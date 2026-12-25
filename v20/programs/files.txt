@@ -591,3 +591,104 @@ def tidy(folder, name):
     return posixpath.normpath(posixpath.join(posixpath.dirname(folder), name))
 print(tidy("a/b/c.txt", "../d.txt"), pp.splitext("x/y.tar.gz"), basename("q/w"), j("a", "b"))
 print(posixpath.isabs("/a"), posixpath.sep, list(map(posixpath.basename, ["a/b", "c"])), pp.exists("nothing"))
+### many_files
+import os
+from pathlib import Path
+os.makedirs("many")
+opened = [open(f"many/{i}.txt", "w") for i in range(40)]
+for i, f in enumerate(opened): f.write(f"line {i}\n" * i)
+for f in opened: f.close()
+print([os.path.getsize(f"many/{i}.txt") for i in range(40)], len(open("many/7.txt").read()))
+opened[3] = open("many/3.txt", "a"); opened[3].write("again\n"); opened[3].close()
+opened[4] = open("many/4.txt", "a"); opened[4].write("one\n"); opened[4].flush(); print(open("many/4.txt").read()); opened[4].write("two\n"); opened[4].close()
+print([len(Path(f"many/{i}.txt").read_text().splitlines()) for i in range(40)], open("many/3.txt").read())
+### whole_reads
+def raw(data):
+    with open("w.txt", "wb") as f: f.write(data)
+def every(newline=None, encoding="utf-8", errors="strict"):
+    go = lambda: open("w.txt", newline=newline, encoding=encoding, errors=errors)
+    out = []
+    with go() as f: out.append(f.read())
+    with go() as f: out += [f.readline(), f.read(), f.read(), f.readline()]
+    with go() as f: out += f.readlines()
+    with go() as f: out += [x for x in f]
+    with go() as f: out += [f.read(3), f.read()]
+    with go() as f:
+        f.read(); f.seek(0); out.append(f.read())
+        out += list(f)
+    return out
+for data in (b"", b"one", b"one\ntwo\n", b"a\r\nb\rc\n\nd", b"\n\n", "h\u00e9 \u4e2d\nx\n".encode(), b"\r", b"x" * 70000 + b"\n" + b"y" * 5):
+    raw(data)
+    for nl in (None, "", "\n"):
+        r = every(newline=nl)
+        print(r if len(data) < 100 else [len(x) for x in r])
+raw(b"caf\xe9\nx"); print(every(encoding="latin-1"), every(errors="replace"), every(errors="ignore")[0])
+try: every()
+except UnicodeDecodeError as e: print(e)
+raw(b"\xef\xbb\xbfhi\n"); print(every(encoding="utf-8-sig"), every()[0] == "\ufeffhi\n")
+raw(b"plain\n"); print(every(encoding="ascii"))
+f = open("w.txt"); f.close()
+try: f.read()
+except ValueError as e: print(e)
+with open("w.txt", "w") as g:
+    try: g.read()
+    except OSError as e: print(e)
+with open("w.txt", "w+") as h:
+    h.write("abc\ndef\n"); h.seek(0); print(h.read(), h.tell()); h.write("ghi\n"); h.seek(0); print(h.readlines())
+kept = open("w.txt").read().split("\n")
+with open("w.txt", "w") as k: k.write("other")
+print(kept, open("w.txt").read())
+### bytes_and_texts
+import os, sys, tempfile
+def show(f):
+    try: print(f())
+    except (UnicodeError, ValueError, LookupError) as e: print(type(e).__name__, e)
+def main():
+    texts = ["", "plain", "h\u00e9llo", "\u20ac5", "\U0001f600x", "a\x80\xff", "tab\tnew\nline\r\n", "\u00c4\u0100"]
+    for t in texts:
+        for e in ("utf-8", "ascii", "latin-1", "UTF8", "Latin_1"):
+            for how in ("strict", "replace", "ignore"):
+                show(lambda: t.encode(e, how))
+                show(lambda: len(t.encode(e, how).decode(e)))
+    raws = [b"", b"abc", b"\xff", b"a\xc3\xa9", b"\xe2\x82", b"\xe2\x82\xac!", b"\xed\xa0\x80", b"\xf0\x9f\x98\x80", b"\xc0\x80", b"\xf4\x90\x80\x80", bytes(range(256)), bytes(range(128))]
+    for b in raws:
+        for e in ("utf-8", "ascii", "latin-1"):
+            for how in ("strict", "replace", "ignore", "backslashreplace"):
+                show(lambda: ascii(b.decode(e, how)))
+    s = b"one,two,,three,"
+    for x in (b",", b",,", b"o", b"three,", b"zz", b"one,two,,three,!"):
+        print(s.find(x), s.find(x, 4), s.find(x, -3), s.find(x, 2, 9), s.find(x, 0, -2), s.count(x), s.split(x), s.replace(x, b"<>"), x in s, s.startswith(x), s.endswith(x))
+        show(lambda: s.index(x, 5))
+    print(s.find(b""), s.find(b"", 15), s.find(b"", 16), s.count(b""), s.replace(b"", b"-"), s.find(111), s.count(44), 111 in s)
+    print(b"aaaa".count(b"aa"), b"aaaa".split(b"aa"), b"aaa".replace(b"aa", b"b"), b"".split(b"x"), b"".replace(b"a", b"b"))
+    show(lambda: s.split(b""))
+    show(lambda: bytes([1, 255]))
+    n = len(texts) + 249
+    show(lambda: bytes([1, n]))
+    show(lambda: bytes([1, n - 1]))
+    a = bytearray(b"hello world")
+    a.append(33); a += b"xyz"; a[0] = 72
+    print(a, a.find(b"o"), a.count(b"l"), a.split(b" "), bytes(a).decode(), a == b"no", bytes(a[1:4]))
+    b = bytearray(bytes([1, 2]))
+    b.append(3)
+    print(b, bytes(b), bytes(3), bytes(bytearray(b"q")))
+    with tempfile.TemporaryDirectory() as home:
+        p = os.path.join(home, "f")
+        whole = bytes(i * 7 % 256 for i in range(3000))
+        with open(p, "wb") as f:
+            print(f.write(whole), f.write(b""), f.write(bytearray(b"\n\nend")), f.tell())
+        with open(p, "rb") as f:
+            lines = f.readlines()
+            print(len(lines), lines[-1], lines[0], sum(len(x) for x in lines))
+        with open(p, "rb") as f:
+            print(f.read(3), f.readline()[:4], f.tell(), f.read() == whole[f.tell():])
+            f.seek(0)
+            data = f.read()
+            print(data[:3000] == whole, len(data), hash(data) == hash(whole + b"\n\nend"), data != whole)
+        with open(p, "r+b") as f:
+            f.seek(4); f.write(b"ABCD"); f.seek(0); print(f.read(10))
+        with open(p, "ab") as f: f.write("\u00fcber".encode())
+        with open(p, "rb") as f: print(f.read()[-6:].decode("utf-8", "surrogateescape"))
+    sys.stdout.flush()
+    sys.stdout.buffer.write("done \u00e9\n".encode("utf-8"))
+main()

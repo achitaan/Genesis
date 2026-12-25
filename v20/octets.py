@@ -28,10 +28,7 @@ def find(self, x, start=0, end=None):
     xs = [x] if isinstance(x, int) else x.xs
     n = len(self.xs) if end is None else min(end, len(self.xs)) if end >= 0 else len(self.xs) + end
     if start < 0: start = max(0, start + len(self.xs))
-    while start + len(xs) <= n:
-        if self.xs[start:start + len(xs)] == xs: return start
-        start += 1
-    return -1
+    return native_ofind(self.xs, xs, start, n)
 def index(self, x, start=0):
     i = self.find(x, start)
     if i < 0: raise ValueError('subsection not found')
@@ -39,12 +36,10 @@ def index(self, x, start=0):
 def count(self, x):
     xs = [x] if isinstance(x, int) else x.xs
     if not xs: return len(self.xs) + 1
-    n, i = 0, 0
-    while i + len(xs) <= len(self.xs):
-        if self.xs[i:i + len(xs)] == xs:
-            n += 1
-            i += len(xs)
-        else: i += 1
+    n, i = 0, native_ofind(self.xs, xs, 0, len(self.xs))
+    while i >= 0:
+        n += 1
+        i = native_ofind(self.xs, xs, i + len(xs), len(self.xs))
     return n
 def startswith(self, x): return self.xs[:len(x.xs)] == x.xs
 def endswith(self, x): return len(x.xs) <= len(self.xs) and self.xs[len(self.xs) - len(x.xs):] == x.xs
@@ -59,13 +54,12 @@ def join(self, parts):
 def split(self, sep):
     if not sep.xs: raise ValueError('empty separator')
     out = []
-    i = last = 0
-    while i + len(sep.xs) <= len(self.xs):
-        if self.xs[i:i + len(sep.xs)] == sep.xs:
-            out.append(KIND(self.xs[last:i]))
-            i += len(sep.xs)
-            last = i
-        else: i += 1
+    last = 0
+    i = native_ofind(self.xs, sep.xs, 0, len(self.xs))
+    while i >= 0:
+        out.append(KIND(self.xs[last:i]))
+        last = i + len(sep.xs)
+        i = native_ofind(self.xs, sep.xs, last, len(self.xs))
     out.append(KIND(self.xs[last:]))
     return out
 def replace(self, a, b): return KIND(octets_replace(self.xs, a.xs, b.xs))
@@ -168,14 +162,13 @@ def octets_replace(xs, a, b):
             out.append(x)
         out.extend(b)
         return out
-    i = 0
-    while i < len(xs):
-        if xs[i:i + len(a)] == a:
-            out.extend(b)
-            i += len(a)
-        else:
-            out.append(xs[i])
-            i += 1
+    last, i = 0, native_ofind(xs, a, 0, len(xs))
+    while i >= 0:
+        out.extend(xs[last:i])
+        out.extend(b)
+        last = i + len(a)
+        i = native_ofind(xs, a, last, len(xs))
+    out.extend(xs[last:])
     return out
 ''', []),
     "octets_strip": ('''
@@ -205,6 +198,7 @@ def octets_encode(text, encoding='utf-8', errors='strict'):
     e = octets_name(encoding)
     out = []
     if e == 'unicode_escape': native_stop('this text encoding is not supported by the experiment')
+    if native_ofits(text, e): return bytes(native_obytes(text, e))
     top = 128 if e == 'ascii' else 256
     for i, ch in enumerate(text):
         c = ord(ch)
@@ -231,6 +225,9 @@ def octets_encode(text, encoding='utf-8', errors='strict'):
     "octets_text": ('''
 def octets_text(xs, encoding, errors):
     e = octets_name(encoding)
+    if e != 'unicode_escape':
+        whole = native_otext(xs, e)
+        if whole is not None: return whole
     out = []
     i, n = 0, len(xs)
     if e == 'unicode_escape':
@@ -698,7 +695,11 @@ class Octets:
                     if len(a) > 1 or n.keywords:
                         made = this.call("octets_encode", n, *a, keywords=n.keywords)
                         return made if f == "bytes" else this.call(f, n, at(ast.Attribute(made, "xs", ast.Load()), n))
-                    if isinstance(a[0], (ast.GeneratorExp, ast.ListComp)):
+                    if isinstance(a[0], ast.Call) and isinstance(a[0].func, ast.Name) and a[0].func.id in ("native_obytes", "native_fbytes"):
+                        xs = a[0]
+                    elif isinstance(a[0], ast.List) and all(isinstance(x, ast.Constant) and type(x.value) is int and 0 <= x.value < 256 for x in a[0].elts):
+                        xs = a[0]
+                    elif isinstance(a[0], (ast.GeneratorExp, ast.ListComp)):
                         xs = this.call("octets_of", n, at(ast.ListComp(a[0].elt, a[0].generators), a[0]))
                     elif isinstance(a[0], (ast.List, ast.Tuple)):
                         xs = this.call("octets_of", n, a[0])

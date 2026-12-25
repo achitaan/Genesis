@@ -243,13 +243,17 @@ def json_default(s, e, t, how):
 
 
 # Native functions for files.py: the kinds of the arguments, the code and what it gives.
-FILES = {"fopen": (("str", "str"), "file_open({0}, {1}, {L})", "int"), "flines": (("int", "str", "str", "str", "bool"), "file_lines({0}, {1}, {2}, {3}, truth({4}), {L})", "list:str"), "fbytes": (("int",), "file_bytes({0}, {L})", "list:int"),
+FILES = {"fopen": (("str", "str"), "file_open({0}, {1}, {L})", "int"), "ftext": (("int", "str", "str", "str"), "file_text({0}, {1}, {2}, {3}, {L})", "str"), "flines": (("int", "str", "str", "str", "bool"), "file_lines({0}, {1}, {2}, {3}, truth({4}), {L})", "list:str"), "fbytes": (("int",), "file_bytes({0}, {L})", "list:int"),
          "fput": (("int", "str", "str", "str"), "file_put({0}, {1}, {2}, {3}, {L})", "none"), "fputb": (("int", "list"), "file_putb({0}, {1}, {L})", "none"), "fflush": ((), "file_flush()", "none"), "fclose": (("int",), "file_close({0}, {L})", "none"),
          "fseek": (("int", "int", "int", "int"), "file_seek({0}, {1}, {2}, {3}, {L})", "int"), "fcut": (("int", "int"), "file_cut({0}, {1}, {L})", "none"), "fstd": (("int",), "file_std({0})", "int"),
          "outb": (("int", "list"), "out_bytes({0}, {1})", "none"), "isatty": (("int",), "is_tty({0})", "bool"),
          "ostat": (("str", "int"), "os_stat({0}, {1}, {L})", "int"), "oslist": (("str",), "os_list({0}, {L})", "list:str"), "oscwd": ((), "os_cwd()", "str"), "ospid": ((), "os_pid()", "int"),
          "ostemp": (("str", "str", "bool"), "os_temp({0}, {1}, truth({2}), {L})", "str"), "oslink": (("str",), "os_link({0}, {L})", "str"), "ossame": (("str", "str"), "os_same({0}, {1}, {L})", "bool"),
          "osdo": (("str", "str", "str", "int"), "os_do({0}, {1}, {2}, {3}, {L})", "none"), "osenv": (("str",), "os_env<{R}>({0})", "str|none")}
+
+# bytes as lists of numbers, for octets.py: the name of the encoding is utf-8, ascii or latin-1.
+OCTETS = {"obytes": (("str", "str"), "octets_of_text({0}, {1})", "list:int"), "otext": (("list", "str"), "octets_as_text<{R}>({0}, {1})", "str|none"),
+          "ofits": (("str", "str"), "octets_fit({0}, {1})", "bool"), "ofind": (("list", "list", "int", "int"), "octets_find({0}, {1}, {2}, {3})", "int")}
 
 
 def native(s, e, n):
@@ -258,9 +262,10 @@ def native(s, e, n):
     ts = [s.ev(x) for x in (a[:6] if n == "dumps" else a)]
     e.pure = n not in ("now", "clock", "sleep", "capture", "captured")
     text = lambda *xs: [s.only(x, x.ty, {"str"}, "text functions") for x in xs]
-    if n in FILES:
-        kinds, code, back = FILES[n]
-        s.files, e.pure = True, False
+    if n in FILES or n in OCTETS:
+        kinds, code, back = FILES.get(n) or OCTETS[n]
+        if n in FILES:
+            s.files, e.pure = True, False
         for x, t, k in zip(a, ts, kinds):
             s.only(x, t, {k} if k != "bool" else {"bool", "int"}, "this file function")
             if k == "list":
@@ -271,7 +276,8 @@ def native(s, e, n):
             resized(p)
         else:
             t = T(*back.split("|"))
-        s.ob(e, "file", False, "OSError", "the system does what is asked")
+        if n in FILES:
+            s.ob(e, "file", False, "OSError", "the system does what is asked")
         e.cg = lambda: s.seq(a, [f"num({s.g(x)})" if k == "int" else s.g(x) for x, k in zip(a, kinds)], lambda *q: code.format(*q, L=L, R=ctype(t)))
         return t
     if n == "oserror":

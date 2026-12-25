@@ -489,9 +489,20 @@ int main(int argc, char **argv) {
             # The items have no known type, so there can't be any; or they don't fit the target.
             return f"only_empty({it}, {s.lineno});" + (self.block(s.orelse) if s.orelse else "")
         body, label = self.loop_body(s)
-        put = S.put(s.target, s.iter.el, f"{c}.get()")
+        put = self.lent(s, c) or S.put(s.target, s.iter.el, f"{c}.get()")
         out = f"{{ auto {c} = cur({it}, {s.lineno}); while ({c}.next()) {{ {put}\n{body}\n}} }}"
         return self.orelse(s, out, label)
+
+    def lent(self, s, c):
+        """See Infer.alias_of: the variable must not be used outside of the loop or be changed in it."""
+        S, v = self.s, self.s.var_of(s.target)
+        if v is None or v in self.shared or not S.still(s.body):
+            return None
+        inside = {id(n) for x in s.body for n in ast.walk(x)} | {id(s.target)}
+        for n in ast.walk(self.f.node):
+            if isinstance(n, ast.Name) and S.var_of(n) is v and n is not s.target and (id(n) not in inside or not isinstance(n.ctx, ast.Load)):
+                return None
+        return S.alias_of(s.target, s.iter.el, f"{c}.get()")
 
     def orelse(self, s, out, label):
         if label:

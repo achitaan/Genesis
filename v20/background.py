@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import cases
+import modules
 
 HERE = Path(__file__).resolve().parent
 STALE = 3  # the status of wait() when the program is not the version that was built last
@@ -22,6 +23,24 @@ STALE = 3  # the status of wait() when the program is not the version that was b
 
 def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def version(source):
+    """What tells one version of a program from another: the contents of all its files."""
+    paths = modules.files(source)
+    if len(paths) == 1:
+        return digest(source)
+    return hashlib.sha256("".join(f"{p.relative_to(paths[0].parent)}\n{digest(p)}\n" for p in paths).encode()).hexdigest()
+
+
+def copied(source, folder):
+    """A copy of all files of a program in a folder, where they find each other. The path of the first one."""
+    paths = modules.files(source)
+    for p in paths:
+        to = folder / p.relative_to(paths[0].parent)
+        to.parent.mkdir(parents=True, exist_ok=True)
+        to.write_bytes(p.read_bytes())
+    return folder / Path(source).name
 
 
 def home(out):
@@ -56,18 +75,15 @@ def start(source, out, given, options, original=None):
         old = builds(folder)
         job = folder / str(int(old[-1].name) + 1 if old else 1)
         job.mkdir()
-        (job / "source").mkdir()
-        copy = job / "source" / source.name
-        copy.write_bytes(source.read_bytes())
+        copy = copied(source, job / "source")
         command = [sys.executable, str(HERE / "genesis.py"), "build", *options]
         for i, case in enumerate(given):
             cases.save(case, job / f"case{i}")
             command += ["--case", str(job / f"case{i}")]
         if original:
-            (job / "original.py").write_bytes(Path(original).read_bytes())
-            command += ["--same-as", str(job / "original.py")]
+            command += ["--same-as", str(copied(original, job / "original"))]
         command += ["-o", str(job / "built"), copy.name]
-        (job / "job.json").write_text(json.dumps({"hash": digest(copy), "out": str(out), "at": time.strftime("%H:%M:%S"), "command": command}))
+        (job / "job.json").write_text(json.dumps({"hash": version(copy), "out": str(out), "at": time.strftime("%H:%M:%S"), "command": command}))
         out.unlink(missing_ok=True)
         # The lock belongs to the build until it ends, in whatever way.
         with open(job / "running", "w") as running:
@@ -120,7 +136,7 @@ def wait(source, out, earlier=False):
             continue
         r = result(job)
         seen.touch()
-        this = r["hash"] == digest(source)  # read after the wait, during which the program may have changed
+        this = r["hash"] == version(source)  # read after the wait, during which the program may have changed
         which = "" if this and last else f"the version of {r['at']}: "
         if r["status"] or last:
             print(which + (r["text"] or f"{source}: built"), file=sys.stderr)

@@ -85,6 +85,18 @@ SAME |= {p.stem: p.read_text() for p in sorted((HERE / "programs").glob("*.py"))
 SAME |= {p.split("\n", 1)[0]: p.split("\n", 1)[1] for p in ("\n" + (HERE / "programs/snippets.txt").read_text()).split("\n### ")[1:]}
 WITH_FILES = {p.split("\n", 1)[0]: p.split("\n", 1)[1] for p in ("\n" + (HERE / "programs/files.txt").read_text()).split("\n### ")[1:]}
 
+# Programs of several files: "=== path", then the file. main.py starts them.
+SEVERAL = {p.split("\n", 1)[0]: p.split("\n", 1)[1] for p in ("\n" + (HERE / "programs/several.txt").read_text()).split("\n### ")[1:]}
+# What a program of several files must not do, with the place and part of the message.
+SEVERAL_REFUSED = {
+    "no such name": ("=== main.py\nimport a\nfrom a import zap\n=== a.py\nx = 1\n", "main.py:2: cannot import name 'zap'"),
+    "no such attribute": ("=== main.py\nimport a\nprint(a.zap)\n=== a.py\nx = 1\n", "main.py:2: module 'a' has no attribute 'zap'"),
+    "too early": ("=== main.py\nimport a\n=== a.py\nfrom b import f\ndef g(): return 1\n=== b.py\nfrom a import g\ndef f(): return g()\n", "b.py:1: a imports this file before it has defined g"),
+    "syntax": ("=== main.py\nimport p.a\n=== p/a.py\nx = 1\ny = (\n", "p/a.py:2: '(' was never closed"),
+    "place": ("=== main.py\n\nimport a\n=== a.py\n\n\nimport socket\nprint(socket.AF_INET)\n", "a.py:3: "),
+    "prints early": ("=== main.py\ndef f():\n    import a\nprint(1)\nf()\n=== a.py\nprint(2)\n", "a.py:1: this file is first imported inside a function"),
+}
+
 
 def run(cmd):
     r = subprocess.run(cmd, input=DATA.encode(), capture_output=True, timeout=20)
@@ -211,6 +223,72 @@ def with_files(item):
         return name, None if check.same(want, got) else f"\n  python  {want}\n  genesis {got}"
 
 
+def lay(text, folder):
+    for part in ("\n" + text).split("\n=== ")[1:]:
+        path, _, source = part.partition("\n")
+        p = Path(folder) / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(source.rstrip("\n") + "\n")
+
+
+def several(item):
+    """A program of several files gives the output, status and error of Python."""
+    name, text = item
+    with tempfile.TemporaryDirectory() as tmp:
+        lay(text, tmp)
+        b = subprocess.run([sys.executable, HERE / "genesis.py", "build", f"{tmp}/main.py", "-o", f"{tmp}/x"], capture_output=True, text=True)
+        if b.returncode:
+            return name, "does not build: " + b.stderr[:900]
+        want, got = run([sys.executable, "-E", "-s", "-B", f"{tmp}/main.py"]), run([f"{tmp}/x"])
+        return name, None if want == got else f"\n  python  {want}\n  genesis {got}"
+
+
+def several_refused(item):
+    name, (text, said) = item
+    with tempfile.TemporaryDirectory() as tmp:
+        lay(text, tmp)
+        b = subprocess.run([sys.executable, HERE / "genesis.py", "build", "main.py", "-o", "x"], capture_output=True, text=True, cwd=tmp)
+        return name, None if b.returncode and b.stderr.startswith(said) else f"status {b.returncode}: {b.stderr[:300]}"
+
+
+def checks_several():
+    """--check, background builds and --fallback take all files of a program."""
+    text = "=== main.py\nimport cases\nfrom lib.calc import total, Bad\nimport sys\ntry:\n    print(total([cases.num(x) for x in sys.stdin.read().split()]))\nexcept Bad as e:\n    print('bad', e)\n"
+    text += "=== cases.py\ndef num(x):\n    return int(x)\n=== lib/calc.py\nclass Bad(Exception):\n    pass\ndef total(xs):\n    if len(xs) > 3:\n        raise Bad(len(xs))\n    return sum(xs)\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        lay(text, f"{tmp}/a")
+        lay(text.replace("> 3", "> 2"), f"{tmp}/b")
+        lay(text.replace("return sum(xs)", "import symtable\n    return sum(xs) + len(symtable.symtable('x = 1', 'f', 'exec').get_symbols())"), f"{tmp}/c")
+        Path(f"{tmp}/sample").write_text("1 2 3\n")
+
+        def genesis_(command, *args):
+            r = subprocess.run([sys.executable, HERE / "genesis.py", command, *args, "-o", "x"], capture_output=True, text=True, cwd=tmp)
+            return r.returncode, r.stderr
+        check_ = ("--check", "--sample", "sample")
+        code, said = genesis_("build", *check_, "a/main.py")
+        if code or "15 of 15 lines reached" not in said:
+            return f"a right build: {code} {said}"
+        code, said = genesis_("build", *check_, "--same-as", "a/main.py", "b/main.py")
+        if not code or "differs from Python" not in said:
+            return f"another program: {code} {said}"
+        genesis_("build", "--background", *check_, "a/main.py")
+        code, said = genesis_("wait", "a/main.py")
+        if code or "matches Python on" not in said:
+            return f"in the background: {code} {said}"
+        with open(f"{tmp}/a/lib/calc.py", "a") as f:
+            f.write("# changed\n")
+        code, said = genesis_("wait", "a/main.py")
+        if code != background.STALE:
+            return f"another file changed: {code} {said}"
+        code, said = genesis_("build", "--fallback", "c/main.py")
+        r = subprocess.run([f"{tmp}/x"], input="4 5", capture_output=True, text=True)
+        if code or "runs with CPython" not in said or r.stdout != "10\n":
+            return f"fallback: {code} {said} {r}"
+        if [*Path(tmp).rglob("__pycache__")]:
+            return "a run left __pycache__"
+    return None
+
+
 def confined():
     """What runs in the sandbox can write in its folder and not beside it, and no made argument leads out of it."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -310,7 +388,7 @@ def in_background():
 def main():
     bad = 0
     with ThreadPoolExecutor(os.cpu_count()) as ex:
-        for name, problem in [*ex.map(same, SAME.items()), *ex.map(with_files, WITH_FILES.items())]:
+        for name, problem in [*ex.map(same, SAME.items()), *ex.map(with_files, WITH_FILES.items()), *ex.map(several, SEVERAL.items()), *ex.map(several_refused, SEVERAL_REFUSED.items())]:
             if problem:
                 bad += 1
                 print(f"FAIL {name}: {problem}")
@@ -342,13 +420,16 @@ def main():
     if problem := checks_files():
         bad += 1
         print(f"FAIL check of files: {problem}")
+    if problem := checks_several():
+        bad += 1
+        print(f"FAIL check of several files: {problem}")
     if problem := confined():
         bad += 1
         print(f"FAIL sandbox: {problem}")
     if problem := in_background():
         bad += 1
         print(f"FAIL background: {problem}")
-    print(f"{len(SAME) + len(WITH_FILES) + len(PROOFS) + len(REFUSED) + 5 - bad} passed, {bad} failed")
+    print(f"{len(SAME) + len(WITH_FILES) + len(PROOFS) + len(REFUSED) + len(SEVERAL) + len(SEVERAL_REFUSED) + 6 - bad} passed, {bad} failed")
     return bad != 0
 
 

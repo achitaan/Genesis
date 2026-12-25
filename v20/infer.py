@@ -77,6 +77,11 @@ def cstr(s):
     return '"' + "".join(chr(c) if 32 <= c < 127 and c not in b'"\\?' else f"\\{c:03o}" for c in b) + '"'
 
 
+def class_text(name):
+    """The text of a class name with the part that tells it from classes of other files."""
+    return cstr(name).replace("\\307\\200", '\\307\\200""')
+
+
 COUNTER_OPS = {"Add": 0, "Sub": 1, "BitOr": 2, "BitAnd": 3}
 
 
@@ -116,7 +121,8 @@ class Infer:
             if f.gen:
                 f.ret.find().ks["iter"] = P("iter")
         self.n = 0
-        self.rx, self.qualified = {}, QUALIFIED
+        homes = {n.name: n.home_ for n in ast.walk(module) if isinstance(n, ast.ClassDef) and getattr(n, "home_", "__main__") != "__main__"}
+        self.rx, self.qualified = {}, QUALIFIED | {n: f"{home}.{n}" for n, home in homes.items()}
         self.vol, self.volv = set(), set()  # what a suspended generator may change at any time
         stores = [n.id for n in ast.walk(module) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)]
         self.consts = {s.targets[0].id: s.value for s in module.body if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and stores.count(s.targets[0].id) == 1}
@@ -1148,7 +1154,7 @@ class Infer:
                 v.encode()
             except UnicodeEncodeError:
                 raise Refused(e.lineno, "text with lone surrogates is not supported") from None
-            e.cg = lambda: f"S_({cstr(v)})" if v else "Str()"
+            e.cg = lambda: f"S_({(class_text if getattr(e, 'whole', False) else cstr)(v)})" if v else "Str()"
             return T("str")
         raise Refused(e.lineno, f"{type(v).__name__} constants are not supported yet")
 
@@ -1167,7 +1173,7 @@ class Infer:
         if getattr(v, "cls", None):
             if v.cls not in self.classes or self.classes[v.cls].named:
                 raise Refused(e.lineno, f"the class {v.cls} is not supported as a value yet")
-            e.cg = lambda: f"Cls{{S_({cstr(v.cls)})}}"
+            e.cg = lambda: f"Cls{{S_({class_text(v.cls)})}}"
             return self.class_value(e, [v.cls])
         if v.owner is not self.f:
             self.f.uses.add(v)
@@ -2783,13 +2789,13 @@ class Infer:
             x = e.value.args[0]
             if self.ev(x).kinds & {"iter", "func", "pat", "match", "range"}:
                 raise Refused(e.lineno, "the type name of this value is not supported yet")
-            e.cg = lambda: f"tyname_({self.g(x)})"
+            e.cg = lambda: f"{'fullname_' if getattr(e, 'whole', False) else 'tyname_'}({self.g(x)})"
             return T("str")
         b = self.ev(e.value)
         if hasattr(e, "unwrapped"):
             self.plain_member(e.value, b) if len(b.kinds) > 1 else None
         if b.kinds == {"cls"} and e.attr == "__name__":
-            e.cg = lambda: f"({self.g(e.value)}).name"
+            e.cg = lambda: f"bare_(({self.g(e.value)}).name)"
             return T("str")
         if b.kinds == {"cls"} and (f := next((f for f in self.r.funs.values() if f.name == f"class_attr_{e.attr}_"), None)):
             return self.call_fun(e, f, [(e.value, b)], [])

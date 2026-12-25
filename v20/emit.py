@@ -1,7 +1,9 @@
 """C++ for statements, functions and the whole program."""
 import ast
+import re
 
-from infer import cstr, declines
+from infer import class_text, cstr, declines
+from modules import HIDDEN, MARK
 import types_
 from types_ import Refused, ctype, merged, of, structures
 
@@ -51,9 +53,9 @@ class Emit:
         if users:
             head.append("enum { " + ", ".join(f"X_{n} = {len(known) + i}" for i, n in enumerate(users)) + " };")
         head.append("const int err_parent[] = {" + ", ".join(str(table.index(s.parent.get(n, "BaseException"))) for n in table) + "};")
-        head.append("const char *const err_name[] = {" + ", ".join(cstr(s.qualified.get(n, n)) for n in table) + "};")
+        head.append("const char *const err_name[] = {" + ", ".join(class_text(s.qualified.get(n, n)) for n in table) + "};")
         shown = getattr(s.module, "class_names", {})
-        head.append("const char *const own_classes[] = {" + "".join(f"{cstr(n)}, {cstr(x)}, " for n, x in shown.items()) + "nullptr};")
+        head.append("const char *const own_classes[] = {" + "".join(f"{class_text(n)}, {cstr(x)}, " for n, x in shown.items()) + "nullptr};")
         head.append("static Ref<List<Str>> args_; static Ref<List<Str>> argv_() { return args_; }")
         self.copies = any(isinstance(n, ast.Name) and n.id in ("native_copy", "native_deepcopy") for n in ast.walk(s.module))
         for c in s.classes.values():
@@ -68,7 +70,7 @@ class Emit:
                 extra += f" {sig};"
             if self.copies and not getattr(c.node, "enum", False):
                 extra += f" void z_deep(const Ref<O_{c.name}> &r, Copies &m, int L); void z_copy(const Ref<O_{c.name}> &r);"
-            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {cstr(c.node.name.removesuffix("$data"))}; int64_t rc = 0; static constexpr int cid = {ids[c.name]}; {"static constexpr bool was_tuple = true;" if "astuple_" in c.methods else ""} static constexpr bool kin(int i) {{ return {' || '.join(f'i == {ids[k]}' for k in sorted(getattr(c.node, 'family', ())) if k in ids and k != c.name) or 'false'}; }} {'static constexpr bool also_plain = true; ' if getattr(c.node, 'plain', None) else ''}{fields}{extra} }};")
+            head.append(f"struct O_{c.name} : Pooled {{ static constexpr const char *cls = {class_text(c.node.name.removesuffix("$data"))}; int64_t rc = 0; static constexpr int cid = {ids[c.name]}; {"static constexpr bool was_tuple = true;" if "astuple_" in c.methods else ""} static constexpr bool kin(int i) {{ return {' || '.join(f'i == {ids[k]}' for k in sorted(getattr(c.node, 'family', ())) if k in ids and k != c.name) or 'false'}; }} {'static constexpr bool also_plain = true; ' if getattr(c.node, 'plain', None) else ''}{fields}{extra} }};")
         for v in s.main.vars:
             if v in shared and not hasattr(v, "fun") and not getattr(v, "module", None) and not getattr(v, "cls", None) and v.t.kinds:
                 head.append(f"static {ctype(v.t)} {v.c}{{}};" + (f" static bool {v.c}_set;" if v.flag else ""))
@@ -87,15 +89,27 @@ class Emit:
                 head.append(f"void O_{c.name}::z_copy(const Ref<O_{c.name}> &r) {{ {' '.join(f'r->m_{n} = m_{n};' for n in fields)} }}")
         head += [r.code() for r in s.rx.values()]
         head[at:at] = structures()
+        starts, places = s.joined.starts or [0], s.joined.places
+        if places:
+            names = [s.joined.shown(f).removeprefix(f"{s.joined.path.parent}/") for f, _ in places]
+        else:
+            names, places = [s.file], [(None, 0)]
+        head.append(f"static const struct {{ int from, less; const char *file; }} files_of[] = {{{', '.join(f'{{{a}, {less}, {cstr(n)}}}' for a, (_, less), n in zip(starts, places, names))}}};")
         tail = """
+static const char *in_file(int &line) {
+  size_t i = 0;
+  while (i + 1 < sizeof files_of / sizeof *files_of && files_of[i + 1].from <= line) ++i;
+  line -= files_of[i].less;
+  return files_of[i].file;
+}
 static void run_() {
   int code = 0;
   try { %s(); }
   catch (PyErr &e) {
     flush_out();
     if (e.kind == E_Exit) { std::string m = e.msg.s(); if (e.line < 0) code = atoi(m.c_str()) & 255; else { fprintf(stderr, "%%s\\n", m.c_str()); code = 1; } }
-    else { fprintf(stderr, "%s:%%d: %%s%%s%%s\\n", e.line, err_name[e.kind], e.msg.n ? ": " : "", e.msg.s().c_str()); code = 1; }
-  } catch (Stop &e) { flush_out(); fprintf(stderr, "%s:%%d: %%s\\n", e.line, e.msg.s().c_str()); code = 70; }
+    else { auto file = in_file(e.line); fprintf(stderr, "%%s:%%d: %%s%%s%%s\\n", file, e.line, bare(err_name[e.kind]).c_str(), e.msg.n ? ": " : "", e.msg.s().c_str()); code = 1; }
+  } catch (Stop &e) { flush_out(); auto file = in_file(e.line); fprintf(stderr, "%%s:%%d: %%s\\n", file, e.line, e.msg.s().c_str()); code = 70; }
   flush_out();
   if (watching && code != 70) left_early();
   if (at_end) at_end();
@@ -106,8 +120,13 @@ int main(int argc, char **argv) {
   for (int i = 0; i < argc; ++i) args_->v.push_back(mkstr(argv[i], strlen(argv[i])));
   on_big_stack(run_);
 }
-""" % (s.main.c, *[s.file.replace("\\", "").replace('"', "").replace("%", "%%")] * 2, ("" if (d := getattr(s.module, "max_digits", None)) is None else f" max_digits = {d};") + (" tuples_named = true;" if any(c.named for c in s.classes.values()) else ""))
-        return merged("\n".join(head + bodies)) + tail
+""" % (s.main.c, ("" if (d := getattr(s.module, "max_digits", None)) is None else f" max_digits = {d};") + (" tuples_named = true;" if any(c.named for c in s.classes.values()) else ""))
+        text = "\n".join(head + bodies)
+        if s.joined.several:
+            # The names of the joined program are not shown.
+            text = re.sub(r"\\307\\200\d+\\307\\200", "", text)
+            text = re.sub(r'"(?:[^"\\\n]|\\.)*"', lambda m: HIDDEN.sub("", m[0]), text) if MARK in text else text
+        return merged(text) + tail
 
     def special(self, c):
         """Member functions the runtime calls to compare, hash and print objects of class c."""

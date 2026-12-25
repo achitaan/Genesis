@@ -1630,10 +1630,17 @@ template <class T> bool is_exc(const T &x, std::initializer_list<int> ks) {
   else if constexpr (std::is_same_v<T, PyErr>) { for (int k : ks) if (err_is(x.kind, k)) return true; return false; }
   else return false; }
 template <class T> HOT bool is_none(const T &x) { if constexpr (std::is_same_v<T, None>) return true; else if constexpr (is_un<T>::value) { if constexpr (in_un<None, T>::value) return std::holds_alternative<None>(x.v); else return false; } else return false; }
-template <class T> Str tyname_(const T &x) {
+// Classes of the same name in different files have names that differ in a part between two marks, which is not shown.
+inline std::string bare(const char *n) {
+  std::string s = n;
+  for (size_t a; (a = s.find("\307\200")) != std::string::npos;) { size_t b = s.find("\307\200", a + 2); if (b == std::string::npos) break; s.erase(a, b + 2 - a); }
+  return s;
+}
+inline Str bare_(const Str &x) { return memmem(x.p, x.n, "\307\200", 2) ? mkstr(bare(x.s().c_str())) : x; }
+template <class T> Str fullname_(const T &x) {
   if constexpr (std::is_same_v<T, Cls>) return S_("type"); else
-  if constexpr (wrapped<T>) return tyname_(plain(x)); else
-  if constexpr (is_un<T>::value) return std::visit([](auto &&y) { return tyname_(y); }, x.v);
+  if constexpr (wrapped<T>) return fullname_(plain(x)); else
+  if constexpr (is_un<T>::value) return std::visit([](auto &&y) { return fullname_(y); }, x.v);
   else {
     const char *n = "";
     if constexpr (std::is_same_v<T, None>) n = "NoneType"; else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, Bool>) n = "bool"; else if constexpr (std::is_same_v<T, Int>) n = "int"; else if constexpr (std::is_same_v<T, double>) n = "float"; else if constexpr (std::is_same_v<T, Str>) n = "str";
@@ -1644,6 +1651,7 @@ template <class T> Str tyname_(const T &x) {
     return mkstr(n, strlen(n));
   }
 }
+template <class T> Str tyname_(const T &x) { return bare_(fullname_(x)); }
 // The name in error messages, where types written in C carry their module.
 template <class T> Str tpname_(const T &x) {
   if constexpr (is_un<T>::value) return std::visit([](auto &&y) { return tpname_(y); }, x.v);

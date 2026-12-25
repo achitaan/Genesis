@@ -22,9 +22,9 @@ def bump():
 
 
 class Refused(Exception):
-    def __init__(self, line, msg):
+    def __init__(self, line, msg, file=None):
         super().__init__(msg)
-        self.line, self.msg = line, msg
+        self.line, self.msg, self.file = line, msg, file  # file: only for lines that are not those of the joined program
 
 
 # Said where values of several types meet in one variable, because the line where that shows is seldom the one that causes it.

@@ -401,7 +401,7 @@ def native(s, e, n):
         e.cg = lambda: s.g(e.alias)
         return t
     if n == "cls":
-        e.cg = lambda: f"Cls{{S_({cstr_(a[0].value)})}}"
+        e.cg = lambda: f"Cls{{S_({full_(a[0].value)})}}"
         return s.class_value(e, [a[0].value])
     if n in ("capture", "captured"):
         e.cg = lambda: f"{n}_()"
@@ -1304,7 +1304,7 @@ def b_type(s, e):
     t, = plain(s, e, 1)
     if t.kinds & {"iter", "func", "pat", "match", "range", "cls"} or "tuple" in t.kinds and t.p("tuple").names:
         raise Refused(e.lineno, "the type of this value is not supported yet")
-    e.cg = lambda: f"Cls{{tyname_({s.g(e.args[0])})}}"
+    e.cg = lambda: f"Cls{{fullname_({s.g(e.args[0])})}}"
     return s.class_value(e, [k[4:] if k.startswith("obj:") else {"none": "NoneType", "dec": "Decimal", "frac": "Fraction"}.get(k, k) for k in t.kinds])
 
 
@@ -1367,9 +1367,9 @@ def class_call(s, e, t):
         out = f"dead<{ctype(res)}>({e.lineno})"
         for n in reversed(names):
             if e.made[n] is None:
-                out = f"(eq(c.name, S_({cstr_(n)})) ? (fail(E_Type, \"{n}.__init__() got the wrong arguments\", {e.lineno}), dead<{ctype(res)}>({e.lineno})) : {out})"
+                out = f"(eq(c.name, S_({full_(n)})) ? (fail(E_Type, \"{n}.__init__() got the wrong arguments\", {e.lineno}), dead<{ctype(res)}>({e.lineno})) : {out})"
                 continue
-            out = f"(eq(c.name, S_({cstr_(n)})) ? co<{ctype(res)}>({e.made[n].cg()}) : {out})"
+            out = f"(eq(c.name, S_({full_(n)})) ? co<{ctype(res)}>({e.made[n].cg()}) : {out})"
         return f"({{ Cls c = {s.g(e.func)}; {out}; }})"
     e.cg = cg
     return res
@@ -1439,7 +1439,7 @@ def b_isinstance(s, e):
             for c, ks in subs().items():
                 cs = [ctype(x.ty.view({q})) for q in sorted(x.ty.kinds & ks)] + (["bool"] if "bool" in x.ty.kinds & ks else [])
                 if cs:
-                    parts.append(f"(eq(c.name, S_({cstr_(c)})) && isk<D<decltype(x)>, {', '.join(cs)}>(x))")
+                    parts.append(f"(eq(c.name, S_({full_(c)})) && isk<D<decltype(x)>, {', '.join(cs)}>(x))")
             return f"([&](const auto& x, const auto& k) -> bool {{ return any_class(k, [&](const Cls& c) -> bool {{ return {' || '.join(parts) or 'false'}; }}); }})({s.g(x)}, {s.g(k)})"
         e.cg = cg
         return T("bool")
@@ -2567,6 +2567,12 @@ def m_pat(s, e, b, m, L):
 def cstr_(x):
     from infer import cstr
     return cstr(x)
+
+
+def full_(name):
+    from infer import class_text
+    return class_text(name)
+
 
 
 def whole_only(e):

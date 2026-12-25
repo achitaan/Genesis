@@ -1606,7 +1606,11 @@ def __invert__(self):
                 self.generic_visit(n)
                 n.ops = [{ast.Is: ast.Eq, ast.IsNot: ast.NotEq}.get(op, op)()]
                 return n
-            text = lambda x: ast.copy_location(ast.Constant(x.id), x) if isinstance(x, ast.Name) and x.id in known else ast.copy_location(ast.Attribute(x, "__name__", ast.Load()), x) if kind(x) else ast.copy_location(ast.Tuple([text(y) for y in x.elts], ast.Load()), x) if isinstance(x, ast.Tuple) else x
+
+            def whole(new, old):  # the name with what tells it from the same name in another file
+                new.whole = True
+                return ast.copy_location(new, old)
+            text = lambda x: whole(ast.Constant(x.id), x) if isinstance(x, ast.Name) and x.id in known else whole(ast.Attribute(x, "__name__", ast.Load()), x) if kind(x) else ast.copy_location(ast.Tuple([text(y) for y in x.elts], ast.Load()), x) if isinstance(x, ast.Tuple) else x
             n.left, n.comparators = text(n.left), [text(n.comparators[0])]
             n.ops = [{ast.Is: ast.Eq, ast.IsNot: ast.NotEq}.get(type(n.ops[0]), type(n.ops[0]))()]
         self.generic_visit(n)

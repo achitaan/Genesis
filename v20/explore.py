@@ -31,6 +31,7 @@ from pathlib import Path
 HERE = str(Path(__file__).resolve().parent)
 sys.path.insert(0, HERE)
 import cases  # noqa: E402
+import modules  # noqa: E402
 import sandbox  # noqa: E402
 from cases import Case, Result  # noqa: E402
 sys.path.remove(HERE)  # the program must not find the modules of the compiler
@@ -218,10 +219,22 @@ class Runner:
         self.tree = ast.parse(source)
         self.code = compile(source, self.path, "exec", dont_inherit=True)
         self.seen = set()
+        # The other files of the program are imported by each run.
+        others = modules.files(self.path)[1:]
+        self.trees, self.codes, self.hidden = [self.tree], [self.code], set()
+        self.several = bool(others)
+        for p in others:
+            try:
+                self.trees.append(ast.parse(p.read_bytes()))
+                self.codes.append(compile(p.read_bytes(), str(p), "exec", dont_inherit=True))
+            except (SyntaxError, ValueError):
+                continue
+            self.hidden.add(".".join(p.relative_to(Path(self.path).parent).with_suffix("").parts).removesuffix(".__init__"))
+        self.files = {c.co_filename: i for i, c in enumerate(self.codes)}
         # Modules of Python that the program needs are loaded once, before the forks.
-        for n in ast.walk(self.tree):
+        for n in [n for t in self.trees for n in ast.walk(t)]:
             for name in ([a.name for a in n.names] if isinstance(n, ast.Import) else [n.module] if isinstance(n, ast.ImportFrom) and n.module else []):
-                if name.split(".")[0] in sys.stdlib_module_names:
+                if name.split(".")[0] in sys.stdlib_module_names and name.split(".")[0] not in self.hidden:
                     try:
                         __import__(name)
                     except ImportError:
@@ -244,12 +257,12 @@ class Runner:
             # By id, since Python takes long to hash a code object. The object is kept, so that no other gets its id.
             k = id(code)
             if k not in numbers:
-                numbers[k] = code.co_filename == self.path and (code.co_firstlineno, code.co_name), code
+                numbers[k] = code.co_filename in self.files and (self.files[code.co_filename], code.co_firstlineno, code.co_name), code
             return numbers[k][0]
 
         def line(code, n):
-            if ours(code):
-                hit.add(n)
+            if where := ours(code):
+                hit.add((where[0], n))
             return m.DISABLE
 
         def branch(code, at, to):
@@ -268,6 +281,11 @@ class Runner:
         main.__builtins__ = __builtins__
         sys.modules["__main__"] = main
         sys.argv = [self.path, *case.args]
+        if self.several:
+            sys.dont_write_bytecode = True
+            sys.path.insert(0, os.path.dirname(self.path))
+            for name in self.hidden:  # not those of the same name that this process uses
+                sys.modules.pop(name, None)
         sys.stdin = io.TextIOWrapper(io.BufferedReader(io.FileIO(0, closefd=False)), encoding="utf-8", errors="strict")
         sys.stdout = io.TextIOWrapper(io.BufferedWriter(io.FileIO(1, "w", closefd=False)), encoding="utf-8", errors="strict")
         sys.stderr = io.TextIOWrapper(io.FileIO(2, "w", closefd=False), encoding="utf-8", errors="backslashreplace", write_through=True)
@@ -374,7 +392,7 @@ def main():
     wait(0)
     spent = 0.0
     given = [c for c, _ in kept]
-    maker = Maker(words_of(runner.tree), given, rng, safe)
+    maker = Maker(words_of(ast.Module(runner.trees, [])), given, rng, safe)
     for case in given[:3] or [Case()]:
         for data in (b"", b"\n"):
             one(case._replace(stdin=data), LIMIT, False)
@@ -400,8 +418,8 @@ def main():
         one(maker.case(case, rng.random() < 0.05), LIMIT, False)
     wait(0)
     os.chdir("/")
-    total = {n for f in codes(runner.code) for _, _, n in f.co_lines() if n}
-    pickle.dump(("reached", len({n for n in runner.seen if isinstance(n, int)} & total), len(total)), records)
+    total = {(i, n) for i, code in enumerate(runner.codes) for f in codes(code) for _, _, n in f.co_lines() if n}
+    pickle.dump(("reached", len(runner.seen & total), len(total)), records)
 
 
 def codes(code):

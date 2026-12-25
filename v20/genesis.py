@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -19,7 +20,8 @@ from clock import Clock  # noqa: E402
 from desugar import Desugar  # noqa: E402
 from emit import Emit  # noqa: E402
 import fast  # noqa: E402, F401
-import notes
+import modules  # noqa: E402
+import notes  # noqa: E402
 import types_  # noqa: E402
 from infer import Infer  # noqa: E402
 from idioms import Idioms  # noqa: E402
@@ -48,7 +50,7 @@ def class_names(tree):
         for n in ast.iter_child_nodes(node):
             if isinstance(n, ast.ClassDef):
                 enum = any(ast.unparse(b).split(".")[-1] in ("Enum", "IntEnum", "StrEnum", "Flag", "IntFlag") for b in n.bases)
-                found.append((n.name, f"<{'enum' if enum else 'class'} '{'' if enum else '__main__.'}{path}{n.name}'>"))
+                found.append((n.name, f"<{'enum' if enum else 'class'} '{'' if enum else getattr(n, 'home_', '__main__') + '.'}{path}{n.name}'>"))
                 look(n, f"{path}{n.name}.")
             else:
                 look(n, f"{path}{n.name}.<locals>." if isinstance(n, ast.FunctionDef) else path)
@@ -58,8 +60,19 @@ def class_names(tree):
 
 
 def analyse(path, start=0, lenient=False):
-    src = Path(path).read_text()
     sys.setrecursionlimit(20000)
+    joined = modules.Joined(path)
+    try:
+        return found(joined, path, start, lenient)
+    except Refused as e:
+        if e.file is None:
+            e.file, e.line = joined.place(e.line) if e.line else (str(path), 0)
+        raise
+
+
+def found(joined, path, start, lenient):
+    """The program with all its types."""
+    src = joined.source
     first = None
     # Small functions that are used with several types get a copy for each call, if the program needs that.
     # Named tuples are values unless the program needs their class at run time; then they become objects.
@@ -74,7 +87,7 @@ def analyse(path, start=0, lenient=False):
             break
         try:
             while True:
-                tree = ast.parse(src, str(path))
+                tree = joined.tree()
                 tree.tuple_objects, tree.hints = objects, hints
                 placed.count, tree.path = 0, str(path)
                 class_names(tree)
@@ -91,7 +104,7 @@ def analyse(path, start=0, lenient=False):
                 Clock(tree).run()
                 Library(tree, generic).run()
                 s = Infer(notes.spread(Desugar(tree).run()), Path(path).name)
-                s.lenient, s.doubts = lenient, []
+                s.lenient, s.doubts, s.joined = lenient, [], joined
                 try:
                     s.run()
                     s.code, s.way = Emit(s).program(), way
@@ -115,7 +128,7 @@ def analyse(path, start=0, lenient=False):
     if not lenient and first and ("can never succeed with the types" in first.msg or getattr(first, "always", False)):
         # No way finds every type, so accept statements that stop the program if they are reached.
         try:
-            return analyse(path, start, True)
+            return found(joined, path, start, True)
         except Refused:
             pass
     raise first or Refused(0, "there is no other way to find the types")
@@ -197,8 +210,16 @@ def build(s, source, out):
 
 def keep_python(source, out):
     """An executable that runs the unchanged source with CPython."""
-    text = Path(source).read_text(encoding="utf-8")
     Path(out).unlink(missing_ok=True)
+    if len(paths := modules.files(source)) > 1:
+        with open(out, "wb") as f:
+            f.write(b"#!/usr/bin/env python3\n")
+            with zipfile.ZipFile(f, "w") as z:
+                for p in paths:
+                    z.write(p, "__main__.py" if p == paths[0] else p.relative_to(paths[0].parent))
+        Path(out).chmod(0o755)
+        return
+    text = Path(source).read_text(encoding="utf-8")
     Path(out).write_text(f"#!/usr/bin/env python3\n# Not compiled by Genesis: this runs {Path(source).name} with CPython.\nexec(compile({ascii(text)}, {ascii(str(source))}, 'exec', dont_inherit=True))\n", encoding="utf-8")
     Path(out).chmod(0o755)
 
@@ -241,7 +262,7 @@ def main():
             to = sys.stdout if a.command == "prove" else sys.stderr
             for line, exc, text in r.open:
                 kind = "not proved to end" if exc == "endless loop" else "checked at run time"
-                print(f"{a.source}:{line}: {kind}: {text}" + ("" if exc == "endless loop" else f" ({exc})"), file=to)
+                print(f"{':'.join(map(str, s.joined.place(line)))}: {kind}: {text}" + ("" if exc == "endless loop" else f" ({exc})"), file=to)
             loops = sum(e == "endless loop" for _, e, _ in r.open)
             print(f"{r.proved} proved, {len(r.handled)} handled by except, {len(r.open) - loops} checked at run time, {loops} loops not proved to end", file=to)
         if a.strict and r.open:
@@ -260,7 +281,7 @@ def main():
     except SyntaxError as e:
         print(f"{a.source}:{e.lineno}: {e.msg}", file=sys.stderr)
     except Refused as e:
-        return refused(a, f"{a.source}:{e.line}: {e.msg}")
+        return refused(a, f"{e.file or a.source}:{e.line}: {modules.HIDDEN.sub('', e.msg)}")
     except Exception as e:
         if not a.fallback:
             raise

@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cases
+import modules
 import sandbox
 from cases import Result
 
@@ -82,9 +83,19 @@ def native(program, case, limit, place):
     return once([program], case, limit, place)
 
 
+def options(source):
+    """Options for Python that keep the settings of the user out, but let the program import its own files."""
+    if source not in kinds:
+        kinds[source] = ["-E", "-s", "-B"] if len(modules.files(source)) > 1 else ["-I"]
+    return kinds[source]
+
+
+kinds = {}
+
+
 def python(source, case, limit, seed, place):
     """An ordinary run, for the second look at a difference."""
-    r = once([sys.executable, "-I", source], case, limit, place, {**os.environ, "PYTHONHASHSEED": str(seed)})
+    r = once([sys.executable, *options(source), source], case, limit, place, {**os.environ, "PYTHONHASHSEED": str(seed)})
     return None if r.status == "no end" else r
 
 

@@ -1,0 +1,995 @@
+
+### plain
+=== main.py
+from util import twice
+import pkg.a
+from pkg import b as bb
+print(twice(4), pkg.a.f(1), bb.g())
+=== util.py
+"""Helpers."""
+def twice(x):
+    return 2 * x
+=== pkg/__init__.py
+=== pkg/a.py
+from . import b
+def f(x):
+    return x + b.N
+=== pkg/b.py
+N = 5
+def g():
+    return N
+
+### same_names
+=== main.py
+import left
+import right as r
+from left import run as run_left
+LIMIT = 1
+def run(x):
+    return x + LIMIT
+class Item:
+    def __init__(self, n):
+        self.n = n
+    def __repr__(self):
+        return f"main {self.n} {type(self).__name__} {self.__class__.__name__}"
+print(run(1), left.run(1), r.run(1), run_left(2), LIMIT, left.LIMIT, r.LIMIT)
+print(Item(1), left.Item(2), r.Item(3), left.make(), type(left.make()).__name__, type(r.Item(1)), type(Item(1)), left.Item.__name__)
+print(run.__name__, r.run.__name__)
+=== left.py
+from dataclasses import dataclass
+LIMIT = 10
+def run(x):
+    return x + LIMIT
+@dataclass
+class Item:
+    n: int
+def make():
+    return Item(LIMIT)
+=== right.py
+from enum import Enum
+from dataclasses import dataclass
+LIMIT = 100
+class Color(Enum):
+    RED = 1
+@dataclass(frozen=True, order=True)
+class Item:
+    n: int
+    c: Color = Color.RED
+def run(x):
+    return x + LIMIT
+
+### order_of_running
+=== main.py
+print("main begins")
+import one
+print("between")
+import two
+import one
+print("main ends", one.STATE, two.STATE)
+=== one.py
+print("one begins", __name__)
+import two
+STATE = two.STATE + ["one"]
+print("one ends")
+=== two.py
+print("two runs", __name__)
+STATE = ["two"]
+if __name__ == "__main__":
+    print("never")
+
+### state
+=== main.py
+import state
+from state import count, bump, items
+bump()
+bump()
+items.append(3)
+print(count, state.count, state.items, state.current())
+state.count = 10
+bump()
+print(count, state.count, state.current())
+def reset():
+    state.count = 0
+reset()
+print(state.current(), state.count)
+state.count += 5
+print(state.current())
+=== state.py
+count = 0
+items = []
+def bump():
+    global count
+    count += 1
+def current():
+    return count
+
+### own_change
+=== main.py
+from conf import level, name
+level = level + 1
+def show():
+    return level, name
+print(show())
+import conf
+print(conf.level, conf.show())
+=== conf.py
+level = 3
+name = "x"
+def show():
+    return level
+
+### cycle
+=== main.py
+from shapes import area
+from units import Unit
+print(area(Unit(3)), Unit(2).grow())
+=== shapes.py
+from __future__ import annotations
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from units import Unit
+def area(u: Unit) -> int:
+    return u.n * u.n
+def widen(u: "Unit") -> "Unit":
+    from units import Unit
+    return Unit(u.n + 1)
+=== units.py
+from shapes import widen
+class Unit:
+    def __init__(self, n):
+        self.n = n
+    def grow(self):
+        return widen(self).n
+
+### module_cycle
+=== main.py
+import a
+print(a.ping(3))
+=== a.py
+import b
+def ping(n):
+    return ["ping"] + b.pong(n - 1) if n else []
+=== b.py
+import a
+def pong(n):
+    return ["pong"] + a.ping(n - 1) if n else []
+
+### errors_across
+=== main.py
+import sys
+from errors import AppError, NotFound
+import store
+def main():
+    try:
+        store.get("a")
+    except NotFound as e:
+        print("not found", e, type(e).__name__, isinstance(e, AppError))
+    try:
+        store.get("")
+    except AppError as e:
+        print("other", e, repr(e))
+    store.get("zz")
+main()
+=== errors.py
+class AppError(Exception):
+    pass
+class NotFound(AppError):
+    def __init__(self, key):
+        super().__init__(f"no {key}")
+        self.key = key
+=== store.py
+import errors
+DATA = {"b": 1}
+def get(key):
+    if not key:
+        raise errors.AppError("empty")
+    if key not in DATA:
+        raise errors.NotFound(key)
+    return DATA[key]
+
+### error_name_main
+=== main.py
+import helper
+class Bad(ValueError):
+    pass
+helper.check(1)
+raise Bad("here")
+=== helper.py
+def check(x):
+    if x > 5:
+        raise ValueError("big")
+
+### package_exports
+=== main.py
+from shop import Cart, price_of, VERSION
+import shop
+from shop.cart import Cart as Same
+c = Cart()
+c.add("tea", 2)
+print(c.total(), price_of("tea"), VERSION, shop.VERSION, Same is Cart, shop.cart.TAX, shop.prices.PRICES)
+=== shop/__init__.py
+"""A shop."""
+from .cart import Cart
+from .prices import price_of
+__all__ = ["Cart", "price_of", "VERSION"]
+VERSION = "1.2"
+=== shop/cart.py
+from .prices import price_of
+from . import prices
+TAX = 2
+class Cart:
+    def __init__(self):
+        self.lines = []
+    def add(self, name, n):
+        self.lines.append((name, n))
+    def total(self):
+        return sum(price_of(name) * n for name, n in self.lines) * TAX + len(prices.PRICES)
+=== shop/prices.py
+PRICES = {"tea": 3, "milk": 1}
+def price_of(name):
+    return PRICES[name]
+
+### deep_packages
+=== main.py
+from app.core.engine import Engine
+from app.cli import main
+import app.core.parts.wheel as wheel
+print(wheel.SIZE, Engine(2).run())
+main(["go", "3"])
+=== app/__init__.py
+=== app/cli.py
+from .core import engine
+from .core.parts.wheel import SIZE
+def main(argv):
+    e = engine.Engine(int(argv[1]))
+    print(argv[0], e.run(), SIZE)
+=== app/core/__init__.py
+=== app/core/engine.py
+from .parts import wheel
+from ..tools import double
+class Engine:
+    def __init__(self, n):
+        self.n = n
+        self.wheels = [wheel.Wheel(i) for i in range(n)]
+    def run(self):
+        return double(sum(w.turn() for w in self.wheels))
+=== app/core/parts/__init__.py
+=== app/core/parts/wheel.py
+SIZE = 7
+class Wheel:
+    def __init__(self, i):
+        self.i = i
+    def turn(self):
+        return self.i + SIZE
+=== app/tools.py
+def double(x):
+    return 2 * x
+
+### star
+=== main.py
+from names import *
+from more import *
+print(ALPHA, beta(2), gamma)
+=== names.py
+import math
+ALPHA = 1
+_private = 5
+def beta(x):
+    return x + _private + math.floor(1.5)
+=== more.py
+__all__ = ["gamma"]
+gamma = 3
+delta = 4
+
+### star_order
+=== main.py
+from names import *
+def _hidden():
+    return "own"
+print(ALPHA, beta(2), _hidden())
+=== names.py
+ALPHA = 1
+def beta(x):
+    return x
+
+### main_guard
+=== main.py
+import sys
+if __name__ == "__main__":
+    from cli import main
+    sys.exit(main())
+=== cli.py
+def main():
+    print("cli", __name__)
+    return 3
+
+### lazy
+=== main.py
+def go(kind):
+    if kind == "a":
+        from plug_a import run
+        return run()
+    import plug_b
+    return plug_b.run() + plug_b.EXTRA
+print(go("a"), go("b"))
+=== plug_a.py
+def run():
+    return 1
+=== plug_b.py
+EXTRA = 5
+def run():
+    return 2
+
+### locals_hide
+=== main.py
+import util
+from util import size
+def f(values, size=3):
+    count = len(values)
+    return util.count(values) + count + size
+def g(values):
+    return size(values)
+class K:
+    size = 4
+    def m(self):
+        return size([1, 2]) + self.size
+    def size2(self, util):
+        return util + 1
+print(f([1, 2, 1]), g([1]), K().m(), K().size2(4), [util.count([size]) for size in range(2)])
+=== util.py
+def count(values):
+    return sum(1 for v in values if v == values[0])
+def size(values):
+    return len(values) * 10
+
+### builtin_names
+=== main.py
+import text
+from text import format
+print(text.max([1, 5]), max([1, 5]), format("x"), text.show([3, 1]))
+=== text.py
+def max(xs):
+    return "biggest %d" % sorted(xs)[-1]
+def format(x):
+    return f"<{x}>"
+def show(xs):
+    return max(xs) + str(min(xs))
+
+### inherit
+=== main.py
+from abc import abstractmethod
+import base
+from base import Shape as Root
+class Shape(Root):
+    def area(self):
+        return 5
+class Big(base.Shape):
+    def area(self):
+        return super().area() + 100
+def test(x):
+    match x:
+        case Big():
+            return "big"
+        case base.Shape():
+            return "shape"
+        case _:
+            return "?"
+for s in (Shape("a"), Big("b"), base.Shape("c")):
+    print(s, s.area(), isinstance(s, base.Shape), test(s), base.registry[type(s).__name__])
+=== base.py
+registry = {}
+class Shape:
+    def __init_subclass__(cls, **kw):
+        super().__init_subclass__(**kw)
+        registry[cls.__name__] = "sub"
+    def __init__(self, name):
+        self.name = name
+    def area(self):
+        return 1
+    def __str__(self):
+        return f"{type(self).__name__}({self.name})"
+registry["Shape"] = "base"
+
+### decorator_registry
+=== main.py
+import sys
+from registry import COMMANDS, command
+import commands
+@command("local")
+def local(args):
+    return f"local {args}"
+for name, fn in sorted(COMMANDS.items()):
+    print(name, fn(["x", "y"]), fn.__name__)
+=== registry.py
+COMMANDS = {}
+def command(name):
+    def wrap(fn):
+        COMMANDS[name] = fn
+        return fn
+    return wrap
+=== commands.py
+from registry import command
+@command("add")
+def add(args):
+    return "+".join(args)
+@command("list")
+def list_(args):
+    return str(len(args))
+
+### constants_and_match
+=== main.py
+import tokens
+from tokens import Kind
+def name(k):
+    match k:
+        case tokens.PLUS:
+            return "plus"
+        case tokens.MINUS | "x":
+            return "minus"
+        case _:
+            return "none"
+def kind(k):
+    match k:
+        case Kind.A:
+            return "is a"
+        case tokens.Kind.B:
+            return "is b"
+print(name("+"), name("-"), name("q"), kind(Kind.A), kind(Kind.B), Kind.A, repr(Kind.B), tokens.Kind["A"].value)
+=== tokens.py
+from enum import Enum, auto
+PLUS, MINUS = "+", "-"
+class Kind(Enum):
+    A = auto()
+    B = auto()
+
+### same_enum_and_error
+=== main.py
+from one import Kind as One, Problem
+import two
+class Problem2(Problem):
+    pass
+print(One.A, two.Kind.A, repr(two.Kind.A), One.A.name)
+for f in (lambda: One("q"), lambda: two.fail(), lambda: [][1]):
+    try:
+        f()
+    except two.Problem as e:
+        print("two", type(e).__name__, e)
+    except (ValueError, IndexError) as e:
+        print(type(e).__name__, e)
+two.fail()
+=== one.py
+from enum import Enum
+class Kind(Enum):
+    A = "a"
+class Problem(Exception):
+    pass
+=== two.py
+from enum import Enum
+class Kind(Enum):
+    A = "b"
+class Problem(Exception):
+    pass
+def fail():
+    raise Problem("from two")
+
+### type_names
+=== main.py
+from typing import Optional
+from model import Node, NodeList, Pair
+import model
+def first(xs: NodeList) -> Optional[Node]:
+    return xs[0] if xs else None
+def pair(p: "Pair") -> "model.Pair":
+    return Pair(p.b, p.a)
+n = first([Node(1, [])])
+print(n, first([]), pair(Pair(1, 2)))
+=== model.py
+from __future__ import annotations
+from dataclasses import dataclass, field
+from typing import NamedTuple, List
+@dataclass
+class Node:
+    n: int
+    below: List["Node"] = field(default_factory=list)
+NodeList = List[Node]
+class Pair(NamedTuple):
+    a: int
+    b: int
+
+### std_names
+=== main.py
+import json as js
+import helper
+from math import pi as circle, sqrt
+def dumps(x):
+    return "own " + js.dumps(x)
+print(dumps([1]), helper.dumps([1]), round(circle, 2), sqrt(4), helper.sqrt(4), helper.now(3))
+=== helper.py
+import json
+import math
+from json import dumps
+def sqrt(x):
+    return f"root {math.sqrt(x)}"
+def now(json):
+    return json + 1
+
+### try_import
+=== main.py
+try:
+    from fast import work
+except ImportError:
+    from slow import work
+try:
+    import settings
+except ImportError:
+    settings = None
+print(work(2), settings.X)
+=== slow.py
+def work(x):
+    return ("slow", x)
+=== settings.py
+X = 1
+
+### std_name_of_a_file
+=== main.py
+import parser
+from queue import Job
+print(parser.parse("a b"), Job(1).n)
+=== parser.py
+def parse(s):
+    return s.split()
+=== queue.py
+class Job:
+    def __init__(self, n):
+        self.n = n
+
+### path_line
+=== main.py
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lib.core import run
+print(run())
+=== lib/core.py
+def run():
+    return "ok"
+
+### generators_and_closures
+=== main.py
+import tools
+from tools import chunks
+def key(p):
+    return p[1]
+print(list(chunks([1, 2, 3, 4, 5], 2)), tools.compose(lambda x: x + 1, tools.double)(3), sorted([(1, "b"), (2, "a")], key=key), sorted([(1, "b"), (0, "a")], key=tools.key))
+counter = tools.counter()
+print(next(counter), next(counter), tools.cached(5), tools.cached(5), tools.calls)
+=== tools.py
+from functools import lru_cache
+calls = []
+def key(p):
+    return p[0]
+def chunks(xs, n):
+    for i in range(0, len(xs), n):
+        yield xs[i:i + n]
+def compose(f, g):
+    def both(x):
+        return f(g(x))
+    return both
+def double(x):
+    return 2 * x
+def counter(start=1):
+    n = start
+    while True:
+        yield n
+        n += 1
+@lru_cache(maxsize=None)
+def cached(n):
+    calls.append(n)
+    return n * n
+
+### error_place_in_file
+=== main.py
+from deep.one import f
+try:
+    f({})
+except KeyError as e:
+    print("caught", e)
+f({"b": 1})
+=== deep/one.py
+def f(d):
+    return d["a"]
+
+### reexport_std
+=== main.py
+import common
+from common import json, Path2
+print(json.dumps({"a": 1}), common.sys.maxsize > 5, Path2("a") / "b")
+=== common.py
+import json
+import sys
+from pathlib import Path as Path2
+
+### options_in_a_file
+=== main.py
+from cli import parse
+import cli
+a = parse(["--deep", "3", "name"])
+print(a.deep, a.name, a.loud, cli.DEFAULT)
+=== cli.py
+import argparse
+DEFAULT = 2
+def make():
+    p = argparse.ArgumentParser(prog="tool")
+    p.add_argument("name")
+    p.add_argument("--deep", type=int, default=DEFAULT)
+    p.add_argument("--loud", action="store_true")
+    return p
+def parse(argv):
+    return make().parse_args(argv)
+
+### same_methods_and_statics
+=== main.py
+import a1
+import a2
+class Table:
+    rows = 0
+    @staticmethod
+    def make():
+        Table.rows += 1
+        return Table()
+    @classmethod
+    def many(cls, n):
+        return [cls() for _ in range(n)]
+Table.make()
+a1.Table.make()
+print(Table.rows, a1.Table.rows, a2.Table.rows, len(Table.many(2)), a2.Table.many(1)[0].tag, a1.Table.tag)
+=== a1.py
+class Table:
+    rows = 10
+    tag = "a1"
+    @staticmethod
+    def make():
+        Table.rows += 1
+        return Table()
+=== a2.py
+from a1 import Table as Base
+class Table(Base):
+    tag = "a2"
+    @classmethod
+    def many(cls, n):
+        return [cls() for _ in range(n)]
+
+### types
+=== main.py
+import a, b
+class K:
+    pass
+x = [a.K(), K()]
+y = a.K()
+z = b.K()
+print(type(y) == type(z), type(y) is type(z), type(y) is a.K, type(z) is a.K, isinstance(z, a.K), y == z, type(y) == type(a.K()))
+names = {type(y): 1}
+print(type(z) in names, type(y).__name__)
+def pick(v):
+    if type(v) is a.K:
+        return "a"
+    if type(v) is b.K:
+        return "b"
+    return "main"
+print(pick(y), pick(z), pick(K()), [pick(v) for v in x])
+=== a.py
+class K:
+    pass
+=== b.py
+class K:
+    pass
+
+### same_errors
+=== main.py
+import a, b
+from a import Oops
+class Oops2(b.Oops):
+    pass
+def run(k):
+    try:
+        if k == 0: raise Oops("x", 1)
+        if k == 1: raise b.Oops("y")
+        raise Oops2("z")
+    except Oops as e:
+        return "a", e.args, repr(e), type(e) is a.Oops, type(e) is b.Oops
+    except b.Oops as e:
+        return "b", e.args, repr(e), type(e) is a.Oops, type(e) is b.Oops, type(e).__name__
+for k in range(3):
+    print(run(k))
+print(sorted({type(x).__name__ for x in (Oops("1"), b.Oops("2"))}))
+raise Oops("end")
+=== a.py
+class Oops(Exception):
+    pass
+=== b.py
+class Oops(Exception):
+    pass
+
+### sums
+=== main.py
+from vec import Vec
+import mat
+from fractions import Fraction
+v = Vec(1, 2) + Vec(3, 4) * 2
+print(v, v == Vec(7, 10), abs(Vec(3, 4)), mat.Mat([v, v]) @ v, sum([Vec(1, 1), Vec(2, 2)], Vec(0, 0)))
+try:
+    v + 3
+except TypeError as e:
+    print(e)
+try:
+    mat.Mat([v]) + 1
+except TypeError as e:
+    print(e)
+=== vec.py
+import math
+class Vec:
+    __slots__ = ("x", "y")
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+    def __add__(self, o):
+        if not isinstance(o, Vec):
+            return NotImplemented
+        return Vec(self.x + o.x, self.y + o.y)
+    def __mul__(self, k):
+        return Vec(self.x * k, self.y * k)
+    def __eq__(self, o):
+        return isinstance(o, Vec) and (self.x, self.y) == (o.x, o.y)
+    def __hash__(self):
+        return hash((self.x, self.y))
+    def __abs__(self):
+        return math.hypot(self.x, self.y)
+    def __repr__(self):
+        return f"Vec({self.x}, {self.y})"
+=== mat.py
+from vec import Vec
+class Mat:
+    def __init__(self, rows):
+        self.rows = rows
+    def __matmul__(self, v):
+        return Vec(*[r.x * v.x + r.y * v.y for r in self.rows])
+
+### module_vars_everywhere
+=== main.py
+import conf
+import log
+from conf import PATHS, DEBUG
+def work():
+    conf.DEBUG = True
+    conf.names["x"] = 1
+    log.level += 2
+    log.write("a")
+work()
+print(conf.DEBUG, DEBUG, conf.names, log.lines, log.level, PATHS is conf.PATHS)
+for conf.DEBUG in range(3):
+    pass
+conf.a, conf.names = 5, {}
+print(conf.DEBUG, conf.a, conf.names, conf.get())
+=== conf.py
+DEBUG = False
+names = {}
+a = 1
+PATHS = ["p"]
+def get():
+    return DEBUG, a
+=== log.py
+import conf
+level = 0
+lines = []
+def write(x):
+    if conf.DEBUG:
+        lines.append((level, x))
+
+### visitors
+=== main.py
+from tree import Num, Add, Mul
+import show, value
+t = Add(Num(1), Mul(Num(2), Num(3)))
+print(show.Printer().visit(t), value.Eval().visit(t), show.count(t))
+=== tree.py
+from __future__ import annotations
+from dataclasses import dataclass
+class Node:
+    pass
+@dataclass
+class Num(Node):
+    n: int
+@dataclass
+class Add(Node):
+    a: Node
+    b: Node
+@dataclass
+class Mul(Node):
+    a: Node
+    b: Node
+class Visitor:
+    def visit(self, n):
+        return getattr(self, "visit_" + type(n).__name__.lower())(n)
+=== show.py
+from tree import Visitor, Num, Node
+import tree
+class Printer(Visitor):
+    def visit_num(self, n): return str(n.n)
+    def visit_add(self, n): return f"({self.visit(n.a)} + {self.visit(n.b)})"
+    def visit_mul(self, n): return f"{self.visit(n.a)} * {self.visit(n.b)}"
+def count(n: Node) -> int:
+    if isinstance(n, Num):
+        return 1
+    if isinstance(n, (tree.Add, tree.Mul)):
+        return count(n.a) + count(n.b)
+    return 0
+=== value.py
+from tree import Visitor
+class Eval(Visitor):
+    def visit_num(self, n): return n.n
+    def visit_add(self, n): return self.visit(n.a) + self.visit(n.b)
+    def visit_mul(self, n): return self.visit(n.a) * self.visit(n.b)
+
+### protocol_and_abc
+=== main.py
+from storage import Storage, MemoryStorage
+from service import Service
+import storage
+s = Service(MemoryStorage())
+s.put("a", 1); s.put("b", 2)
+print(s.all(), len(s), s.store.kind, isinstance(s.store, Storage))
+try:
+    storage.Storage()
+except TypeError as e:
+    print("abstract")
+with storage.opened(s.store) as st:
+    print(st.keys())
+=== storage/__init__.py
+from .base import Storage
+from .memory import MemoryStorage, opened
+=== storage/base.py
+from abc import ABC, abstractmethod
+class Storage(ABC):
+    kind = "none"
+    @abstractmethod
+    def put(self, k, v): ...
+    @abstractmethod
+    def keys(self): ...
+=== storage/memory.py
+from contextlib import contextmanager
+from .base import Storage
+class MemoryStorage(Storage):
+    kind = "memory"
+    def __init__(self):
+        self._data: dict[str, int] = {}
+    def put(self, k, v):
+        self._data[k] = v
+    def keys(self):
+        return sorted(self._data)
+@contextmanager
+def opened(s: Storage):
+    print("open", s.kind)
+    try:
+        yield s
+    finally:
+        print("close")
+=== service.py
+from __future__ import annotations
+from typing import Protocol, TYPE_CHECKING
+if TYPE_CHECKING:
+    from storage import Storage
+class Service:
+    def __init__(self, store: Storage) -> None:
+        self.store = store
+    def put(self, k: str, v: int) -> None:
+        self.store.put(k, v)
+    def all(self) -> list[str]:
+        return self.store.keys()
+    def __len__(self) -> int:
+        return len(self.store.keys())
+
+### modules_in_a_table
+=== main.py
+import add, sub
+OPS = {"add": add, "sub": sub}
+for name in sorted(OPS):
+    print(name, OPS[name].run(5, 3), OPS[name].HELP)
+for m in (add, sub):
+    print(m.run(1, 1))
+=== add.py
+"""Add."""
+HELP = "adds"
+def run(a, b):
+    return a + b
+=== sub.py
+"""Sub."""
+HELP = "subtracts"
+def run(a, b):
+    return a - b
+
+### doc_and_name
+=== main.py
+"""Main tool."""
+import util
+print(__doc__, util.__doc__, util.__name__, util.who())
+=== util.py
+"""Util."""
+def who():
+    return __name__
+
+### conditional_def
+=== main.py
+from comp import pick, SIZE, table
+print(pick(2), SIZE, table)
+=== comp.py
+import sys
+if sys.maxsize > 5:
+    def pick(x):
+        return x + 1
+    SIZE = 1
+else:
+    SIZE = 2
+table = {}
+for i in range(3):
+    table[i] = i * SIZE
+del i
+
+### nested_main_call
+=== main.py
+"""Doc."""
+import sys
+import app
+def main():
+    return app.start(sys.argv[1:])
+if __name__ == "__main__":
+    sys.exit(main())
+=== app.py
+import sys
+from errors import Fail
+def start(args):
+    try:
+        raise Fail("bad thing", 4)
+    except Fail as e:
+        print("error:", e, file=sys.stderr)
+        return e.code
+=== errors.py
+class Fail(Exception):
+    def __init__(self, text, code=1):
+        super().__init__(text)
+        self.code = code
+
+### functions_of_one_name
+=== main.py
+import a, b
+from a import handle
+def pick(x):
+    return a.handle if x else b.handle
+f = pick(1)
+print(f is a.handle, f is b.handle, f == handle, f(1), pick(0)(1), [g is handle for g in (a.handle, b.handle)], f.__name__)
+table = {"a": a.handle, "b": b.handle}
+print([k for k, g in table.items() if g is b.handle], [g(2) for g in table.values()])
+=== a.py
+def handle(x):
+    return x + 1
+=== b.py
+def handle(x):
+    return x - 1
+
+### handlers_by_type
+=== main.py
+import a, b
+def same(x, y):
+    return type(x) == type(y), type(x) is not type(y), type(x) in (a.K, b.K), type(x).__name__ == type(y).__name__
+print(same(a.K(1), b.K(1)), same(a.K(1), a.K(2)), a.K(1) == b.K(1), a.K(1) == a.K(1))
+D = {a.K: "from a", b.K: "from b"}
+print(D[type(b.K(3))], D[type(a.K(3))], D.get(int))
+print(str(b.K(1)), repr(a.K), f"{type(a.K(2))}")
+=== a.py
+from dataclasses import dataclass
+@dataclass
+class K:
+    n: int
+=== b.py
+from dataclasses import dataclass
+@dataclass
+class K:
+    n: int

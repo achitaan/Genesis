@@ -1,0 +1,130 @@
+[
+ {
+  "program": "longer17_opus1_belts",
+  "build": 1,
+  "built": true,
+  "start": 598,
+  "seconds": 15,
+  "message": "belts.py: matches Python on 251 inputs, 554 of 560 lines reached"
+ },
+ {
+  "program": "longer17_opus1_grades",
+  "build": 1,
+  "built": true,
+  "start": 630,
+  "seconds": 26,
+  "message": "grades.py: matches Python on 609 inputs, 588 of 624 lines reached"
+ },
+ {
+  "program": "longer17_opus1_matrices",
+  "build": 1,
+  "built": true,
+  "start": 613,
+  "seconds": 17,
+  "message": "matrices.py: matches Python on 362 inputs, 768 of 811 lines reached"
+ },
+ {
+  "program": "longer17_opus1_rules",
+  "build": 1,
+  "built": true,
+  "start": 572,
+  "seconds": 26,
+  "message": "rules.py: matches Python on 54 inputs, 784 of 808 lines reached"
+ },
+ {
+  "program": "longer17_opus2_belts",
+  "build": 1,
+  "built": true,
+  "start": 663,
+  "seconds": 22,
+  "message": "belts.py: matches Python on 472 inputs, 643 of 656 lines reached"
+ },
+ {
+  "program": "longer17_opus2_grades",
+  "build": 1,
+  "built": true,
+  "start": 639,
+  "seconds": 24,
+  "message": "grades.py: matches Python on 417 inputs, 646 of 692 lines reached"
+ },
+ {
+  "program": "longer17_opus2_matrices",
+  "build": 1,
+  "built": true,
+  "start": 685,
+  "seconds": 23,
+  "message": "matrices.py: matches Python on 602 inputs, 796 of 843 lines reached"
+ },
+ {
+  "program": "longer17_opus2_rules",
+  "build": 1,
+  "built": true,
+  "start": 708,
+  "seconds": 21,
+  "message": "rules.py: matches Python on 387 inputs, 843 of 865 lines reached"
+ },
+ {
+  "program": "longer17_sonnet1_belts",
+  "build": 1,
+  "built": true,
+  "start": 420,
+  "seconds": 27,
+  "message": "belts.py: matches Python on 321 inputs, 704 of 726 lines reached"
+ },
+ {
+  "program": "longer17_sonnet1_grades",
+  "build": 1,
+  "built": true,
+  "start": 471,
+  "seconds": 21,
+  "message": "grades.py: matches Python on 293 inputs, 595 of 634 lines reached"
+ },
+ {
+  "program": "longer17_sonnet1_matrices",
+  "build": 1,
+  "built": true,
+  "start": 450,
+  "seconds": 21,
+  "message": "matrices.py: matches Python on 495 inputs, 763 of 830 lines reached"
+ },
+ {
+  "program": "longer17_sonnet1_rules",
+  "build": 1,
+  "built": true,
+  "start": 391,
+  "seconds": 29,
+  "message": "rules.py: matches Python on 55 inputs, 838 of 880 lines reached"
+ },
+ {
+  "program": "longer17_sonnet2_belts",
+  "build": 1,
+  "built": true,
+  "start": 435,
+  "seconds": 20,
+  "message": "belts.py: matches Python on 556 inputs, 641 of 655 lines reached"
+ },
+ {
+  "program": "longer17_sonnet2_grades",
+  "build": 1,
+  "built": true,
+  "start": 476,
+  "seconds": 17,
+  "message": "grades.py: matches Python on 325 inputs, 623 of 674 lines reached"
+ },
+ {
+  "program": "longer17_sonnet2_matrices",
+  "build": 1,
+  "built": true,
+  "start": 455,
+  "seconds": 21,
+  "message": "matrices.py: matches Python on 478 inputs, 753 of 812 lines reached"
+ },
+ {
+  "program": "longer17_sonnet2_rules",
+  "build": 1,
+  "built": true,
+  "start": 406,
+  "seconds": 29,
+  "message": "rules.py: matches Python on 476 inputs, 802 of 833 lines reached"
+ }
+]

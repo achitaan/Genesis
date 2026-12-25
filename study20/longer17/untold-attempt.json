@@ -1,0 +1,82 @@
+[
+ {
+  "program": "longer17_opus1_belts",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer17_opus1_grades",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer17_opus1_matrices",
+  "built": false,
+  "message": "longer17_opus1_matrices.py:447: sum of a mix is not supported here"
+ },
+ {
+  "program": "longer17_opus1_rules",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer17_opus2_belts",
+  "built": false,
+  "message": "longer17_opus2_belts.py:32: class attributes are not supported yet"
+ },
+ {
+  "program": "longer17_opus2_grades",
+  "built": false,
+  "message": "longer17_opus2_grades.py:145: keeping a view is not supported here"
+ },
+ {
+  "program": "longer17_opus2_matrices",
+  "built": false,
+  "message": "longer17_opus2_matrices.py:74: Starred expressions are not supported yet"
+ },
+ {
+  "program": "longer17_opus2_rules",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer17_sonnet1_belts",
+  "built": false,
+  "message": "longer17_sonnet1_belts.py:543: keeping an iterator is not supported here"
+ },
+ {
+  "program": "longer17_sonnet1_grades",
+  "built": false,
+  "message": "longer17_sonnet1_grades.py:243: ellipsis constants are not supported yet"
+ },
+ {
+  "program": "longer17_sonnet1_matrices",
+  "built": false,
+  "message": "longer17_sonnet1_matrices.py:0: type inference did not settle"
+ },
+ {
+  "program": "longer17_sonnet1_rules",
+  "built": false,
+  "message": "longer17_sonnet1_rules.py:446: returning an iterator is not supported here"
+ },
+ {
+  "program": "longer17_sonnet2_belts",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer17_sonnet2_grades",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer17_sonnet2_matrices",
+  "built": false,
+  "message": "longer17_sonnet2_matrices.py:281: text may be list or str here, and text += f\" {('-' if factor < 0 else '+')} {body}\" works differently for each. If it only ever holds one of these, then values of different types were mixed on their way to it, for example in f(*values), in a list of different things or in a call through a table; pass that value separately there"
+ },
+ {
+  "program": "longer17_sonnet2_rules",
+  "built": false,
+  "message": "longer17_sonnet2_rules.py:45: an empty NamedTuple is not supported"
+ }
+]

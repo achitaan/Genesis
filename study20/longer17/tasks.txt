@@ -1,0 +1,888 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+In all four tasks input lines are numbered from 1, counting every line. A line is a command with its fields, separated by one or more spaces; spaces at the start and the end of a line have no meaning. Blank lines and lines whose first non-space character is # are ignored everywhere, also inside blocks. The input is plain ASCII without tabs, and lines are at most 500 characters long.
+
+A "number" is one or more of the digits 0-9 without a sign. Leading zeros are allowed and are not printed again, except where a message repeats a field or token as typed.
+
+An error never stops the program: it is printed at its place in the output as "line N: MESSAGE", with N the number of the line at fault, which is the line of the command if nothing else is said. A command that fails changes nothing and prints nothing else. Where several errors apply to one command, only the first one in the stated order is printed. In all four tasks the order begins like this:
+  1. "unknown command WORD", with WORD being the first word of the line
+  2. "wrong number of fields", if there are more or fewer fields after the command word than its form has
+  3. "bad field FIELD" for the first field from the left, as typed, that has a wrong form or is out of its range
+Then follow the errors named in the tasks, for each command in the order in which they are named there.
+
+A block begins with a certain command and goes on to the next line that has only the word end in it. All lines up to there belong to the block, also if the first line of it is wrong; in that case they are skipped without a message. If there is no such line before the end of the input, all remaining lines belong to the block, and after the errors 2 and 3 of its first line the error is "WORD without end", WORD being the command word, on the first line of the block. The word end outside a block is an unknown command. The line with end is not counted among the lines of a block.
+
+Commands print only what is said here; the others print nothing. Output lines have no trailing spaces, and there are no blank lines in the output. Words such as "lines" and "ticks" do not change for the number 1. "Rounded down" means down to a whole number. "In order" means the order in which things were added, if nothing else is said, and "by name" means in ASCII order of the names. In output, "A, B" stands for a list of one or more things with ", " between them. The examples below are indented by four extra spaces, which belong neither to the input nor to the output.
+
+rules:
+Keep facts and rules, and answer questions about everything that follows from them. A NAME is a small letter a-z followed by any small letters, digits and _, but it is not one of the words if, not, is, mod, then, by. A VARIABLE is a capital letter A-Z followed by any letters, digits and _.
+
+These commands are followed by a text that goes on to the end of the line ("wrong number of fields" means here that nothing follows):
+  fact ATOM, ATOM, ...
+  forget ATOM, ATOM, ...
+  rule ATOM if COND, COND, ...
+  never COND, COND, ...
+  ask COND, COND, ...
+  suppose ATOM, ATOM, ... then COND, COND, ...
+  count COND, COND, ... by VARIABLE, VARIABLE, ...
+  why ATOM
+These have fields, N being a number from 1 to 9999, and RELATION a NAME:
+  drop rule N
+  drop never N
+  facts RELATION
+  rules
+  check
+  relations
+
+(For drop, any other word than rule or never is a bad field.) "..." means that there can be one or more of these things, with a comma between two of them. The parts of the texts are:
+  ATOM      a NAME, called its relation, alone or followed by one or more TERMs in parentheses, with commas between them: rain, road(a, 5)
+  TERM      a NAME, a NUMBER, a - and a NUMBER, a VARIABLE, or the word _
+  COND      one of
+              ATOM
+              not ATOM
+              TERM OP TERM            OP is one of = != < <= > >=, and neither TERM is _
+              VARIABLE is EXPR
+  EXPR      NUMBERs, NUMBERs with a - before them, and VARIABLEs, joined with + - * / mod and parentheses; * / mod bind tighter than + and -, and operators of the same rank go from left to right. A - before a VARIABLE or a parenthesis without an operand on its left is not allowed.
+Spaces may stand between all parts, or be missing where the parts can be told apart without them.
+
+Reading a text: it is cut into tokens from left to right. A token is a word, that is the longest possible run of letters, digits and _, or one of ( ) , = != < <= > >= + - * / (the longer one if two are possible). The first error is printed, "column C" being the place of the first character of the token, counted from 1 at the beginning of the input line (with its spaces). First come the errors in cutting, at the first place that has one:
+  "column C: unexpected character X"   for another character (also for a ! without =)
+  "column C: bad word WORD"            for a word that is no NAME, VARIABLE, NUMBER, _ or one of the six words above
+  "column C: number too large"         for a NUMBER above 999999
+Then "column C: unexpected TOKEN" for the first token with which no correct text could go on after the tokens before it, or "column C: unexpected end" if the text stops too early, C then being the column behind the last character of the line that is not a space.
+
+After that, these errors are checked for all commands with a text, in this order:
+  1. for every ATOM from left to right: "no relation RELATION" if there is no such relation, but in fact, rule and never it is a new one then; "RELATION has N terms" if this relation has another number of terms, N, than the ATOM. A relation begins to be there with the first fact, rule or never without an error that has it, and stays for ever with its number of terms. If a new one stands twice in one text, the first place decides.
+  2. "X is not known", X being a VARIABLE or _. The CONDs are looked at from left to right: a VARIABLE is known after the first ATOM (without not) or is that has it (on the left side of the is). The VARIABLEs of a not ATOM, a comparison and an EXPR must be known from an earlier COND, a _ in a not ATOM is allowed. In a fact, in a why, and before the then of a suppose no VARIABLE and no _ is allowed; these are looked at first. In the ATOM before the if of a rule all VARIABLEs must be known from the CONDs, and _ is not allowed; it is looked at after the CONDs. The VARIABLEs behind the by of a count must be known, too, and are looked at last.
+In forget, VARIABLEs and _ are allowed everywhere.
+
+When a COND holds. An ATOM fits a fact if the relation is the same and the VARIABLEs can get values so that all TERMs are equal, the same VARIABLE having the same value everywhere in the text; _ fits everything, each _ for itself. A number and a NAME are never equal. An ATOM holds for all facts that it fits; not ATOM holds if it fits no fact. For < <= > >= all numbers are smaller than all NAMEs, numbers are compared by size and NAMEs in ASCII order; this is also the order in which values are sorted everywhere. In VARIABLE is EXPR the VARIABLE gets the value, or, if it is known already, must be equal to it. / is the quotient rounded down (-7 / 2 is -4), mod the remainder that belongs to it (-7 mod 2 is 1, 7 mod -2 is -1). If one step of the calculation has a NAME as an operand, divides by zero (also with mod), or has a result outside of -999999 to 999999, the COND does not hold.
+
+What follows. Given facts are those of the command fact. In addition there are all facts that the rules give: whenever all CONDs of a rule hold, the ATOM before its if, with the values of the VARIABLEs, is a fact. A not is only decided when everything about its relation is known. For this, relations have layers: 0 if the relation has no rule; else the smallest number that is at least 1, at least the layer of every relation in an ATOM of its rules, and at least one more than the layer of every relation in a not ATOM of its rules. A fact that follows but is not given is called derived. If there are more than 2000 derived facts, the error is "too many facts", checked last for ask, suppose, count, why, facts, check and relations (not for the others).
+
+The commands:
+  fact adds the given facts and prints "N new facts", counting those that were not given before.
+  forget removes the given facts that fit one of the ATOMs and prints "N facts gone".
+  rule adds a rule and prints "rule N". Rules are numbered 1, 2, 3 and so on, and numbers are not used again. Error: "RELATION depends on its own negation", with the relation before the if, if the layers would not be possible any more.
+  never adds something that should never hold and prints "never N"; these have their own numbers.
+  drop removes a rule or a never. Error: "no rule N" or "no never N".
+  ask prints all answers. An answer has one value for each VARIABLE of the CONDs, in the order in which they first occur in the text, so that all CONDs hold; it is printed as "X = VALUE, Y = VALUE". Every answer is printed once, sorted by the first value, then by the second and so on, and then "N answers". If there is no answer, it prints only "no"; if there is no VARIABLE and all CONDs hold, only "yes".
+  suppose does the same as ask, with the ATOMs before the then as additional given facts, only for this command.
+  count takes the answers that ask would have, puts those together that have the same values for the VARIABLEs behind the by, and prints for each of these groups "X = VALUE, Y = VALUE: N", with the VARIABLEs in the order behind the by and N answers, sorted by these values, and then "N groups". (If a VARIABLE stands there twice, it is printed twice.)
+  facts prints all facts of the relation, sorted by their terms from the first to the last, as "ATOM, given" or, for derived ones, "ATOM", then "N facts". Error: "no relation RELATION".
+  rules prints "rule N: ATOM if COND, COND" for all rules by number, then "never N: COND, COND" for these; "no rules" if there are neither. The texts are printed in one form: one space on both sides of the OPs, is, + - * / mod, one space after commas and after not, no other spaces, numbers without leading zeros, and a pair of parentheses in an EXPR only if it is needed because of the rank and the order of the operators: a + (b + c) and a * (b - c) keep them, (a * b) + c does not. (-0 is 0.)
+  check prints for every never by number "never N: holds" if there is no answer to its CONDs, else for every answer, in the order of ask, "never N: X = VALUE, Y = VALUE", or one line "never N: broken" if it has no VARIABLE. If there is no never, it prints "nothing to check".
+  relations prints for all relations by name "RELATION/T: A given, B derived, layer L", with T terms, or "no relations".
+  why prints "no" if the ATOM is not a fact, else a proof. Every fact has a height: 0 if it is given; else, for every way in which a rule gives it, take the largest height of the facts that its ATOMs (without not) fit, or 0 if it has none, and add 1; the smallest of these numbers is the height. The proof uses a way that gives this height; if there are several, the rule with the lowest number, then the one with the first values for the VARIABLEs of its CONDs (in the order of ask), then the first facts for its ATOMs from left to right, by their terms. The fact is printed as "ATOM, given", or as "ATOM, by rule N", and then for every COND of this rule, from left to right, with two more spaces before it: for an ATOM the proof of its fact in the same way; for the others the COND in the form of the command rules, with the values in place of the VARIABLEs. If the proof of a derived fact has been printed before in the same answer, only "ATOM, see above" is printed.
+
+Example input:
+
+    # roads and trains of a small country
+    fact road(aby, bex, 12), road(bex, cole, 7), road(cole, aby, 9), road(dale, ely, 30)
+    fact train(cole, dale), toll(bex), road(aby,bex,012)
+    rule link(X, Y) if road(X, Y, _)
+    rule link(X, Y) if road(Y, X, _)
+    rule link(X,Y) if train(X,Y), not toll(X)
+    rule reach(X, Y) if link(X, Y)
+    rule reach(X, Z) if reach(X, Y), link(Y, Z), X != Z
+    rule lonely(X) if place(X), not reach(X, _)
+    rule place(X) if road(X, _, _)
+    rule place(X) if road(_, X, _)
+    rule cost(X, Z, C) if road(X, Y, A), road(Y, Z, B), C is (A + B) * 10 - (A - (B - 1))
+    rule place(X) if place(X), not lonely(X)
+    never road(X, Y, L), L > 25
+    never road(X, X, _)
+    never toll(X), lonely(X)
+    rules
+    ask reach(aby, X), not toll(X)
+    ask cost(X, Y, C), C >= 170
+    ask reach(ely, aby)
+    ask reach(X, X)
+    suppose train(ely, faro), toll(cole) then reach(X, faro)
+    count reach(X, Y), place(Y) by X
+    why reach(aby, dale)
+    why cost(aby, cole, 183)
+    why cost(aby, cole, 182)
+    check
+    facts link
+    relations
+    drop rule 3
+    drop rule 3
+    forget road(dale, _, _), toll(X)
+    ask reach(aby, X), X > bex
+    fact road(aby, bex)
+    fact river(rhine), river(X)
+    ask river(X)
+    rule far(X, Y) if place(X), not reach(X, Y)
+    rule Far(X) if place(X)
+    ask road(X, Y, L), L < 5 +
+    ask road(X; Y)
+    rule next(X, Y) if X is Y + 1
+    rule count2(N) if count2(M), N is M + 1
+    fact count2(0)
+    ask count2(N), N < 3
+    drop rule 11
+    ask count2(N), N < 3
+    explain reach(aby, bex)
+Output:
+
+    4 new facts
+    2 new facts
+    rule 1
+    rule 2
+    rule 3
+    rule 4
+    rule 5
+    rule 6
+    rule 7
+    rule 8
+    rule 9
+    line 13: place depends on its own negation
+    never 1
+    never 2
+    never 3
+    rule 1: link(X, Y) if road(X, Y, _)
+    rule 2: link(X, Y) if road(Y, X, _)
+    rule 3: link(X, Y) if train(X, Y), not toll(X)
+    rule 4: reach(X, Y) if link(X, Y)
+    rule 5: reach(X, Z) if reach(X, Y), link(Y, Z), X != Z
+    rule 6: lonely(X) if place(X), not reach(X, _)
+    rule 7: place(X) if road(X, _, _)
+    rule 8: place(X) if road(_, X, _)
+    rule 9: cost(X, Z, C) if road(X, Y, A), road(Y, Z, B), C is (A + B) * 10 - (A - (B - 1))
+    never 1: road(X, Y, L), L > 25
+    never 2: road(X, X, _)
+    never 3: toll(X), lonely(X)
+    X = cole
+    X = dale
+    X = ely
+    3 answers
+    X = aby, Y = cole, C = 184
+    X = cole, Y = bex, C = 212
+    2 answers
+    no
+    no
+    X = dale
+    X = ely
+    2 answers
+    X = aby: 4
+    X = bex: 4
+    X = cole: 4
+    X = dale: 1
+    X = ely: 1
+    5 groups
+    reach(aby, dale), by rule 5
+      reach(aby, cole), by rule 4
+        link(aby, cole), by rule 2
+          road(cole, aby, 9), given
+      link(cole, dale), by rule 3
+        train(cole, dale), given
+        not toll(cole)
+      aby != dale
+    no
+    no
+    never 1: X = dale, Y = ely, L = 30
+    never 2: holds
+    never 3: holds
+    link(aby, bex)
+    link(aby, cole)
+    link(bex, aby)
+    link(bex, cole)
+    link(cole, aby)
+    link(cole, bex)
+    link(cole, dale)
+    link(dale, ely)
+    link(ely, dale)
+    9 facts
+    cost/3: 0 given, 3 derived, layer 1
+    link/2: 0 given, 9 derived, layer 1
+    lonely/1: 0 given, 0 derived, layer 2
+    place/1: 0 given, 5 derived, layer 1
+    reach/2: 0 given, 14 derived, layer 1
+    road/3: 4 given, 0 derived, layer 0
+    toll/1: 1 given, 0 derived, layer 0
+    train/2: 1 given, 0 derived, layer 0
+    line 31: no rule 3
+    2 facts gone
+    X = cole
+    1 answers
+    line 34: road has 3 terms
+    line 35: X is not known
+    line 36: no relation river
+    line 37: Y is not known
+    line 38: column 6: unexpected Far
+    line 39: column 26: unexpected +
+    line 40: column 11: unexpected character ;
+    line 41: Y is not known
+    rule 10
+    1 new facts
+    line 44: too many facts
+    line 45: no rule 11
+    line 46: too many facts
+    line 47: unknown command explain
+
+belts:
+Simulate a factory floor on which items move from place to place. The floor has W columns, numbered from the left, and H rows, numbered from the top; X,Y is the cell in column X and row Y. Each cell is empty or has one place in it. X and Y are numbers from 1 to 99. A DIR is north (up), east (right), south (down) or west (left). A KIND is one capital letter A-Z; every item has one. A RECIPE is a small letter a-z followed by any small letters and digits. "Reading order" goes row by row from the top, in each row from left to right.
+
+  floor W H                             W from 1 to 60, H from 1 to 30
+  recipe RECIPE TICKS KIND KIND ...     TICKS from 1 to 999; the KIND that is made, then 1 to 6 KINDs it is made from
+  belt X Y DIR LENGTH                   LENGTH from 1 to 60
+  source X Y DIR KIND EVERY COUNT       EVERY from 1 to 999, COUNT from 1 to 9999
+  switch X Y DIR DIR
+  sorter X Y KIND DIR DIR
+  store X Y DIR SIZE                    SIZE from 1 to 99
+  gate X Y DIR
+  machine X Y DIR RECIPE
+  bin X Y KIND ...                      0 to 26 KINDs
+  remove X Y
+  turn X Y DIR
+  open X Y
+  close X Y
+  halt X Y TICKS                        TICKS from 1 to 9999
+  log on
+  log off
+  run N                                 N from 1 to 10000
+  until KIND N MOST                     N from 1 to 9999, MOST from 1 to 10000
+  show
+  look X Y
+  item I                                I from 1 to 999999
+  way X Y KIND
+  circles
+  stuck N                               N from 1 to 9999
+  report
+
+floor makes a new empty floor, and time, items and all that was counted begin again; time is counted in ticks from 0. Recipes and the state of the log stay. All other commands except recipe and log have as their first error "no floor" before the first floor. For all commands with X and Y the next error is "X,Y is not on the floor"; then for the commands that build a place, from belt to bin, "X,Y is taken" if the cell is not empty, and for those from remove to halt, look and way "nothing at X,Y" if it is. Then follow the errors below.
+
+The places:
+  - belt builds LENGTH belts, the first at X,Y and each next one in the DIR of the one before; all of them lead in this DIR. The two errors are checked for one cell after the other, both for the first, then both for the second and so on (in the message X or Y may be 0), and with an error nothing is built. A belt has room for one item, and gives it in its DIR.
+  - source makes items of its KIND, one at every time that is divisible by EVERY, up to COUNT items in all. It gives them in its DIR and takes none. If its last item is still in it when it should make one, it makes none this time, and is "blocked" once.
+  - switch has room for one item, and gives the first in the first DIR, the next in the other one, and so on in turn. If it cannot give the item in the direction whose turn it is, it tries the other one. After an item has been given in one direction, it is the turn of the other one. Error: "both ways are the same".
+  - sorter has room for one item, and gives items of its KIND in the first DIR, others in the second. Error: "both ways are the same".
+  - store has room for SIZE items, and gives them in its DIR in the order in which they came.
+  - gate is like a belt, but gives nothing while it is closed. It is open at first.
+  - machine makes items by its RECIPE, and gives them in its DIR. It takes only items of the KINDs that the RECIPE is made from, and of each only as many as are still missing for one item; it does so while it is working, too, for the next one. Error: "no recipe RECIPE".
+  - bin takes items and keeps them; if KINDs are named, it takes only these.
+recipe keeps a recipe. Error: "recipe RECIPE is there already".
+remove takes away one place; the items in it, except those in a bin, are lost. (Items in a bin count as in this bin also after it is removed.) turn changes the DIR of a belt, source, store, gate or machine. Error: "a switch cannot turn", or with sorter or bin in its place. open and close change a gate. Errors: "X,Y is no gate", "gate X,Y is open already" or "gate X,Y is closed already". halt stops a place for the next TICKS ticks: it makes, works, gives and takes nothing; a source does not count as blocked. A newer halt for this place takes the place of the older one, also if it is shorter.
+
+A tick that begins at the time T has three steps; then the time is T + 1.
+  1. In reading order, every source makes an item if T is divisible by EVERY, as said above.
+  2. In reading order, every machine does one of these: if it is working, the ticks it has left go down by 1, and if they are 0 then, its pieces are used up and the new item, made at this time, lies in it as finished. If it is not working, has no finished item and has all pieces for the next one, it begins to work with these, with the TICKS of its RECIPE left. Otherwise it does nothing.
+  3. The items move. All places are gone through in reading order, and each one gives an item to the neighbouring place in the direction said above, if it can: there must be such an item (the only one, the first one in a store, the finished one in a machine), it must not have moved in this tick, the place must not have given an item in this tick, and the neighbour must have a place that takes it now. Belts, switches, sorters and gates take an item if they are empty at this moment, from every side; stores if they are not full; machines and bins as said above; sources never. The item moves at once, so that a place later in the same round finds things as they are then. When a round is finished and at least one item moved in it, another round begins, until in one round nothing moves.
+Items are numbered 1, 2, 3 and so on in the order in which they are made. In messages an item I is written as "I (KIND)", like 12 (A).
+
+If the log is on (it is off at first), these are printed as they happen, with the time T at which the tick began:
+  "T: item I (KIND) made at X,Y"               by a source
+  "T: machine X,Y starts"
+  "T: item I (KIND) made of I, I at X,Y"       with the numbers of the pieces in the order in which they came
+  "T: item I (KIND) into bin X,Y"
+
+run does N ticks. until does ticks until N items of the KIND have gone into bins since the floor was made, but at most MOST ticks, and prints "N KIND in bins at TIME", N being how many there are now, or "only N KIND in bins at TIME" if there are not enough. Error: "N KIND are in bins already", with how many there are, if these are enough before the first tick.
+
+show prints "time TIME", then the rows of the floor, one character for each cell: . for an empty one; ^ > v < for a belt by its DIR, | for an open and = for a closed gate, % for a switch, ? for a sorter, but the KIND of the item if there is one in these four; * for a source, # for a store, & for a machine, o for a bin.
+
+look prints "X,Y: " and one of these, then ", halted until TIME" if it is still halted, TIME being the time at which it goes on. CONTENT is "item I (KIND)" or "empty".
+  "belt DIR, CONTENT"
+  "source DIR, KIND every EVERY, N of COUNT made, CONTENT"
+  "switch DIR DIR, next DIR, CONTENT"          with the direction whose turn it is
+  "sorter KIND DIR DIR, CONTENT"
+  "store DIR, N of SIZE" and, if it is not empty, ": I (KIND), I (KIND)"
+  "gate DIR, open, CONTENT" or "gate DIR, closed, CONTENT"
+  "machine DIR, RECIPE, working, N left" or "machine DIR, RECIPE, idle", then ", pieces: I (KIND), I (KIND)" if there are pieces for the next item, in the order in which they came, then ", finished: I (KIND)" if there is a finished item
+  "bin for KIND KIND, N items", with its KINDs by letter, each once, or "bin for all kinds, N items", then, if there are any, ": KIND N, KIND N" with the numbers of items in it by letter
+
+item prints "item I (KIND): made at X,Y at TIME, N moves, WHERE", with WHERE one of "at X,Y", "in bin X,Y since TIME", "used in item I", "lost at X,Y at TIME". (Pieces are used when the new item is finished; until then they are at the machine. The time of a move is that at which its tick began.) Then follow the pieces that it was made of, in the order in which they came, in the same form with two more spaces before each line, each of them directly followed by its own pieces. Error: "no item I".
+
+way tells where an item of this KIND lying in the place X,Y, ready to be given, could go. It follows the directions in which the places give, both for a switch, the right one for a sorter, and gates as if they were open; what is full or halted at the moment does not matter. The way ends at a bin that takes the KIND, and at a machine that needs it; it cannot go into other bins and machines, and not into sources. Prints for every such end "to bin X,Y: N moves" or "to machine X,Y: N moves", with the smallest number of moves, sorted by this number, then in reading order; if there is none, "KIND goes nowhere". (The place X,Y itself can be an end if a way leads back to it. From a bin nothing goes anywhere.)
+
+circles looks for places, other than sources, machines and bins, from which an item could come back to the same place through such places only, following all directions in which they give (both for a sorter), gates as if they were open. Places that can be reached from each other are one circle. Prints for each circle "circle of N: X,Y X,Y" with its N places in reading order, sorted by their first places; or "no circles".
+
+stuck prints for every item that is not in a bin, used or lost, by number, "item I (KIND) at X,Y for M ticks" if M is N or more; M is the number of ticks done after the one in which it came to its place or was made. If there is none, it prints "nothing is stuck".
+
+report prints "time TIME, N items: B in bins, U used, L lost, F on the floor"; then for every KIND by letter that has items "KIND: N made, B in bins"; then in reading order for every source "source X,Y: N of COUNT made, N times blocked", then for every machine "machine X,Y: N made, busy Q%", with the share of ticks, in all ticks done since the floor was made, in which its ticks left went down, rounded down, 0 at the time 0; then for every bin "bin X,Y: N items, mean time M", with M the time from being made to the move into the bin, on average, rounded down, or "-" without items.
+
+Example input:
+
+    floor 14 5
+    recipe toy 3 T A A B
+    source 1 1 east A 2 7
+    belt 2 1 east 4
+    source 1 3 east B 4 5
+    belt 2 3 east 2
+    store 4 3 east 3
+    belt 5 3 north 1
+    belt 5 2 east 1
+    machine 6 2 east toy
+    sorter 6 1 A south east
+    switch 7 2 south east
+    belt 7 3 south 2
+    bin 7 5
+    gate 8 2 east
+    belt 9 2 east 2
+    bin 11 2 T A
+    bin 11 2
+    belt 13 1 east 4
+    belt 12 4 east 2
+    belt 13 5 west 1
+    belt 12 5 north 1
+    belt 14 4 south 1
+    turn 14 4 west
+    machine 1 5 east car
+    turn 13 4 south
+    source 13 3 south C 5 9
+    look 7 2
+    show
+    way 1 1 A
+    way 1 1 T
+    way 6 2 T
+    circles
+    log on
+    run 9
+    show
+    look 6 2
+    look 4 3
+    close 8 2
+    close 8 2
+    close 7 2
+    halt 7 3 6
+    run 12
+    log off
+    show
+    look 7 3
+    look 8 2
+    stuck 4
+    until T 2 20
+    open 8 2
+    until T 9 30
+    until T 1 5
+    item 7
+    item 99
+    look 11 2
+    look 13 5
+    remove 13 5
+    item 9
+    report
+    turn 7 2 east
+    launch 5
+Output:
+
+    line 18: 11,2 is taken
+    line 19: 15,1 is not on the floor
+    line 25: no recipe car
+    7,2: switch south east, next south, empty
+    time 0
+    *>>>>?........
+    ....>&%|>>o...
+    *>>#^.v.....*.
+    ......v....>v<
+    ......o....^<.
+    to machine 6,2: 6 moves
+    T goes nowhere
+    to bin 7,5: 4 moves
+    to bin 11,2: 5 moves
+    circle of 4: 12,4 13,4 12,5 13,5
+    0: item 1 (A) made at 1,1
+    0: item 2 (B) made at 1,3
+    0: item 3 (C) made at 13,3
+    2: item 4 (A) made at 1,1
+    4: item 5 (A) made at 1,1
+    4: item 6 (B) made at 1,3
+    5: item 7 (C) made at 13,3
+    6: item 8 (A) made at 1,1
+    8: item 9 (A) made at 1,1
+    8: item 10 (B) made at 1,3
+    8: machine 6,2 starts
+    time 9
+    *A>A>A........
+    ....B&%|>>o...
+    *B>#^.v.....*.
+    ......v....CC<
+    ......o....^<.
+    6,2: machine east, toy, working, 3 left
+    4,3: store east, 0 of 3
+    line 40: gate 8,2 is closed already
+    line 41: 7,2 is no gate
+    10: item 11 (A) made at 1,1
+    10: item 12 (C) made at 13,3
+    11: item 13 (T) made of 1, 2, 4 at 6,2
+    12: item 14 (A) made at 1,1
+    12: item 15 (B) made at 1,3
+    12: machine 6,2 starts
+    15: item 16 (C) made at 13,3
+    15: item 17 (T) made of 5, 6, 8 at 6,2
+    16: item 18 (B) made at 1,3
+    16: machine 6,2 starts
+    18: item 17 (T) into bin 7,5
+    19: item 19 (T) made of 9, 10, 11 at 6,2
+    20: item 20 (C) made at 13,3
+    time 21
+    *>>>>?........
+    ....B&%T>>o...
+    *>>#^.T.....*.
+    ......v....CC<
+    ......o....CC.
+    7,3: belt south, item 19 (T)
+    8,2: gate east, closed, item 13 (T)
+    item 3 (C) at 12,4 for 5 ticks
+    item 7 (C) at 12,5 for 5 ticks
+    item 12 (C) at 13,5 for 5 ticks
+    item 13 (T) at 8,2 for 8 ticks
+    item 16 (C) at 13,4 for 5 ticks
+    2 T in bins at 23
+    only 3 T in bins at 53
+    line 52: 3 T are in bins already
+    item 7 (C): made at 13,3 at 5, 11 moves, at 12,5
+    line 54: no item 99
+    11,2: bin for A T, 1 items: T 1
+    13,5: belt west, item 12 (C)
+    item 9 (A): made at 1,1 at 8, 6 moves, used in item 19
+    time 53, 20 items: 3 in bins, 9 used, 1 lost, 7 on the floor
+    A: 7 made, 0 in bins
+    B: 5 made, 0 in bins
+    C: 5 made, 0 in bins
+    T: 3 made, 3 in bins
+    source 1,1: 7 of 7 made, 0 times blocked
+    source 1,3: 5 of 5 made, 0 times blocked
+    source 13,3: 5 of 9 made, 6 times blocked
+    machine 6,2: 3 made, busy 16%
+    bin 11,2: 1 items, mean time 14
+    bin 7,5: 2 items, mean time 3
+    line 60: a switch cannot turn
+    line 61: unknown command launch
+
+matrices:
+Calculate exactly with matrices of fractions. A NAME is a small letter a-z followed by any small letters, digits and _, but not one of the FUNCTIONs listed below. A NAME can stand for a number or for a matrix with 1 to 12 rows and 1 to 12 columns. A matrix with one row and one column is not a number. Numbers are fractions of any size, and printed as "7", "-7" or "7/3", with the smallest possible denominator.
+
+  matrix NAME               begins a block
+  let NAME = EXPR           EXPR is all that follows the =
+  print EXPR                EXPR is all that follows print
+  drop NAME
+  list
+  reduce NAME
+  solve NAME NAME
+  kernel NAME
+  factor NAME
+  eigen NAME
+  express NAME NAME ...     2 to 13 NAMEs in all
+  orbit NAME NAME
+  traits NAME
+  chain NAME NAME ...       2 to 20 NAMEs
+
+let needs a NAME, a = with spaces around it, and at least one word more, else the number of fields is wrong; a word other than = in its place is a bad field.
+
+The lines of a matrix block are its rows, with entries separated by spaces. An entry is a whole number or a fraction, like 5, -5, 7/3 or -7/3, with at most 12 digits for each number and a denominator that is not 0. For each line these errors are checked: "bad entry ENTRY" for the first one from the left; "more than 12 entries"; "N entries instead of M" if the first row has M; "more than 12 rows" if it is the 13th. The first error in the block is printed, on its own line, and nothing is kept. If there are no lines, the error "no rows" is on the line of the command. matrix and let replace an older value of the NAME and print nothing. In an EXPR of let, the NAME still has its old value.
+
+An EXPR is made of these parts, and binds from the tightest to the loosest like this:
+  - a NUMBER of at most 12 digits; a NAME; FUNCTION(EXPR, EXPR, ...); (EXPR); and [EXPR, EXPR; EXPR, EXPR], which is a matrix with its rows separated by ; and the entries in a row by ,
+  - A' for the matrix with rows and columns exchanged; can be repeated
+  - A ^ N, N being a NUMBER or a - and a NUMBER; it cannot be repeated without parentheses, and no ' can follow the N
+  - -A
+  - * and /, from left to right
+  - + and -, from left to right
+So -2 ^ 2 is -4, 2 * -3 is -6 and 2 ^ -1 is 1/2. Spaces may stand between all parts.
+Reading an EXPR: it is cut into tokens from left to right. A token is a word, that is the longest possible run of letters, digits and _, or one of - + * / ^ ' ( ) , ; [ ]. Column C is the place of the first character of the token, counted from 1 at the beginning of the input line (with its spaces). First come the errors in cutting, at the first place that has one: "column C: unexpected character X"; "column C: bad word WORD" for a word that is neither a NUMBER nor a NAME nor a FUNCTION; "column C: number too long" for a NUMBER with more than 12 digits. Then "column C: unexpected TOKEN" for the first token with which no correct EXPR could go on after the tokens before it, or "column C: unexpected end" if it stops too early, C then being the column behind the last character of the line that is not a space. Then "column C: FUNCTION takes N values" for the first FUNCTION from the left that has another number of values; C is the place of its name.
+
+The operands and values are calculated from left to right, and each operation is done as soon as its operands are there. The first error is printed; KIND stands for "number", or for "RxC", a matrix with R rows and C columns:
+  - "NAME is not known"
+  - + and - take two numbers or two matrices with the same KIND; * two numbers, a number and a matrix in any order, or two matrices, the first with as many columns as the second has rows; / anything and a number. Else "OPERATOR cannot take KIND and KIND". "division by zero" for / with 0.
+  - A' takes a matrix, else "' cannot take number".
+  - A ^ N takes a number or a square matrix, else "^ cannot take KIND"; then "exponent too large" if N is above 100 or below -100; then "division by zero" for the number 0 with N below 0, or "matrix has no inverse" for a matrix without one and N below 0. A ^ 0 is 1 or the matrix with 1 on the diagonal and 0 elsewhere.
+  - [...] takes numbers only, else "[] cannot take KIND" as soon as another value is there; and "row R has N entries instead of M" as soon as row R is calculated, if the first row has M entries.
+  - the FUNCTIONs. A and B are matrices and N, R and C numbers. Checked for the first wrong value from the left: "FUNCTION cannot take KIND" if it is a number instead of a matrix or the other way round, or not square where this is needed; "FUNCTION cannot take NUMBER" with the number as it is printed, if it is not a whole number in the right range.
+      det(A), trace(A)     determinant, sum of the diagonal; A is square
+      inv(A)               inverse; A is square; "matrix has no inverse"
+      rank(A), sum(A)      rank, sum of all entries
+      id(N)                N rows and columns with 1 on the diagonal, 0 elsewhere; N from 1 to 12
+      zero(R, C)           R rows and C columns of 0; both from 1 to 12
+      row(A, R), col(A, C) one row or column of A as a matrix
+      minor(A, R, C)       A without its row R and its column C; if A has only one row or column, "minor cannot take KIND", after the checks of all values
+      beside(A, B)         B to the right of A; "beside cannot take KIND and KIND" if the numbers of rows are different
+      below(A, B)          A with B under it; "below cannot take KIND and KIND" if the numbers of columns are different
+  - for the result of every operation except -A and A': "number too large" if one of its numbers has a numerator (without its sign) or a denominator of 10 ^ 40 or more; then "matrix too large" for a matrix with more than 12 rows or columns.
+
+print prints the value: a number alone, a matrix row by row, each column as wide as its longest entry, entries at the right side of their column, and two spaces between columns.
+
+For all commands from drop to chain the first error is "NAME is not known"; and for those from reduce on "NAME is a number", both checked for one NAME after the other, before the errors below. drop removes a value. list prints by name "NAME: RxC" for a matrix and "NAME: NUMBER" for a number, or "nothing known".
+
+A sum in the output has parts with a factor F: a part is printed as "F * WORD", or "WORD" if F is 1, and a part without a WORD as "F". Parts with the factor 0 are left out; the first part has "-" directly before it if F is below 0, and the others have " + " or " - " before them, so that F itself is printed without a sign. If nothing is left, the sum is "0". For example "-x3", "3 - 1/2 * x2 + x4".
+A vector is printed as "(1, -2, 0)". A whole vector is multiplied by a number before, so that its entries are whole numbers without a common divisor above 1 and the first entry that is not 0 is above 0.
+
+reduce brings the matrix to reduced row form. It goes through the columns from the left, with a place R that is 1 at first. In each column it looks for the first row from R downwards that does not have 0 there; if there is none, it goes on with the next column. If this is a row K other than R, the two rows are exchanged: "swap rows R and K". If the entry in row R is not 1 now, the row is multiplied with a factor F that makes it 1: "row R * F". Then for all other rows I from the top that have an entry E other than 0 in this column, E times row R is taken away: "row I - E * row R", or, if E is below 0, "row I + E * row R" with E printed without its sign; if E is 1 or -1, "row I - row R" or "row I + row R". Then R goes up by 1; after the last row it is finished. It prints these steps in order, then "N steps", then the matrix. The NAME keeps its old value. The columns in which a row R was found are the main columns.
+solve A B finds x with A * x = B, B having one column. Error: "B is KIND, not Nx1", with the NAME and the N that would be right. Prints "no solution", or for each unknown xI, I being the number of a column of A from 1 on, "xI = SUM", or "xI is free" if I is not a main column of A. The SUM has the constant part first, then the free unknowns by number.
+kernel A prints "dimension D", then the D whole vectors x with A * x = 0 that one gets as follows: for each column that is not a main column, from the left, this unknown is 1, the other ones that are free are 0.
+factor A is for a square matrix; error "NAME is KIND, not square". It goes through the columns C from the left, exchanges the row C with the first row from C downwards that does not have 0 in this column, if this is another one, and then takes away multiples of row C from the rows under it, so that they have 0 in this column. Error: "NAME has no inverse" if only 0 is found in some column. Prints "rows I I I", with the numbers of the original rows in their new order; "lower" and the matrix L, with 1 on the diagonal, 0 above it, and the multiples below it; "upper" and the matrix U that is left, so that L * U is A with its rows in the new order.
+eigen A is for a square matrix; error as for factor. Prints "polynomial SUM", the determinant of x * id - A, from the highest power of x down, with the WORDs "x^3", "x^2", "x" and none for the constant part. Then for every whole number V from -999 to 999, going up, at which it is 0: "value V, N times: VECTOR VECTOR", N being how many times the polynomial can be divided by x - V, with the whole vectors that kernel would print for A - V * id. When it has been divided by all these, and what is left is not 1, "rest SUM" with it follows.
+express A B C ... writes A as a sum of multiples of the others. Error: "NAME is KIND, not KIND" for the first of the others that has another KIND than A, with the KIND of A at the end. Prints "A = SUM" with the other NAMEs as WORDs, in their order; or "not possible". If there are several ways, the factors are those which solve would give with all free unknowns 0, the unknowns being the factors in their order.
+orbit A V multiplies the vector V with A again and again: step 0 is V, step 1 is A * V, step 2 is A * (A * V). Errors: "NAME is KIND, not square" for A; "NAME is KIND, not Nx1" for V (after the errors for both NAMEs). Prints "back after N steps to step M: VECTOR" for the first step N, up to 100, that is equal to an earlier step M, with the vector as it is, not made whole; or "never back in 100 steps".
+traits A prints "NAME: KIND, rank R" and behind it, each after ", ", those of these words that are right, in this order; all but the last one are only for square matrices: square; symmetric (A' is A); skew (A' is -A); diagonal (0 outside of the diagonal); upper (0 below the diagonal); lower (0 above it); invertible (has an inverse); orthogonal (A * A' is id); idempotent (A * A is A); nilpotent (some power of A has only 0); stochastic (no entry is below 0 and the sum of every row is 1).
+chain finds the cheapest order of multiplying the matrices in the order of the NAMEs. Error: "NAME is KIND and NAME is KIND" for the first two neighbours that cannot be multiplied. A product of RxS and SxT costs R * S * T multiplications. Prints the product with " * " and with parentheses around every product of two except the whole one, as "a * ((b * c) * d)", then "N multiplications instead of M", N being the sum of all costs, M the same for going from left to right. If there are several cheapest orders, the one is taken whose last multiplication is as far to the left as possible, and the same holds for each product inside.
+
+Example input:
+
+    matrix a
+      2 1 -1
+      -3 -1 2
+      -2 1 2
+    end
+    matrix b
+      8
+      -11
+      -3
+    end
+    matrix wide
+      0 2 4 1/2
+      1 1 0 3
+      1 3 4 7/2
+    end
+    matrix turn
+      0 -1
+      1 0
+    end
+    matrix wrong
+      1 2 3
+      1 2/0 3 4
+    end
+    let c = a * a' - 2 * id(3)
+    print c
+    print det(a) ^ -2 + trace(a) / 3
+    print [1, 1/2; det(turn), -3 ^ 2]
+    let half = 1/2 * [1, 1; 1, 1]
+    print beside(half, inv(turn))
+    print a * turn
+    print inv(half)
+    print row(a, 4)
+    print a + ; 5
+    print det(a, b)
+    print 2 (3
+    solve a b
+    reduce wide
+    kernel wide
+    solve wide b
+    factor a
+    eigen half
+    eigen a
+    let first = col(a, 1)
+    let second = col(a, 2)
+    express b first second
+    let third = 2 * first - second / 3
+    express third first second
+    let point = [1; 2]
+    orbit turn point
+    orbit half point
+    traits turn
+    traits half
+    let r = id(3)
+    let flat = [1, 2, 3]
+    let long = wide'
+    let high = flat'
+    chain a wide long high flat
+    chain a wide'
+    chain b a
+    drop c
+    list
+    kernel half
+    solve a c
+    factor half
+    invert a
+Output:
+
+    line 22: bad entry 2/0
+     4  -9  -5
+    -9  12   9
+    -5   9   7
+    2
+    1  1/2
+    1   -9
+    1/2  1/2   0  1
+    1/2  1/2  -1  0
+    line 30: * cannot take 3x3 and 2x2
+    line 31: matrix has no inverse
+    line 32: row cannot take 4
+    line 33: column 11: unexpected ;
+    line 34: column 7: det takes 1 values
+    line 35: column 9: unexpected (
+    x1 = 2
+    x2 = 3
+    x3 = -1
+    swap rows 1 and 2
+    row 3 - row 1
+    row 2 * 1/2
+    row 1 - row 2
+    row 3 - 2 * row 2
+    5 steps
+    1  0  -2  11/4
+    0  1   2   1/4
+    0  0   0     0
+    dimension 2
+    (2, -2, 1, 0)
+    (11, 1, 0, -4)
+    x1 = -15 + 2 * x3 - 11/4 * x4
+    x2 = 4 - 2 * x3 - 1/4 * x4
+    x3 is free
+    x4 is free
+    rows 1 2 3
+    lower
+       1  0  0
+    -3/2  1  0
+      -1  4  1
+    upper
+    2    1   -1
+    0  1/2  1/2
+    0    0   -1
+    polynomial x^2 - x
+    value 0, 1 times: (1, -1)
+    value 1, 1 times: (1, 1)
+    polynomial x^3 - 3 * x^2 - x + 1
+    rest x^3 - 3 * x^2 - x + 1
+    not possible
+    third = 2 * first - 1/3 * second
+    back after 4 steps to step 0: (1, 2)
+    back after 2 steps to step 1: (3/2, 3/2)
+    turn: 2x2, rank 2, square, skew, invertible, orthogonal
+    half: 2x2, rank 1, square, symmetric, idempotent, stochastic
+    (a * (wide * (long * high))) * flat
+    42 multiplications instead of 90
+    line 58: bad field wide'
+    line 59: b is 3x1 and a is 3x3
+    a: 3x3
+    b: 3x1
+    first: 3x1
+    flat: 1x3
+    half: 2x2
+    high: 3x1
+    long: 4x3
+    point: 2x1
+    r: 3x3
+    second: 3x1
+    third: 3x1
+    turn: 2x2
+    wide: 3x4
+    dimension 1
+    (1, -1)
+    line 63: c is not known
+    line 64: half has no inverse
+    line 65: unknown command invert
+
+grades:
+Keep the courses, marks and results of a school. A NAME, also where the form says STUDENT, COURSE, PART or TERM, is a small letter a-z followed by at most 11 small letters and digits. A GRADE is a capital letter A-Z, alone or followed by + or -. POINTS are a number, or a number with a point and one digit behind it: 7, 7.5; they are printed without the point if the digit is 0.
+
+  scale                                       begins a block
+  student STUDENT WORD ...                    the full name, one or more words
+  course COURSE CREDITS SEATS WORD ...        CREDITS from 1 to 30, SEATS from 1 to 500; the title, one or more words
+  part COURSE PART WEIGHT COUNT MOST DROP     WEIGHT from 1 to 100, COUNT from 1 to 20, MOST from 1 to 1000, DROP from 0 to 19
+  need COURSE COURSE GRADE
+  bonus COURSE N                              N from 0 to 20
+  term TERM
+  enrol STUDENT COURSE
+  leave STUDENT COURSE
+  mark COURSE PART K STUDENT POINTS           K from 1 to 20, POINTS from 0 to 1000
+  marks COURSE PART K                         begins a block
+  excuse COURSE PART K STUDENT
+  missing COURSE
+  standing STUDENT COURSE
+  target STUDENT COURSE GRADE
+  sheet COURSE
+  close COURSE
+  transcript STUDENT
+  rank
+  spread COURSE
+  courses
+  compare COURSE COURSE
+  plan STUDENT COURSE
+
+For all commands the first errors, after those of the general rules, are "no student STUDENT" and "no course COURSE" for the fields of these kinds, one after the other from the left (not for the first field of student and course). For mark, marks and excuse the errors for the PART come between that for the COURSE and that for the STUDENT: "COURSE has no part PART"; "COURSE has only COUNT PART" if K is above its COUNT. In some commands the student must be in the course; then the error "STUDENT is not in COURSE" follows. Then come the errors named below.
+
+Setting up:
+  - scale replaces the scale of grades. At first it is A 90 4, B 80 3, C 70 2, D 60 1, F 0 0. Error, before those of the block: "grades are in use" if there is any need or any result. Each line of the block is "GRADE PERCENT POINTS", PERCENT from 0 to 100 and POINTS from 0 to 9.9. A result has the first GRADE whose PERCENT it reaches. Errors for each line: "wrong number of fields", "bad field FIELD", "grade GRADE is there twice", "PERCENT is not below PERCENT" with the one of the line before. The first error in the block is printed, on its own line, and nothing is changed. If the last line does not have the PERCENT 0, or there are no lines, the error is "no grade for 0" on the line of the command. A grade is passed if its POINTS are above 0.
+  - student and course add a student or a course. Errors: "student STUDENT is there already", "course COURSE is there already".
+  - part adds a part to the marks of a course, such as homework: it has COUNT pieces, numbered from 1, each with at most MOST points, and the DROP worst of them are dropped. If the course has a PART of this name, it is replaced and keeps its position. Errors: "COURSE is running", if a student is in it; "nothing is left of PART", if DROP is not below COUNT; "weights of COURSE come to W", if the WEIGHTs of all its parts would come to W, more than 100.
+  - need says that the first COURSE can only be taken with the GRADE or a better one in the second. A new GRADE for the same two replaces the old one. Errors: "no grade GRADE"; "COURSE would need itself", with the first COURSE, if it would then need itself, directly or through others.
+  - bonus says that N percent are added to the total of everybody in this course, until it is closed or a new bonus is set. It is 0 at first.
+  - term begins a new term; the one at the beginning is called first. Errors: "COURSE is running", for the first course by name that a student is in; "term TERM was there already". Then, in all courses by name, those who wait move up as long as there are seats.
+
+People in courses:
+  - enrol puts a student into a course. Errors: "weights of COURSE come to W", if W is not 100 (0 without parts); "STUDENT is in COURSE already"; "STUDENT waits for COURSE already"; "STUDENT needs COURSE with GRADE" for the first need, by name of the needed course, that the best result of the student does not reach; "STUDENT would have N credits", if the CREDITS of this course and of all those the student is in come to N, more than 40 (courses in which one only waits do not count). If a seat is free and nobody waits, it prints "STUDENT is in COURSE, N seats free", with those that are free now, else "STUDENT waits for COURSE at place N", 1 being the first place.
+  - leave takes a student out of a course with all marks there, or out of its waiting line. Error: "STUDENT is not in COURSE" if neither is possible. If a student was in the course, the first one who waits, if there is one, moves up.
+  - Whenever somebody moves up, "STUDENT moves up into COURSE" is printed. The errors of enrol are not checked again.
+
+Marks:
+  - mark gives POINTS for the piece K of a part. The student must be in the course. Error: "POINTS is above MOST", with the MOST of the part. If there were other POINTS before, it prints "STUDENT: POINTS instead of POINTS", first the new ones.
+  - marks does the same for many: each line of the block is "STUDENT POINTS" and counts as one mark command. The errors for the COURSE and the PART come on the first line, and then the block is skipped. An error in a line ("wrong number of fields", "bad field FIELD", then those of mark) is printed at its place on its own line and concerns only this line.
+  - excuse says that the piece K does not count for the student, who must be in the course; an older mark for it is forgotten without a message, and a later mark ends the excuse.
+  - A piece is open if it has neither a mark nor an excuse.
+  - missing prints for every part in order and each of its pieces that is open for somebody in the course "PART K: STUDENT, STUDENT", by name; or "nothing is missing".
+
+How a total is calculated. The share of a piece is its POINTS divided by MOST. In each part, excused pieces are left out, and open pieces are left out as well, unless something else is said. Then the DROP lowest shares are dropped, but always so that at least one is left if there was one. The value of the part is the mean of the shares that are left. The total is the sum of WEIGHT times value for all parts that have a value, divided by the sum of their WEIGHTs, as a percentage. The bonus is added, the total is rounded to one digit after the point, and above 100 it counts as 100. If no part has a value, there is no total. The grade belongs to the rounded total. All calculations are exact, and only the printed or, for the total, final value is rounded. A half is always rounded up, here and in the whole task. Percentages in the output have one digit after the point, as in "83.0%", if nothing else is said.
+
+  - standing prints for each part in order "PART: VALUE, weight WEIGHT, N of COUNT, D dropped", with the VALUE as a percentage or "-", N pieces that have marks, of which D are dropped, and then "now: TOTAL GRADE", or "now: -" without a total. The student must be in the course.
+  - target tells what the student, who must be in the course, still needs for the GRADE or a better one. Errors: "no grade GRADE"; "no open marks", if no piece is open. Assume that all open pieces get the same share, P%, P being a whole number from 0 to 100. If P = 0 is enough, it prints "STUDENT has GRADE in any case"; else, with the smallest P that is enough, "STUDENT needs P% in N open marks", N being the number of open pieces; or, if 100 is not enough, "STUDENT cannot reach GRADE, at most TOTAL GRADE", with what P = 100 gives.
+  - sheet prints a table with one line for every student in the course, by name: the columns student, one for each part in order with its value, total and grade, with "-" for what is not there. In this table the percentages have no % sign. Then "mean M", with the mean of the (rounded) totals, also without %, or "mean -", and, if somebody waits, "waiting: STUDENT, STUDENT" in the order of the line. Error: "nobody is in COURSE".
+  - close ends the course for this term. Error: "nobody is in COURSE". For this, open pieces count with the share 0. Every student in the course gets a result, the total, its grade and the points of this grade in the scale; it prints by name "STUDENT: TOTAL GRADE", or "STUDENT: no result" without a total, when all pieces are excused. Then nobody is in the course, all marks are gone, and the bonus is 0. Those who wait go on waiting until the next term.
+
+A student can take a course again, and can have several results in it. The best result is the one with the highest total, the first one if there are several of these. Only best results count, except where all results are named.
+
+Reports. A table has a first line with the names of its columns, and every column is as wide as its longest cell; the cells of the first column stand at its left side, all others at the right side, and there are two spaces between columns.
+  - transcript prints "STUDENT, FULL NAME"; then for each term in order in which the student has results "term TERM" and, in the order in which the courses were closed, "COURSE, CREDITS credits: TOTAL GRADE", with two spaces before it, and ", does not count" behind it if it is not the best result in this course; then "now in COURSE, COURSE", by name, if the student is in a course; then "average P, N credits": P is the mean of the grade points of the best results, each one counting CREDITS times, with two digits after the point; N is the sum of the CREDITS of the best results that are passed. Without results it prints "no results" instead of this line.
+  - rank prints for all students with results "PLACE. STUDENT P, N credits", with P and N as in transcript, sorted by the exact average, the highest first, then by N, the highest first, then by name. The PLACE is 1 more than the number of students who are better in average or N, so that equal ones have the same PLACE. If there are none, it prints "no results".
+  - spread prints for each GRADE of the scale in order "GRADE: N ###", N being the number of all results with this grade in this course, with one # for each; only "GRADE: 0" if there are none. Error: "no results in COURSE".
+  - courses prints a table with a line for every course by name, and the columns course; credits; runs, how many times it was closed; results, how many results there are in all; passed, how many percent of these are passed, as a whole number rounded down and with %; and mean, the mean of the totals of these results, without %. The last two are "-" if there are no results. The first line is printed also if there are no courses.
+  - compare takes all students who have results in both courses, and their best ones. Prints "N students, COURSE M, COURSE M" with the means of the totals, without %, then "better in COURSE: N, better in COURSE: N", counting the students with a higher total in the one than in the other. Error: "nobody has both".
+  - plan prints what the student has to pass to be able to take the COURSE: "step 1: COURSE, COURSE", "step 2: COURSE" and so on, by name in each step. The last step is the COURSE itself, also if the student has a result in it. A course is in the plan if a course of the plan needs it with a GRADE that the best result of the student does not reach. A course without such needs is in step 1, all others are in the step after the last one of those that they need and that are in the plan.
+
+Example input:
+
+    student anna Anna Berg
+    student bert Bert van Dyk
+    student carl Carl Ito
+    student dora Dora Lund
+    course maths 10 2 Numbers and Shapes
+    course physics 8 9 Things that Move
+    course rockets 12 5 Up and Away
+    part maths tests 60 3 20 1
+    part maths essay 40 1 10 0
+    part physics lab 50 2 5 0
+    part physics exam 50 1 100 0
+    need physics maths C
+    need rockets physics B
+    need maths rockets C
+    enrol anna rockets
+    part rockets launch 100 1 7 0
+    enrol anna rockets
+    plan anna rockets
+    enrol anna maths
+    enrol bert maths
+    enrol carl maths
+    enrol dora maths
+    enrol dora maths
+    marks maths tests 1
+      anna 18
+      bert 9.5
+      carl 12
+      dora 21
+      anna high
+    end
+    mark maths tests 2 anna 13
+    mark maths tests 2 bert 25
+    mark maths tests 2 bert 15
+    mark maths tests 2 bert 16
+    mark maths tests 4 bert 15
+    excuse maths tests 3 anna
+    missing maths
+    standing anna maths
+    sheet maths
+    target anna maths B
+    target anna maths A
+    target bert maths A
+    target bert maths D
+    mark maths essay 1 anna 8
+    mark maths essay 1 bert 6.5
+    target anna maths B
+    bonus maths 2
+    term spring
+    close maths
+    close maths
+    term spring
+    enrol anna physics
+    enrol bert physics
+    mark physics lab 1 anna 4.5
+    mark physics lab 2 anna 5
+    mark physics exam 1 anna 77
+    leave carl physics
+    leave carl maths
+    enrol bert maths
+    mark maths tests 1 dora 20
+    mark maths tests 2 dora 20
+    close physics
+    close maths
+    transcript anna
+    transcript bert
+    transcript dora
+    rank
+    spread maths
+    courses
+    compare maths physics
+    plan bert rockets
+    enrol anna chemistry
+    expel bert
+Output:
+
+    line 14: maths would need itself
+    line 15: weights of rockets come to 0
+    line 17: anna needs physics with B
+    step 1: maths
+    step 2: physics
+    step 3: rockets
+    anna is in maths, 1 seats free
+    bert is in maths, 0 seats free
+    carl waits for maths at place 1
+    dora waits for maths at place 2
+    line 23: dora waits for maths already
+    line 27: carl is not in maths
+    line 28: dora is not in maths
+    line 29: bad field high
+    line 32: 25 is above 20
+    bert: 16 instead of 15
+    line 35: maths has only 3 tests
+    tests 3: bert
+    essay 1: anna, bert
+    tests: 90.0%, weight 60, 2 of 3, 1 dropped
+    essay: -, weight 40, 0 of 1, 0 dropped
+    now: 90.0% A
+    student  tests  essay  total  grade
+    anna      90.0      -   90.0      A
+    bert      80.0      -   80.0      B
+    mean 85.0
+    waiting: carl, dora
+    anna needs 65% in 1 open marks
+    anna needs 90% in 1 open marks
+    bert needs 95% in 2 open marks
+    bert needs 52% in 2 open marks
+    line 46: no open marks
+    line 48: maths is running
+    anna: 88.0% B
+    bert: 66.3% D
+    line 50: nobody is in maths
+    carl moves up into maths
+    dora moves up into maths
+    anna is in physics, 8 seats free
+    line 53: bert needs maths with C
+    line 57: carl is not in physics
+    bert is in maths, 0 seats free
+    anna: 86.0% B
+    bert: 0.0% F
+    dora: 60.0% D
+    anna, Anna Berg
+    term first
+      maths, 10 credits: 88.0% B
+    term spring
+      physics, 8 credits: 86.0% B
+    average 3.00, 18 credits
+    bert, Bert van Dyk
+    term first
+      maths, 10 credits: 66.3% D
+    term spring
+      maths, 10 credits: 0.0% F, does not count
+    average 1.00, 10 credits
+    dora, Dora Lund
+    term spring
+      maths, 10 credits: 60.0% D
+    average 1.00, 10 credits
+    1. anna 3.00, 18 credits
+    2. bert 1.00, 10 credits
+    2. dora 1.00, 10 credits
+    A: 0
+    B: 1 #
+    C: 0
+    D: 2 ##
+    F: 1 #
+    course   credits  runs  results  passed  mean
+    maths         10     2        4     75%  53.6
+    physics        8     1        1    100%  86.0
+    rockets       12     0        0       -     -
+    1 students, maths 88.0, physics 86.0
+    better in maths: 1, better in physics: 0
+    step 1: maths
+    step 2: physics
+    step 3: rockets
+    line 72: no course chemistry
+    line 73: unknown command expel

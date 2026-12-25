@@ -45,6 +45,8 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | [Thirteenth set of longer programs](../study20/longer13/tasks.txt), compiler 36447db | 11 of 16, 9 of them correct | 16 | 1,072 | 0 |
 | [Fourteenth set of longer programs](../study20/longer14/tasks.txt), compiler 0fd4b97 | 11 of 16, 7 of them correct | 11 | 737 | 0 |
 | [Fifteenth set of longer programs](../study20/longer15/tasks.txt), compiler 69cc3d4 | 7 of 16, all correct; 16 after small edits by new sessions, see below | 7 | 469 | 0 |
+| [Sixteenth set of longer programs](../study20/longer16/tasks.txt), compiler 5bce4f1, authors who knew that a build comes next | 16 of 16, all correct | 16 | 1,072 | 0 |
+| The same tasks, authors who did not know | 8 of 16, all correct | 8 | 536 | 0 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 0 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
@@ -141,6 +143,22 @@ So the direction changed. Instead of supporting ever more of Python, make a refu
 | Separate runs against the original programs | 603, no difference |
 
 **With that, all 16 programs of an unseen set are native and match Python without any change to the compiler, for the first time.** The sessions were told that a refusal does not always name the real cause, and that was so for four programs. In three of them `+= on a list attribute` stood for a number whose type had been mixed up with a list far away.
+
+### The sixteenth set: authors who know that a build comes next
+
+In every set before, the authors were not told about the compiler. This time four new sessions got the whole job: write four programs in ordinary Python, test them, then build each with `--check` and change what is refused. They were told in one paragraph that the compiler does not support everything and that plainer code is the usual cure. They got no list of what is supported. Four other sessions wrote the same tasks and were told nothing. The tasks are text templates, a job scheduler, ciphers and a lending library.
+
+| | Told | Not told |
+|---|---:|---:|
+| Build at the first attempt | **16 of 16** | 8 of 16 |
+| Match CPython in separate runs | all, 1,072 runs | all 8, 536 runs |
+| Answers that differ from the reference programs | 3 of 400 | 4 of 400 |
+| Lines | 15,313 | 14,589 |
+| Time per session, for all four programs | 8 to 15 minutes, average 10.2 | 7 to 11 minutes, average 8.9 |
+
+**The authors, not the compiler, made the difference.** The version from three rounds ago (3bf2b5e) builds the same 16. The told sessions wrote no `getattr` with computed names, no `f(*values)` and no generators, which the earlier sets use 10 to 20 times in 1,000 lines together with lambdas and decorators, and their programs are as correct as the others. Building all four took a session 1 to 2 minutes, and 5 minutes in one case where a single build took 4. That was a search in the type inference that repeated itself. It is fixed, and the same analysis now takes 36 seconds instead of 174. Those 16 programs run 2.6 to 6.9 times as fast as in CPython, and none is slower.
+
+This is one set with eight sessions, so the numbers will vary. Python is still quicker to write, by about 15% here. With Genesis 1.6 it was about three times.
 
 ### Wrong output without an error
 
@@ -244,7 +262,7 @@ Mean time per task over the four earlier programs for it, with 200,000 input lin
 
 Genesis 1.6 programs were written by separate sessions for the same tasks, so their column also reflects different algorithms. The inputs are larger than the tasks specify. Four small [compute programs](../study20/compute), written for this experiment, ran 4 to 22 times as fast as CPython. A build takes about 2 to 5 seconds for a small program and about 9 for one of 450 lines with four running at once, compared with none for Python.
 
-Speed of the seventh to fifteenth sets, as the median over the four programs for each task, from `bench.py` in each folder:
+Speed of the seventh to sixteenth sets, as the median over the four programs for each task, from `bench.py` in each folder:
 
 | Set | Speed compared with CPython |
 |---|---|
@@ -257,6 +275,7 @@ Speed of the seventh to fifteenth sets, as the median over the four programs for
 | Thirteenth | mobiles 10.1x, falling blocks 3.8x, braille 2.5x, braids 1.1x |
 | Fourteenth, the 11 programs that build | lifts 6.6x, small computer 2.6x, picture puzzles 2.5x, bookkeeping 2.5x |
 | Fifteenth, after the edits | workshop 4.0x, crates 3.5x, terms 2.0x, water supply 1.9x; one water supply program is slower than Python (0.8x) |
+| Sixteenth, told | ciphers 6.4x, jobs 4.4x, templates 3.2x, library 2.8x |
 
 In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as fast, and five between 1.1 and 1.5 times. Four of the 112 programs are slower than CPython: one knitting program (0.6x), and one each for coats of arms, braids and the twisty puzzle (0.9x to 0.95x). The binary messages first ran at 0.2x, because a regular expression that starts at a given position counted its way there from the start of the text, and long whole numbers were turned into bytes one byte at a time. Both are fixed.
 

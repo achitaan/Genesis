@@ -1,0 +1,82 @@
+[
+ {
+  "program": "longer16_opus1_ciphers",
+  "built": false,
+  "message": "longer16_opus1_ciphers.py:439: keeping a view is not supported here"
+ },
+ {
+  "program": "longer16_opus1_jobs",
+  "built": false,
+  "message": "longer16_opus1_jobs.py:198: self.content may be int or list or str here, and self.content += pieces if direction == 'put' else -pieces works differently for each. If it only ever holds one of these, then values of different types were mixed on their way to it, for example in f(*values), in a list of different things or in a call through a table; pass that value separately there"
+ },
+ {
+  "program": "longer16_opus1_library",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer16_opus1_templates",
+  "built": false,
+  "message": "longer16_opus1_templates.py:925: a field with init=False needs a default value"
+ },
+ {
+  "program": "longer16_opus2_ciphers",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer16_opus2_jobs",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer16_opus2_library",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer16_opus2_templates",
+  "built": false,
+  "message": "longer16_opus2_templates.py:787: assigning to a class attribute through an object is not supported yet"
+ },
+ {
+  "program": "longer16_sonnet1_ciphers",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer16_sonnet1_jobs",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer16_sonnet1_library",
+  "built": false,
+  "message": "longer16_sonnet1_library.py:153: history of a value that may be a named tuple or something else is not supported yet"
+ },
+ {
+  "program": "longer16_sonnet1_templates",
+  "built": false,
+  "message": "longer16_sonnet1_templates.py:981: parent may be a list or a dict, and del needs to know which"
+ },
+ {
+  "program": "longer16_sonnet2_ciphers",
+  "built": false,
+  "message": "longer16_sonnet2_ciphers.py:650: Starred expressions are not supported yet"
+ },
+ {
+  "program": "longer16_sonnet2_jobs",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer16_sonnet2_library",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer16_sonnet2_templates",
+  "built": false,
+  "message": "longer16_sonnet2_templates.py:965: parent may be a list or a dict, and del needs to know which"
+ }
+]

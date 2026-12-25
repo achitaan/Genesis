@@ -1,0 +1,66 @@
+{
+ "longer16_opus1_templates": {
+  "python": 0.8787,
+  "native": 0.2679
+ },
+ "longer16_opus2_templates": {
+  "python": 0.3734,
+  "native": 0.0884
+ },
+ "longer16_sonnet1_templates": {
+  "python": 0.3728,
+  "native": 0.1287
+ },
+ "longer16_sonnet2_templates": {
+  "python": 0.4413,
+  "native": 0.1458
+ },
+ "longer16_opus1_jobs": {
+  "python": 0.3681,
+  "native": 0.0824
+ },
+ "longer16_opus2_jobs": {
+  "python": 0.3441,
+  "native": 0.0793
+ },
+ "longer16_sonnet1_jobs": {
+  "python": 0.3505,
+  "native": 0.0824
+ },
+ "longer16_sonnet2_jobs": {
+  "python": 0.3034,
+  "native": 0.0617
+ },
+ "longer16_opus1_ciphers": {
+  "python": 0.9673,
+  "native": 0.1968
+ },
+ "longer16_opus2_ciphers": {
+  "python": 0.8896,
+  "native": 0.1337
+ },
+ "longer16_sonnet1_ciphers": {
+  "python": 0.7281,
+  "native": 0.1173
+ },
+ "longer16_sonnet2_ciphers": {
+  "python": 0.5595,
+  "native": 0.0814
+ },
+ "longer16_opus1_library": {
+  "python": 0.2893,
+  "native": 0.0877
+ },
+ "longer16_opus2_library": {
+  "python": 0.2745,
+  "native": 0.1042
+ },
+ "longer16_sonnet1_library": {
+  "python": 0.2942,
+  "native": 0.0973
+ },
+ "longer16_sonnet2_library": {
+  "python": 0.2923,
+  "native": 0.1124
+ }
+}

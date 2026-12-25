@@ -103,7 +103,7 @@ class Infer:
         self.final = False
         self.known, self.closures = {}, []
         self.asked_for = []  # the expressions whose types are being found, from the outside in
-        self.quiet_ones, self.loud = {}, None
+        self.quiet_ones, self.loud_parts, self.loud = {}, {}, None
         self.refused, self.again = None, []
         for s in ast.walk(module):
             if isinstance(s, ast.ClassDef):
@@ -418,23 +418,32 @@ class Infer:
         want = ctype(t)
         return c if c.startswith(f"mk<{want[4:-1]}>(") else f"co<{want}>({c})"
 
-    def noisy(self, g, seen=()):
-        """Can it matter when the function g runs? Yes, unless it plainly only computes a value."""
+    def noisy(self, g):
+        """Can it matter when the function g runs? Yes, unless it and all it calls plainly only compute a value."""
         if g in self.quiet_ones:
             return self.quiet_ones[g]
-        out = g.gen
-        this = g.node.args.args[0].arg if g.node.args.args and g.name.split("$")[-1] == "__init__" else None
-        for n in ast.walk(g.node) if not out else ():
-            if isinstance(n, (ast.Raise, ast.Global, ast.Nonlocal, ast.Delete, ast.NamedExpr, ast.With, ast.Try, ast.While, ast.Assert)) or isinstance(n, (ast.Attribute, ast.Subscript)) and not isinstance(n.ctx, ast.Load) and not (isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == this):
-                out = True
-            elif isinstance(n, ast.Call) and not getattr(n, "pure", False) and not getattr(n, "entered", ()):
-                out = True
-            if out:
-                break
-        out = out or any(h not in seen and h is not g and self.noisy(h, (*seen, g)) for h in g.direct)
-        if self.final and not seen:
+        out, seen, todo = False, {g}, [g]
+        while todo and not out:
+            f = todo.pop()
+            out = self.quiet_ones[f] if f in self.quiet_ones else self.noisy_alone(f)
+            new = [h for h in f.direct if h not in seen]
+            seen.update(new)
+            todo += new
+        if self.final:
             self.quiet_ones[g] = out
         return out
+
+    def noisy_alone(self, g):
+        if g.gen:
+            return True
+        if g not in self.loud_parts:
+            # The tree stays the same, so only what the types decide about its calls is asked again.
+            this = g.node.args.args[0].arg if g.node.args.args and g.name.split("$")[-1] == "__init__" else None
+            nodes = list(ast.walk(g.node))
+            sure = any(isinstance(n, (ast.Raise, ast.Global, ast.Nonlocal, ast.Delete, ast.NamedExpr, ast.With, ast.Try, ast.While, ast.Assert)) or isinstance(n, (ast.Attribute, ast.Subscript)) and not isinstance(n.ctx, ast.Load) and not (isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == this) for n in nodes)
+            self.loud_parts[g] = sure, [n for n in nodes if isinstance(n, ast.Call)]
+        sure, calls = self.loud_parts[g]
+        return sure or any(not getattr(n, "pure", False) and not getattr(n, "entered", ()) for n in calls)
 
     def is_loud(self):
         if self.loud is None:

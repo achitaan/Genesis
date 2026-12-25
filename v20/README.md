@@ -310,7 +310,7 @@ In the tests above one session kept both programs from start to end. Here every 
 - **Correctness holds in both groups.** The one wrong answer comes from a session that handed in its program before it had fixed the last line of the example. The authors after it kept the fault, and one of them saw it and left it alone.
 - **Without a build, each author can add something that blocks it.** In all four plain programs a refused construct came in at the second, fourth or eighth change, and nobody took it out again.
 - **Waiting is a tenth of a session**, as with one author. Per change it is twice as long (6 seconds against 3), because every session waits for its own last builds.
-- **The averages say little.** A few sessions in each group took four minutes or more (two with builds, two without), and waiting explains at most 11 seconds of the first and 13 of the second. The medians are the same.
+- **The averages say little.** A few sessions in each group took four minutes or more (two with builds, two without). In the two with builds, waiting was 11 and 13 seconds of that. The medians are the same.
 
 This is a small test: two chains per group, and the same two programs and requests as before. The project keeps notes on this experiment that sessions may be shown. Whether that happened here was not checked, and it could have helped either group.
 

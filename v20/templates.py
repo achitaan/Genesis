@@ -458,6 +458,7 @@ def shell_quote(s):
         return s
     return "'" + s.replace("'", "'\"'\"'") + "'"
 
+def dict_row_any(d, fields, fill): return [d.get(f, fill) for f in fields]
 def dict_row(d, fields, fill):
     for k in d:
         if k not in fields:

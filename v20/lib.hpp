@@ -262,12 +262,12 @@ struct LinesCur { Str s; bool any; size_t i = 0, e = 0;  // io.StringIO; any: \r
   bool next() { i = e; if (i >= s.n) return false; while (e < s.n) { char c = s.p[e++]; if (c == '\n') break; if (any && c == '\r') { if (e < s.n && s.p[e] == '\n') ++e; break; } } return true; }
   Str get() { return s.sub(i, e - i); } };
 template <class C> struct CsvCur {
-  C c; char delim; bool skip; int L; Ref<List<Str>> row; std::shared_ptr<int64_t> lines = std::make_shared<int64_t>(0);
+  C c; char delim; bool skip; int L; bool strict; Ref<List<Str>> row; std::shared_ptr<int64_t> lines = std::make_shared<int64_t>(0);
   bool next() {
     enum { START, FIELD, QUOTED, AFTER, CRNL } st = START; bool rec = true; std::string f; row = mk<List<Str>>();
     auto save = [&] { row->v.push_back(mkstr(f)); f.clear(); };
     while (true) {
-      if (!c.next()) { if (rec) return false; if (st == QUOTED || !f.empty()) { save(); return true; } return false; }
+      if (!c.next()) { if (rec) return false; if (strict && st == QUOTED) fail(E_Csv, "unexpected end of data", L); if (st == QUOTED || !f.empty()) { save(); return true; } return false; }
       Str s = c.get(); bool done = false; ++*lines;
       for (size_t i = 0; i <= s.n; ++i) {
         bool eol = i == s.n; char x = eol ? '\n' : s.p[i]; bool nl = eol || x == '\n' || x == '\r';
@@ -275,6 +275,7 @@ template <class C> struct CsvCur {
         if (st == CRNL) { if (eol) { done = true; break; } if (nl) continue; fail(E_Csv, "new-line character seen in unquoted field - do you need to open the file with newline=''?", L); }
         if (st == QUOTED) { if (eol) break; if (x == '"') st = AFTER; else f += x; continue; }
         if (st == AFTER && x == '"' && !eol) { f += x; st = QUOTED; continue; }
+        if (st == AFTER && strict && !nl && x != delim) fail(E_Csv, mkstr(std::string("'") + delim + "' expected after '\"'"), L);
         if (st == START && x == '"' && !eol) { st = QUOTED; continue; }
         if (st == START && x == ' ' && skip) continue;
         if (nl) { save(); if (eol) { done = true; break; } st = CRNL; } else if (x == delim) { save(); st = START; } else { f += x; st = FIELD; }
@@ -284,7 +285,8 @@ template <class C> struct CsvCur {
   }
   Ref<List<Str>> &get() { return row; }
 };
-template <class C> CsvCur<C> csv_(C c, char d, bool skip, int L) { return {std::move(c), d, skip, L, {}}; }
+template <class C> CsvCur<C> csv_(C c, char d, bool skip, int L, bool strict) { return {std::move(c), d, skip, L, strict, {}}; }
+inline char csv_delim(const Str &d, int L) { if (slen(d) != 1) fail(E_Type, "\"delimiter\" must be a 1-character string", L); if (d.n != 1 || (unsigned char)d.p[0] > 127) stop("this delimiter is not supported yet", L); return d.p[0]; }
 template <class V, class C> struct CsvDict {
   CsvCur<C> c; bool fixed; Ref<List<Str>> names; bool on = false;  // fixed: the program can't see extra fields
   Ref<Dict<Str, V>> d; std::shared_ptr<int64_t> lines = c.lines;
@@ -296,7 +298,7 @@ template <class V, class C> struct CsvDict {
   }
   Ref<Dict<Str, V>> &get() { return d; }
 };
-template <class V, class C> CsvDict<V, C> csv_dict(C c, char d, bool skip, int L, bool fixed) { return {csv_(std::move(c), d, skip, L), fixed, {}, false, {}}; }
+template <class V, class C> CsvDict<V, C> csv_dict(C c, char d, bool skip, int L, bool strict, bool fixed) { return {csv_(std::move(c), d, skip, L, strict), fixed, {}, false, {}}; }
 
 template <class K, class V> None move_to_end(const Ref<Dict<K, V>> &x, const K &k, int L) { int64_t i = x->find(k); if (i < 0) key_fail(k, L); K q = x->e[i].k; V v = std::move(x->e[i].v); uint64_t h = x->e[i].h; x->drop(i); x->insert(q, h, std::move(v)); return {}; }
 template <class K, class V> std::tuple<K, V> pop_first(const Ref<Dict<K, V>> &x, int L) { if (!x->live) fail(E_Key, "'dictionary is empty'", L); size_t i = x->first; while (!x->e[i].on) ++i; std::tuple<K, V> r(x->e[i].k, x->e[i].v); x->drop(i); return r; }
@@ -495,7 +497,7 @@ template <class R, class A, class... B> struct dict_key_of<R, Un<A, B...>> : dic
 template <class R> struct dict_key_of<R, Un<>> { using type = Str; };
 template <class R, class K, class... B> struct dict_key_of<R, Un<Ref<Dict<K, R>>, B...>> { using type = K; };
 template <class R> struct JsonIn {
-  const Str &s; int L; size_t i = 0; int depth = 0;
+  const Str &s; int L; bool strict = true; size_t i = 0; int depth = 0;
   using A = Ref<List<R>>; using K = typename dict_key_of<R, typename un_of<R>::type>::type; using O = Ref<Dict<K, R>>;
   [[noreturn]] void bad(const char *m, size_t at) { int64_t line = 1, col = 1, ch = 0; for (size_t k = 0; k < at && k < s.n;) { ++ch; if (s.p[k] == '\n') { ++line; col = 1; } else ++col; k += u8len(s.p[k]); } fail(E_Json, concat(mkstr(m, strlen(m)), T_(": line "), Int(line), T_(" column "), Int(col), T_(" (char "), Int(ch), T_(")")), L); }
   void ws() { while (i < s.n && (s.p[i] == ' ' || s.p[i] == '\t' || s.p[i] == '\n' || s.p[i] == '\r')) ++i; }
@@ -506,7 +508,7 @@ template <class R> struct JsonIn {
     while (true) {
       if (i >= s.n) bad("Unterminated string starting at", open); unsigned char c = s.p[i];
       if (c == '"') { ++i; return mkstr(o); }
-      if (c < 32) bad("Invalid control character at", i);
+      if (c < 32 && strict) bad("Invalid control character at", i);
       if (c != '\\') { o += c; ++i; continue; }
       if (i + 1 >= s.n) bad("Unterminated string starting at", open); char e = s.p[i + 1];
       if (e == 'u') {
@@ -539,7 +541,7 @@ template <class R> struct JsonIn {
     i = k; Str t = s.sub(a, k - a); if (fl) { if constexpr (in_un<double, R>::value) return R(float_(t, L)); else return R(dec_(t, L)); } return R(int_(t, L));
   }
 };
-template <class R> R json_loads(const Str &s, int L) { JsonIn<R> j{s, L}; j.ws(); R r = j.value(); j.ws(); if (j.i != s.n) j.bad("Extra data", j.i); return r; }
+template <class R> R json_loads(const Str &s, int L, bool strict = true) { JsonIn<R> j{s, L, strict}; j.ws(); R r = j.value(); j.ws(); if (j.i != s.n) j.bad("Extra data", j.i); return r; }
 inline double clock_() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 inline None sleep_(double s, int L) {
   if (std::isnan(s)) fail(E_Value, "Invalid value NaN (not a number)", L);

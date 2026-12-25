@@ -83,6 +83,7 @@ REFUSED = {
 SAME |= {p.stem: p.read_text() for p in sorted((HERE / "programs").glob("*.py"))}
 # Smaller ones share a file: "### name", then the program.
 SAME |= {p.split("\n", 1)[0]: p.split("\n", 1)[1] for p in ("\n" + (HERE / "programs/snippets.txt").read_text()).split("\n### ")[1:]}
+WITH_FILES = {p.split("\n", 1)[0]: p.split("\n", 1)[1] for p in ("\n" + (HERE / "programs/files.txt").read_text()).split("\n### ")[1:]}
 
 
 def run(cmd):
@@ -191,6 +192,25 @@ print("done")
     return None
 
 
+# The folder that each program of programs/files.txt starts in.
+FILES = (("a.txt", b"one\ntwo words\nthree\n"), ("bad.bin", b"ab\xff\ncd\xc3\n"), ("c.ini", b"[one]\nk = v = 1\n"), ("crlf.txt", b"a\r\nb\rc\n"), ("d/", b""), ("d/e.txt", b"eee\n"), ("d/skip/", b""), ("d/skip/s.txt", b"s\n"),
+         ("d/sub/", b""), ("d/sub/f.md", b"f\n"), ("s.json", b'{"n": 3, "items": [{"name": "a", "q": 2}, {"name": "b", "q": 5}]}\n'), ("t.csv", b'a,b\n1,"x, y"\n2,z\n'))
+
+
+def with_files(item):
+    """A small program that works with files gives the output, status and files of Python."""
+    name, src = item
+    case = Case(b"in 1\nin 2\n", (), FILES)
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / f"{name}.py"
+        p.write_text(src)
+        b = subprocess.run([sys.executable, HERE / "genesis.py", "build", p, "-o", f"{tmp}/x"], capture_output=True, text=True)
+        if b.returncode:
+            return name, "does not build: " + b.stderr[:900]
+        want, got = (check.once(c, case, 20, tmp) for c in ([sys.executable, "-I", str(p)], [f"{tmp}/x"]))
+        return name, None if check.same(want, got) else f"\n  python  {want}\n  genesis {got}"
+
+
 def confined():
     """What runs in the sandbox can write in its folder and not beside it, and no made argument leads out of it."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -290,7 +310,7 @@ def in_background():
 def main():
     bad = 0
     with ThreadPoolExecutor(os.cpu_count()) as ex:
-        for name, problem in ex.map(same, SAME.items()):
+        for name, problem in [*ex.map(same, SAME.items()), *ex.map(with_files, WITH_FILES.items())]:
             if problem:
                 bad += 1
                 print(f"FAIL {name}: {problem}")
@@ -328,7 +348,7 @@ def main():
     if problem := in_background():
         bad += 1
         print(f"FAIL background: {problem}")
-    print(f"{len(SAME) + len(PROOFS) + len(REFUSED) + 5 - bad} passed, {bad} failed")
+    print(f"{len(SAME) + len(WITH_FILES) + len(PROOFS) + len(REFUSED) + 5 - bad} passed, {bad} failed")
     return bad != 0
 
 

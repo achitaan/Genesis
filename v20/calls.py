@@ -243,10 +243,13 @@ def json_default(s, e, t, how):
 
 
 # Native functions for files.py: the kinds of the arguments, the code and what it gives.
-FILES = {"fopen": (("str", "str"), "file_open({0}, {1}, {L})", "int"), "flines": (("int", "bool"), "file_lines({0}, truth({1}), {L})", "list:str"), "fbytes": (("int",), "file_bytes({0}, {L})", "list:int"),
-         "fput": (("int", "str"), "file_put({0}, {1}, {L})", "none"), "fputb": (("int", "list"), "file_putb({0}, {1}, {L})", "none"), "fflush": ((), "file_flush()", "none"), "fclose": (("int",), "file_close({0}, {L})", "none"),
-         "ostat": (("str", "int"), "os_stat({0}, {1}, {L})", "int"), "oslist": (("str",), "os_list({0}, {L})", "list:str"), "oscwd": ((), "os_cwd()", "str"), "ospid": ((), "os_pid()", "int"), "ostemp": ((), "os_temp({L})", "str"),
-         "osdo": (("str", "str", "str"), "os_do({0}, {1}, {2}, {L})", "none"), "osenv": (("str",), "os_env<{R}>({0})", "str|none")}
+FILES = {"fopen": (("str", "str"), "file_open({0}, {1}, {L})", "int"), "flines": (("int", "str", "str", "str", "bool"), "file_lines({0}, {1}, {2}, {3}, truth({4}), {L})", "list:str"), "fbytes": (("int",), "file_bytes({0}, {L})", "list:int"),
+         "fput": (("int", "str", "str", "str"), "file_put({0}, {1}, {2}, {3}, {L})", "none"), "fputb": (("int", "list"), "file_putb({0}, {1}, {L})", "none"), "fflush": ((), "file_flush()", "none"), "fclose": (("int",), "file_close({0}, {L})", "none"),
+         "fseek": (("int", "int", "int", "int"), "file_seek({0}, {1}, {2}, {3}, {L})", "int"), "fcut": (("int", "int"), "file_cut({0}, {1}, {L})", "none"), "fstd": (("int",), "file_std({0})", "int"),
+         "outb": (("int", "list"), "out_bytes({0}, {1})", "none"), "isatty": (("int",), "is_tty({0})", "bool"),
+         "ostat": (("str", "int"), "os_stat({0}, {1}, {L})", "int"), "oslist": (("str",), "os_list({0}, {L})", "list:str"), "oscwd": ((), "os_cwd()", "str"), "ospid": ((), "os_pid()", "int"),
+         "ostemp": (("str", "str", "bool"), "os_temp({0}, {1}, truth({2}), {L})", "str"), "oslink": (("str",), "os_link({0}, {L})", "str"), "ossame": (("str", "str"), "os_same({0}, {1}, {L})", "bool"),
+         "osdo": (("str", "str", "str", "int"), "os_do({0}, {1}, {2}, {3}, {L})", "none"), "osenv": (("str",), "os_env<{R}>({0})", "str|none")}
 
 
 def native(s, e, n):
@@ -356,7 +359,8 @@ def native(s, e, n):
             s.json.ks["list"].e = s.json.ks["dict"].vals = s.json
             s.json.ks["dict"].open = True
             flow(T("str"), s.json.ks["dict"].k)
-        e.cg = lambda: f"json_loads<{ctype(s.json)}>({s.g(a[0])}, {L})"
+        strict = len(a) < 2 or a[1].value
+        e.cg = lambda: f"json_loads<{ctype(s.json)}>({s.g(a[0])}, {L}{'' if strict else ', false'})"
         return s.json
     if n == "dumps":
         if s.lazy(a[0]):
@@ -426,7 +430,7 @@ def native(s, e, n):
     if n == "csvrow":
         s.elem(a[0], ts[0])
         s.printable(ts[0], L)
-        e.cg = lambda: f"csv_row({s.g(a[0])}, {ord(a[1].value)}, S_({cstr_(a[2].value)}), {L})"
+        e.cg = lambda: f"csv_row({s.g(a[0])}, {ord(a[1].value) if isinstance(a[1], ast.Constant) else f'csv_delim({s.g(a[1])}, {L})'}, S_({cstr_(a[2].value)}), {L})"
         return T("str")
     for x in a:
         s.only(x, x.ty, {"int"}, "calendar functions")
@@ -1816,14 +1820,17 @@ def library(s, e, m):
         return lazy(e, s, T("str"))
     if m in ("csv.reader", "csv.DictReader"):
         kw = kwargs(e)
-        el = s.elem(e.args[0], plain(s, e, 1, 1, ("delimiter", "skipinitialspace"))[0])
-        skip = kw.get("skipinitialspace", ast.Constant(False))
-        if not isinstance(skip, ast.Constant):
+        el = s.elem(e.args[0], plain(s, e, 1, 1, ("delimiter", "skipinitialspace", "strict"))[0])
+        skip, strict = kw.get("skipinitialspace", ast.Constant(False)), kw.get("strict", ast.Constant(False))
+        if not isinstance(skip, ast.Constant) or not isinstance(strict, ast.Constant):
             raise Refused(L, f"this use of {m} is not supported yet")
         d = kw.get("delimiter", ast.Constant(","))
-        if el.kinds != {"str"} or not isinstance(d, ast.Constant) or len(d.value) != 1 or not d.value.isascii():
+        fixed = isinstance(d, ast.Constant)
+        if el.kinds != {"str"} or fixed and (not isinstance(d.value, str) or len(d.value) != 1 or not d.value.isascii()):
             raise Refused(L, f"this use of {m} is not supported yet")
-        src = lambda: f"cur({s.itcode(e.args[0])}, {L}), {ord(d.value)}, {'true' if skip.value else 'false'}, {L}"
+        if not fixed:
+            s.only(d, s.ev(d), {"str"}, m)
+        src = lambda: f"cur({s.itcode(e.args[0])}, {L}), {ord(d.value) if fixed else f'csv_delim({s.g(d)}, {L})'}, {'true' if skip.value else 'false'}, {L}, {'true' if strict.value else 'false'}"
         if m == "csv.reader":
             if not hasattr(e, "row"):
                 e.row = of("list", P("list"))
@@ -2930,6 +2937,8 @@ def method(s, e):
     # A method that was written out for one type before more types were known.
     mixed = any(h[0] == "a method of several types" and h[1:4] == ty.place(e)[:3] for h in s.module.hints)
     own = {"str": STR, "list": LIST, "range": {"index", "count"}, "tuple": {"index", "count"} if len(b.kinds) > 1 or mixed else (), "deque": DEQUE, "dict": DICT, "set": SET, "pat": PAT, "match": MATCH, "dec": DEC, "date": DATE, "dtm": DATE | {"date"}, "delta": {"total_seconds"}, "int": {"bit_length", "bit_count"}, "float": {"is_integer"}}
+    if m == "pop" and len(e.args) == 2 and "dict" in b.kinds:
+        own = {"dict": DICT}  # only a dictionary takes a value for a missing key
     if len(b.kinds - {"none"}) > 1 and all(k.startswith("obj:") for k in b.kinds - {"none"}):
         b = s.only(fn.value, b, b.kinds - {"none"}, f".{m}()", "AttributeError")
         e.ordered = True  # each case computes its own copy of the arguments
@@ -3024,11 +3033,14 @@ def method(s, e):
         raise Refused(L, f"{'/'.join(sorted(b.kinds))} has no supported method {m}")
     if s.lazy(fn.value):
         raise Refused(L, "methods on iterators are not supported")
-    if any(k in real_ and any(m in vars(c) for c in real_[k].__mro__[:-1]) for k in b.kinds - good) or any(k == "cls" or k in other_ and hasattr(other_[k], m) for k in b.kinds - good):
+    two = m == "pop" and len(e.args) == 2 and good == {"dict"} and "list" in b.kinds
+    if any(k in real_ and any(m in vars(c) for c in real_[k].__mro__[:-1]) for k in b.kinds - good - ({"list"} if two else set())) or any(k == "cls" or k in other_ and hasattr(other_[k], m) for k in b.kinds - good):
         if b.kinds == {"bool", "int"} and m in ("bit_length", "bit_count"):
             return m_int(s, e, b, m, L)
         raise Refused(L, f".{m}() on {' or '.join(sorted(b.kinds))} is not supported yet")
     b = s.only(fn.value, b, good, f".{m}()", "AttributeError")
+    if two:
+        fn.value.nar_exc, fn.value.nar_msg = "-1", "pop() with two arguments on what may not be a dictionary is not supported here by the experiment"
     if len(good) > 1:
         e.ordered = True  # each case computes its own copy of the arguments
         return s.arms(e, fn.value, b, lambda x: ast.Call(ast.copy_location(ast.Attribute(x, m, ast.Load()), e), again(e.args), again(e.keywords)))

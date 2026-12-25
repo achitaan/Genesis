@@ -1057,7 +1057,7 @@ def __invert__(self):
                 return self.stdin(e, "$read", opts)
         if ast.unparse(e.func) in ("sys.stdin.reconfigure", "sys.stdout.reconfigure", "sys.stderr.reconfigure") and not e.args and all(isinstance(k.value, ast.Constant) for k in e.keywords):
             opts = {k.arg: k.value for k in e.keywords}
-            if set(opts) <= {"encoding", "errors", "line_buffering", "write_through", "newline"} and ("newline" not in opts or ".stdin." not in ast.unparse(e.func) and opts["newline"].value in (None, "", "\n")):
+            if set(opts) <= {"encoding", "errors", "line_buffering", "write_through", "newline"} and ("newline" not in opts or opts["newline"].value in ((None, "", "\n") if ".stdin." not in ast.unparse(e.func) else ("\n",) if self.input_lines else ("", "\n"))):
                 return self.stdin(e, "$reconfigure", opts) if ".stdin." in ast.unparse(e.func) else ast.copy_location(ast.Constant(None), e)
         if m == "typing.cast" and len(e.args) == 2:
             return self.visit(e.args[1])
@@ -1340,13 +1340,13 @@ def __invert__(self):
             return self.template("quantiles_" + str(kw.get("method", const("exclusive")).value), e, [a[0], kw.get("n") or const(4)])
         if m in ("calendar.isleap", "calendar.monthrange", "calendar.monthcalendar", "calendar.weekday") and not kw:
             return self.template(m[9:], e, a)
-        if m in ("json.loads", "json.load") and len(a) == 1 and not kw:
+        if m in ("json.loads", "json.load") and len(a) == 1 and (not kw or set(kw) == {"strict"} and isinstance(kw["strict"], ast.Constant)):
             x = a[0]
             if m == "json.load":
                 if ast.unparse(x) != "sys.stdin":
                     raise Refused(e.lineno, "json.load is only supported on sys.stdin")
                 x = ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(x, "read", ast.Load()), e), [], []), e)
-            return native("native_loads", x)
+            return native("native_loads", x, const(not kw or bool(kw["strict"].value)))
         if m == "json.loads" and len(a) == 1 and set(kw) == {"parse_float"} and self.full(kw["parse_float"]) == "decimal.Decimal":
             return native("native_loadsdec", a[0])
         if m in ("unicodedata.normalize", "unicodedata.combining", "unicodedata.category") and not kw and len(a) == 1 + (m[12] == "n"):
@@ -1380,8 +1380,8 @@ def __invert__(self):
             return native("native_bytelen", a[0].func.value)
         if isinstance(f, ast.Name) and f.id == "print" and f.id not in self.bound and "file" in kw and ast.unparse(kw["file"]) not in ("sys.stdout", "sys.stderr"):
             # Printing to an object with a write method.
-            if not set(kw) - {"file", "sep", "end"}:
-                parts = [expr("str(x)", e, x=x) for x in a]
+            if not set(kw) - {"file", "sep", "end", "flush"}:
+                parts = [expr("str(x)", e, x=x) if not isinstance(x, ast.Starred) else ast.copy_location(ast.Starred(expr("[str(x_) for x_ in x]", e, x=x.value), ast.Load()), e) for x in a]
                 text = expr("s.join(xs) + t", e, s=kw.get("sep") or const(" "), xs=ast.copy_location(ast.List(parts, ast.Load()), e), t=kw.get("end") or const("\n"))
                 return ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(kw["file"], "write", ast.Load()), e), [text], []), e)
         if not isinstance(f, ast.Attribute):
@@ -1414,11 +1414,11 @@ def __invert__(self):
             return self.template(f.attr, e, [f.value, *a])
         w = self.writers.get(f.value.id) if isinstance(f.value, ast.Name) else None
         if w and len(a) == 1 or w and f.attr == "writeheader":
-            out, delim, end, fields, fill = w
+            out, delim, end, fields, fill, loose = w
             row = a[0] if a else fields
-            put = lambda r: ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(copy.deepcopy(out), "write", ast.Load()), e), [native("native_csvrow", r, const(delim), const(end))], []), e)
+            put = lambda r: ast.copy_location(ast.Call(ast.copy_location(ast.Attribute(copy.deepcopy(out), "write", ast.Load()), e), [native("native_csvrow", r, const(delim) if isinstance(delim, str) else copy.deepcopy(delim), const(end))], []), e)
             if fields is not None and f.attr != "writeheader":
-                one = lambda r: self.template("dict_row", e, [r, copy.deepcopy(fields), const(fill)])
+                one = lambda r: self.template("dict_row_any" if loose else "dict_row", e, [r, copy.deepcopy(fields), const(fill)])
             else:
                 one = lambda r: r
             if f.attr in ("writerow", "writeheader"):
@@ -1430,6 +1430,28 @@ def __invert__(self):
     def find_writers(self):
         """Names bound once to a csv writer; their methods become plain writes."""
         self.writers = {}
+        # Whether sys.stdin is used for anything but reading all of it, where newline="" would make a difference.
+        whole = {id(n.value) for n in ast.walk(self.module) if isinstance(n, ast.Attribute) and n.attr in ("read", "reconfigure", "buffer")}
+        self.input_lines = any(ast.unparse(n) == "sys.stdin" and id(n) not in whole for n in ast.walk(self.module) if isinstance(n, ast.Attribute)) or any(isinstance(n, ast.Name) and n.id == "input" for n in ast.walk(self.module))
+        made = lambda s: isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Call) and self.full(s.value.func) in ("csv.writer", "csv.DictWriter")
+        count = 0
+        for b in [b for h in ast.walk(self.module) for b in (getattr(h, "body", None), getattr(h, "orelse", None), getattr(h, "finalbody", None)) if isinstance(b, list)]:
+            for i, s in enumerate(b):
+                if made(s):
+                    # A name of its own for each writer, up to where the name is bound again.
+                    old, count = s.targets[0].id, count + 1
+                    s.targets[0].id = new = f"{old}$w{count}"
+
+                    def names(x):
+                        """The uses of the old name in x, without those in functions and comprehensions that bind it themselves."""
+                        if isinstance(x, (ast.Lambda, ast.FunctionDef, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)) and any(isinstance(n, ast.arg) and n.arg == old or isinstance(n, ast.Name) and n.id == old and not isinstance(n.ctx, ast.Load) for n in ast.walk(x)):
+                            return []
+                        return ([x] if isinstance(x, ast.Name) and x.id == old else []) + [n for y in ast.iter_child_nodes(x) for n in names(y)]
+                    for x in b[i + 1:]:
+                        if any(not isinstance(n.ctx, ast.Load) for n in names(x)):
+                            break
+                        for n in names(x):
+                            n.id = new
         stores = [n.id for n in ast.walk(self.module) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
 
         class Drop(ast.NodeTransformer):
@@ -1440,14 +1462,18 @@ def __invert__(self):
                     return s
                 kw = {k.arg: k.value for k in v.keywords}
                 fields = (v.args[1] if len(v.args) > 1 else kw.pop("fieldnames", None)) if m == "csv.DictWriter" else None
-                if set(kw) - {"delimiter", "lineterminator", "restval"} or any(not isinstance(x, ast.Constant) for x in kw.values()) or m == "csv.DictWriter" and fields is None or not isinstance(v.args[0], (ast.Name, ast.Attribute)):
+                minimal = kw.pop("quoting", None)
+                extra = kw.pop("extrasaction", None)
+                if minimal is not None and ast.unparse(minimal) not in ("csv.QUOTE_MINIMAL", "0") or extra is not None and ast.unparse(extra) not in ("'ignore'", "'raise'"):
                     raise Refused(s.lineno, "this csv writer is not supported yet")
-                val = lambda k, d: kw[k].value if k in kw else d
-                self.writers[t.id] = v.args[0], val("delimiter", ","), val("lineterminator", "\r\n"), None, val("restval", "")
+                if set(kw) - {"delimiter", "lineterminator", "restval"} or any(not isinstance(x, ast.Constant) and not (k == "delimiter" and isinstance(x, (ast.Name, ast.Attribute))) for k, x in kw.items()) or m == "csv.DictWriter" and fields is None or not isinstance(v.args[0], (ast.Name, ast.Attribute)):
+                    raise Refused(s.lineno, "this csv writer is not supported yet")
+                val = lambda k, d: (kw[k].value if isinstance(kw[k], ast.Constant) else kw[k]) if k in kw else d
+                self.writers[t.id] = v.args[0], val("delimiter", ","), val("lineterminator", "\r\n"), None, val("restval", ""), False
                 if fields is None:
                     return ast.copy_location(ast.Pass(), s)
                 f = t.id + "$fields"
-                self.writers[t.id] = *self.writers[t.id][:3], name(f, s), val("restval", "")
+                self.writers[t.id] = *self.writers[t.id][:3], name(f, s), val("restval", ""), extra is not None and extra.value == "ignore"
                 return ast.copy_location(ast.Assign([name(f, s, ast.Store())], ast.copy_location(ast.Call(name("list", s), [fields], []), s)), s)
         Drop().visit(self.module)
 

@@ -966,6 +966,10 @@ class Infer:
         b = self.only(t.value, self.ev(t.value), {"list", "dict", "deque"}, "item assignment")
         if b.kinds == {"list", "dict"} and not isinstance(t.slice, ast.Slice) and self.ev(t.slice).kinds <= {"str", "tuple", "float", "none"}:
             b = self.only(t.value, b, {"dict"}, "item assignment")  # no list has such an index
+        elif b.kinds == {"list", "dict"} and not isinstance(t.slice, ast.Slice) and "str" in self.ev(t.slice).kinds:
+            # Parsed JSON with an index of any type: a dictionary, or the program stops.
+            b = self.only(t.value, b, {"dict"}, "item assignment")
+            t.value.nar_exc, t.value.nar_msg = "-1", "item assignment to what may be a list or a dictionary is not supported here by the experiment"
         if len(b.kinds) != 1:
             raise Refused(t.lineno, "item assignment on several container types is not supported yet")
         k = next(iter(b.kinds))
@@ -3685,7 +3689,7 @@ class Infer:
             self.mutate(b.p(kind), "grow" if op == "BitOr" else "any")
             s.how = op
             return self.st
-        if isinstance(t, ast.Attribute) and "list" in k:
+        if isinstance(t, ast.Attribute) and "list" in k and not (len(k) > 1 and val.kinds and val.kinds <= NUM):
             names = " or ".join(sorted("object of the program" if x.startswith("obj:") else x for x in k))
             raise Refused(s.lineno, f"{ast.unparse(t)} may be {names} here, and += is not supported for that" + (f". {ty.MIXED}" if len(k) > 1 else "; use extend"))
         # Reuse the binary operator rules on a synthetic expression.
@@ -4000,6 +4004,11 @@ class Infer:
             if t.own:
                 continue
             b = self.only(t.value, b, {"list", "dict"} if isinstance(t.slice, ast.Slice) else {"list", "dict", "deque"}, "del")
+            if b.kinds == {"list", "dict"} and not isinstance(t.slice, ast.Slice) and "str" in (k := self.ev(t.slice).kinds):
+                # As in setitem: a list has no index of these types, or the program stops.
+                b = self.only(t.value, b, {"dict"}, "del")
+                if not k <= {"str", "tuple", "float", "none"}:
+                    t.value.nar_exc, t.value.nar_msg = "-1", "del on what may be a list or a dictionary is not supported here by the experiment"
             if len(b.kinds) > 1:
                 raise Refused(s.lineno, f"{ast.unparse(t.value)} may be a list or a dict, and del needs to know which")
             k = next(iter(b.kinds))

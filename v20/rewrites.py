@@ -804,10 +804,13 @@ class Rewrites:
                 elif not isinstance(key, ast.Name):
                     k = this.d.fresh("name")
                     before, key = [at(ast.Assign([ast.Name(k, ast.Store())], key), s)], at(ast.Name(k, ast.Load()), s)
+                if not names:
+                    # The names come from elsewhere: any field of the class, when it is known, or one that some text names.
+                    names = sorted(fields) if known else sorted({c.value for c in ast.walk(this.module) if isinstance(c, ast.Constant) and isinstance(c.value, str) and c.value in every})
                 if not names or not isinstance(key, ast.Name):
                     raise Refused(s.lineno, "setattr with this name is not supported yet")
                 v = this.d.fresh("value")
-                out = stmts("raise AttributeError(K)", s, K=key)
+                out = stmts("native_stop('setattr is not supported yet for a name that the program computes')", s, K=key)
                 for a in names:
                     test = stmts(f"if K == {a!r}: X.{a} = {v}\nelse: pass", s, K=key, X=x)[0]
                     test.orelse = out
@@ -1421,6 +1424,8 @@ class Rewrites:
                     return at(ast.Call(ast.Name(f, ast.Load()), [n.value], []), n)
                 if full(n) == "sys.stdout":
                     return this.synthetic("class Stdout_:\n def write(self, text): return sys.stdout.write(text)\n def flush(self): pass", n)
+                if full(n) == "sys.stderr":
+                    return this.synthetic("class Stderr_:\n def write(self, text): return sys.stderr.write(text)\n def flush(self): pass", n)
                 if full(n) == "sys.stdout.write" or ast.unparse(n) == "sys.stdout.write":
                     return stmts("lambda text_: sys.stdout.write(text_)", n)[0].value
                 return n
@@ -1596,6 +1601,8 @@ class Rewrites:
     def getattrs(self):
         """getattr(x, name) with a name computed by the program: a method of the class of x, or a field that some text in the program names."""
         plain = {n.attr for c in self.classes for n in ast.walk(c) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)} | {s.target.id for c in self.classes for s in c.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)}
+        options = getattr(self.module, "option_fields", {})  # what argparse fills in, by the class that stands for its result
+        plain |= {k for c in self.classes for k in options.get(c.name, ())}
         texts = {n.value for n in ast.walk(self.module) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
         # Also "a b c".split() and a loop over "xyz", when every part names a field.
         texts |= {w for t in texts for ws in (t.replace(",", " ").split(), [*t]) if len(ws) > 1 and plain.issuperset(ws) for w in ws}
@@ -1609,7 +1616,7 @@ class Rewrites:
                 if isinstance(t, ast.Name):
                     made.setdefault(t.id, []).append(n.value.func.id if isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) else None)
 
-        called = {id(n.func) for n in ast.walk(self.module) if isinstance(n, ast.Call)}
+        called = {id(n.func): n for n in ast.walk(self.module) if isinstance(n, ast.Call)}
         puts = {}
         for n in ast.walk(self.module):
             for t in n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, (ast.AnnAssign, ast.NamedExpr)) else ():
@@ -1674,7 +1681,8 @@ class Rewrites:
                 x, key = g.args
                 if x.id == "self" or len(set(made.get(x.id, [None]))) == 1 and made.get(x.id, [None])[0] in by or len(class_of(x, self.fn) or ()) == 1:
                     return None
-                named = sorted({m.name for c in this.classes for m in c.body if isinstance(m, ast.FunctionDef) and m.name in texts and not m.name.startswith("_")})
+                named = sorted({m.name for c in this.classes for m in c.body if isinstance(m, ast.FunctionDef) and m.name in texts and not m.name.startswith("_")
+                                and (m.args.vararg or len(m.args.args) > sum(not isinstance(a, ast.Starred) for a in n.args))})
                 if not named or plain & set(named):
                     return None
                 out = stmts("missing_attribute(K)", n, K=key)[0].value
@@ -1719,6 +1727,7 @@ class Rewrites:
                 if known and cs[0] is not None and n.func.id == "getattr":
                     # The class is known, so names that are only fields of other classes do not count.
                     own = {y for c in up(cs[0]) for z in ast.walk(c) for y in ([z.attr] if isinstance(z, ast.Attribute) and isinstance(z.ctx, ast.Store) else [z.target.id] if isinstance(z, ast.AnnAssign) and isinstance(z.target, ast.Name) else [])}
+                    own |= {k for c in up(cs[0]) for k in options.get(c.name, ())}
                     named = [k for k in named if k in own]
                 if named:
                     named = sorted({*named, *(m.name for c in this.classes for m in c.body if fits(m) and m.name in texts)})
@@ -1747,6 +1756,10 @@ class Rewrites:
                 other = {k for k, m in ms.items() if not usable(m)} | {y for c in family for z in ast.walk(c) for y in ([z.attr] if isinstance(z, ast.Attribute) and isinstance(z.ctx, ast.Store) and isinstance(z.value, ast.Name) and z.value.id == "self" else [z.id] if isinstance(z, ast.Name) and isinstance(z.ctx, ast.Store) and any(z in ast.walk(s) for s in c.body if isinstance(s, (ast.Assign, ast.AnnAssign))) else []) if y.startswith(head)}
                 if not head and id(n) in called and len(texts & ms.keys()) > 1:
                     other |= ms.keys() - texts  # no text in the program is the name of these
+                if id(n) in called:
+                    # Nor can the call mean a method that takes fewer arguments than it gives.
+                    given = sum(not isinstance(a, ast.Starred) for a in called[id(n)].args)
+                    other |= {k for k, m in ms.items() if usable(m) and not wrapped(m) and not m.args.vararg and len(m.args.args) < given}
                 if n.func.id == "hasattr":
                     return stmts(f"K in {(*sorted({*ms} | other), '')!r}", n, K=key)[0].value
                 out = n.args[2] if len(n.args) == 3 else stmts("{'': lambda: None}[K]", n, K=key)[0].value

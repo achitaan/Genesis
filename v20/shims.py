@@ -380,7 +380,7 @@ TEXT |= {"os.path." + k: v for k, v in {
     "dirname": "def dirname_(p):\n head = p[:p.rfind('/') + 1]\n return head.rstrip('/') if head.strip('/') else head",
     "split": "def split_(p):\n i = p.rfind('/') + 1\n head = p[:i]\n return (head.rstrip('/') if head.strip('/') else head), p[i:]",
     "splitext": "def splitext_(p):\n base = p.rfind('/') + 1\n i = p.rfind('.')\n if i > base and p[base:i].strip('.'):\n  return p[:i], p[i:]\n return p, ''",
-    "join": "def join_(p, *more):\n for x in more:\n  if x.startswith('/'):\n   p = x\n  elif not p or p.endswith('/'):\n   p += x\n  else:\n   p += '/' + x\n return p",
+    "join": "def join_(p, *more):\n for x in more:\n  if x.startswith('/'):\n   p = x\n  elif not p or p.endswith('/'):\n   p = p + x\n  else:\n   p = p + '/' + x\n return p",
     "isabs": "def isabs_(p):\n return p.startswith('/')",
     "normpath": "def normpath_(p):\n if not p:\n  return '.'\n lead = 0 if not p.startswith('/') else 2 if p.startswith('//') and not p.startswith('///') else 1\n out = []\n for x in p.split('/'):\n  if x in ('', '.'):\n   continue\n  if x != '..' or not lead and not out or out and out[-1] == '..':\n   out.append(x)\n  elif out:\n   out.pop()\n return '/' * lead + '/'.join(out) or '.'",
 }.items()}
@@ -785,6 +785,8 @@ class Shims:
                     raise Refused(n.posonlyargs[0].lineno, "this use of / among the parameters is not supported yet")
                 n.args, n.posonlyargs = n.posonlyargs + n.args, []
         self.streams()
+        self.flag_choices()
+        self.def_or_value()
         self.field_defaults()
         generators(self.module)
         self.unsent()
@@ -1373,8 +1375,8 @@ class Shims:
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "fromkeys" and self.full(n.func.value) == "collections.OrderedDict" and n.args:
                 n.args, n.func = [ast.copy_location(ast.Call(expr("dict.fromkeys", n), n.args, n.keywords), n)], n.func.value
                 n.keywords = []
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and self.full(n.func) == "print" and any(isinstance(a, ast.Starred) for a in n.args) and any(k.arg == "file" and self.full(k.value) == "sys.stderr" for k in n.keywords):
-                # print(*x, file=sys.stderr) as one text.
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and self.full(n.func) == "print" and any(isinstance(a, ast.Starred) for a in n.args) and any(k.arg == "file" and self.full(k.value) != "sys.stdout" for k in n.keywords):
+                # print(*x, file=f) as one text.
                 sep = next((k.value for k in n.keywords if k.arg == "sep"), ast.copy_location(ast.Constant(" "), n))
                 n.args = [expr("S.join([str(x_) for x_ in L])", n, S=sep, L=ast.copy_location(ast.List(n.args, ast.Load()), n))]
                 n.keywords = [k for k in n.keywords if k.arg != "sep"]
@@ -1445,6 +1447,87 @@ class Shims:
         first = next((n for n in ast.walk(self.module) if isinstance(n, ast.Name) and n.id in ("slice_", "span_slice_")), None)
         if first is not None:
             this.add(SLICE, first)
+
+    def def_or_value(self):
+        """if c: f = g, else: def f(x): …; the function gets a name of its own, which f is bound to."""
+        count = 0
+        for g in ast.walk(self.module):
+            if not isinstance(g, (ast.Module, ast.FunctionDef)):
+                continue
+            own, todo = [], list(g.body)
+            while todo:
+                s = todo.pop()
+                own.append(s)
+                if not isinstance(s, (ast.FunctionDef, ast.ClassDef, ast.Lambda)):
+                    todo += ast.iter_child_nodes(s)
+            bound = {n.id for n in own if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+            if not any(isinstance(d, ast.FunctionDef) and d.name in bound for d in own):
+                continue
+            for h in [g, *own]:
+                for part in ("body", "orelse", "finalbody"):
+                    b = getattr(h, part, None)
+                    if isinstance(b, list) and (h is g or not isinstance(h, (ast.FunctionDef, ast.ClassDef, ast.Lambda))):
+                        for i in range(len(b) - 1, -1, -1):
+                            d = b[i]
+                            if isinstance(d, ast.FunctionDef) and d.name in bound and not d.decorator_list:
+                                count += 1
+                                old, d.name = d.name, f"{d.name}_def{count}_"
+                                b.insert(i + 1, placed(ast.parse(f"{old} = {d.name}").body[0], d))
+
+    def flag_choices(self):
+        """re.match(p, s, re.S | (re.I if c else 0)), also with a name for the flags, is one call or the other."""
+        flagged = {"compile": 1, "match": 2, "search": 2, "fullmatch": 2, "findall": 2, "finditer": 2, "split": 3, "sub": 4, "subn": 4}
+        is_re = lambda n: isinstance(n, ast.Call) and (self.full(n.func) or "").startswith("re.") and self.full(n.func)[3:] in flagged
+
+        def where(n):
+            """The place of the flags of a call: a keyword, or a position in its arguments."""
+            k, i = next((k for k in n.keywords if k.arg == "flags"), None), flagged[self.full(n.func)[3:]]
+            return (k, "value") if k else (n.args, i) if len(n.args) > i else None
+        get = lambda w: getattr(*w) if isinstance(w[1], str) else w[0][w[1]]
+        put = lambda w, v: setattr(*w, v) if isinstance(w[1], str) else w[0].__setitem__(w[1], v)
+        for g in [g for g in ast.walk(self.module) if isinstance(g, ast.FunctionDef)]:
+            uses = [w for n in ast.walk(g) if is_re(n) and (w := where(n)) and isinstance(get(w), ast.Name)]
+            for v in {get(w).id for w in uses}:
+                names = [n for n in ast.walk(g) if isinstance(n, ast.Name) and n.id == v]
+                for i, s in enumerate(g.body):
+                    if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and s.targets[0].id == v:
+                        value, k = s.value, i + 1
+                        while k < len(g.body) and isinstance(x := g.body[k], ast.If) and not x.orelse and len(x.body) == 1 and isinstance(a := x.body[0], ast.AugAssign) and isinstance(a.op, ast.BitOr) and isinstance(a.target, ast.Name) and a.target.id == v:
+                            value, k = expr("V | (F if C else 0)", s, V=value, F=a.value, C=x.test), k + 1  # if c: flags |= re.I
+                        mine = [n for n in ast.walk(value) if isinstance(n, ast.Name)]
+                        if len(names) != sum(get(w).id == v for w in uses) + k - i or not any(isinstance(n, ast.IfExp) for n in ast.walk(value)) or not all(isinstance(n, (ast.Name, ast.Attribute, ast.BinOp, ast.BitOr, ast.IfExp, ast.Constant, ast.Load, ast.UnaryOp, ast.Not, ast.Compare, ast.cmpop)) for n in ast.walk(value)) \
+                                or any(isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load) and n.id in {m.id for m in mine} for n in ast.walk(g)):
+                            break
+                        g.body[i:k] = [placed(ast.Pass(), s)]
+                        for w in uses:
+                            if get(w).id == v:
+                                put(w, copy.deepcopy(value))
+                        break
+        me = self
+
+        class Split(ast.NodeTransformer):
+            def visit_Call(this, n):
+                this.generic_visit(n)
+                w = where(n) if is_re(n) else None
+                if w is None or not any(isinstance(x, ast.IfExp) for x in ast.walk(get(w))):
+                    return n
+
+                def picked(yes):
+                    new, done = copy.deepcopy(n), []
+
+                    class One(ast.NodeTransformer):
+                        def visit_IfExp(self, x):
+                            if done:
+                                return self.generic_visit(x)
+                            done.append(x.test)
+                            return x.body if yes else x.orelse
+                    v = where(new)
+                    put(v, One().visit(get(v)))
+                    return done[0], this.visit(new)
+                (test, yes), (_, no) = picked(True), picked(False)
+                return ast.copy_location(ast.IfExp(test, yes, no), n)
+        if any(is_re(n) for n in ast.walk(self.module)):
+            Split().visit(self.module)
 
     def streams(self):
         """for s in (sys.stdin, sys.stdout): s.reconfigure(…) is written out for each of them."""

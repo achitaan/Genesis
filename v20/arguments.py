@@ -119,6 +119,185 @@ class Parser:
         self.real, self.call, self.actions, self.groups, self.defaults, self.subs = real, call, [], [], {}, {}
 
 
+MAKES = {"add_subparsers", "add_parser", "add_argument_group", "add_mutually_exclusive_group"}
+
+
+class Unfold:
+    """Writes out loops over constants and calls of helpers that describe a parser, so that only plain calls are left."""
+
+    def __init__(self, module, full, value):
+        self.module, self.full, self.value, self.count = module, full, value, 0
+        self.helpers = {f.name: f for f in module.body if isinstance(f, ast.FunctionDef)}
+        self.used = set()
+
+    def run(self):
+        makes = lambda s: isinstance(s, (ast.Assign, ast.AnnAssign)) and isinstance(s.value, ast.Call) and self.full(s.value.func) == "argparse.ArgumentParser"
+        for home in [self.module, *(f for f in ast.walk(self.module) if isinstance(f, ast.FunctionDef))]:
+            if any(makes(s) for s in home.body):
+                self.parsers, self.local = set(), {}
+                home.body[:] = self.block(list(home.body))
+                self.sweep(home.body)
+        self.sweep(self.module.body)
+
+    def sweep(self, body):
+        """Take out the helpers that nothing calls any more."""
+        while True:
+            named = {n.id for n in ast.walk(self.module) if isinstance(n, ast.Name)}
+            gone = [f for f in body if isinstance(f, ast.FunctionDef) and id(f) in self.used and f.name not in named]
+            if not gone:
+                return
+            for f in gone:
+                body.remove(f)
+
+    def about(self, node):
+        """Whether a statement has to do with a parser, itself or through a local helper that does."""
+        names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
+        return bool(names & self.parsers) or any(self.about(self.local[n]) for n in names & self.local.keys())
+
+    def helper(self, f):
+        return (self.local.get(f.id) or self.helpers.get(f.id)) if isinstance(f, ast.Name) else None
+
+    def block(self, todo):
+        out = []
+        while todo:
+            s = todo.pop(0)
+            if isinstance(s, ast.FunctionDef):
+                self.local[s.name] = s
+                out.append(s)
+                continue
+            if isinstance(s, ast.For) and not s.orelse and self.about(s):
+                rounds = self.rounds(s)
+                if rounds is not None:
+                    todo[:0] = [x for names in rounds for x in self.filled(s.body, names)]
+                    continue
+            if isinstance(s, ast.If) and self.about(s):
+                known = self.truth(s.test)
+                if known is not None:
+                    todo[:0] = s.body if known else s.orelse
+                    continue
+            call = s.value if isinstance(s, (ast.Assign, ast.AnnAssign, ast.Expr)) else None
+            if isinstance(call, ast.Call):
+                target = s.targets[0].id if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) else s.target.id if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name) else None
+                f = call.func
+                if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Call) and self.about(f.value) and (isinstance(f.value.func, ast.Attribute) and f.value.func.attr in MAKES or self.helper(f.value.func)):
+                    # commands.add_parser("x").add_argument("y")
+                    self.count += 1
+                    name = f"parser_{self.count}_"
+                    first = ast.copy_location(ast.Assign([ast.copy_location(ast.Name(name, ast.Store()), s)], f.value), s)
+                    f.value = ast.copy_location(ast.Name(name, ast.Load()), s)
+                    todo[:0] = [first, s]
+                    continue
+                h = self.helper(f)
+                if h is not None and (target or isinstance(s, ast.Expr)) and (self.about(call) or self.about(h)):
+                    inside = self.inlined(h, call, target)
+                    if inside is not None:
+                        self.used.add(id(h))
+                        todo[:0] = inside
+                        continue
+                if target and (self.full(f) == "argparse.ArgumentParser" or isinstance(f, ast.Attribute) and f.attr in MAKES and isinstance(f.value, ast.Name) and f.value.id in self.parsers):
+                    self.parsers.add(target)
+            out.append(s)
+        return out
+
+    def rounds(self, s):
+        """What the names of a loop stand for in each round, if that is known here."""
+        x = s.iter
+        if any(isinstance(n, (ast.Break, ast.Continue, ast.Return)) for b in s.body for n in ast.walk(b)):
+            return None
+        if isinstance(x, ast.Name):
+            made = [t.value for t in self.module.body if isinstance(t, ast.Assign) and len(t.targets) == 1 and isinstance(t.targets[0], ast.Name) and t.targets[0].id == x.id]
+            x = made[0] if len(made) == 1 else x
+        if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr in ("items", "keys", "values") and not x.args and isinstance(x.func.value, ast.Name):
+            made = [t.value for t in self.module.body if isinstance(t, ast.Assign) and len(t.targets) == 1 and isinstance(t.targets[0], ast.Name) and t.targets[0].id == x.func.value.id]
+            if len(made) != 1 or not isinstance(made[0], ast.Dict) or None in made[0].keys:
+                return None
+            d = made[0]
+            items = [ast.copy_location(ast.Tuple([k, v], ast.Load()), k) for k, v in zip(d.keys, d.values)] if x.func.attr == "items" else d.keys if x.func.attr == "keys" else d.values
+        elif isinstance(x, (ast.Tuple, ast.List)):
+            items = x.elts
+        elif isinstance(x, ast.Dict) and None not in x.keys:
+            items = x.keys
+        else:
+            return None
+        out = []
+        for item in items:
+            names = {}
+            if not self.bind(s.target, item, names):
+                return None
+            out.append(names)
+        return out
+
+    def bind(self, target, item, names):
+        if isinstance(target, ast.Name):
+            names[target.id] = item
+            return not isinstance(item, ast.Starred)
+        return isinstance(target, ast.Tuple) and isinstance(item, (ast.Tuple, ast.List)) and len(target.elts) == len(item.elts) and all(self.bind(t, x, names) for t, x in zip(target.elts, item.elts))
+
+    def filled(self, body, names):
+        """A copy of statements with names replaced by what they stand for."""
+        class Fill(ast.NodeTransformer):
+            def visit_Name(self, n):
+                if n.id not in names:
+                    return n
+                if isinstance(names[n.id], str):
+                    n.id = names[n.id]
+                    return n
+                return copy.deepcopy(names[n.id])
+        return [Fill().visit(copy.deepcopy(s)) for s in body]
+
+    def truth(self, test):
+        if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+            t = self.truth(test.operand)
+            return None if t is None else not t
+        if isinstance(test, ast.Compare) and len(test.ops) == 1:
+            try:
+                a, b = ast.literal_eval(test.left), ast.literal_eval(test.comparators[0])
+            except (ValueError, TypeError):
+                return None
+            op = test.ops[0]
+            return a == b if isinstance(op, (ast.Eq, ast.Is)) else a != b if isinstance(op, (ast.NotEq, ast.IsNot)) else a in b if isinstance(op, ast.In) else a not in b if isinstance(op, ast.NotIn) else None
+        return bool(test.value) if isinstance(test, ast.Constant) else None
+
+    def inlined(self, h, call, target):
+        """The body of a helper in place of a call, or None if it is more than a list of steps."""
+        a = h.args
+        if h.decorator_list or a.vararg or a.kwarg or a.posonlyargs or any(isinstance(x, ast.Starred) for x in call.args) or any(k.arg is None for k in call.keywords):
+            return None
+        body = [s for i, s in enumerate(h.body) if not (i == 0 and isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
+        end = body.pop() if body and isinstance(body[-1], ast.Return) else None
+        if any(isinstance(n, (ast.Return, ast.Yield, ast.Global, ast.Nonlocal)) for s in body for n in ast.walk(s)) or target and (end is None or end.value is None):
+            return None
+        params = [x.arg for x in a.args + a.kwonlyargs]
+        names = dict(zip([x.arg for x in a.args], call.args))
+        if len(call.args) > len(a.args):
+            return None
+        for k in call.keywords:
+            if k.arg not in params or k.arg in names:
+                return None
+            names[k.arg] = k.value
+        for x, d in [*zip(a.args[len(a.args) - len(a.defaults):], a.defaults), *((x, d) for x, d in zip(a.kwonlyargs, a.kw_defaults) if d is not None)]:
+            names.setdefault(x.arg, d)
+        simple = lambda x: isinstance(x, (ast.Name, ast.Constant, ast.Attribute, ast.Lambda)) or isinstance(x, (ast.Tuple, ast.List)) and all(map(simple, x.elts)) or isinstance(x, ast.JoinedStr)
+        if set(names) != set(params) or not all(map(simple, names.values())):
+            return None
+        stores = {n.id for s in body for n in ast.walk(s) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {s.name for s in body if isinstance(s, ast.FunctionDef)}
+        if stores & set(params):
+            return None
+        self.count += 1
+        own = {n: f"{n}_{self.count}_" for n in stores}
+        if end is not None and isinstance(end.value, ast.Name) and end.value.id in own and target:
+            own[end.value.id] = target
+            out = self.filled(body, names | own)
+        else:
+            out = self.filled(body, names | own)
+            if target:
+                out.append(ast.copy_location(ast.Assign([ast.copy_location(ast.Name(target, ast.Store()), call)], self.filled([end], names | own)[0].value), call))
+        for s in out:
+            if isinstance(s, ast.FunctionDef) and s.name in own:
+                s.name = own[s.name]
+        return out
+
+
 def arguments(shims, path):
     module, full = shims.module, shims.full
     if not any((full(n) or "").startswith("argparse.") for n in ast.walk(module) if isinstance(n, (ast.Name, ast.Attribute))):
@@ -173,6 +352,15 @@ def arguments(shims, path):
     def literal(v, at):
         return placed(ast.parse(repr(v), mode="eval").body, at)
 
+    def named(t):
+        """The name of the function that a global name stands for: NUMBER = int, or CODE = matching(PATTERN)."""
+        made = consts.get(t.id) if isinstance(t, ast.Name) else None
+        if isinstance(made, ast.Name):
+            return named(made) or made.id
+        f = next((f for f in module.body if isinstance(made, ast.Call) and isinstance(f, ast.FunctionDef) and isinstance(made.func, ast.Name) and f.name == made.func.id), None)
+        last = f.body[-1] if f is not None else None
+        return None if not isinstance(last, ast.Return) else "<lambda>" if isinstance(last.value, ast.Lambda) else last.value.id if isinstance(last.value, ast.Name) else None
+
     def add(parser, group, call):
         names = [value(a) for a in call.args]
         if any(not isinstance(n, str) for n in names):
@@ -188,7 +376,7 @@ def arguments(shims, path):
         a.type, a.at = kws.get("type"), call
         if a.type is not None:
             text = ast.unparse(a.type)
-            name = "<lambda>" if isinstance(a.type, ast.Lambda) else text.split(".")[-1]
+            name = "<lambda>" if isinstance(a.type, ast.Lambda) else named(a.type) or text.split(".")[-1]
             kw["type"] = type("type", (), {"__call__": lambda self, x: x})()
             kw["type"].__name__ = name
             a.shown = name
@@ -266,9 +454,10 @@ def arguments(shims, path):
                 kw = known(call.keywords, call)
                 q = Parser(p.sub.real.add_parser(value(call.args[0]), **kw), call)
                 q.abbrev, q.name = kw.get("allow_abbrev", True), target
-                a = Action()
-                a.kind, a.real, a.at = "help", q.real._actions[0], call
-                q.actions.append(a)
+                if kw.get("add_help", True):
+                    a = Action()
+                    a.kind, a.real, a.at = "help", q.real._actions[0], call
+                    q.actions.append(a)
                 p.subs[value(call.args[0])] = q
                 for x in kw.get("aliases", ()):
                     p.subs[x] = q
@@ -284,7 +473,35 @@ def arguments(shims, path):
         for p in parsers.values():
             if any(q is p for r in parsers.values() for q in r.subs.values()):
                 continue
+            for q in [p, *p.subs.values()]:
+                if hasattr(q, "sub") and q.sub is not None and not q.subs:
+                    raise refuse(q.sub.at, "the subcommands of this parser are added in a way that is not supported yet")
             finish(p, home)
+
+    def last_name(x):
+        return x.id if isinstance(x, ast.Name) else x.attr if isinstance(x, ast.Attribute) else x.arg if isinstance(x, ast.arg) else None
+
+    def results(p):
+        """The names of all variables, parameters and attributes that may hold what parse_args returns."""
+        functions = [f for f in ast.walk(module) if isinstance(f, ast.FunctionDef)]
+        found, makers = set(), set()
+
+        def holds(x):
+            return isinstance(x, ast.Call) and (isinstance(x.func, ast.Attribute) and x.func.attr == "parse_args" or last_name(x.func) in makers) or last_name(x) in found
+        while True:
+            before = len(found) + len(makers)
+            makers |= {f.name for f in functions if any(isinstance(r, ast.Return) and r.value is not None and any(holds(x) for x in ast.walk(r.value)) for r in ast.walk(f))}
+            for n in ast.walk(module):
+                if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and n.value is not None and any(holds(x) for x in ast.walk(n.value) if not isinstance(x, ast.Attribute) or x is n.value) and holds(n.value):
+                    found |= {last_name(t) for t in (n.targets if isinstance(n, ast.Assign) else [n.target])}
+                if isinstance(n, ast.Call) and any(holds(x) for x in [*n.args, *(k.value for k in n.keywords)]):
+                    called = [f for f in functions if f.name == last_name(n.func)] or functions
+                    for f in called:
+                        params = [x.arg for x in f.args.args if x.arg not in ("self", "cls")]
+                        found |= {params[i] for i, x in enumerate(n.args) if holds(x) and i < len(params)} | {k.arg for k in n.keywords if holds(k.value)}
+            found.discard(None)
+            if len(found) + len(makers) == before:
+                return found
 
     def finish(p, home):
         k = len(done) + 1
@@ -417,13 +634,14 @@ def arguments(shims, path):
             return n
         write(p, True)
         simple = not p.subs
-        if not simple and any(isinstance(n, ast.Name) and n.id in ("hasattr", "getattr", "vars") for n in ast.walk(module)):
+        if not simple and any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("vars", "hasattr", "getattr") and n.args and last_name(n.args[0]) in results(p) and not (len(n.args) > 1 and isinstance(n.args[1], ast.Constant) and n.args[1].value not in fields) for n in ast.walk(module)):
             raise refuse(p.call, "hasattr, getattr or vars next to subcommands of argparse are not supported yet")
         dests = [a.real.dest for a in p.actions if a.kind not in ("help", "version", "sub")] + list(p.defaults)
         p.cls = f"Namespace_{k}_"
         shown = ", ".join(f"{d}={{self.{d}!r}}" for d in dict.fromkeys(dests))
         prints = simple
         late[p.cls] = [d for d, empty in fields.items() if not empty]
+        module.option_fields = getattr(module, "option_fields", {}) | {p.cls: tuple(fields)}
         out.append(f"class {p.cls}:\n    def __init__(self):\n        self.extras_ = [''][1:]" + "".join(f"\n        self.{d} = None" for d, empty in fields.items() if empty) + (f"\n    def __repr__(self): return f'Namespace({shown})'" if prints else ""))
 
         class Use(ast.NodeTransformer):
@@ -483,6 +701,7 @@ def arguments(shims, path):
                         body[i:i] = copied
         home.body = [f for f in home.body if f not in makers.values()]
     split(module)
+    Unfold(module, full, value).run()
     for home in [module, *(f for f in ast.walk(module) if isinstance(f, ast.FunctionDef))]:
         if any(isinstance(s, (ast.Assign, ast.AnnAssign)) and isinstance(s.value, ast.Call) and full(s.value.func) == "argparse.ArgumentParser" for s in home.body):
             scope(home.body, home)

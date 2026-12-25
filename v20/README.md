@@ -53,6 +53,8 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | The same tasks, authors who did not know | 6 of 16, all correct | 6 | 402 | 0 |
 | [Changes to the 32 told programs](../study20/edits), compiler 0d8cc94, made by sessions that had to build them | 32 of 32 | 32 | 800 | 0 |
 | The same changes, by sessions that knew nothing of a build | 32 of 32 | 32 | 800 | 0 |
+| [Eight changes in a row to two programs](../study20/series), compiler 6c7570c, by sessions that built each version | 63 of 64 | 64 | 1,024 | 0 |
+| The same changes, by sessions that knew nothing of a build | 47 of 64 | 47 | 752 | 0 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 0 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
@@ -236,6 +238,29 @@ Four of the 32 still take more than 13 seconds. The slowest, at 41 seconds, need
 | Answers that differ from the reference programs | 5 of 800 | 4 of 800 |
 
 **The extra time went from 55% to 19%, but part of that is chance.** One session in plain Python tested much longer than the others (10.2 minutes against 5.5 to 6.0). The build times are the steadier measure: 3.4 minutes became 2.0, with a median of 12 seconds a build instead of 22. Set against the average of all eight sessions in plain Python, 6.5 minutes, that is about 31% more. The four builds beyond the first of a program were repeats by choice, not refusals. The one new wrong answer is a session that does not accept `digits 007`, which the request leaves open.
+
+### A long series of changes
+
+A separate session wrote two series of eight [change requests](../study20/series/changes), one for the lending library and one for the facts and rules, each building on the ones before. Some take back or widen what an earlier request brought in, such as numbers that become exact fractions, or `undo` that later stops at a day. Eight new sessions took both programs through all of them. They saw the next request only after handing in the last. Four built after every change, and four worked only in Python and were not told about a compiler. Compiler 6c7570c, about 84 lines changed or added per request.
+
+| | Native builds | Plain Python |
+|---|---:|---:|
+| Versions that build at the first attempt | **63 of 64** | 47 of 64, built afterwards |
+| Changes one to four / five to eight | 31 of 32 / 32 of 32 | 28 of 32 / 19 of 32 |
+| Programs that build after the last change | **8 of 8** | 4 of 8 |
+| Builds that pass the check and differ from CPython in separate runs | 0 of 64 | 0 of 47 |
+| Answers that differ from the reference programs | 4 of 1,024 | 24 of 1,024 |
+| Average time per session, for all sixteen changes | **14.0 minutes** | **9.1 minutes** |
+| Of that, building | 6.1 minutes | none |
+| Changes one to four of both programs / five to eight | 6.7 / 6.9 minutes | 4.2 / 4.7 minutes |
+
+- **First-try builds hold when the author builds each time.** The only refusal, a dictionary view kept in a variable, took one more build.
+- **They do not hold when the author does not know.** All 8 programs still build after the first change, and only 4 after the eighth. A refused construct, such as `__new__`, stays in the program and blocks every later version. One edit was not enough to show this in the test above.
+- **Correctness holds.** 4 wrong answers are the same in both groups and come from two of the starting programs. The other 20 in plain Python come from two sessions that handed in a version before their edit was in, and corrected it in the next one. The later steps have no wrong answer in either group.
+- **The extra time does not grow, but it is larger here: 53%.** It is 59% in the first half and 47% in the second. A change took a session in plain Python only about 34 seconds, so a build of 19 seconds weighs more. The builds are longer than in the edit test because the programs grow to 1,223 to 1,674 lines, and because every example so far is a sample for the check. One build at a time, the median goes from 9.7 seconds after the first change to 13.5 after the eighth.
+- **Speed holds.** After the first change the programs run 2.7 to 6.8 times as fast as in CPython (median 3.9), after the last 4.0 to 11.1 times (median 4.7). The eighth program is not in that last number: its way to undo made it take over 20 seconds in Python, against 2.4 as a build.
+
+The limits are as before: four sessions per group, two programs, and precise requests. One session kept both programs from start to end, so a new author for each change was not tested.
 
 ### Wrong output without an error
 

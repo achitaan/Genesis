@@ -1,0 +1,111 @@
+Please change the program "rules" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+A report. The new command "audit" without fields shows what everything depends on. Error: "too many facts", as for check. It prints, in this order:
+
+1. For every source, by name, that at least one given fact or one fact in the bin has:
+     NAME: G given, A alone, B in the bin, L would go, share S
+   - G is the number of given facts that have this source, A the number of given facts that have only this source, B the number of facts in the bin that have it;
+   - L is the number of facts that are derived now, but would not be facts any more after "revoke NAME", that is, if the A facts were not given. Only facts that are derived now count for L, not the A facts themselves. (Because of not there can also be new facts then; they are not counted.) If there were more than 2000 derived facts then, the error of audit is also "too many facts", and nothing else is printed;
+   - S is A divided by the number of all given facts (with or without a source), exactly, printed like a value: "1/3", "0" or "1"; it is 0 if there are no given facts.
+
+2. For every rule, by number:
+     rule N: M facts, K only by it
+   M is the number of derived facts that this rule gives, in at least one way (given facts that also follow from the rule do not count), and K the number of those among them that no other rule gives. For a rule that is off it prints "rule N: off". Rules that are off give nothing for the K of the others.
+
+3. For every never, by number, "never N: M answers", M being the number of answers to its CONDs, as in check; for a never without a VARIABLE it is 1 if it is broken, else 0. For a never that is off it prints "never N: off".
+
+4. If rules or nevers are dropped at the moment (and have not come back with undrop), one line for all of them: "dropped: rule N, rule N, never N", first the rules by number, then the nevers by number.
+
+If there is nothing to print in all four parts, it prints only "nothing to report".
+
+Example input:
+
+    audit
+    fact road(aby, bex), road(bex, cole) from atlas, post
+    fact road(cole, dale), toll(cole), way(aby, bex) from atlas
+    fact road(dale, ely)
+    rule way(X, Y) if road(X, Y)
+    rule way(X, Z) if way(X, Y), road(Y, Z)
+    rule free(X) if road(X, _), not toll(X)
+    rule cheap(X, C) if free(X), C is 7 / 2
+    rule way(X, Y) if road(Y, X)
+    never way(X, X)
+    never not free(bex)
+    never toll(X), way(X, _)
+    audit
+    off rule 5
+    off never 2
+    forget road(_, ely), road(bex, _)
+    audit
+    drop never 1
+    drop rule 4
+    drop rule 1
+    revoke atlas
+    audit
+    restore road(X, Y)
+    undrop rule 1
+    audit
+    rule n(N) if n(M), N is M + 1
+    fact n(1) from atlas
+    audit
+Output:
+
+    nothing to report
+    2 new facts
+    3 new facts
+    1 new facts
+    rule 1
+    rule 2
+    rule 3
+    rule 4
+    rule 5
+    never 1
+    never 2
+    never 3
+    atlas: 5 given, 3 alone, 0 in the bin, 8 would go, share 1/2
+    post: 2 given, 0 alone, 0 in the bin, 0 would go, share 0
+    rule 1: 3 facts, 0 only by it
+    rule 2: 13 facts, 10 only by it
+    rule 3: 3 facts, 3 only by it
+    rule 4: 3 facts, 3 only by it
+    rule 5: 4 facts, 4 only by it
+    never 1: 4 answers
+    never 2: 0 answers
+    never 3: 1 answers
+    rule 5 is off
+    never 2 is off
+    2 facts gone
+    atlas: 4 given, 3 alone, 1 in the bin, 1 would go, share 3/4
+    post: 1 given, 0 alone, 1 in the bin, 0 would go, share 0
+    rule 1: 1 facts, 1 only by it
+    rule 2: 0 facts, 0 only by it
+    rule 3: 1 facts, 1 only by it
+    rule 4: 1 facts, 1 only by it
+    rule 5: off
+    never 1: 0 answers
+    never 2: off
+    never 3: 1 answers
+    3 facts gone
+    1 facts stay
+    atlas: 0 given, 0 alone, 4 in the bin, 0 would go, share 0
+    post: 1 given, 1 alone, 1 in the bin, 1 would go, share 1
+    rule 2: 0 facts, 0 only by it
+    rule 3: 1 facts, 1 only by it
+    rule 5: off
+    never 2: off
+    never 3: 0 answers
+    dropped: rule 1, rule 4, never 1
+    3 facts back
+    rule 1 is back
+    atlas: 2 given, 1 alone, 2 in the bin, 7 would go, share 1/4
+    post: 2 given, 1 alone, 0 in the bin, 5 would go, share 1/4
+    rule 1: 4 facts, 4 only by it
+    rule 2: 6 facts, 6 only by it
+    rule 3: 4 facts, 4 only by it
+    rule 5: off
+    never 2: off
+    never 3: 0 answers
+    dropped: rule 4, never 1
+    rule 6
+    1 new facts
+    line 28: too many facts

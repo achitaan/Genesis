@@ -1,0 +1,673 @@
+{
+ "seconds_per_change": {
+  "n.opus1.library.1": 56,
+  "n.opus1.library.2": 53,
+  "n.opus1.library.3": 48,
+  "n.opus1.library.4": 64,
+  "n.opus1.library.5": 47,
+  "n.opus1.library.6": 38,
+  "n.opus1.library.7": 46,
+  "n.opus1.library.8": 80,
+  "n.opus1.rules.1": 49,
+  "n.opus1.rules.2": 38,
+  "n.opus1.rules.3": 97,
+  "n.opus1.rules.4": 45,
+  "n.opus1.rules.5": 48,
+  "n.opus1.rules.6": 42,
+  "n.opus1.rules.7": 55,
+  "n.opus1.rules.8": 51,
+  "n.opus2.library.1": 34,
+  "n.opus2.library.2": 26,
+  "n.opus2.library.3": 66,
+  "n.opus2.library.4": 46,
+  "n.opus2.library.5": 31,
+  "n.opus2.library.6": 35,
+  "n.opus2.library.7": 37,
+  "n.opus2.library.8": 50,
+  "n.opus2.rules.1": 61,
+  "n.opus2.rules.2": 38,
+  "n.opus2.rules.3": 165,
+  "n.opus2.rules.4": 69,
+  "n.opus2.rules.5": 33,
+  "n.opus2.rules.6": 51,
+  "n.opus2.rules.7": 93,
+  "n.opus2.rules.8": 102,
+  "n.sonnet1.library.1": 26,
+  "n.sonnet1.library.2": 34,
+  "n.sonnet1.library.3": 32,
+  "n.sonnet1.library.4": 31,
+  "n.sonnet1.library.5": 46,
+  "n.sonnet1.library.6": 80,
+  "n.sonnet1.library.7": 36,
+  "n.sonnet1.library.8": 59,
+  "n.sonnet1.rules.1": 33,
+  "n.sonnet1.rules.2": 48,
+  "n.sonnet1.rules.3": 77,
+  "n.sonnet1.rules.4": 30,
+  "n.sonnet1.rules.5": 42,
+  "n.sonnet1.rules.6": 45,
+  "n.sonnet1.rules.7": 44,
+  "n.sonnet1.rules.8": 88,
+  "n.sonnet2.library.1": 33,
+  "n.sonnet2.library.2": 29,
+  "n.sonnet2.library.3": 49,
+  "n.sonnet2.library.4": 46,
+  "n.sonnet2.library.5": 54,
+  "n.sonnet2.library.6": 44,
+  "n.sonnet2.library.7": 47,
+  "n.sonnet2.library.8": 63,
+  "n.sonnet2.rules.1": 32,
+  "n.sonnet2.rules.2": 31,
+  "n.sonnet2.rules.3": 89,
+  "n.sonnet2.rules.4": 35,
+  "n.sonnet2.rules.5": 42,
+  "n.sonnet2.rules.6": 35,
+  "n.sonnet2.rules.7": 48,
+  "n.sonnet2.rules.8": 53,
+  "p.opus1.library.1": 49,
+  "p.opus1.library.2": 24,
+  "p.opus1.library.3": 41,
+  "p.opus1.library.4": 57,
+  "p.opus1.library.5": 41,
+  "p.opus1.library.6": 36,
+  "p.opus1.library.7": 35,
+  "p.opus1.library.8": 74,
+  "p.opus1.rules.1": 70,
+  "p.opus1.rules.2": 56,
+  "p.opus1.rules.3": 139,
+  "p.opus1.rules.4": 49,
+  "p.opus1.rules.5": 55,
+  "p.opus1.rules.6": 69,
+  "p.opus1.rules.7": 43,
+  "p.opus1.rules.8": 99,
+  "p.opus2.library.1": 12,
+  "p.opus2.library.2": 14,
+  "p.opus2.library.3": 25,
+  "p.opus2.library.4": 51,
+  "p.opus2.library.5": 45,
+  "p.opus2.library.6": 29,
+  "p.opus2.library.7": 32,
+  "p.opus2.library.8": 65,
+  "p.opus2.rules.1": 31,
+  "p.opus2.rules.2": 19,
+  "p.opus2.rules.3": 31,
+  "p.opus2.rules.4": 22,
+  "p.opus2.rules.5": 21,
+  "p.opus2.rules.6": 20,
+  "p.opus2.rules.7": 18,
+  "p.opus2.rules.8": 39,
+  "p.sonnet1.library.1": 22,
+  "p.sonnet1.library.2": 15,
+  "p.sonnet1.library.3": 18,
+  "p.sonnet1.library.4": 18,
+  "p.sonnet1.library.5": 19,
+  "p.sonnet1.library.6": 22,
+  "p.sonnet1.library.7": 22,
+  "p.sonnet1.library.8": 49,
+  "p.sonnet1.rules.1": 20,
+  "p.sonnet1.rules.2": 14,
+  "p.sonnet1.rules.3": 39,
+  "p.sonnet1.rules.4": 16,
+  "p.sonnet1.rules.5": 17,
+  "p.sonnet1.rules.6": 16,
+  "p.sonnet1.rules.7": 23,
+  "p.sonnet1.rules.8": 26,
+  "p.sonnet2.library.1": 15,
+  "p.sonnet2.library.2": 13,
+  "p.sonnet2.library.3": 19,
+  "p.sonnet2.library.4": 17,
+  "p.sonnet2.library.5": 18,
+  "p.sonnet2.library.6": 35,
+  "p.sonnet2.library.7": 23,
+  "p.sonnet2.library.8": 47,
+  "p.sonnet2.rules.1": 22,
+  "p.sonnet2.rules.2": 14,
+  "p.sonnet2.rules.3": 46,
+  "p.sonnet2.rules.4": 18,
+  "p.sonnet2.rules.5": 19,
+  "p.sonnet2.rules.6": 17,
+  "p.sonnet2.rules.7": 29,
+  "p.sonnet2.rules.8": 27
+ },
+ "builds": {
+  "sonnet2.rules.2": [
+   {
+    "seconds": 12,
+    "built": true
+   }
+  ],
+  "sonnet1.library.6": [
+   {
+    "seconds": 24,
+    "built": true
+   },
+   {
+    "seconds": 13,
+    "built": true
+   },
+   {
+    "seconds": 16,
+    "built": true
+   }
+  ],
+  "opus2.library.3": [
+   {
+    "seconds": 20,
+    "built": true
+   },
+   {
+    "seconds": 14,
+    "built": true
+   }
+  ],
+  "opus2.rules.7": [
+   {
+    "seconds": 31,
+    "built": true
+   },
+   {
+    "seconds": 21,
+    "built": true
+   }
+  ],
+  "sonnet2.library.4": [
+   {
+    "seconds": 17,
+    "built": true
+   }
+  ],
+  "opus1.library.1": [
+   {
+    "seconds": 20,
+    "built": true
+   }
+  ],
+  "opus2.rules.4": [
+   {
+    "seconds": 19,
+    "built": true
+   },
+   {
+    "seconds": 21,
+    "built": true
+   }
+  ],
+  "sonnet1.library.0": [
+   {
+    "seconds": 13,
+    "built": true
+   }
+  ],
+  "sonnet1.rules.4": [
+   {
+    "seconds": 11,
+    "built": true
+   }
+  ],
+  "sonnet2.library.6": [
+   {
+    "seconds": 26,
+    "built": true
+   }
+  ],
+  "opus2.rules.1": [
+   {
+    "seconds": 10,
+    "built": true
+   },
+   {
+    "seconds": 17,
+    "built": true
+   }
+  ],
+  "opus1.rules.4": [
+   {
+    "seconds": 24,
+    "built": true
+   }
+  ],
+  "opus1.rules.7": [
+   {
+    "seconds": 17,
+    "built": true
+   }
+  ],
+  "sonnet1.library.2": [
+   {
+    "seconds": 17,
+    "built": true
+   }
+  ],
+  "sonnet1.library.4": [
+   {
+    "seconds": 12,
+    "built": true
+   }
+  ],
+  "sonnet1.library.5": [
+   {
+    "seconds": 21,
+    "built": true
+   }
+  ],
+  "sonnet2.library.7": [
+   {
+    "seconds": 24,
+    "built": true
+   }
+  ],
+  "sonnet2.rules.1": [
+   {
+    "seconds": 12,
+    "built": true
+   }
+  ],
+  "opus1.rules.8": [
+   {
+    "seconds": 20,
+    "built": true
+   }
+  ],
+  "opus2.library.4": [
+   {
+    "seconds": 16,
+    "built": true
+   }
+  ],
+  "sonnet1.rules.1": [
+   {
+    "seconds": 12,
+    "built": true
+   }
+  ],
+  "sonnet2.rules.3": [
+   {
+    "seconds": 19,
+    "built": true
+   },
+   {
+    "seconds": 16,
+    "built": true
+   }
+  ],
+  "opus1.library.7": [
+   {
+    "seconds": 24,
+    "built": true
+   }
+  ],
+  "opus1.library.8": [
+   {
+    "seconds": 34,
+    "built": true
+   }
+  ],
+  "sonnet2.rules.8": [
+   {
+    "seconds": 20,
+    "built": true
+   }
+  ],
+  "opus1.library.6": [
+   {
+    "seconds": 17,
+    "built": true
+   }
+  ],
+  "sonnet1.rules.0": [
+   {
+    "seconds": 25,
+    "built": true
+   }
+  ],
+  "sonnet1.rules.3": [
+   {
+    "seconds": 25,
+    "built": true
+   },
+   {
+    "seconds": 15,
+    "built": true
+   }
+  ],
+  "sonnet1.rules.2": [
+   {
+    "seconds": 7,
+    "built": false
+   },
+   {
+    "seconds": 21,
+    "built": true
+   }
+  ],
+  "sonnet1.rules.8": [
+   {
+    "seconds": 31,
+    "built": true
+   },
+   {
+    "seconds": 23,
+    "built": true
+   }
+  ],
+  "sonnet2.rules.6": [
+   {
+    "seconds": 17,
+    "built": true
+   }
+  ],
+  "opus1.library.4": [
+   {
+    "seconds": 25,
+    "built": true
+   }
+  ],
+  "sonnet1.library.7": [
+   {
+    "seconds": 14,
+    "built": true
+   }
+  ],
+  "sonnet2.library.5": [
+   {
+    "seconds": 29,
+    "built": true
+   }
+  ],
+  "sonnet1.library.8": [
+   {
+    "seconds": 23,
+    "built": true
+   }
+  ],
+  "opus1.rules.3": [
+   {
+    "seconds": 27,
+    "built": true
+   }
+  ],
+  "sonnet2.library.8": [
+   {
+    "seconds": 19,
+    "built": true
+   }
+  ],
+  "sonnet2.library.3": [
+   {
+    "seconds": 27,
+    "built": true
+   }
+  ],
+  "opus2.library.6": [
+   {
+    "seconds": 13,
+    "built": true
+   }
+  ],
+  "opus2.library.7": [
+   {
+    "seconds": 13,
+    "built": true
+   }
+  ],
+  "opus1.library.5": [
+   {
+    "seconds": 12,
+    "built": true
+   }
+  ],
+  "opus2.library.2": [
+   {
+    "seconds": 10,
+    "built": true
+   }
+  ],
+  "opus2.library.1": [
+   {
+    "seconds": 21,
+    "built": true
+   }
+  ],
+  "sonnet2.rules.7": [
+   {
+    "seconds": 19,
+    "built": true
+   }
+  ],
+  "sonnet2.rules.4": [
+   {
+    "seconds": 14,
+    "built": true
+   }
+  ],
+  "opus1.rules.5": [
+   {
+    "seconds": 23,
+    "built": true
+   }
+  ],
+  "opus2.rules.5": [
+   {
+    "seconds": 14,
+    "built": true
+   }
+  ],
+  "opus2.rules.2": [
+   {
+    "seconds": 17,
+    "built": true
+   }
+  ],
+  "opus1.library.2": [
+   {
+    "seconds": 15,
+    "built": true
+   },
+   {
+    "seconds": 19,
+    "built": true
+   }
+  ],
+  "sonnet2.library.1": [
+   {
+    "seconds": 17,
+    "built": true
+   }
+  ],
+  "opus2.rules.6": [
+   {
+    "seconds": 30,
+    "built": true
+   }
+  ],
+  "opus2.rules.8": [
+   {
+    "seconds": 32,
+    "built": true
+   }
+  ],
+  "opus1.library.3": [
+   {
+    "seconds": 19,
+    "built": true
+   }
+  ],
+  "opus1.rules.6": [
+   {
+    "seconds": 24,
+    "built": true
+   }
+  ],
+  "sonnet1.rules.7": [
+   {
+    "seconds": 24,
+    "built": true
+   }
+  ],
+  "opus1.rules.2": [
+   {
+    "seconds": 14,
+    "built": true
+   }
+  ],
+  "opus2.library.5": [
+   {
+    "seconds": 12,
+    "built": true
+   }
+  ],
+  "sonnet1.library.3": [
+   {
+    "seconds": 12,
+    "built": true
+   }
+  ],
+  "opus2.rules.3": [
+   {
+    "seconds": 19,
+    "built": true
+   }
+  ],
+  "sonnet1.rules.6": [
+   {
+    "seconds": 26,
+    "built": true
+   }
+  ],
+  "opus2.library.8": [
+   {
+    "seconds": 12,
+    "built": true
+   }
+  ],
+  "sonnet1.library.1": [
+   {
+    "seconds": 10,
+    "built": true
+   }
+  ],
+  "sonnet2.rules.5": [
+   {
+    "seconds": 21,
+    "built": true
+   }
+  ],
+  "sonnet1.rules.5": [
+   {
+    "seconds": 23,
+    "built": true
+   }
+  ],
+  "sonnet2.library.2": [
+   {
+    "seconds": 14,
+    "built": true
+   }
+  ],
+  "opus1.rules.1": [
+   {
+    "seconds": 27,
+    "built": true
+   }
+  ]
+ },
+ "build_alone": {
+  "opus1.library.1": 9.619,
+  "opus2.library.1": 8.509,
+  "sonnet1.library.1": 8.517,
+  "sonnet2.library.1": 8.226,
+  "opus1.library.8": 14.42,
+  "opus2.library.8": 11.35,
+  "sonnet1.library.8": 10.94,
+  "sonnet2.library.8": 16.11,
+  "opus1.rules.1": 10.37,
+  "opus2.rules.1": 9.833,
+  "sonnet1.rules.1": 11.23,
+  "sonnet2.rules.1": 10.4,
+  "opus1.rules.8": 14.49,
+  "opus2.rules.8": 12.74,
+  "sonnet1.rules.8": 14.17,
+  "sonnet2.rules.8": 12.82
+ },
+ "plain_versions_that_do_not_build": {
+  "opus1.rules.8": "rules.py:942: Database.atom may not have been set yet where it is read here, for example in an object that is made without __init__ or filled with setattr; that is not supported",
+  "opus2.library.4": "library.py:265: this use of __new__ is not supported yet",
+  "opus2.library.5": "library.py:287: this use of __new__ is not supported yet",
+  "opus2.library.6": "library.py:305: this use of __new__ is not supported yet",
+  "opus2.library.8": "library.py:347: this use of __new__ is not supported yet",
+  "opus2.library.7": "library.py:321: this use of __new__ is not supported yet",
+  "opus2.rules.5": "rules.py: differs from Python on 52 of 422 inputs (991 of 1009 lines reached): stops at a step that is not supported: changing a frozenset in place is not supported by the experiment. The input is in rules.input",
+  "opus2.rules.8": "rules.py:1215: copy.copy of this value is not supported yet",
+  "opus2.rules.6": "rules.py: differs from Python on 48 of 283 inputs (1049 of 1065 lines reached): stops at a step that is not supported: changing a frozenset in place is not supported by the experiment. The input is in rules.input",
+  "opus2.rules.7": "rules.py: differs from Python on 60 of 226 inputs (1086 of 1104 lines reached): stops at a step that is not supported: changing a frozenset in place is not supported by the experiment. The input is in rules.input",
+  "sonnet1.rules.2": "rules.py:766: keeping a view is not supported here",
+  "sonnet1.rules.4": "rules.py:805: keeping a view is not supported here",
+  "sonnet1.rules.3": "rules.py:788: keeping a view is not supported here",
+  "sonnet1.rules.5": "rules.py:816: keeping a view is not supported here",
+  "sonnet1.rules.7": "rules.py:819: keeping a view is not supported here",
+  "sonnet1.rules.6": "rules.py:818: keeping a view is not supported here",
+  "sonnet1.rules.8": "rules.py:821: keeping a view is not supported here"
+ },
+ "speed": {
+  "opus1.library.1": {
+   "python": 0.129,
+   "native": 0.0236
+  },
+  "opus1.library.8": {
+   "python": 0.122,
+   "native": 0.0263
+  },
+  "opus2.library.1": {
+   "python": 0.073,
+   "native": 0.0266
+  },
+  "opus2.library.8": {
+   "python": 0.118,
+   "native": 0.0272
+  },
+  "sonnet1.library.1": {
+   "python": 0.076,
+   "native": 0.0201
+  },
+  "sonnet1.library.8": {
+   "python": 0.101,
+   "native": 0.0213
+  },
+  "sonnet2.library.1": {
+   "python": 0.072,
+   "native": 0.0215
+  },
+  "opus1.rules.1": {
+   "python": 1.186,
+   "native": 0.2726
+  },
+  "opus1.rules.8": {
+   "python": 0.938,
+   "native": 0.2364
+  },
+  "opus2.rules.1": {
+   "python": 0.614,
+   "native": 0.1741
+  },
+  "opus2.rules.8": {
+   "python": 1.368,
+   "native": 0.2296
+  },
+  "sonnet1.rules.1": {
+   "python": 0.438,
+   "native": 0.1093
+  },
+  "sonnet1.rules.8": {
+   "python": 0.691,
+   "native": 0.0902
+  },
+  "sonnet2.rules.1": {
+   "python": 0.541,
+   "native": 0.0795
+  },
+  "sonnet2.rules.8": {
+   "python": 0.952,
+   "native": 0.0854
+  }
+ }
+}

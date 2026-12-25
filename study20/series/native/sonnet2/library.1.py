@@ -1,0 +1,906 @@
+"""Keep the books, members and loans of a library that lends books."""
+
+import sys
+
+LAST_DAY = 9999
+WEEK = 7
+HOLD_DAYS = 3
+MAX_NAME = 12
+MAX_AMOUNT = 999999
+
+
+class CommandError(Exception):
+    """A command that cannot be done; the text is the message for the user."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+# ---------------------------------------------------------------- fields
+
+
+def is_number(text: str) -> bool:
+    return text != "" and all("0" <= c <= "9" for c in text)
+
+
+def is_name(text: str) -> bool:
+    if not 1 <= len(text) <= MAX_NAME or not "a" <= text[0] <= "z":
+        return False
+    return all("a" <= c <= "z" or "0" <= c <= "9" or c == "-" for c in text)
+
+
+def parse_amount(text: str) -> int:
+    """Return the amount in hundredths, or -1 if the text is not an amount."""
+    if is_number(text):
+        return int(text) * 100
+    if len(text) > 3 and text[-3] == "." and is_number(text[:-3]) and is_number(text[-2:]):
+        return int(text[:-3]) * 100 + int(text[-2:])
+    return -1
+
+
+def format_amount(amount: int) -> str:
+    return f"{amount // 100}.{amount % 100:02d}"
+
+
+class Field:
+    """The form of one field: a name, number, amount, one of some words, or any text."""
+
+    def __init__(self, sort: str, low: int = 0, high: int = 0, words: str = "") -> None:
+        self.sort = sort
+        self.low = low
+        self.high = high
+        self.words = words.split()
+
+    def accepts(self, text: str) -> bool:
+        if self.sort == "name":
+            return is_name(text)
+        if self.sort == "number":
+            return is_number(text) and self.low <= int(text) <= self.high
+        if self.sort == "amount":
+            return self.low <= parse_amount(text) <= self.high
+        if self.sort == "choice":
+            return text in self.words
+        return True
+
+
+class Form:
+    """The fields of a command; the last one can be there several times."""
+
+    def __init__(self, fields: list[Field], repeated: bool = False) -> None:
+        self.fields = fields
+        self.repeated = repeated
+
+    def check(self, given: list[str]) -> None:
+        count = len(self.fields)
+        if len(given) < count or (len(given) > count and not self.repeated):
+            raise CommandError("wrong number of fields")
+        for i, text in enumerate(given):
+            if not self.fields[min(i, count - 1)].accepts(text):
+                raise CommandError(f"bad field {text}")
+
+
+NAME = Field("name")
+ANY = Field("any")
+DAY = Field("number", 1, LAST_DAY)
+COUNT = Field("number", 1, 99)
+AMOUNT = Field("amount", 0, MAX_AMOUNT)
+POSITIVE_AMOUNT = Field("amount", 1, MAX_AMOUNT)
+
+FORMS = {
+    "kind": Form([NAME, Field("number", 1, 365), Field("number", 0, 9), AMOUNT]),
+    "group": Form([NAME, COUNT, Field("number", 0, 100), AMOUNT]),
+    "book": Form([NAME, NAME, NAME, POSITIVE_AMOUNT, COUNT, ANY], repeated=True),
+    "copies": Form([NAME, COUNT]),
+    "remove": Form([NAME, Field("number", 1, 9999)]),
+    "member": Form([NAME, NAME]),
+    "weekday": Form([Field("number", 1, WEEK), Field("choice", words="open closed")]),
+    "holiday": Form([DAY]),
+    "calendar": Form([COUNT]),
+    "day": Form([DAY]),
+    "lend": Form([NAME, NAME]),
+    "return": Form([NAME, NAME]),
+    "extend": Form([NAME, NAME]),
+    "lost": Form([NAME, NAME]),
+    "reserve": Form([NAME, NAME]),
+    "cancel": Form([NAME, NAME]),
+    "pay": Form([NAME, POSITIVE_AMOUNT]),
+    "look": Form([NAME]),
+    "account": Form([NAME]),
+    "block": Form([NAME, Field("number", 1, 365)]),
+    "unblock": Form([NAME]),
+    "blocked": Form([]),
+    "history": Form([NAME]),
+    "find": Form([ANY], repeated=True),
+    "advise": Form([NAME]),
+    "trail": Form([NAME, NAME]),
+    "late": Form([]),
+    "shelf": Form([]),
+    "popular": Form([COUNT]),
+    "authors": Form([]),
+    "kinds": Form([]),
+    "money": Form([]),
+}
+
+
+# ---------------------------------------------------------------- records
+
+
+class Kind:
+    def __init__(self, name: str, days: int, times: int, fee: int) -> None:
+        self.name = name
+        self.days = days
+        self.times = times
+        self.fee = fee
+
+
+class Group:
+    def __init__(self, name: str, most: int, percent: int, limit: int) -> None:
+        self.name = name
+        self.most = most
+        self.percent = percent
+        self.limit = limit
+
+
+class Copy:
+    """One copy of a book: on the shelf, lent, or held for a member."""
+
+    def __init__(self, number: int) -> None:
+        self.number = number
+        self.lent_to = ""
+        self.held_for = ""
+        self.held_until = 0
+
+    def on_shelf(self) -> bool:
+        return self.lent_to == "" and self.held_for == ""
+
+
+class Book:
+    def __init__(self, name: str, kind: str, author: str, price: int, title: str) -> None:
+        self.name = name
+        self.kind = kind
+        self.author = author
+        self.price = price
+        self.title = title
+        self.copies: list[Copy] = []
+        self.copies_ever = 0
+        self.waiting: list[str] = []
+        self.times_lent = 0
+        self.loans_over = 0
+        self.days_lent = 0
+
+    def add_copy(self) -> Copy:
+        self.copies_ever += 1
+        copy = Copy(self.copies_ever)
+        self.copies.append(copy)
+        return copy
+
+    def shelf_count(self) -> int:
+        return sum(1 for copy in self.copies if copy.on_shelf())
+
+    def lent_count(self) -> int:
+        return sum(1 for copy in self.copies if copy.lent_to != "")
+
+    def held_count(self) -> int:
+        return sum(1 for copy in self.copies if copy.held_for != "")
+
+    def first_on_shelf(self) -> Copy | None:
+        for copy in self.copies:
+            if copy.on_shelf():
+                return copy
+        return None
+
+    def copy_held_for(self, member: str) -> Copy | None:
+        for copy in self.copies:
+            if copy.held_for == member:
+                return copy
+        return None
+
+    def fits(self, wanted: str) -> bool:
+        """Tell if a word of a search is in the title or is the author."""
+        wanted = wanted.lower()
+        words = self.title.lower().split()
+        words.append(self.author)
+        if wanted.endswith("*"):
+            return any(word.startswith(wanted[:-1]) for word in words)
+        return wanted in words
+
+
+class Loan:
+    def __init__(self, member: str, book: Book, copy: Copy, start: int, due: int) -> None:
+        self.member = member
+        self.book = book
+        self.copy = copy
+        self.start = start
+        self.due = due
+        self.extended = 0
+
+
+class Member:
+    def __init__(self, name: str, group: str) -> None:
+        self.name = name
+        self.group = group
+        self.loans: dict[str, Loan] = {}
+        self.borrowed: set[str] = set()
+        self.history: list[str] = []
+        self.fees = 0
+        self.paid = 0
+        self.blocked_until = 0  # the last day of the block, 0 without one
+
+    def is_blocked(self, today: int) -> bool:
+        return self.blocked_until >= today
+
+    def debts(self) -> int:
+        return self.fees - self.paid
+
+
+class Calendar:
+    """Knows the present day and the days on which the library is open."""
+
+    def __init__(self) -> None:
+        self.today = 1
+        self.closed_weekdays: set[int] = set()
+        self.holidays: set[int] = set()
+
+    def is_open(self, day: int) -> bool:
+        return (day - 1) % WEEK + 1 not in self.closed_weekdays and day not in self.holidays
+
+    def first_open(self, day: int) -> int:
+        """Return the first open day that is not before the given one."""
+        while not self.is_open(day):
+            day += 1
+        return day
+
+    def next_open_days(self, start: int, count: int) -> list[int]:
+        days: list[int] = []
+        day = start
+        for _ in range(count):
+            day = self.first_open(day)
+            days.append(day)
+            day += 1
+        return days
+
+    def open_days_since(self, day: int) -> int:
+        """Count the open days after the given one, up to and with today."""
+        return sum(1 for d in range(day + 1, self.today + 1) if self.is_open(d))
+
+    def close_weekday(self, weekday: int) -> None:
+        if len(self.closed_weekdays | {weekday}) == WEEK:
+            raise CommandError("no weekday would be open")
+        self.closed_weekdays.add(weekday)
+
+
+# ---------------------------------------------------------------- tables
+
+
+def format_ranges(days: list[int]) -> str:
+    """Write rising days, with direct neighbours joined as FIRST-LAST."""
+    parts: list[str] = []
+    first = days[0]
+    last = days[0]
+    for day in days[1:] + [0]:
+        if day == last + 1:
+            last = day
+            continue
+        parts.append(str(first) if first == last else f"{first}-{last}")
+        first = day
+        last = day
+    return ", ".join(parts)
+
+
+def format_mean(total: int, count: int) -> str:
+    if count == 0:
+        return "-"
+    tenths = total * 10 // count
+    return f"{tenths // 10}.{tenths % 10}"
+
+
+def print_table(titles: list[str], rows: list[list[str]], names: int) -> None:
+    """Print a table whose first columns, as many as names says, are left-aligned."""
+    table = [titles] + rows
+    widths = [max(len(row[i]) for row in table) for i in range(len(titles))]
+    for row in table:
+        cells: list[str] = []
+        for i, text in enumerate(row):
+            cells.append(text.ljust(widths[i]) if i < names else text.rjust(widths[i]))
+        print(" ".join(cells).rstrip())
+
+
+# ---------------------------------------------------------------- library
+
+
+class Library:
+    def __init__(self) -> None:
+        self.calendar = Calendar()
+        self.kinds: dict[str, Kind] = {}
+        self.groups: dict[str, Group] = {}
+        self.books: dict[str, Book] = {}
+        self.members: dict[str, Member] = {}
+        self.prefix = ""
+        self.handlers = {
+            "kind": self.set_kind,
+            "group": self.set_group,
+            "book": self.add_book,
+            "copies": self.add_copies,
+            "remove": self.remove_copy,
+            "member": self.set_member,
+            "weekday": self.set_weekday,
+            "holiday": self.add_holiday,
+            "calendar": self.show_calendar,
+            "day": self.go_to_day,
+            "lend": self.lend,
+            "return": self.take_back,
+            "extend": self.extend,
+            "lost": self.lose,
+            "reserve": self.reserve,
+            "cancel": self.cancel,
+            "pay": self.pay,
+            "look": self.show_book,
+            "account": self.show_account,
+            "block": self.block,
+            "unblock": self.unblock,
+            "blocked": self.show_blocked,
+            "history": self.show_history,
+            "find": self.find,
+            "advise": self.advise,
+            "trail": self.show_trail,
+            "late": self.show_late,
+            "shelf": self.show_shelf,
+            "popular": self.show_popular,
+            "authors": self.show_authors,
+            "kinds": self.show_kinds,
+            "money": self.show_money,
+        }
+
+    def execute(self, words: list[str]) -> None:
+        command = words[0]
+        if command not in FORMS:
+            raise CommandError(f"unknown command {command}")
+        FORMS[command].check(words[1:])
+        self.handlers[command](words[1:])
+
+    # Finding things
+
+    def get_kind(self, name: str) -> Kind:
+        if name not in self.kinds:
+            raise CommandError(f"no kind {name}")
+        return self.kinds[name]
+
+    def get_book(self, name: str) -> Book:
+        if name not in self.books:
+            raise CommandError(f"no book {name}")
+        return self.books[name]
+
+    def get_member(self, name: str) -> Member:
+        if name not in self.members:
+            raise CommandError(f"no member {name}")
+        return self.members[name]
+
+    def get_loan(self, member: Member, book: Book) -> Loan:
+        if book.name not in member.loans:
+            raise CommandError(f"{member.name} does not have {book.name}")
+        return member.loans[book.name]
+
+    def books_by_name(self) -> list[Book]:
+        return [self.books[name] for name in sorted(self.books)]
+
+    def members_by_name(self) -> list[Member]:
+        return [self.members[name] for name in sorted(self.members)]
+
+    def check_open(self) -> None:
+        today = self.calendar.today
+        if not self.calendar.is_open(today):
+            raise CommandError(f"closed on day {today}")
+
+    # Rules
+
+    def check_not_blocked(self, member: Member) -> None:
+        if member.is_blocked(self.calendar.today):
+            raise CommandError(f"{member.name} is blocked until day {member.blocked_until}")
+
+    def is_late(self, loan: Loan) -> bool:
+        return loan.due < self.calendar.today
+
+    def late_fee(self, loan: Loan) -> int:
+        """Return the fee for a loan if it ended today."""
+        days = self.calendar.open_days_since(loan.due)
+        fee = days * self.kinds[loan.book.kind].fee
+        percent = self.groups[self.members[loan.member].group].percent
+        return min(fee * percent // 100, loan.book.price)
+
+    def due_day(self, book: Book) -> int:
+        """Return the last day of a loan of this book that begins today."""
+        return self.calendar.first_open(self.calendar.today + self.kinds[book.kind].days)
+
+    def release_copy(self, book: Book, copy: Copy) -> None:
+        """Hold a free copy for the first who waits, or put it on the shelf."""
+        copy.lent_to = ""
+        copy.held_for = ""
+        if not book.waiting:
+            return
+        today = self.calendar.today
+        copy.held_for = book.waiting.pop(0)
+        copy.held_until = self.calendar.next_open_days(today + 1, HOLD_DAYS)[-1]
+        print(
+            f"{self.prefix}copy {copy.number} of {book.name} held for "
+            f"{copy.held_for} until day {copy.held_until}"
+        )
+
+    def end_loan(self, member: Member, loan: Loan, action: str, fee: int) -> None:
+        book = loan.book
+        del member.loans[book.name]
+        book.loans_over += 1
+        book.days_lent += self.calendar.today - loan.start
+        member.fees += fee
+        self.note(member, f"{action} {book.name}")
+        if fee > 0:
+            self.note(member, f"fee {format_amount(fee)} for {book.name}")
+
+    def note(self, member: Member, text: str) -> None:
+        member.history.append(f"day {self.calendar.today}: {text}")
+
+    # Commands that change the stock, the members and the calendar
+
+    def set_kind(self, fields: list[str]) -> None:
+        name = fields[0]
+        self.kinds[name] = Kind(name, int(fields[1]), int(fields[2]), parse_amount(fields[3]))
+
+    def set_group(self, fields: list[str]) -> None:
+        name = fields[0]
+        self.groups[name] = Group(name, int(fields[1]), int(fields[2]), parse_amount(fields[3]))
+
+    def add_book(self, fields: list[str]) -> None:
+        name = fields[0]
+        if name in self.books:
+            raise CommandError(f"book {name} is there already")
+        kind = self.get_kind(fields[1])
+        book = Book(name, kind.name, fields[2], parse_amount(fields[3]), " ".join(fields[5:]))
+        for _ in range(int(fields[4])):
+            book.add_copy()
+        self.books[name] = book
+
+    def add_copies(self, fields: list[str]) -> None:
+        book = self.get_book(fields[0])
+        for _ in range(int(fields[1])):
+            self.release_copy(book, book.add_copy())
+
+    def remove_copy(self, fields: list[str]) -> None:
+        book = self.get_book(fields[0])
+        number = int(fields[1])
+        for copy in book.copies:
+            if copy.number == number:
+                if not copy.on_shelf():
+                    raise CommandError(f"copy {number} is not on the shelf")
+                book.copies.remove(copy)
+                return
+        raise CommandError(f"no copy {number} of {book.name}")
+
+    def set_member(self, fields: list[str]) -> None:
+        name, group = fields
+        if group not in self.groups:
+            raise CommandError(f"no group {group}")
+        if name in self.members:
+            self.members[name].group = group
+        else:
+            self.members[name] = Member(name, group)
+
+    def set_weekday(self, fields: list[str]) -> None:
+        weekday = int(fields[0])
+        if fields[1] == "closed":
+            self.calendar.close_weekday(weekday)
+        else:
+            self.calendar.closed_weekdays.discard(weekday)
+
+    def add_holiday(self, fields: list[str]) -> None:
+        day = int(fields[0])
+        if day < self.calendar.today:
+            raise CommandError(f"day {day} is over")
+        self.calendar.holidays.add(day)
+
+    def show_calendar(self, fields: list[str]) -> None:
+        days = self.calendar.next_open_days(self.calendar.today, int(fields[0]))
+        print(f"open: {format_ranges(days)}")
+
+    def go_to_day(self, fields: list[str]) -> None:
+        target = int(fields[0])
+        if target <= self.calendar.today:
+            raise CommandError(f"day {target} is over")
+        books = self.books_by_name()
+        members = self.members_by_name()
+        while self.calendar.today < target:
+            self.calendar.today += 1
+            self.prefix = f"day {self.calendar.today}: "
+            self.end_holds(books)
+            self.report_new_late(members)
+            self.report_ended_blocks(members)
+        self.prefix = ""
+
+    def end_holds(self, books: list[Book]) -> None:
+        for book in books:
+            for copy in book.copies:
+                if copy.held_for != "" and copy.held_until < self.calendar.today:
+                    print(f"{self.prefix}{copy.held_for} did not come for {book.name}")
+                    self.release_copy(book, copy)
+
+    def report_new_late(self, members: list[Member]) -> None:
+        for member in members:
+            for name in sorted(member.loans):
+                if member.loans[name].due == self.calendar.today - 1:
+                    print(f"{self.prefix}{name} of {member.name} is late")
+
+    def report_ended_blocks(self, members: list[Member]) -> None:
+        for member in members:
+            if member.blocked_until == self.calendar.today - 1:
+                print(f"{self.prefix}{member.name} is not blocked any more")
+
+    # Commands for blocks
+
+    def block(self, fields: list[str]) -> None:
+        member = self.get_member(fields[0])
+        until = self.calendar.today + int(fields[1])
+        member.blocked_until = max(member.blocked_until, until)
+        text = f"blocked until day {member.blocked_until}"
+        self.note(member, text)
+        print(text)
+        self.drop_reservations(member)
+
+    def drop_reservations(self, member: Member) -> None:
+        """Take a member out of all lines, and free the copies held for him."""
+        for book in self.books_by_name():
+            copy = book.copy_held_for(member.name)
+            if member.name in book.waiting:
+                book.waiting.remove(member.name)
+                print(f"{book.name} is not reserved any more")
+            elif copy is not None:
+                print(f"{book.name} is not reserved any more")
+                self.release_copy(book, copy)
+
+    def unblock(self, fields: list[str]) -> None:
+        member = self.get_member(fields[0])
+        if not member.is_blocked(self.calendar.today):
+            raise CommandError(f"{member.name} is not blocked")
+        member.blocked_until = 0
+        self.note(member, "unblocked")
+
+    def show_blocked(self, fields: list[str]) -> None:
+        today = self.calendar.today
+        rows: list[list[str]] = []
+        for member in self.members_by_name():
+            if member.is_blocked(today):
+                rows.append(
+                    [member.name, str(member.blocked_until), format_amount(member.debts())]
+                )
+        if not rows:
+            print("nobody is blocked")
+            return
+        print_table(["member", "until", "owes"], rows, 1)
+
+    # Commands for loans
+
+    def lend(self, fields: list[str]) -> None:
+        self.check_open()
+        member = self.get_member(fields[0])
+        book = self.get_book(fields[1])
+        self.check_not_blocked(member)
+        self.check_may_borrow(member, book)
+        copy = book.copy_held_for(member.name)
+        if copy is None:
+            copy = book.first_on_shelf()
+        if copy is None:
+            raise CommandError(f"no copy of {book.name} is free")
+        due = self.due_day(book)
+        copy.held_for = ""
+        copy.lent_to = member.name
+        member.loans[book.name] = Loan(member.name, book, copy, self.calendar.today, due)
+        member.borrowed.add(book.name)
+        book.times_lent += 1
+        self.note(member, f"lent {book.name} until day {due}")
+        print(f"copy {copy.number} until day {due}")
+
+    def check_may_borrow(self, member: Member, book: Book) -> None:
+        group = self.groups[member.group]
+        if book.name in member.loans:
+            raise CommandError(f"{member.name} has {book.name} already")
+        if member.debts() > group.limit:
+            raise CommandError(f"{member.name} owes {format_amount(member.debts())}")
+        if any(self.is_late(loan) for loan in member.loans.values()):
+            raise CommandError(f"{member.name} has late books")
+        if len(member.loans) >= group.most:
+            raise CommandError(f"{member.name} has {len(member.loans)} books")
+
+    def take_back(self, fields: list[str]) -> None:
+        self.check_open()
+        member = self.get_member(fields[0])
+        book = self.get_book(fields[1])
+        loan = self.get_loan(member, book)
+        days = self.calendar.open_days_since(loan.due)
+        fee = self.late_fee(loan)
+        self.end_loan(member, loan, "returned", fee)
+        if days == 0:
+            print("in time")
+        else:
+            print(f"late by {days} days, fee {format_amount(fee)}")
+        self.release_copy(book, loan.copy)
+
+    def extend(self, fields: list[str]) -> None:
+        self.check_open()
+        member = self.get_member(fields[0])
+        book = self.get_book(fields[1])
+        self.check_not_blocked(member)
+        loan = self.get_loan(member, book)
+        if self.is_late(loan):
+            raise CommandError(f"{book.name} is late")
+        if book.waiting:
+            raise CommandError(f"{len(book.waiting)} members wait for {book.name}")
+        if loan.extended >= self.kinds[book.kind].times:
+            raise CommandError(f"extended {loan.extended} times already")
+        due = self.due_day(book)
+        if due <= loan.due:
+            raise CommandError(f"day {due} is not later")
+        loan.due = due
+        loan.extended += 1
+        self.note(member, f"extended {book.name} until day {due}")
+        print(f"until day {due}")
+
+    def lose(self, fields: list[str]) -> None:
+        self.check_open()
+        member = self.get_member(fields[0])
+        book = self.get_book(fields[1])
+        loan = self.get_loan(member, book)
+        self.end_loan(member, loan, "lost", book.price)
+        book.copies.remove(loan.copy)
+        print(f"fee {format_amount(book.price)}")
+
+    def reserve(self, fields: list[str]) -> None:
+        self.check_open()
+        member = self.get_member(fields[0])
+        book = self.get_book(fields[1])
+        self.check_not_blocked(member)
+        name = member.name
+        if book.name in member.loans:
+            raise CommandError(f"{name} has {book.name} already")
+        if name in book.waiting or book.copy_held_for(name) is not None:
+            raise CommandError(f"{name} has reserved {book.name} already")
+        if book.first_on_shelf() is not None:
+            raise CommandError(f"a copy of {book.name} is free")
+        book.waiting.append(name)
+        print(f"place {len(book.waiting)}")
+
+    def cancel(self, fields: list[str]) -> None:
+        self.check_open()
+        member = self.get_member(fields[0])
+        book = self.get_book(fields[1])
+        if member.name in book.waiting:
+            book.waiting.remove(member.name)
+            return
+        copy = book.copy_held_for(member.name)
+        if copy is None:
+            raise CommandError(f"{member.name} has not reserved {book.name}")
+        self.release_copy(book, copy)
+
+    def pay(self, fields: list[str]) -> None:
+        self.check_open()
+        member = self.get_member(fields[0])
+        amount = parse_amount(fields[1])
+        if amount > member.debts():
+            raise CommandError(f"{member.name} owes only {format_amount(member.debts())}")
+        member.paid += amount
+        self.note(member, f"paid {format_amount(amount)}")
+        print(f"{member.name} owes {format_amount(member.debts())}")
+
+    # Commands that show one thing
+
+    def show_book(self, fields: list[str]) -> None:
+        book = self.get_book(fields[0])
+        price = format_amount(book.price)
+        print(f"{book.name}: {book.title}, by {book.author}, {book.kind}, {price}")
+        for copy in book.copies:
+            print(f"copy {copy.number}: {self.describe_copy(book, copy)}")
+        if book.waiting:
+            print(f"waiting: {', '.join(book.waiting)}")
+        print(f"lent {book.times_lent} times")
+
+    def describe_copy(self, book: Book, copy: Copy) -> str:
+        if copy.held_for != "":
+            return f"held for {copy.held_for} until day {copy.held_until}"
+        if copy.lent_to == "":
+            return "on the shelf"
+        loan = self.members[copy.lent_to].loans[book.name]
+        late = ", late" if self.is_late(loan) else ""
+        return f"lent to {copy.lent_to} until day {loan.due}{late}"
+
+    def show_account(self, fields: list[str]) -> None:
+        member = self.get_member(fields[0])
+        text = f"{member.name}, {member.group}, owes {format_amount(member.debts())}"
+        if member.is_blocked(self.calendar.today):
+            text += f", blocked until day {member.blocked_until}"
+        print(text)
+        for loan in sorted(member.loans.values(), key=lambda loan: (loan.due, loan.book.name)):
+            text = f"{loan.book.name} copy {loan.copy.number} until day {loan.due}"
+            if loan.extended > 0:
+                text += f", extended {loan.extended} times"
+            if self.is_late(loan):
+                days = self.calendar.open_days_since(loan.due)
+                text += f", late by {days} days, fee {format_amount(self.late_fee(loan))}"
+            print(text)
+        for book in self.books_by_name():
+            copy = book.copy_held_for(member.name)
+            if copy is not None:
+                print(f"{book.name} is held until day {copy.held_until}")
+            elif member.name in book.waiting:
+                print(f"{book.name} is reserved, place {book.waiting.index(member.name) + 1}")
+
+    def show_history(self, fields: list[str]) -> None:
+        member = self.get_member(fields[0])
+        if not member.history:
+            print("no history")
+        for line in member.history:
+            print(line)
+
+    # Searching
+
+    def find(self, fields: list[str]) -> None:
+        found = False
+        for book in self.books_by_name():
+            if all(book.fits(word) for word in fields):
+                found = True
+                shelf = book.shelf_count()
+                print(
+                    f"{book.name}: {book.title}, by {book.author}, "
+                    f"{shelf} of {len(book.copies)} on the shelf"
+                )
+        if not found:
+            print("nothing found")
+
+    def advise(self, fields: list[str]) -> None:
+        member = self.get_member(fields[0])
+        points: dict[str, int] = {}
+        for other in self.members.values():
+            common = len(member.borrowed & other.borrowed)
+            if common == 0:
+                continue
+            for name in other.borrowed - member.borrowed:
+                points[name] = points.get(name, 0) + common
+        if not points:
+            print("no advice")
+        for name in sorted(points, key=lambda name: (-points[name], name))[:3]:
+            print(f"{name}: {points[name]}")
+
+    def show_trail(self, fields: list[str]) -> None:
+        start = self.get_member(fields[0])
+        goal = self.get_member(fields[1])
+        members = self.members_by_name()
+        chains = {start.name: start.name}
+        reached = [start]
+        for member in reached:
+            if goal.name in chains:
+                break
+            for book in sorted(member.borrowed):
+                for other in members:
+                    if other.name not in chains and book in other.borrowed:
+                        chains[other.name] = f"{chains[member.name]} > {book} > {other.name}"
+                        reached.append(other)
+        print(chains.get(goal.name, "no trail"))
+
+    # Tables
+
+    def show_late(self, fields: list[str]) -> None:
+        loans: list[Loan] = []
+        for member in self.members.values():
+            loans.extend(loan for loan in member.loans.values() if self.is_late(loan))
+        if not loans:
+            print("nothing late")
+            return
+        loans.sort(key=lambda loan: (loan.due, loan.member, loan.book.name))
+        rows: list[list[str]] = []
+        all_days = 0
+        all_fees = 0
+        for loan in loans:
+            days = self.calendar.open_days_since(loan.due)
+            fee = self.late_fee(loan)
+            all_days += days
+            all_fees += fee
+            rows.append(
+                [loan.member, loan.book.name, str(loan.due), str(days), format_amount(fee)]
+            )
+        rows.append(["total", "", "", str(all_days), format_amount(all_fees)])
+        print_table(["member", "book", "due", "days", "fee"], rows, 2)
+
+    def show_shelf(self, fields: list[str]) -> None:
+        if not self.books:
+            print("no books")
+            return
+        rows: list[list[str]] = []
+        totals = [0, 0, 0, 0, 0]
+        for book in self.books_by_name():
+            numbers = [
+                len(book.copies),
+                book.shelf_count(),
+                book.lent_count(),
+                book.held_count(),
+                len(book.waiting),
+            ]
+            rows.append([book.name] + [str(number) for number in numbers])
+            totals = [total + number for total, number in zip(totals, numbers)]
+        rows.append(["total"] + [str(total) for total in totals])
+        print_table(["book", "copies", "shelf", "lent", "held", "waiting"], rows, 1)
+
+    def show_popular(self, fields: list[str]) -> None:
+        books = [book for book in self.books.values() if book.times_lent > 0]
+        if not books:
+            print("no loans")
+            return
+        books.sort(key=lambda book: (-book.times_lent, book.name))
+        place = 1
+        for i, book in enumerate(books):
+            if book.times_lent != books[i - 1].times_lent:
+                place = i + 1
+            if place > int(fields[0]):
+                break
+            print(f"{place}. {book.name}, {book.times_lent} loans")
+
+    def show_authors(self, fields: list[str]) -> None:
+        shelves: dict[str, list[Book]] = {}
+        for book in self.books.values():
+            shelves.setdefault(book.author, []).append(book)
+        self.print_loan_table("author", shelves)
+
+    def show_kinds(self, fields: list[str]) -> None:
+        shelves: dict[str, list[Book]] = {}
+        for book in self.books.values():
+            shelves.setdefault(book.kind, []).append(book)
+        self.print_loan_table("kind", shelves)
+
+    def print_loan_table(self, title: str, shelves: dict[str, list[Book]]) -> None:
+        if not shelves:
+            print("no books")
+            return
+        rows: list[list[str]] = []
+        for name in sorted(shelves):
+            books = shelves[name]
+            copies = sum(len(book.copies) for book in books)
+            loans = sum(book.times_lent for book in books)
+            over = sum(book.loans_over for book in books)
+            days = sum(book.days_lent for book in books)
+            rows.append(
+                [name, str(len(books)), str(copies), str(loans), format_mean(days, over)]
+            )
+        print_table([title, "books", "copies", "loans", "mean"], rows, 1)
+
+    def show_money(self, fields: list[str]) -> None:
+        if not self.members:
+            print("no members")
+            return
+        rows: list[list[str]] = []
+        for name in sorted(self.groups):
+            members = [m for m in self.members.values() if m.group == name]
+            rows.append(self.money_row(name, members))
+        rows.append(self.money_row("total", list(self.members.values())))
+        print_table(["group", "members", "fees", "paid", "owed"], rows, 1)
+
+    def money_row(self, title: str, members: list[Member]) -> list[str]:
+        fees = sum(member.fees for member in members)
+        paid = sum(member.paid for member in members)
+        return [
+            title,
+            str(len(members)),
+            format_amount(fees),
+            format_amount(paid),
+            format_amount(fees - paid),
+        ]
+
+
+def main() -> None:
+    library = Library()
+    for number, line in enumerate(sys.stdin.read().split("\n"), 1):
+        words = line.split()
+        if not words or words[0].startswith("#"):
+            continue
+        try:
+            library.execute(words)
+        except CommandError as error:
+            print(f"line {number}: {error.message}")
+
+
+if __name__ == "__main__":
+    main()

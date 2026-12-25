@@ -1,0 +1,108 @@
+Please change the program "rules" as follows. Everything that is not named here stays exactly as it is, with the change made before, and the words of the specification keep their meaning.
+
+Switching rules off and on.
+
+1. The new commands "off rule N", "off never N", "on rule N" and "on never N" have the same fields as drop. off switches a rule or a never off and prints "rule N is off" or "never N is off"; on switches it on again and prints "rule N is on" or "never N is on". A new rule or never is on. Errors: "no rule N" or "no never N", if there is none with this number; then "rule N is off already", "never N is off already", "rule N is on already" or "never N is on already".
+
+2. A rule that is off gives no facts, as if it were not there. This is so for everything that follows from the rules: ask, suppose, count, why, facts, check, relations and the error "too many facts". In relations also the layers are only those of the rules that are on, so that a relation of which all rules are off has the layer 0.
+   But for the error "RELATION depends on its own negation" of rule, all rules count that are there, whether they are on or off. So on never has this error.
+
+3. check prints "never N: off" for a never that is off, at its place by number. "nothing to check" is only printed if there is no never at all.
+
+4. The command rules prints "rule N, off: ATOM if COND, COND" and "never N, off: COND, COND" for those that are off.
+
+5. rules can have a field now, "rules RELATION". Then it prints only the rules and nevers in which an ATOM with this relation stands, no matter where: before the if of a rule, or in a COND, with or without not. If there are none, it prints "no rules". A field that is no NAME is a bad field. Error: "no relation RELATION". With more than one field the error is "wrong number of fields" as before.
+
+6. drop is also possible for a rule or a never that is off.
+
+Example input:
+
+    fact road(aby, bex), road(bex, cole) from atlas
+    fact ferry(cole, dale)
+    rule way(X, Y) if road(X, Y)
+    rule way(X, Y) if ferry(X, Y)
+    rule way(X, Z) if way(X, Y), way(Y, Z)
+    rule stuck(X) if road(_, X), not way(X, _)
+    never way(X, X)
+    never stuck(X)
+    never ferry(X, dale), way(X, dale)
+    off rule 2
+    off never 3
+    off never 3
+    rules
+    check
+    ask way(aby, X)
+    why way(aby, dale)
+    rule ferry(X, Y) if road(X, Y), not stuck(X)
+    off rule 4
+    relations
+    on never 1
+    on rule 2
+    on never 3
+    check
+    why way(aby, dale)
+    rules ferry
+    rules river
+    rules Ferry
+    rules way ferry
+    drop never 2
+    drop rule 4
+    off rule 4
+    fact river(rhine)
+    rules river
+Output:
+
+    2 new facts
+    1 new facts
+    rule 1
+    rule 2
+    rule 3
+    rule 4
+    never 1
+    never 2
+    never 3
+    rule 2 is off
+    never 3 is off
+    line 12: never 3 is off already
+    rule 1: way(X, Y) if road(X, Y)
+    rule 2, off: way(X, Y) if ferry(X, Y)
+    rule 3: way(X, Z) if way(X, Y), way(Y, Z)
+    rule 4: stuck(X) if road(_, X), not way(X, _)
+    never 1: way(X, X)
+    never 2: stuck(X)
+    never 3, off: ferry(X, dale), way(X, dale)
+    never 1: holds
+    never 2: X = cole
+    never 3: off
+    X = bex
+    X = cole
+    2 answers
+    no
+    line 17: ferry depends on its own negation
+    rule 4 is off
+    ferry/2: 1 given, 0 derived, layer 0
+    road/2: 2 given, 0 derived, layer 0
+    stuck/1: 0 given, 0 derived, layer 0
+    way/2: 0 given, 3 derived, layer 1
+    line 20: never 1 is on already
+    rule 2 is on
+    never 3 is on
+    never 1: holds
+    never 2: holds
+    never 3: X = cole
+    way(aby, dale), by rule 3
+      way(aby, bex), by rule 1
+        road(aby, bex), given, from atlas
+      way(bex, dale), by rule 3
+        way(bex, cole), by rule 1
+          road(bex, cole), given, from atlas
+        way(cole, dale), by rule 2
+          ferry(cole, dale), given
+    rule 2: way(X, Y) if ferry(X, Y)
+    never 3: ferry(X, dale), way(X, dale)
+    line 26: no relation river
+    line 27: bad field Ferry
+    line 28: wrong number of fields
+    line 31: no rule 4
+    1 new facts
+    no rules

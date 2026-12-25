@@ -1,0 +1,124 @@
+Please change the program "rules" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+Exact numbers. Up to now all values are whole numbers or NAMEs. From now on the numbers can be fractions.
+
+1. A TERM can also be NUMBER / NUMBER or - NUMBER / NUMBER, as in "fact size(box, 3/4), size(bag, -5/2)", with or without spaces around the /, wherever a NUMBER can be a TERM (in ATOMs and on both sides of an OP). Both NUMBERs are at most 999999, as before. The value is the exact fraction; 6/4 is the same as 3/2, and 6/3 the same as 2. If the second NUMBER is 0, the error is "column C: division by zero", C being the place of this 0. This error is found in the same pass as "unexpected TOKEN": the one that comes first in the text is printed.
+
+2. A value that is not a whole number is printed in lowest terms, with a - before it if it is negative, and without spaces: 3/4, -5/2. A whole number is printed as before. This is so everywhere, also in the ATOMs and comparisons printed by rules: "size(X, 6/4)" is printed there as "size(X, 3/2)".
+
+3. In an EXPR the operator / now gives the exact quotient: 7 / 2 is 7/2, and -7 / 2 is -7/2. (In an EXPR a / is always this operator, also between two NUMBERs, and is printed by rules with spaces around it, as before.) The old quotient rounded down has the new operator div, of the same rank as * / and mod: -7 div 2 is -4. It is printed with one space on both sides, like mod. div also works with fractions: a div b is the exact quotient of a and b, rounded down to a whole number. A mod B is A - B * (A div B), so 7/2 mod 1 is 1/2, and nothing changes for whole numbers.
+   div becomes the seventh of the special words (if, not, is, mod, then, by, div): it is not a NAME any more, and all that is said about these words is so for div, too.
+
+4. A COND with is does not hold, in addition to the old reasons, if a step of the calculation has a result which in lowest terms has a number above 999999 behind the /. As before it does not hold if a result is outside of -999999 to 999999, or if something is divided by zero, with / and mod, and also with div. For div and mod only their own results count, not the exact quotient that belongs to them.
+
+5. Fractions are numbers in every way: they are compared and sorted by size among the whole numbers, and all of them are smaller than all NAMEs.
+
+6. In why, CONDs that are not ATOMs are printed with the values in place of the VARIABLEs, as before. If a value that is not a whole number takes the place of a VARIABLE next to an operator (+ - * / mod div) of an EXPR, it is put in parentheses: "4 is (3/2) * 2 + 1". If the EXPR is only this one VARIABLE there are no parentheses, and also none on the left side of the is, in ATOMs and in comparisons: "3/2 is 3/2", "3/2 < 5".
+
+Example input:
+
+    fact size(box, 3/4), size(bag, -5 / 2), size(jar, 6/3), size(can, 2), size(cup, 10/04) from shop
+    fact size(lid, small), size(pot, 1/0)
+    fact size(lid, small), size(pot, 0/5)
+    facts size
+    ask size(X, S), S >= 6/8, S != 2
+    ask size(X, S), 5 > S, H is S / 2, D is S div 2, M is S mod 2, H > -1
+    ask X is -7 / 2, Y is -7 div 2, Z is -7 mod 2, V is 7 div -2
+    ask X is 7 / 2 mod 1, Y is 1 / 999999, Z is Y * 3
+    ask X is 1 / 999999 / 2
+    ask X is 5 div 0
+    ask X is 5, X = 5 / 0
+    ask X = 5 / 0
+    rule twice(X, T) if size(X, S), T is S * 2 + 1, T < 12/2
+    rule part(X, T) if size(X, S), S > 4/6, T is (S - 1) / (2 * 3) div 1 - S / 2 / 3
+    rule same(X, T) if size(X, S), T is S
+    rules
+    why twice(cup, 6)
+    why twice(bag, -4)
+    why twice(box, 5/2)
+    why same(box, 6/8)
+    why part(cup, -5/12)
+    off rule 2
+    relations
+    count size(X, S), H is S * 0 by H
+    count twice(X, T) by T
+    fact div(a)
+    facts div
+    facts mod
+    fact size(tub, div)
+    ask size(X, 1/X)
+    ask size(X, S), S/2 = 1
+    suppose size(tub, 1/3) then size(tub, X), Y is X * X
+Output:
+
+    5 new facts
+    line 2: column 36: division by zero
+    2 new facts
+    size(bag, -5/2), given, from shop
+    size(box, 3/4), given, from shop
+    size(can, 2), given, from shop
+    size(cup, 5/2), given, from shop
+    size(jar, 2), given, from shop
+    size(lid, small), given
+    size(pot, 0), given
+    7 facts
+    X = box, S = 3/4
+    X = cup, S = 5/2
+    X = lid, S = small
+    3 answers
+    X = box, S = 3/4, H = 3/8, D = 0, M = 3/4
+    X = can, S = 2, H = 1, D = 1, M = 0
+    X = cup, S = 5/2, H = 5/4, D = 1, M = 1/2
+    X = jar, S = 2, H = 1, D = 1, M = 0
+    X = pot, S = 0, H = 0, D = 0, M = 0
+    5 answers
+    X = -7/2, Y = -4, Z = 1, V = -4
+    1 answers
+    X = 1/2, Y = 1/999999, Z = 1/333333
+    1 answers
+    no
+    no
+    line 11: column 21: division by zero
+    line 12: column 13: division by zero
+    rule 1
+    rule 2
+    rule 3
+    rule 1: twice(X, T) if size(X, S), T is S * 2 + 1, T < 6
+    rule 2: part(X, T) if size(X, S), S > 2/3, T is (S - 1) / (2 * 3) div 1 - S / 2 / 3
+    rule 3: same(X, T) if size(X, S), T is S
+    no
+    twice(bag, -4), by rule 1
+      size(bag, -5/2), given, from shop
+      -4 is (-5/2) * 2 + 1
+      -4 < 6
+    twice(box, 5/2), by rule 1
+      size(box, 3/4), given, from shop
+      5/2 is (3/4) * 2 + 1
+      5/2 < 6
+    same(box, 3/4), by rule 3
+      size(box, 3/4), given, from shop
+      3/4 is 3/4
+    part(cup, -5/12), by rule 2
+      size(cup, 5/2), given, from shop
+      5/2 > 2/3
+      -5/12 is ((5/2) - 1) / (2 * 3) div 1 - (5/2) / 2 / 3
+    rule 2 is off
+    part/2: 0 given, 0 derived, layer 0
+    same/2: 0 given, 6 derived, layer 1
+    size/2: 7 given, 0 derived, layer 0
+    twice/2: 0 given, 5 derived, layer 1
+    H = 0: 6
+    1 groups
+    T = -4: 1
+    T = 1: 1
+    T = 5/2: 1
+    T = 5: 2
+    4 groups
+    line 26: column 6: unexpected div
+    line 27: bad field div
+    line 28: bad field mod
+    line 29: column 16: unexpected div
+    line 30: column 15: unexpected X
+    line 31: column 18: unexpected /
+    X = 1/3, Y = 1/9
+    1 answers

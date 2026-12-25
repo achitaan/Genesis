@@ -1,0 +1,103 @@
+Please change the program "library" as follows. Everything that is not named here stays exactly as it is, with the change made before, and the words of the specification keep their meaning.
+
+Books with several authors.
+
+1. The field AUTHOR of the command book can be up to five NAMEs with a + between them and no spaces, as in "book omens novel pratchett+gaiman 12 1 Good Omens". Each of them must have the form of a NAME; if one of them does not have it, or there are more than five, the whole field is a bad field. New error: "author AUTHOR is there twice", with the first one (from the left) that has been there before in this field. It comes after "book NAME is there already" and before "no kind KIND".
+
+2. The new command "credit BOOK AUTHOR", AUTHOR being one NAME, adds an author at the end of the authors of a book. It prints "BOOK is by AUTHORS", with all authors in the form of point 3. Errors, in this order: "no book BOOK"; "AUTHOR is an author of BOOK already"; "BOOK has 5 authors", if it has five.
+
+3. look and find print all authors of a book behind the "by", in their order: "austen", or "pratchett and gaiman", or "adams, bryce and carr" (a comma between two of them, but "and" before the last one).
+
+4. In find a WORD also fits a book if it fits one of its authors, no matter which one.
+
+5. In the table of authors a book counts fully for each of its authors: in books, copies, loans and mean.
+
+6. The new command "author AUTHOR", AUTHOR being one NAME, prints for all books by name that have this author "BOOK: TITLE", with ", with AUTHORS" after it if there are other authors; these are all authors but this one, in the form of point 3. Then it prints "N books, lent M times", N being the number of these books and M the number of all their loans up to now. Error: "no author AUTHOR", if there is no book by this author.
+
+7. advise looks at the authors, too. Every book that the MEMBER never borrowed gets one point more for each of its authors who is also an author of a book that the MEMBER has borrowed at any time. These points are added to those that it has been getting up to now. A book can have points now even if nobody has borrowed it. What is printed, the order and "no advice" stay the same.
+
+Example input:
+
+    kind novel 14 1 0.20
+    kind guide 7 0 0.35
+    group adult 5 100 5
+    book omens novel pratchett+gaiman 12 2 Good Omens
+    book mort novel pratchett 9 1 Mort
+    book stardust novel gaiman 11.50 1 Stardust
+    book maths guide adams+bryce+carr 20 1 Three Ways to Count
+    book again novel lem+eco+lem+eco 5 1 Twice
+    book omens novel eco+eco 5 1 Omens
+    book again opera lem+eco+eco 5 1 Twice
+    book again novel lem+Eco 5 1 Twice
+    book again novel a+b+c+d+e+f 5 1 Twice
+    book many novel a+b+c+d+e 5 1 Many Hands
+    member anna adult
+    member bert adult
+    advise anna
+    lend anna omens
+    lend bert omens
+    lend bert mort
+    day 5
+    return bert omens
+    advise anna
+    look maths
+    find gaiman
+    find br* count
+    credit mort simpson
+    credit mort pratchett
+    credit many f
+    credit none lem
+    author pratchett
+    author carr
+    author shaw
+    block anna 3
+    lend anna mort
+    authors
+    kinds
+Output:
+
+    line 8: author lem is there twice
+    line 9: book omens is there already
+    line 10: author eco is there twice
+    line 11: bad field lem+Eco
+    line 12: bad field a+b+c+d+e+f
+    no advice
+    copy 1 until day 15
+    copy 2 until day 15
+    copy 1 until day 15
+    in time
+    mort: 2
+    stardust: 1
+    maths: Three Ways to Count, by adams, bryce and carr, guide, 20.00
+    copy 1: on the shelf
+    lent 0 times
+    omens: Good Omens, by pratchett and gaiman, 1 of 2 on the shelf
+    stardust: Stardust, by gaiman, 1 of 1 on the shelf
+    maths: Three Ways to Count, by adams, bryce and carr, 1 of 1 on the shelf
+    mort is by pratchett and simpson
+    line 27: pratchett is an author of mort already
+    line 28: many has 5 authors
+    line 29: no book none
+    mort: Mort, with simpson
+    omens: Good Omens, with gaiman
+    2 books, lent 3 times
+    maths: Three Ways to Count, with adams and bryce
+    1 books, lent 0 times
+    line 32: no author shaw
+    blocked until day 8
+    line 34: anna is blocked until day 8
+    author    books copies loans mean
+    a             1      1     0    -
+    adams         1      1     0    -
+    b             1      1     0    -
+    bryce         1      1     0    -
+    c             1      1     0    -
+    carr          1      1     0    -
+    d             1      1     0    -
+    e             1      1     0    -
+    gaiman        2      3     2  4.0
+    pratchett     2      3     3  4.0
+    simpson       1      1     1    -
+    kind  books copies loans mean
+    guide     1      1     0    -
+    novel     4      5     3  4.0

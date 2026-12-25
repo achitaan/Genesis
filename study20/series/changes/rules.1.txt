@@ -1,0 +1,108 @@
+Please change the finished program "rules" as follows. Everything that is not named here stays exactly as it is, and the words of the specification keep their meaning.
+
+Sources. The program shall remember where the given facts come from.
+
+1. The text of fact can end with "from NAME", after the last ATOM: "fact road(a, b), toll(c) from atlas". The NAME is the source of all facts of this command. from does not become one of the special words: it can still be a NAME everywhere, also of a relation ("fact from(a) from from" is correct). It only has this meaning in fact, directly after a whole ATOM, where no NAME could stand before. After it one NAME must follow, and then the end of the line; anything else is "column C: unexpected TOKEN" or "column C: unexpected end" as before.
+   A given fact has one source or none. This is always decided by the last command fact that had this fact without an error: its source is the one named there, or none, if nothing was named there, also if the fact was given before with another source. "N new facts" counts as before only facts that were not given before.
+
+2. Wherever ", given" is printed after a fact (in facts and why), ", from NAME" is printed directly after it, if the fact has a source: "road(a, b), given, from atlas".
+
+3. The new command "source NAME" prints all given facts with this source, only the ATOM, sorted by the name of the relation, then by their terms from the first to the last; then "N facts". Error: "no source NAME", if there is no given fact with this source.
+
+4. The new command "sources" without fields prints "NAME: N facts" for all sources of given facts by name, N being the number of given facts with this source, or only "no sources" if there are none.
+
+5. The new command "revoke NAME" removes all given facts with this source and prints "N facts gone". Error: "no source NAME", as for source.
+
+In source and revoke, a field that is no NAME is a bad field. The additional facts of suppose have no source.
+
+Example input:
+
+    sources
+    fact road(aby, bex), road(bex, cole), toll(bex) from atlas
+    fact road(cole, dale), road(aby, bex) from drivers
+    fact from(aby) from from
+    fact road(dale, ely), road(5, -3)
+    rule way(X, Y) if road(X, Y)
+    rule way(X, Z) if way(X, Y), road(Y, Z)
+    sources
+    source atlas
+    facts road
+    facts way
+    why way(aby, dale)
+    fact toll(bex), road(dale, ely)
+    source atlas
+    revoke atlas
+    revoke atlas
+    source Atlas
+    facts from
+    fact road(bex, cole) from
+    fact road(bex, cole) from atlas drivers
+    fact road(bex, cole) by atlas
+    fact road(bex, X) from atlas
+    forget road(aby, bex) from drivers
+    suppose road(bex, cole) then way(aby, X)
+    revoke drivers
+    sources
+    ask road(X, Y)
+Output:
+
+    no sources
+    3 new facts
+    1 new facts
+    1 new facts
+    2 new facts
+    rule 1
+    rule 2
+    atlas: 2 facts
+    drivers: 2 facts
+    from: 1 facts
+    road(bex, cole)
+    toll(bex)
+    2 facts
+    road(5, -3), given
+    road(aby, bex), given, from drivers
+    road(bex, cole), given, from atlas
+    road(cole, dale), given, from drivers
+    road(dale, ely), given
+    5 facts
+    way(5, -3)
+    way(aby, bex)
+    way(aby, cole)
+    way(aby, dale)
+    way(aby, ely)
+    way(bex, cole)
+    way(bex, dale)
+    way(bex, ely)
+    way(cole, dale)
+    way(cole, ely)
+    way(dale, ely)
+    11 facts
+    way(aby, dale), by rule 2
+      way(aby, cole), by rule 2
+        way(aby, bex), by rule 1
+          road(aby, bex), given, from drivers
+        road(bex, cole), given, from atlas
+      road(cole, dale), given, from drivers
+    0 new facts
+    road(bex, cole)
+    1 facts
+    1 facts gone
+    line 16: no source atlas
+    line 17: bad field Atlas
+    from(aby), given, from from
+    1 facts
+    line 19: column 26: unexpected end
+    line 20: column 33: unexpected drivers
+    line 21: column 22: unexpected by
+    line 22: X is not known
+    line 23: column 23: unexpected from
+    X = bex
+    X = cole
+    X = dale
+    X = ely
+    4 answers
+    2 facts gone
+    from: 1 facts
+    X = 5, Y = -3
+    X = dale, Y = ely
+    2 answers

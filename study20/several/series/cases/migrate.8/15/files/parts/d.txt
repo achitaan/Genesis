@@ -1,0 +1,7 @@
+include ../main.txt
+include b.txt
+table d
+  id int key
+  d2 int null
+  index d2, id
+  include x/none.txt

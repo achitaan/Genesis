@@ -1,0 +1,4 @@
+table a
+  x int -> b.c key
+  y varchar(0)
+table a

@@ -1,0 +1,1 @@
+make shop/all.txt all --dir shop/db --dialect postgres

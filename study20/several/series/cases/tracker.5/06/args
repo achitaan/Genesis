@@ -1,0 +1,1 @@
+list "severity!=low and seen=none" --sort severity:desc,customer:desc --format csv

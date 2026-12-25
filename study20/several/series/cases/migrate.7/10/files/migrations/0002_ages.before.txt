@@ -1,0 +1,2 @@
+table people
+  id int key

@@ -1,0 +1,4 @@
+set 5,6 size=8 severity=mid --by mia --on 2026-02-22
+agenda "severity=mid" --on 2026-02-22
+history "size=8" --from 2026-02-22
+new Both severity=low severity=none --by mia --on 2026-02-22

@@ -1,0 +1,17 @@
+table t
+  id int key
+  a int
+  b bigint
+  c varchar(10)
+  d decimal(8,2)
+  e date
+  f text
+  g bool null
+  h int
+  i int
+  j decimal(8,2)
+  k varchar(10)
+  l decimal(8,2)
+  unique c, d
+table gone
+  id int key

@@ -1,0 +1,4 @@
+table a
+  id int key
+include b.txt
+  x int

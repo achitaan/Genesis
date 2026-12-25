@@ -1,0 +1,5 @@
+table note was note note 'was'
+  note	int   note  'a  b'  key was note
+  other int -> note.note
+  default varchar(3) note 'x' default 'abcd'
+  index other, note

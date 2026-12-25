@@ -1,0 +1,4 @@
+table a
+  id int
+  b text key
+  b int

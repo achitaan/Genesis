@@ -1,0 +1,1 @@
+list "status!=open and status!=done" --sort status:desc,id:desc

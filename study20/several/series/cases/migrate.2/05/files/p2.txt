@@ -1,0 +1,15 @@
+table persons was members note 'All of them'
+  id int key
+  name varchar(60)
+
+table groups
+  code varchar(8) key
+  title text
+
+table joined
+  key person, grp
+  grp varchar(8) -> groups.code default 'x'
+  person int was member -> persons.id
+  since date note 'First day'
+  role varchar(10)
+  unique grp, since

@@ -1,0 +1,60 @@
+Please change the program "migrate" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+A migration that drops a column or makes it unique can lose data or fail on a database that is in use. The program should say so before it is too
+late.
+
+1. RISKS
+A risk belongs to one change from OLD to NEW and has a level, a name and a text. The level is `loss` if data goes away, and `fail` if the database may
+refuse the change because of the rows that exist. T and T.C are the names as in the text form of the changes. There are these risks and no others:
+- drop table: `loss T: all rows`; drop column: `loss T.C: all values`.
+- add column, if it is not null and has no default: `fail T.C: no value for old rows`.
+- alter column, for the parts that differ, in this order; so one change can have up to three risks:
+    - the type, if it is not a safe change (see below): `fail T.C: values of varchar(40) may not fit into varchar(20)`;
+    - null -> not null: `fail T.C: rows may be without a value`;
+    - the reference, if the new form has one: `fail T.C: values may be missing in teams.id`, with the new reference.
+- add key: `fail T: rows may be equal in day, place`, with the columns of the new key; and add index, if it is a unique index of a kept table: the
+  same text with the columns of the index. In both cases it is no risk if the old form of the table has a key or a unique index over just the same
+  (or renamed) columns in the same order.
+A change of type is safe in these cases, all others are not: from any type to text; int to bigint; date to timestamp; varchar(N) to varchar(M) with
+M not less than N; int to decimal(P,S) with P-S at least 10, bigint to decimal(P,S) with P-S at least 19; decimal(P,S) to decimal(Q,R) with R not
+less than S and Q-R not less than P-S.
+
+2. THE COMMAND risks
+    risks  OLD NEW      [--format text|json] [--down]
+It reads the files like `diff` and prints the risks of the changes from OLD to NEW, or with --down those of the way back, where NEW is the old form
+and OLD the new one. They stand in the order of the changes. The default of --format is text.
+- text: a line per risk, `LEVEL NAME: TEXT` as above, and at the end `K risks` (also `1 risks`). Without risks the only line is `no risks`.
+- json: a list of objects with the keys level, name, text, in the form of the json of `diff`; `[]` without risks.
+The exit status is 0, whether there are risks or not.
+
+3. make
+    make   FILE TITLE   [--dir DIR] [--dry-run] [--dialect ...] [--accept]
+- If the changes have risks (those of the way back do not count), `make` no longer writes the migration just like that. It prints the changes as
+  before, then the risks in the text form with the line `K risks`, and then the line `not made, use --accept`. The status is 4, and no file is
+  written or changed.
+- With --accept, a new option without a value, it does what it did before and says nothing about risks. Without risks --accept has no effect.
+- With --dry-run, whether --accept is given or not, it prints the changes and then, if there are any, the risks in the text form with the line
+  `K risks`. The status is 0.
+
+4. EXAMPLE
+`python3 migrate/main.py make shop.txt smaller` with the files migrations/schema.txt and shop.txt (there is no journal yet):
+    table people                    table people
+      id int key                      id int key
+      name varchar(40)                name varchar(20)
+      born date null                  nick text null
+      nick text null                  city text
+                                      unique nick
+prints
+    - column people.born
+    + column people.city
+    * column people.name: type varchar(40) -> varchar(20)
+    + index uq_people_nick
+    loss people.born: all values
+    fail people.city: no value for old rows
+    fail people.name: values of varchar(40) may not fit into varchar(20)
+    fail people: rows may be equal in nick
+    4 risks
+    not made, use --accept
+The status is 4 and no file changes. With `--accept` it prints the first four lines and the two lines `wrote migrations/0001_smaller.up.sql` and
+`wrote migrations/0001_smaller.down.sql`, and writes the migration.

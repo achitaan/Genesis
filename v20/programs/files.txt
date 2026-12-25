@@ -583,3 +583,11 @@ w = csv.writer(sys.stdout, lineterminator="\n"); w.writerow([1, "a"])
 print(sorted(["b", "a"], key=lambda w: w), [w for w in "ab"])
 w = csv.writer(sys.stdout, delimiter=";", lineterminator="\n"); w.writerow([2, "b"])
 for w in "xy": print(w)
+### posix_paths
+import posixpath
+import posixpath as pp
+from posixpath import basename, join as j
+def tidy(folder, name):
+    return posixpath.normpath(posixpath.join(posixpath.dirname(folder), name))
+print(tidy("a/b/c.txt", "../d.txt"), pp.splitext("x/y.tar.gz"), basename("q/w"), j("a", "b"))
+print(posixpath.isabs("/a"), posixpath.sep, list(map(posixpath.basename, ["a/b", "c"])), pp.exists("nothing"))

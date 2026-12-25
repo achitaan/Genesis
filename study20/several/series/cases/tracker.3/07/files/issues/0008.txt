@@ -1,0 +1,12 @@
+title: Release 2.0
+status: open
+priority: 3
+owner:
+due: 2026-03-31
+labels:
+needs: 3, 6, 9
+
+2026-02-02 tom: opened
+2026-02-03 tom: needs none -> 3, 6, 9
+2026-02-05 mia: due none -> 2026-03-31
+2026-02-05 mia: owner tom -> none

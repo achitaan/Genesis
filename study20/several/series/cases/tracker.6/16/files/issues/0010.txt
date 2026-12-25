@@ -1,0 +1,8 @@
+title: Speed up login 3
+status: open
+priority: 1
+owner: li-wei
+labels: bug, slow-query
+needs: 3, 5
+
+2026-01-11 zoe: opened

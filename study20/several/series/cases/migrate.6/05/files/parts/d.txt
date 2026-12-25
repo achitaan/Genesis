@@ -1,0 +1,5 @@
+include ../main.txt
+include b.txt
+table d
+  d int null
+  index d, d2

@@ -1,0 +1,58 @@
+Please change the program "tracker" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+So far the events of an issue can only be seen with `show`, one issue at a time. A new command shows what has happened in the whole project.
+
+1. COMMAND
+    history [QUERY] [--person P] [--from DATE] [--to DATE] [--last N] [--format text|markdown|json|summary]
+Like every command it also takes --store. It takes the events of all issues found by QUERY (without it, of all issues, closed ones too) and puts
+them in order: by day, the earliest first; on the same day by the number of the issue, the lowest first; for the same issue and day in the order of
+the file. Of these it keeps
+- with --person only the events of the person P (the one who stands in the event, not the owner of the issue),
+- with --from only those on that day or later, with --to only those on that day or earlier,
+- with --last only the last N of those that remain after all the rest; if there are not more than N, all of them. N is a number from 1 to 9999
+  without leading zeros.
+The default of --format is text. A --from that is later than --to is wrong usage. If P is not one of the project's people, the command is refused
+with the reason `unknown person P`. No file changes. "The events" below are those that were kept.
+
+2. FORMATS
+- text: for each day with events a line with the DATE, then a line for each event of that day, with two spaces, the issue, the person and the event
+  as in the file: `  #3 ann: status open -> active`. After each day comes an empty line. The last line is `K events`, K being the number of events
+  (also `1 events`). Without events this is the only line.
+- markdown: `# NAME`, NAME being the name of the project; then for each day with events an empty line, `## DATE`, an empty line and a line
+  `- **ann** #3 TITLE: EVENT` for each event, with the title that the issue has now. Nothing is escaped. Without events `# NAME` is the only line.
+- json: a list of objects, one for each event, with the keys day, issue, title, person, text; issue is a number, title the title that the issue has
+  now, text the event as in the file. It is written like the other json of the program: indented by 2 spaces per level, `[]` for an empty list.
+- summary: a table that counts the events, with the heading `PERSON  OPENED  CHANGED  SAID`, then a line for each of the project's people in the
+  order of project.txt, also for those without events, and at the end a line that begins with `total` and has the sums. OPENED counts the events
+  `opened`, SAID those that begin with `says `, CHANGED all others. The columns are laid out as in the table of `list`: separated by two spaces, set
+  to the left, each but the last as wide as its longest entry or heading, and no spaces after the last column.
+
+3. EXAMPLE
+`python3 tracker/main.py history --from 2026-03-10` with the files issues/project.txt, issues/0001.txt and issues/0002.txt:
+    name: Notes app             title: Crash on save                         title: Write the manual
+    people: ann, bob            status: done                                 status: open
+    labels: bug, docs           priority: 1                                  priority: 3
+                                owner: ann                                   owner:
+                                labels: bug                                  labels: docs
+                                needs:                                       needs: 1
+                                (an empty line)                              (an empty line)
+                                2026-03-09 bob: opened                       2026-03-10 bob: opened
+                                2026-03-10 ann: status open -> active        2026-03-10 bob: needs none -> 1
+                                2026-03-12 ann: status active -> done        2026-03-12 ann: says Who can help?
+prints
+    2026-03-10
+      #1 ann: status open -> active
+      #2 bob: opened
+      #2 bob: needs none -> 1
+    (an empty line)
+    2026-03-12
+      #1 ann: status active -> done
+      #2 ann: says Who can help?
+    (an empty line)
+    5 events
+No file changes. With `--format summary` it prints
+    PERSON  OPENED  CHANGED  SAID
+    ann     0       2        1
+    bob     1       1        0
+    total   1       3        1

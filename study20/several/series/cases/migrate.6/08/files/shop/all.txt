@@ -1,0 +1,5 @@
+table articles
+  id int key
+include common/people.txt
+include orders.txt
+  oops

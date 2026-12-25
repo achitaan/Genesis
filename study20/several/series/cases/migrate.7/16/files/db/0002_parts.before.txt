@@ -1,0 +1,12 @@
+table members note 'All of them'
+  id int key note 'From the card'
+  name varchar(60) note 'As written'
+  born date null
+  boss int null -> members.id note 'May be empty'
+  index name
+
+table fees note 'Per year'
+  member int -> members.id
+  year int note 'Four digits'
+  sum decimal(6,2)
+  key member, year

@@ -1,0 +1,7 @@
+table teams
+  id int key
+
+table people
+  id int key
+  name varchar(40)
+  team int

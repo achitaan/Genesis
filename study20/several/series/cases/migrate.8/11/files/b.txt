@@ -1,0 +1,7 @@
+table a
+  id enum(x,y) key
+  b enum(x,y) default 'z'
+  c enum(y,x) -> a.id
+  d enum(x) default 5
+  e enum(true) default true
+  f enum(x,y) -> a.id default 'y'

@@ -1,0 +1,61 @@
+Please change the program "migrate" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+`cannot change the key of T` and `cannot change the reference of T.C` are in the way as soon as a schema grows. Both are to be possible now: these
+two messages do not exist any more, and `diff`, `make` and --down work in all cases in which the schema files have no problems. So the status 4 no
+longer occurs either.
+
+1. A CHANGED KEY
+- The key of a kept table has changed if the key columns of its new form are not the same or renamed ones of the old form in the same order. (It does
+  not matter whether a key is given by the modifier `key` or by a key line; a key line always has at least two columns.)
+- Then there are two new changes in step 4 of the order of changes. The changes of a kept table are now: rename column, drop key, drop column, add
+  column, alter column, add key.
+- diff, text: `- key T: id` and `+ key T: day, place`, T being the table's new name, with the columns of the old and of the new key in their order.
+  For `- key` a column that is kept has its new name, one that is dropped its old one. json: action `drop` or `add`, what `key`, name `T`, detail the
+  columns, for example `day, place`.
+- A column that was a key column and is none any more can also differ in type, null and default; that is an alter line as usual, for example
+  `* column T.id: not null -> null`. That it was or becomes a key column is not mentioned there.
+
+2. A CHANGED REFERENCE
+- If the reference of a kept column is not the same as before (renamed tables and columns are the same), this is now a part of `alter column`, the
+  last one after type, null and default: `reference teams.id -> groups.id`, with `none` for no reference: `reference none -> teams.id`.
+- The old reference is written with the new names of its table and its column if these are kept, otherwise with their old names.
+
+3. SQL
+- postgres. Drop key: `ALTER TABLE "t" DROP CONSTRAINT "t_pkey";` with the table's new name in both places. Add key:
+  `ALTER TABLE "t" ADD PRIMARY KEY ("day", "place");`. Reference, after the statements for type, null and default of the column: if it had one,
+  `ALTER TABLE "t" DROP CONSTRAINT "t_c_fkey";`, then, if it has one now,
+  `ALTER TABLE "t" ADD CONSTRAINT "t_c_fkey" FOREIGN KEY ("c") REFERENCES "teams" ("id");`, always with the new names of table and column.
+- mysql. Drop key: ``ALTER TABLE `t` DROP PRIMARY KEY;``. Add key as in postgres. Reference: as in postgres, but with `DROP FOREIGN KEY` in place of
+  `DROP CONSTRAINT`. The statement with MODIFY COLUMN comes before them, and only if type, null or default differ.
+- sqlite. Nothing is written for drop key, and nothing for dropping a column that was in the old key, because the table is built anew. This happens
+  as before at the first altered column of the table; a changed reference is an alteration like the others. If no column of the table is altered, it
+  happens at add key instead. In any case it happens once per table, with the same lines as before.
+- An added column of a kept table with the modifier `key` gets ` NOT NULL` in place of ` PRIMARY KEY` in all dialects, because add key follows. The
+  line `-- t.c needs a value in every row` comes before it as usual if it has no default.
+
+4. EXAMPLE
+`python3 migrate/main.py diff old.txt new.txt` with the files old.txt and new.txt:
+    table teams                      table teams
+      id int key                       id int key
+
+    table people                     table people
+      id int key                       name varchar(40)
+      name varchar(40)                 number int
+      team int                         team int null -> teams.id
+                                       key name, number
+prints
+    - key people: id
+    - column people.id
+    + column people.number
+    * column people.team: not null -> null; reference none -> teams.id
+    + key people: name, number
+and with `--format sql --dialect postgres`
+    ALTER TABLE "people" DROP CONSTRAINT "people_pkey";
+    ALTER TABLE "people" DROP COLUMN "id";
+    -- people.number needs a value in every row
+    ALTER TABLE "people" ADD COLUMN "number" INTEGER NOT NULL;
+    ALTER TABLE "people" ALTER COLUMN "team" DROP NOT NULL;
+    ALTER TABLE "people" ADD CONSTRAINT "people_team_fkey" FOREIGN KEY ("team") REFERENCES "teams" ("id");
+    ALTER TABLE "people" ADD PRIMARY KEY ("name", "number");
+With `--format sql` for sqlite the first two statements are missing, and instead of the last three lines the table is built anew.

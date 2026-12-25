@@ -1,0 +1,8 @@
+title: Speed up mail 0
+status: open
+priority: 2
+owner:
+labels: bug, slow-query
+needs:
+
+2026-04-15 zoe: opened

@@ -1,0 +1,59 @@
+Please change the program "tracker" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+After a year most issues of a project are closed and only get in the way. They should go to an archive, where they are still known but no longer
+appear in the reports unless somebody asks for them.
+
+1. THE ARCHIVE IN THE STORE
+- An archived issue is stored in DIR/archive/NNNN.txt instead of DIR/NNNN.txt, with the same number and the same form. An issue never stands in both
+  places, and only closed issues are archived.
+- So the numbers of the files in DIR can now have gaps, but DIR and DIR/archive together have none: the store has the issues 1, 2, 3 and so on up to
+  the first number that is in neither folder. `new` takes the number after the last issue of both folders. DIR/archive exists only if something has
+  been archived; it may remain when it is empty.
+- Every command that reads the store reads the archived issues too, all in the order of their numbers. If such a file does not have the right form,
+  the output is `broken DIR/archive/0002.txt`.
+
+2. ARCHIVING AND TAKING BACK
+Both commands also take --store.
+    archive  --before DATE [--dry-run]
+- It archives all issues that are closed, are not archived yet, were updated before DATE (not on DATE), and are not needed directly by an issue that
+  is not closed. Their files move to DIR/archive with their contents unchanged; no event is recorded.
+- It prints `archived #1, #4` with the issues by number, or `nothing to archive`. With --dry-run it prints `would archive #1, #4` (or `nothing to
+  archive`) and changes nothing.
+    restore  IDS
+- IDS is a list as in `set` and `say`. The files of these issues move back from DIR/archive to DIR, with their contents unchanged. It prints a line
+  `#ID restored` for each, by number. Refused: for each issue in this order `no issue ID`, then `#ID is not archived`; it is all or nothing, as in
+  `set`.
+
+3. WORKING WITH ARCHIVED ISSUES
+- set, say and work: directly after the reason `no issue ID` there is a new one, `#ID is archived`.
+- Archived issues can still be needed by others: `needs` may name them, in `set` too, they count as closed, and `show` lists them under `needs` and
+  `needed by` like all others. The rule that nobody works more than 24h on a day also counts the work on archived issues.
+
+4. REPORTS
+- list, board, history and hours have a new option `--all`, which has no value. Without it they now leave out archived issues, as if QUERY had not
+  found them; with it they treat them like all other issues, so that the output is the same as if nothing had ever been archived.
+- agenda stays as it is, because it shows no closed issues anyway.
+- show also shows archived issues. In text the first line is then `#3 TITLE (archived)`, in markdown `# TITLE (#3, archived)`. The rest and the
+  json do not change.
+
+5. EXAMPLE
+`python3 tracker/main.py archive --before 2026-04-01` with the files issues/project.txt and issues/0001.txt to issues/0003.txt:
+    name: Notes app       title: Crash on save                       title: Wrong colour                         title: Print a note
+    people: ann, bob      status: done                               status: dropped                             status: active
+    labels: bug           priority: 1                                priority: 5                                 priority: 3
+                          owner: ann                                 owner:                                      owner: bob
+                          labels: bug                                labels:                                     labels:
+                          needs:                                     needs:                                      needs: 1
+                          (an empty line)                            (an empty line)                             (an empty line)
+                          2026-03-02 bob: opened                     2026-03-02 bob: opened                      2026-03-03 bob: opened
+                          2026-03-02 ann: status open -> active      2026-03-05 bob: status open -> dropped      2026-03-04 bob: status open -> active
+                          2026-03-04 ann: status active -> done
+prints `archived #2`: #1 stays because #3 needs it and is not closed. issues/0002.txt is gone, and issues/archive/0002.txt has its contents.
+Nothing else changes. After it `list` prints
+    ID  PRI  STATUS  OWNER  TITLE
+    1   1    done    ann    Crash on save
+    3   3    active  bob    Print a note
+    2 issues
+and `list --all` also has the line of #2. `new Help --by ann --on 2026-04-02` prints `added #4`, and `say 2 Why? --by ann --on 2026-04-02` prints
+`refused: #2 is archived`.

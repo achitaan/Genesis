@@ -23,12 +23,25 @@ LOADED = {*sys.builtin_module_names, "os", "io", "abc", "codecs", "site", "stat"
 VISIBLE = {"print", "input", "open", "exit", "quit"}
 
 
+def parse(path):
+    """The tree of a file. `posixpath` is the module that `os.path` stands for on Linux."""
+    tree = ast.parse(path.read_bytes(), str(path))
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name == "posixpath":
+                    a.name, a.asname = "os.path", a.asname or a.name
+        elif isinstance(n, ast.ImportFrom) and n.module == "posixpath" and not n.level:
+            n.module = "os.path"
+    return tree
+
+
 class File:
     """One file of the program, or a folder without __init__.py."""
 
     def __init__(self, name, path, package):
         self.name, self.path, self.package = name, path, package
-        self.tree = ast.parse(path.read_bytes(), str(path)) if path else ast.Module([], [])
+        self.tree = parse(path) if path else ast.Module([], [])
         self.body = []        # its statements without the imports of other files
         self.names = {}       # its global names: OWN, a Link, a File or a Std
         self.state = "new"    # new, running, done
@@ -143,7 +156,7 @@ class Joined:
         """A new copy, since the passes of the compiler change it."""
         if self.several:
             return pickle.loads(self.stored)
-        return ast.parse(self.path.read_text(), str(self.path))
+        return parse(self.path)
 
     def each(self):
         return [f for f in self.files.values() if f]

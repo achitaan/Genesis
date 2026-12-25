@@ -1,0 +1,4 @@
+table a
+  x int
+  y int
+  key x

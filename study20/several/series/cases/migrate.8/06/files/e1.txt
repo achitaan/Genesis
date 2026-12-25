@@ -1,0 +1,12 @@
+table kinds
+  code enum(a,b,c) key
+  title text
+table things
+  id int key
+  kind enum(a,b,c) -> kinds.code note 'What it is'
+  size enum(small,big) null default 'big'
+  look varchar(5)
+  use enum(home,work,other) default 'home'
+  way enum(up,down)
+  mark enum(x) null
+  index kind

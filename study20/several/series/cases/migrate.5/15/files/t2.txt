@@ -1,0 +1,21 @@
+table u was t
+  id bigint key
+  a decimal(12,2)
+  b decimal(20,2)
+  c2 varchar(11) was c
+  d decimal(9,3)
+  e timestamp
+  f varchar(9999)
+  g int -> other.id
+  h decimal(12,3)
+  i text null
+  j decimal(9,1)
+  k varchar(9) default 'x'
+  l decimal(8,3)
+  m int null
+  unique c2, d
+  unique d, c2
+  index a, b
+table other
+  id int key
+  x text unique

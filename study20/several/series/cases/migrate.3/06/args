@@ -1,0 +1,1 @@
+diff r1.txt r2.txt --format sql --dialect mysql

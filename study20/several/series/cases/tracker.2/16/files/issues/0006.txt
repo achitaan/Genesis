@@ -1,0 +1,8 @@
+title: Speed up cart 6
+status: dropped
+priority: 4
+owner:
+labels: bug, docs
+needs:
+
+2026-01-07 zoe: opened

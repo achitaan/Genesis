@@ -1,0 +1,54 @@
+Please change the program "tracker" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+When a release is planned, the same change is often made to many issues, or one label is added without wanting to repeat all the others. Both should
+be possible with one command.
+
+1. SEVERAL ISSUES AT ONCE
+    set    IDS FIELD=VALUE...  --by P --on DATE
+    say    IDS TEXT            --by P --on DATE
+- IDS takes the place of ID in these two commands (not in `show`). It is a list of one or more parts separated by commas; a part is an ID or a range
+  `A-B` of two IDs with A not greater than B, which stands for all numbers from A to B. White space around the parts does not matter, inside a range
+  there is none. `3,7-9,8` means the issues 3, 7, 8 and 9: they are sorted by number, and repeated ones count once. An empty list, an empty part or
+  a range with A greater than B is wrong usage.
+- The issues are treated one after the other, the lowest number first: each exactly as if the command had been given for it alone, with all the
+  checks in their usual order, and with what has been changed in the issues before it. So `set 2,5 status=done` is allowed if #5 needs #2, but not
+  if #2 needs #5 and #5 is not closed yet.
+- It is all or nothing: at the first reason that forbids something for one of the issues, the only output is `refused: REASON` for this reason, the
+  status is 4, and no file of any issue changes.
+- `set` prints the lines `#ID EVENT` of all issues in this order. An issue for which there is no event is not mentioned and its file is not written;
+  the line `no change` is printed only if there is no event for any of the issues. `say` prints `#ID noted` for each issue.
+
+2. ADDING AND TAKING AWAY
+Besides `FIELD=VALUE`, `set` accepts `FIELD+=VALUE` and `FIELD-=VALUE` for four fields. Both forms can be mixed in one command. With any other field
+they are wrong usage. The new value is worked out from the value that the field has at this moment, that is after the changes further left:
+- labels, needs: `+=` adds the parts of the list VALUE to the list, `-=` takes them away. Parts that are there already, or that are not there to be
+  taken away, make no difference; so `labels-=x` is no error if x is not a label of the project. VALUE is a list as before, but an empty one is
+  wrong usage.
+- priority: VALUE is a number from 1 to 5, which is added to the priority or subtracted from it. A result above 5 becomes 5, one below 1 becomes 1.
+- due: VALUE is a number of days from 1 to 9999 without leading zeros; the due date moves by so many days, with `+=` to a later day, with `-=` to an
+  earlier one. (Results outside of the years 1 to 9999 do not occur.) If the issue has no due date at this moment, there is a new reason
+  `#ID has no due date`, which is checked before step 1 of this change.
+With the new value everything goes on exactly as if it had been given in full with `=`: the steps 1 to 3 with their reasons, and the event, which
+names the whole old and the whole new value, for example `labels bug -> bug, ui` for `labels+=ui`, or `due 2026-03-20 -> 2026-03-27` for `due+=7`.
+If the new value equals the old one, nothing happens for this change, also if the issue is closed (step 1).
+
+3. EXAMPLE
+`python3 tracker/main.py set 1-3 labels+=ui priority-=1 --by ann --on 2026-03-12` with issues/project.txt and issues/0001.txt to issues/0003.txt:
+    name: Notes app       title: Crash on save      title: Wrong colour       title: Print a note
+    people: ann, bob      status: open              status: active            status: open
+    labels: bug, ui       priority: 3               priority: 1               priority: 2
+                          owner:                    owner: bob                owner:
+                          labels: bug               labels: bug, ui           labels:
+                          needs:                    needs:                    needs: 1
+                          (an empty line)           (an empty line)           (an empty line)
+                          2026-03-09 bob: opened    2026-03-09 bob: opened    2026-03-10 ann: opened
+prints
+    #1 labels bug -> bug, ui
+    #1 priority 3 -> 2
+    #3 labels none -> ui
+    #3 priority 2 -> 1
+The file of #2 does not change: it has the label already, and its priority cannot go below 1. Afterwards issues/0001.txt has `priority: 2` and
+`labels: bug, ui`, issues/0003.txt `priority: 1` and `labels: ui`, and at the end of the two files stand the new events:
+    2026-03-12 ann: labels bug -> bug, ui           2026-03-12 ann: labels none -> ui
+    2026-03-12 ann: priority 3 -> 2                 2026-03-12 ann: priority 2 -> 1

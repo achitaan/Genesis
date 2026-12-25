@@ -1,0 +1,2 @@
+field team "red, blue"
+set 1 severity=low priority=1 --by mia --on 2026-02-22

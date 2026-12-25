@@ -1,0 +1,4 @@
+include d.txt
+table b was b_old
+  id bigint key
+  a int -> d.id

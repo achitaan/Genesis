@@ -1,0 +1,5 @@
+set 7,2 priority=5 priority+=1 --by tom --on 2026-02-20
+set 2,7,13 priority-=5 "labels+= docs , bug" due=2026-03-01 due+=1 --by tom --on 2026-02-20
+say 6-8 "On the list" --by li-wei --on 2026-02-20
+history --from 2026-02-20 --format summary
+set 7 labels+= --by tom --on 2026-02-21

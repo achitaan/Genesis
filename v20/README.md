@@ -62,6 +62,8 @@ Three groups of new sessions, 2 Opus and 2 Sonnet each time, wrote ordinary Pyth
 | The same changes, by sessions that knew nothing of a build | 47 of 64 | 47 | 752 | 0 |
 | [Programs of several files](../study20/several/tasks), compiler 83571b9, authors who knew | 15 of 16 | 16 | 640 | 0 |
 | The same tasks, authors who did not know | 8 of 16 | 13 | 520 | 0 |
+| [Eight changes in a row to two programs of several files](../study20/several/series), compiler 66ed7ec, by sessions that built each version | 64 of 64 | 64 | 1,024 | 0 |
+| The same changes, by sessions that knew nothing of a build | 58 of 64 | 64 | 1,024 | 0 |
 | 112 by Opus and Sonnet from earlier trials, used for development | | 112 | 5,848 | 0 |
 
 A separate session invented the third set of tasks from a short brief that named earlier topics to avoid and did not mention the compiler. The version of the compiler from before this round (b5a73f7) builds 22 of the same 32 programs. So the new features account for 7 more programs, and the rest of the rise from 16 comes from tasks that suit the compiler better.
@@ -393,7 +395,7 @@ The fair measure is again a new test: four [tasks](../study20/several/tasks) by 
 
 - **The one refusal was a fault of the compiler.** The program had a method of its own named `open`, and the compiler took the built-in `open` for unsupported.
 - **The results that differ come mostly from the tasks.** Every session differs in kitchen case 06, and seven of eight in the same five spreadsheet cases, where the task does not settle which side row numbers are set to. They differ in the same way under CPython, so they say nothing about the compiler.
-- **Runs are short.** The times per run are mostly startup, which is where Python loses most. They say nothing about long computations.
+- **Runs are short.** The times per run are mostly startup, which is where Python loses most. The next section has times for large inputs.
 - **The compiler was adapted to one property of these tasks before the test.** All four reference programs were refused at first, because their commands register their own options with `argparse`. Support for that was added with new small programs. Only the messages of the refusals were read, not the reference programs. The sessions did not depend on it: the version before (32705bb) builds the same 15 of the 16 native programs.
 - **What the sessions knew.** The instructions told both groups not to read notes. Unlike in the last two tests, their commands were not searched to confirm it.
 - **One program was handed in twice**, for a change to a comment. Its first version built too.
@@ -401,6 +403,43 @@ The fair measure is again a new test: four [tasks](../study20/several/tasks) by 
 The refused programs showed five gaps, which are closed now: a method named like a built-in function, `from . import x` in the `__init__.py` of the same package, exception classes that pass several values on to `super().__init__`, methods such as `Fraction.__floor__` called by name, and `dict(x, a=1, **y)`. With that all 16 native programs and 13 of the 16 plain ones build. The other three are refused for `getattr` with a computed name on a tuple, a computed default, and `+=` on a variable that holds values of different types.
 
 `test.py` ran in full on 32705bb: 1,068 of 1,069 tests passed, and the one that failed, `--fallback` for programs with folders, is fixed. The changes after that had a lighter check. For the five fixes the generated code of 1,077 earlier programs was compared. It changed for 504, and those were run again, the programs of the last two tests on a third of their cases. None behaves differently from before the fixes.
+
+### Programs of several files on large inputs
+
+The times above are mostly Python's startup. So the 16 native programs also ran on [inputs](../study20/several/large/gen.py) large enough that startup, 35 to 66 ms, hardly matters: a book of 10,000 recipes, two database schemas of 4,000 tables, a store of 9,999 issues, and a sheet of 999 rows with six formulas each. Best of three runs, from [time_large.py](../study20/several/large/time_large.py). All outputs are the same.
+
+| Program | CPython, seconds | Native, seconds | Speedup of the four programs | Median |
+|---|---:|---:|---|---:|
+| sheet | 0.80 to 1.50 | 0.08 to 0.18 | 8.4x, 9.0x, 9.9x, 12.1x | 9.5x |
+| kitchen | 1.23 to 1.73 | 0.20 to 0.34 | 4.4x, 6.1x, 6.6x, 6.9x | 6.4x |
+| migrate | 0.76 to 64.37 | 0.25 to 13.61 | 2.3x, 2.5x, 3.0x, 4.7x | 2.8x |
+| tracker | 0.61 to 0.91 | 0.24 to 0.44 | 1.8x, 2.6x, 2.6x, 2.7x | 2.6x |
+
+**The fair figure for longer runs is 1.8 to 12.1 times, median 4.6**, not the 13 to 15 times of the short runs. Programs that calculate gain most. The tracker opens and reads 9,999 small files, and the operating system takes the same time for that in both. A profile of one migrate program shows it joining texts and putting them into sets, which CPython also does in compiled code. The algorithm matters more than the compiler here: one session's migrate takes 64 seconds in Python and another's 0.8, for the same result.
+
+### A series of changes to programs of several files
+
+The next test repeats the series of changes from above with programs of several files. A separate session wrote eight [requests](../study20/several/series/changes) in a row for the issue tracker and eight for the database migrations, such as fields of a project's own, a second kind of key, or schemas that include other files. Several change or take back what an earlier request brought in. Eight new sessions made all sixteen changes. Each started from native programs of the last test, mostly by other authors, and the two groups had the same starting programs. Builds ran in the background after every change ([next.py](../study20/several/series/next.py)), with compiler 66ed7ec.
+
+| | Native builds | Plain Python |
+|---|---:|---:|
+| Versions that build at the first attempt | **64 of 64** | 58 of 64, built afterwards |
+| Programs that build after the last change | **8 of 8** | 6 of 8 |
+| Builds that differ from CPython on the cases | 0 of 1,024 | 0 of 928 |
+| Results that differ from the reference programs | 4 of 1,024 | 1 of 1,024 |
+| Average time per session, for all sixteen changes | 12.8 minutes | 11.4 minutes |
+| Of that, waiting for builds | 0.9 minutes | none |
+| Lines of a program after the last change | 1,885 to 2,574 | 1,821 to 2,455 |
+| Files of a program after the last change | 20 to 33 | 18 to 40 |
+
+- **No session with native builds had to change anything for the compiler**, in 64 versions.
+- **The plain group lost less than before.** In the first series 47 of 64 versions built, and 4 of 8 programs in the end. The compiler supports more now, but the starting programs also differ: here they came from authors who knew that a build follows. So this is no measure of what authors who don't know write from nothing. That was 8 of 16 in the last test.
+- **One gap stopped all six refused versions:** the module `posixpath`, which two sessions used from the sixth change on. It is supported now, and all six build and match CPython.
+- **The five results that differ are errors of the authors**, or a reading of the request that the reference does not share. They are the same under CPython.
+- **The extra time is about an eighth**, but one plain session lost two minutes to a command that waited for input. Without that it is about a sixth. With four sessions per group either is only a rough figure.
+- **What the sessions knew.** All their 409 recorded commands were searched. None opened the project's notes, the compiler or an earlier test.
+
+After the support for `posixpath` the tests did not run in full again. That change only touches programs that import this module: the syntax trees of all other programs in `study20` and `programs` are the same as before.
 
 ### Wrong output without an error
 
@@ -525,7 +564,7 @@ In the sets up to the thirteenth, 23 of the 28 tasks run at least 2.5 times as f
 ## Limits
 
 - In programs of several files, a module can't be used as a value in every way Python allows, and `__file__` and `python -m` were not tested. A file that is imported only inside a function and prints at its top level is refused.
-- The common file functions work, as listed in [files.txt](programs/files.txt). `configparser`, `types.SimpleNamespace`, `csv.field_size_limit` and the module `posixpath` are refused.
+- The common file functions work, as listed in [files.txt](programs/files.txt). `configparser`, `types.SimpleNamespace` and `csv.field_size_limit` are refused.
 - Not supported: `complex`, `cmath`, `logging`, `pprint`, `ast`, `shlex.shlex`, most modules not named here, metaclasses, descriptors, `yield` of a generator expression, and decorators that are not known or defined in the program. A generator that is left early inside `try` with `finally` stops the program with a message.
 - Supported in part: `re` (a pattern put together at run time can't look back or have a number of groups that no pattern in the program has), `bytes`, `bytearray`, `hashlib` (MD5, SHA and BLAKE2), `base64` and `zlib` checksums (written in Python over lists of numbers, so slow), `csv` (default quoting), `json` (no unpaired surrogates), `textwrap` (functions only), `itertools`, `decimal` (28 digits), files, `argparse` and `pathlib` (the common parts), and `array`.
 - Printing a `defaultdict` stops the program with an error.

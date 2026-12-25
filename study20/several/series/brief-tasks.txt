@@ -1,0 +1,17 @@
+Write two series of eight change requests each, with reference solutions and test cases, for a study in which other sessions will make the changes one after another in Python 3 (standard library only). Work only in /tmp/tasks26, do not read other folders or project notes, and do not start other agents.
+
+The folder base holds two finished command line programs, tracker and migrate: the specification (NAME.txt), a program split over several files (NAME/main.py starts it) and test cases (cases/NAME/01 to 40, each with `args`, sometimes `stdin`, and `files/`, the folder in which the program starts). The sessions of the study start from programs that do the same but were written by other people and are divided into files in other ways, so a request must never name a file, class, function or module, or suggest an implementation or a division into files.
+
+Each request is what a user of the program would really ask for next: a new command, a new report format, a new kind of field, record or rule, another meaning for something that exists, a limit lifted. Vary them:
+- every request builds on the program as the requests before have left it, and at least three in each series change, widen or take back something an earlier request brought in;
+- at least three in each series reach through many parts of the program (reader, model, checks, several reports, the written files), and at least two add a part large enough for a file of its own;
+- a good programmer would add or change about 40 to 120 lines for one request.
+
+A request is 25 to 70 lines of text and begins: Please change the program "NAME" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning. It is complete and exact and ends with one worked example (command, files before, stdout, files after). The rules of the original specifications hold: the result of a run is the exit status, stdout and all files afterwards, and these must follow from the text without doubt, including order, formats, the order of checks and each error case. Relative paths, no network, clock, random numbers, environment variables or other programs, ASCII text. Text on stderr is never compared.
+
+Files to write, for NAME = tracker and migrate and K = 1 to 8:
+- NAME/changeK.txt: the request.
+- NAME/reference/K/: your complete program after request K, main.py and its other files. Start from base/NAME and change it.
+- NAME/cases/K/01 to 16: cases in the same form as in base, for the program after request K. Case 01 is the worked example of the request and 02 is another ordinary use of what is new; these two will be given to the sessions together with the request. Of the other 14 about eight are about request K, with varied options, larger input, two or three error cases and edge cases that the text settles; the others are about earlier requests and the original program, to show that they still work.
+
+Run the reference for each K on all cases of K, in fresh copies of `files/`, with `python3 -B`, and check the results against the texts by reading, not only by running. Also run it on the cases of earlier steps, and look at each result that has changed: it must be a change that a request asks for. Then read each request again as somebody who sees only the texts and correct everything that could be read in two ways. Finish with one line per request: what it asks for, and the lines changed in the reference.

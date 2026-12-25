@@ -1,0 +1,11 @@
+title: checkout: wrong currency sign
+status: open
+priority: 1
+owner: mia
+due: 2026-02-15
+labels: bug
+needs: 1
+
+2026-01-15 mia: opened
+2026-01-15 mia: needs none -> 1
+2026-02-02 mia: due none -> 2026-02-15

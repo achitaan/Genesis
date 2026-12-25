@@ -1,0 +1,3 @@
+table a
+  id int key
+  b enum(x,y,x)

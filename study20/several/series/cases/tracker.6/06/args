@@ -1,0 +1,1 @@
+hours --by month --format table "id!=9 or owner=zoe"

@@ -1,0 +1,1 @@
+squash 4 all_in_one --dir db --dialect postgres

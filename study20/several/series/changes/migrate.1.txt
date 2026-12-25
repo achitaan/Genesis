@@ -1,0 +1,70 @@
+Please change the program "migrate" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+It should be possible to write into the schema files what the tables and columns are for, and to print a description of the whole schema.
+
+1. NOTES
+- A column has one more modifier, `note TEXT`, and a table line can end with it: `table NAME [was NAME] [note TEXT]`, in this order. TEXT stands in
+  `'` like the text of a default (spaces allowed, `''` for one `'`), and at least one character must stand between the two outer `'`.
+  In a column it follows the rules for modifiers: any order, at most once. Everything else is a syntax error.
+- In standard form the note is the last part of the line, after `->` in a column: `team int null -> teams.id note 'None for guests'`, and in a table
+  `table people note 'Everybody who can log in'`. It is written as in the file, with the spaces in it unchanged. So `make` keeps the notes in
+  DIR/schema.txt.
+- Notes have no other effect. They do not appear in SQL, and two tables or columns that differ only in their notes are no change; so `make` with a
+  FILE in which only notes are new prints `no changes` and writes nothing.
+
+2. THE COMMAND docs
+    docs   FILE         [--format markdown|json]
+It reads and checks FILE like the other commands and prints a description of the schema. The default of --format is markdown. "The note" is here the
+text itself, without the outer `'` and with `'` for `''`.
+- markdown: the line `# Schema: T tables` with the number of tables (also `1 tables`). Then for each table, in the order of the file:
+    - an empty line, `## NAME`, and an empty line; then, if the table has a note, a line with the note, and an empty line;
+    - `| Column | Type | Key | Null | Default | Refers to | Note |`, `| --- | --- | --- | --- | --- | --- | --- |`, and a line for each column: its
+      name, its type as in the schema file, `yes` or `no` for the key, `yes` or `no` for whether it may be empty, the default as in the schema file
+      (with its `'`), the `TABLE.COLUMN` that it refers to, and its note. What a column does not have is written `-`. In this
+      table every `|` in a default or a note is written `\|` (but the note above it is printed unchanged);
+    - if the table has indexes, an empty line, and a line `- index NAME: a, b` or `- unique NAME: a, b` for each, with the name of the index and its
+      columns, in the order of their lines (a `unique` modifier is an index at its column's line);
+    - if columns refer to this table, an empty line, and one line `Used by people.team, teams.parent` with all these columns, also those of the
+      table itself, in the order of the file.
+- json: a list with an object for each table, with the keys name, note, columns, indexes. columns is a list of objects with the keys name, type,
+  key, null, default, reference, note; key and null are true or false, all others are texts, default as in the schema file, reference as
+  `teams.id`; what is missing is `""`. indexes is a list of objects with the keys name, unique (true or false) and columns, a list of names. It is
+  written like the json of `diff`, with `[]` for every empty list.
+
+3. EXAMPLE
+`python3 migrate/main.py docs shop.txt` with the file shop.txt:
+    table teams note 'Groups of people'
+      id int key
+      name varchar(40) unique note 'It''s shown | printed'
+
+    table people
+      id int key
+      team int null -> teams.id
+      active bool default true
+      index team, active
+prints
+    # Schema: 2 tables
+
+    ## teams
+
+    Groups of people
+
+    | Column | Type | Key | Null | Default | Refers to | Note |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | id | int | yes | no | - | - | - |
+    | name | varchar(40) | no | no | - | - | It's shown \| printed |
+
+    - unique uq_teams_name: name
+
+    Used by people.team
+
+    ## people
+
+    | Column | Type | Key | Null | Default | Refers to | Note |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | id | int | yes | no | - | - | - |
+    | team | int | no | yes | - | teams.id | - |
+    | active | bool | no | no | true | - | - |
+
+    - index ix_people_team_active: team, active

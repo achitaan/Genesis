@@ -1,0 +1,56 @@
+Please change the program "tracker" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+The own fields of a project can be set and seen, but not used to find, sort or group issues. That is to change, and `new` should take them as well.
+Below, "the form of a field name" is that of a label that does not end with `-`, and "the reserved words" are the words that cannot be names of own
+fields; both as in the change that brought the own fields.
+
+1. QUERIES
+A comparison can also name an own field of the project:
+- KIND `text`: the operators = != and ~, with the same meaning as for the owner. VALUE is any text; an issue without a value counts as having the
+  text none.
+- KIND `number`, `day` and a list of words: the operators = != < <= > >=. VALUE must be a value that fits the KIND. Numbers are compared by size,
+  days by date, and the words of a list by their order in KIND: with `low, mid, high`, `severity>=mid` finds mid and high. With = and != the VALUE
+  may also be none, for an issue without a value. Such an issue is never found by < <= > >= and by = with another VALUE than none.
+If the field of a comparison is not one of the fields known so far, but has the form of a field name and is not a reserved word, this is no longer
+wrong usage, as only the store tells which fields there are. If the rest of the query is right, the store is read and then the comparisons of such
+fields are checked, from left to right, before any other reason of the command. The command is refused with the first of these reasons:
+- `unknown field NAME` if the project has no such field;
+- `NAME cannot be compared with OP VALUE` if its KIND does not have the operator or VALUE does not fit, for example
+  `severity cannot be compared with < huge` (VALUE is printed as it is, without the `"` around it).
+This holds for every command that takes a QUERY.
+
+2. SORTING AND GROUPING
+- list --sort: a KEY can also be the name of an own field, with or without `:desc`. Numbers are sorted by size, days by date, the words of a list by
+  their order in KIND, texts like titles, upper and lower case being the same. Issues without a value come after all others; `:desc` is the
+  opposite order, so that they come first. After the reasons of the query, the KEYs are checked from left to right: `unknown field NAME`.
+- board: --by can also be the name of an own field whose KIND is a list. The groups are then the words in the order of KIND, followed by none for
+  the issues without a value. After the reasons of the query comes `unknown field NAME`, or `cannot group by NAME` if the KIND is not a list.
+- As in queries, a KEY or a grouping that does not have the form of a field name or is a reserved word unknown there is still wrong usage.
+
+3. NEW ISSUES
+    new    TITLE [NAME=VALUE...]  --by P --on DATE  ... (the options as before)
+After the title, own fields can be given values. An argument is split as in `set`, at the first `=`, and white space at the ends of VALUE is
+dropped; an empty VALUE means no value. A NAME that does not have the form of a field name or is a reserved word, or an argument without `=`,
+is wrong usage. If a NAME is given more than once, all of its values are checked and the last one counts. After all other reasons of `new`
+the arguments are checked from left to right, each for `unknown field NAME` and then `NAME cannot be VALUE`, as in `set`. The event is still only `opened`.
+
+4. EXAMPLE
+`python3 tracker/main.py list "severity>=mid or customer~rose" --sort severity:desc` with issues/project.txt and issues/0001.txt to 0003.txt:
+    name: Notes app                   title: Crash on save      title: Wrong colour       title: Print a note
+    people: ann, bob                  status: open              status: active            status: open
+    labels: bug                       priority: 3               priority: 1               priority: 2
+    field severity: low, mid, high    owner:                    owner: bob                owner:
+    field customer: text              labels: bug               labels: bug               labels:
+                                      needs:                    needs:                    needs: 1
+                                      severity: mid             severity: high            customer: Rose Ltd
+                                      (an empty line)           (an empty line)           (an empty line)
+                                      2026-03-09 bob: opened    2026-03-09 bob: opened    2026-03-10 ann: opened
+prints
+    ID  PRI  STATUS  OWNER  TITLE
+    3   2    open    none   Print a note
+    2   1    active  bob    Wrong colour
+    1   3    open    none   Crash on save
+    3 issues
+No file changes. `board --by severity` prints `Notes app`, `low: 0`, `mid: 1 (#1)`, `high: 1 (#2)` and `none: 1 (#3)`; `list "size>5"` prints
+`refused: unknown field size`.

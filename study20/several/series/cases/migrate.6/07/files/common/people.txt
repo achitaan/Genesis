@@ -1,0 +1,4 @@
+# shared with the club
+table people
+  id int key
+  name texts

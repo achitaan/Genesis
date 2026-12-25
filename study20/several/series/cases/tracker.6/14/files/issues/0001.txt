@@ -1,0 +1,15 @@
+title: Checkout page is blank
+status: done
+priority: 1
+owner: mia
+labels: bug, ui
+needs:
+
+2026-01-05 tom: opened
+2026-01-05 tom: priority 3 -> 1
+2026-01-06 mia: owner none -> mia
+2026-01-06 mia: status open -> active
+2026-01-09 mia: says Missing import, see the log: line 3
+2026-01-09 mia: status active -> done
+2026-02-23 mia: worked 15m
+2026-02-24 tom: worked 23h

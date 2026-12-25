@@ -1,0 +1,55 @@
+Please change the program "migrate" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+When the notes came, they were kept out of the SQL and did not count as changes. That has turned out to be wrong: people who look into the database
+want to read them there, and a new note never gets into the migrations. From now on a note is a part of the schema like a type or a default. "TEXT"
+below is a note as it is written in the schema file, with its `'` and with `''` for one `'`; SQL uses it in just this form.
+
+1. CHANGES
+- If the notes of a kept column differ (or only one form has a note), this is a part of `alter column`, the very last one, after the reference:
+  `note 'Full name' -> 'Name'`, with `none` for no note: `note none -> 'Name'`.
+- If the notes of a kept table differ, this is a new kind of change: diff, text prints `* table T: note 'Users' -> none`, T being the new name of the
+  table. In json action is `alter`, what `table`, name `T` and detail the part after the colon and the space. In step 4 of the order of changes it is
+  the last change of its table, after add key.
+- Notes of added tables and columns are not mentioned in the text and json forms.
+- So `make` with a FILE in which only notes are new no longer prints `no changes`, but writes a migration.
+
+2. SQL
+- postgres has separate statements, `COMMENT ON TABLE "t" IS TEXT;` and `COMMENT ON COLUMN "t"."c" IS TEXT;`, with NULL in place of TEXT if there
+  is no note any more. For add table they follow directly after CREATE TABLE, if there are notes: first the one of the table, then those of its
+  columns in their order. For add column it follows directly after ADD COLUMN, if the column has a note. For alter column with another note it is
+  the last statement, after those for the reference. For alter table it is the only one.
+- mysql: a column with a note has ` COMMENT TEXT` at the very end of its DEFINITION, after REFERENCES, wherever DEFINITION is used. A table with a
+  note has `) COMMENT TEXT;` as the last line of its CREATE TABLE. If the note of a kept column differs, the statement with MODIFY COLUMN is written
+  for this alone too. Alter table: ``ALTER TABLE `t` COMMENT TEXT;``, with `''` as TEXT if there is no note any more.
+- sqlite cannot keep notes. CREATE TABLE and ADD COLUMN stay as they are. For an altered column with another note a line `-- note of t.c: TEXT` is
+  written, for an altered table `-- note of t: TEXT`, with `none` as TEXT if there is no note any more; t and c are the new names. An altered column
+  that differs only in its note does not lead to the table being built anew, and does not count as the first altered column. If other things differ
+  too, the line with the note comes first, before the lines that build the table anew if they are written for this column.
+
+3. EXAMPLE
+`python3 migrate/main.py diff old.txt new.txt --format sql --dialect postgres` with the files old.txt and new.txt:
+    table people                              table users was people note 'Who may log in'
+      id int key note 'Number'                  id int key
+      name varchar(40)                          name text note 'It''s shown'
+                                                age int null note 'In years'
+prints
+    ALTER TABLE "people" RENAME TO "users";
+    ALTER TABLE "users" ADD COLUMN "age" INTEGER;
+    COMMENT ON COLUMN "users"."age" IS 'In years';
+    COMMENT ON COLUMN "users"."id" IS NULL;
+    ALTER TABLE "users" ALTER COLUMN "name" TYPE TEXT;
+    COMMENT ON COLUMN "users"."name" IS 'It''s shown';
+    COMMENT ON TABLE "users" IS 'Who may log in';
+with `--dialect mysql`
+    ALTER TABLE `people` RENAME TO `users`;
+    ALTER TABLE `users` ADD COLUMN `age` INT COMMENT 'In years';
+    ALTER TABLE `users` MODIFY COLUMN `id` INT NOT NULL;
+    ALTER TABLE `users` MODIFY COLUMN `name` TEXT NOT NULL COMMENT 'It''s shown';
+    ALTER TABLE `users` COMMENT 'Who may log in';
+and with `--format text`
+    ~ table people -> users
+    + column users.age
+    * column users.id: note 'Number' -> none
+    * column users.name: type varchar(40) -> text; note none -> 'It''s shown'
+    * table users: note none -> 'Who may log in'

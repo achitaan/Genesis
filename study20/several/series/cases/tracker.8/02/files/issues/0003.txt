@@ -1,0 +1,9 @@
+title: Print a note
+status: active
+priority: 3
+owner: bob
+labels:
+needs: 1
+
+2026-03-03 bob: opened
+2026-03-04 bob: status open -> active

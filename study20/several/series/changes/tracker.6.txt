@@ -1,0 +1,59 @@
+Please change the program "tracker" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+The time that people spend on issues is to be recorded in the project and reported.
+
+1. RECORDING TIME
+    work   ID TIME [TEXT]     --by P --on DATE
+- Like every command it also takes --store. TIME is hours, minutes or both: `2h`, `45m` or `2h30m`, with 1 to 9999 hours and 1 to 59 minutes, both
+  without leading zeros. TEXT has the same form as in `say`.
+- The command adds the event `worked TIME`, or `worked TIME: TEXT` if TEXT is given, and prints `#ID worked TIME, SUM in all`, where SUM is the time
+  of all such events of the issue, the new one included. It is allowed for active and closed issues.
+- Sums are written like a TIME, with as many hours as needed, without leading zeros and without a part that is 0, for example `30h`, `1h5m` or
+  `45m`. No time at all is `0m`.
+- Refused: first the same three reasons as for `say`; then `#ID is open` if the status is open; then `P has more than 24h on DATE` if P would then
+  have more than 24 hours in all issues together with DATE as the day of the event.
+- In the files, an event that begins with `worked ` but does not have one of the two forms above is not the right form.
+
+2. IN THE OTHER COMMANDS
+- `worked` and `minutes` now also belong to the words that cannot be names of own fields. (Projects that have such a field do not occur.)
+- show, text and markdown: a new field `worked` with the sum of the issue, directly after `needed by`. show and list, json: a new key `minutes`,
+  directly after `updated`, with the sum in minutes as a number. list, csv: a new column `minutes` in the same place, `0` without work.
+- Queries: a new field `worked`, the sum of the issue, with the operators = != < <= > >=; VALUE is a TIME or `0m`. --sort: a new KEY `worked`, the
+  smallest sum first.
+- history, summary: a new last column `WORKED` with the sum of the times of the events of each person and, in the line `total`, of all of them.
+  Events with work are no longer counted under CHANGED. The other formats stay as they are and show these events like any other.
+
+3. THE COMMAND hours
+    hours  [QUERY] [--by person|issue|label|month] [--from DATE] [--to DATE] [--format table|csv]
+It reports the events with work of all issues found by QUERY (without it, of all issues), with --from only those on that day or later, with --to only
+those on that day or earlier. --from later than --to is wrong usage. The defaults are --by person and --format table. The groups are
+- person: the person of the event, in the order of project.txt;
+- issue: the issue, written `#3`, by number;
+- label: each label of the issue, in the order of project.txt, and then `none` for issues without labels. An event counts under every label that its
+  issue has;
+- month: the month of the event, written `2026-03`, the earliest first.
+Only groups with work are shown. table: a heading, a line per group and a last line `total`, in columns like those of `list`. The heading is
+`PERSON  EVENTS  TIME`, with ISSUE, LABEL or MONTH as first word for the others; EVENTS is the number of events, TIME the sum. The line `total`
+counts every event once, also with --by label. Without any work the only line is `no work`.
+csv: a line `person,events,minutes` (or `issue`, `label`, `month` as first word), then a line for each group, with the sum in minutes as a number.
+There is no line for the total; without any work only the first line is printed.
+
+4. EXAMPLE
+`python3 tracker/main.py work 1 1h45m "Found the cause" --by ann --on 2026-03-12` with the files issues/project.txt and issues/0001.txt:
+    name: Notes app            title: Crash on save
+    people: ann, bob           status: active
+    labels: bug, ui            priority: 1
+                               owner: ann
+                               labels: bug, ui
+                               needs:
+                               (an empty line)
+                               2026-03-09 bob: opened
+                               2026-03-10 ann: status open -> active
+                               2026-03-11 bob: worked 30m
+prints `#1 worked 1h45m, 2h15m in all` and adds the line `2026-03-12 ann: worked 1h45m: Found the cause` to issues/0001.txt. After it
+`show 1` has the line `worked: 2h15m` after `needed by: none`, and `hours` prints
+    PERSON  EVENTS  TIME
+    ann     1       1h45m
+    bob     1       30m
+    total   2       2h15m

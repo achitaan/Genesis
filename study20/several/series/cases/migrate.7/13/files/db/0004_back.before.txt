@@ -1,0 +1,3 @@
+# by hand
+table a was b note 'x'
+    id int key

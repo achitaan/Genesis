@@ -1,0 +1,1 @@
+make p2.txt people --dialect mysql --dir db/m

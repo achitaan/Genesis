@@ -1,0 +1,18 @@
+title: Update the and/or help
+status: active
+priority: 3
+owner: zoe
+due: 2026-02-03
+labels: docs
+needs: 1, 4
+severity: low
+customer: Rose, Hill & Co
+
+2026-02-02 tom: opened
+2026-02-10 zoe: status open -> active
+2026-02-12 zoe: due none -> 2026-02-03
+2026-02-20 tom: severity none -> low
+2026-02-20 tom: customer none -> Rose, Hill & Co
+2026-02-22 zoe: worked 7h: Half of it
+2026-03-02 li-wei: worked 1h
+2026-03-02 li-wei: worked 5m

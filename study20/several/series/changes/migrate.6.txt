@@ -1,0 +1,60 @@
+Please change the program "migrate" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+Our schema has become too long for one file, and some tables are shared by several projects. A schema file can now take in other files.
+
+1. THE INCLUDE LINE
+    include PATH                         takes in another schema file
+- PATH is made of letters, digits, `_`, `.`, `-` and `/`, without spaces, and does not begin with `/`. It is relative to the folder of the file in
+  which the line stands. An include line can stand anywhere, also before the first table line. A line that begins with the word include is never a
+  column. (Columns with this name do not occur.) An include line of another form is a syntax error.
+- The tables of the other file take their place in the schema where the include line stands: after the tables that have been read before it, and
+  before those of the lines after it. The other file can itself include files.
+- A file is taken in only once. If it has been read already, or its reading has begun but is not finished, the line has no effect (but see the next
+  point). Two files are the same if their names are equal after the parts `.` and `..` have been taken out as in section 2, also for the FILE of the
+  command line. So files may include each other.
+- An include line, with or without effect, ends the table above it: a line for a column, an index, a key and so on after it belongs to no table and is
+  a syntax error, unless a new table line comes first. An included file too begins without a table: such a line before its own first table line is
+  a syntax error.
+
+2. NAMES OF FILES AND PROBLEMS
+- In what the program prints, an included file is named by the folder of the including file, a `/` and PATH, all without the parts `.` and with `..`
+  and the folder before it taken out: `include ../common/people.txt` in shop/all.txt gives `common/people.txt`. If the folder is the one in which
+  the program was started, it is left out. The FILE of the command line is printed as it was given.
+- Problems are printed with the name and the line number of the file in which the line stands.
+- A file that cannot be read gives the problem `FILE:LINE: cannot read PATH` at the include line, with the name in the form above as PATH. Lines are
+  read in the order in which they take their place in the schema. The first line in this order that is a syntax error or includes a file that cannot
+  be read is reported, and nothing else. The status is 3 as usual.
+- All other problems are found in the schema as a whole; "further up" now means earlier in this order. They are sorted by file, the files in the
+  order in which their reading began (so the FILE of the command line comes first), and within a file as before.
+
+3. THE COMMANDS
+- All commands that read schema files take in the included files. The output does not show where a table came from: format prints the whole schema
+  without include lines, and so does `make` write DIR/schema.txt.
+- There is a new command that shows which files belong to a schema:
+      files  FILE
+  It reads and checks FILE as usual and prints a line `NAME: T tables` for each file, in the order in which their reading began, with the
+  number of the tables that stand in this file itself (also `0 tables` and `1 tables`).
+
+4. EXAMPLE
+`python3 migrate/main.py format shop/all.txt` with the files shop/all.txt, shop/orders.txt and common/people.txt:
+    include orders.txt                table orders                      # shared with the club
+                                        id bigint key                   table people
+    table articles                      buyer int -> people.id            id int key
+      id int key                      include ../common/people.txt        name text
+prints
+    table orders
+      id bigint key
+      buyer int -> people.id
+    (an empty line)
+    table people
+      id int key
+      name text
+    (an empty line)
+    table articles
+      id int key
+and `python3 migrate/main.py files shop/all.txt` prints
+    shop/all.txt: 1 tables
+    shop/orders.txt: 1 tables
+    common/people.txt: 1 tables
+If the last line of common/people.txt were `name texts`, the first command would print `common/people.txt:4: syntax error`.

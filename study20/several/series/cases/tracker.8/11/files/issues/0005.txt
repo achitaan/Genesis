@@ -1,0 +1,13 @@
+title: Add an index to orders
+status: dropped
+priority: 2
+owner: tom
+due: 2026-02-15
+labels: api
+needs: 4
+seen: 2026-01-10
+
+2026-01-15 li-wei: opened
+2026-02-02 mia: due none -> 2026-02-15
+2026-02-21 tom: seen none -> 2026-01-10
+2026-03-05 mia: status open -> dropped

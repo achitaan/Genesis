@@ -1,0 +1,56 @@
+Please change the program "tracker" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+An issue can have a day on which it is due, and there is a new command that shows what has to be done next.
+
+1. THE FIELD due
+- The value is a DATE, or empty for no due date. In the file of an issue it stands in a line `due: 2026-03-20` between the lines `owner` and
+  `labels`. If the issue has no due date, this line is left out, so all files written so far remain valid and look the same. A line `due:` without
+  a date, or in another place, does not have the right form.
+- `new` has one more option, `--due DATE`; without it there is no due date. `set` has one more field, `due`, whose VALUE is a DATE or empty. Its
+  event has the usual form, for example `due none -> 2026-03-20`.
+- An issue cannot be due before the day on which it was created. For both commands the reason is `due 2026-03-01 is before 2026-03-09`, first the
+  due date that was asked for, then the day on which the issue was (or would be) created. In `new` it is checked after all other reasons; in `set`
+  it is the reason of the field (step 3).
+- Queries have one more field, `due`, with the operators = != < <= > >=. VALUE is a DATE, or with = and != also the word none, for an issue without
+  a due date; `none` with another operator is wrong usage. An issue without a due date is never found by < <= > >= and by = with a DATE.
+- --sort has one more KEY, `due`: the earliest day first, issues without a due date after all others; with `:desc` it is the opposite order, so
+  that issues without a due date come first.
+- show, text and markdown: one more field `due`, between `owner` and `labels`, with `none` if there is no due date.
+- show and list, json: one more key `due` between `owner` and `labels`, `""` without a due date. list, csv: one more column `due` between `owner`
+  and `labels`, empty without a due date. The table of `list` and the command `board` stay as they are.
+
+2. THE COMMAND agenda
+    agenda [QUERY] --on DATE
+Like every command it also takes --store. It shows the issues found by QUERY (without it, all) that are not closed, in five groups in this order:
+`overdue` (due before DATE), `today` (due on DATE), `week` (due on one of the seven days after DATE), `later` (due after that) and `undated` (no due
+date). For each group with issues it prints a line with the name of the group and a colon, and then a line for each of its issues:
+    overdue:
+      #4 2026-03-01 ann: Crash on save (8 days late)
+      #6 2026-03-08 none: Wrong colour (1 days late) (waits for #2, #5)
+    undated:
+      #9 bob: Write the manual
+The line has two spaces, `#ID`, the due date (not in the group `undated`), the owner, or `none` for nobody, a colon and the title. In the group
+`overdue` ` (N days late)` follows, N being the number of days from the due date to DATE. If needed issues are not closed, ` (waits for #2, #5)`
+comes at the end, with those that are not, by number. In a group the issues are sorted by due date, then by priority (1 first), then by id. There
+are no empty lines. If no group has an issue, the only line is `nothing to do`.
+
+3. EXAMPLE
+`python3 tracker/main.py agenda --on 2026-03-10` with the files issues/project.txt, issues/0001.txt and issues/0002.txt:
+    name: Notes app             title: Crash on save            title: Write the manual
+    people: ann, bob            status: active                  status: open
+    labels: bug, docs           priority: 1                     priority: 3
+                                owner: ann                      owner:
+                                due: 2026-03-08                 labels: docs
+                                labels: bug                     needs: 1
+                                needs:                          (an empty line)
+                                (an empty line)                 2026-03-09 bob: opened
+                                2026-03-02 bob: opened
+                                2026-03-04 ann: status open -> active
+prints
+    overdue:
+      #1 2026-03-08 ann: Crash on save (2 days late)
+    undated:
+      #2 none: Write the manual (waits for #1)
+No file changes. `python3 tracker/main.py set 2 due=2026-03-17 --by bob --on 2026-03-10` would print `#2 due none -> 2026-03-17`, and from then on
+issues/0002.txt has the line `due: 2026-03-17` between `owner:` and `labels: docs`, and the event `2026-03-10 bob: due none -> 2026-03-17`.

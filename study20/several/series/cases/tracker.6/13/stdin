@@ -1,0 +1,6 @@
+work 2 1h --by tom --on 2026-02-24
+hours "severity>=mid or seen=2026-01-10" --by issue
+hours "worked=0m"
+hours --format csv --to 2026-01-31
+show 2 --format json
+work 2 60m --by tom --on 2026-02-24

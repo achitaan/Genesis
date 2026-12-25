@@ -1,0 +1,150 @@
+"""The commands that change the store, and their rules."""
+from trackerlib import store
+from trackerlib import values
+from trackerlib.assignments import in_full
+from trackerlib.errors import refused
+from trackerlib.model import Event
+from trackerlib.model import Issue
+from trackerlib.model import Project
+
+TRANSITIONS = {
+    "open": ["active", "dropped"],
+    "active": ["open", "done", "dropped"],
+    "done": ["open"],
+    "dropped": ["open"],
+}
+
+
+def check_person(project, person):
+    if person not in project.people:
+        raise refused("unknown person " + person)
+
+
+def check_labels(project, labels):
+    for label in labels:
+        if label not in project.labels:
+            raise refused("unknown label " + label)
+
+
+def open_issue(project, number, person, day):
+    """The issue that `set` or `say` may write to."""
+    if not project.has_issue(number):
+        raise refused("no issue " + str(number))
+    check_person(project, person)
+    issue = project.issue(number)
+    if day < issue.updated():
+        raise refused("#" + str(number) + " was changed on " + issue.updated())
+    return issue
+
+
+def check_status(project, issue, status):
+    tag = "#" + str(issue.number)
+    if status not in TRANSITIONS[issue.status]:
+        raise refused(tag + " cannot go from " + issue.status + " to " + status)
+    if status == "done":
+        waiting = project.open_needs(issue.needs)
+        if len(waiting) > 0:
+            raise refused(tag + " waits for " + values.id_list(waiting))
+
+
+def check_needs(project, issue, numbers):
+    for number in numbers:
+        if not project.has_issue(number):
+            raise refused("no issue " + str(number))
+    for number in numbers:
+        if project.reaches(number, issue.number):
+            raise refused("#" + str(issue.number) + " would need itself")
+
+
+def check_due(due, created):
+    if due != "" and due < created:
+        raise refused("due " + due + " is before " + created)
+
+
+def apply(project, issue, change):
+    """Make one change in memory; returns the event text, or None."""
+    old = issue.field_text(change.field)
+    new = change.written()
+    if old == new:
+        return None
+    if change.field != "status" and issue.is_closed():
+        raise refused("#" + str(issue.number) + " is " + issue.status)
+    if change.field == "title":
+        issue.title = change.text
+    elif change.field == "priority":
+        issue.priority = int(change.text)
+    elif change.field == "owner":
+        if change.text != "":
+            check_person(project, change.text)
+        issue.owner = change.text
+    elif change.field == "due":
+        check_due(change.text, issue.created())
+        issue.due = change.text
+    elif change.field == "labels":
+        check_labels(project, change.names)
+        issue.labels = change.names
+    elif change.field == "status":
+        check_status(project, issue, change.text)
+        issue.status = change.text
+    else:
+        check_needs(project, issue, change.numbers)
+        issue.needs = change.numbers
+    if old == "":
+        old = "none"
+    if new == "":
+        new = "none"
+    return change.field + " " + old + " -> " + new
+
+
+def change_issues(folder, numbers, assignments, person, day):
+    """Make the changes in each issue; nothing is written if one is refused."""
+    project = store.load(folder)
+    changed = []
+    lines = []
+    for number in numbers:
+        issue = open_issue(project, number, person, day)
+        count = len(issue.events)
+        for assignment in assignments:
+            text = apply(project, issue, in_full(assignment, issue))
+            if text is not None:
+                issue.events.append(Event(day, person, text))
+                lines.append("#" + str(number) + " " + text)
+        if len(issue.events) > count:
+            changed.append(issue)
+    if len(lines) == 0:
+        return ["no change"]
+    store.save_issues(folder, changed)
+    return lines
+
+
+def add_comment(folder, numbers, text, person, day):
+    project = store.load(folder)
+    issues = []
+    for number in numbers:
+        issue = open_issue(project, number, person, day)
+        issue.events.append(Event(day, person, "says " + text))
+        issues.append(issue)
+    store.save_issues(folder, issues)
+    return ["#" + str(number) + " noted" for number in numbers]
+
+
+def add_issue(folder, title, priority, owner, due, labels, person, day):
+    project = store.load(folder)
+    check_person(project, person)
+    if owner != "":
+        check_person(project, owner)
+    check_labels(project, labels)
+    check_due(due, day)
+    issue = Issue(len(project.issues) + 1, title)
+    issue.priority = priority
+    issue.owner = owner
+    issue.due = due
+    issue.labels = labels
+    issue.events.append(Event(day, person, "opened"))
+    store.save_issue(folder, issue)
+    return ["added #" + str(issue.number)]
+
+
+def init_project(folder, name, people, labels):
+    store.create_project(folder, Project(name, people, labels))
+    return ["started " + name]

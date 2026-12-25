@@ -1,0 +1,1 @@
+list "worked>=30m and worked!=1h" --sort worked:desc --format csv

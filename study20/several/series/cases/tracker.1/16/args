@@ -1,0 +1,1 @@
+list "blocked=no and (label~U or owner=none)" --sort priority:desc

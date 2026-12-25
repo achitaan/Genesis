@@ -223,7 +223,19 @@ The 32 changed programs again, before (0d8cc94) and after, on a machine with fou
 
 The programs got faster as well: 1.2 times on average over the 32, with the slowest change a loss of 5%. They now run 1.7 to 13.3 times as fast as in CPython, with a median of 5.4. All 32 build at the first attempt and match CPython in 800 separate runs, 48 programs of sets eight, eleven and thirteen match in 3,216 runs, and the test suite passes.
 
-Four of the 32 still take more than 13 seconds. The slowest, at 41 seconds, needs half of that for the analysis, because its types are worked out in three ways. The gain is largest when a build has the machine to itself, since the processor time fell by only 10%. The edit test above was not repeated with the faster builds.
+Four of the 32 still take more than 13 seconds. The slowest, at 41 seconds, needs half of that for the analysis, because its types are worked out in three ways. The gain is largest when a build has the machine to itself, since the processor time fell by only 10%.
+
+**The edit test again, with the faster builds** (compiler 6c7570c). The same change requests and starting programs, eight new sessions, all at the same time as before:
+
+| | Native builds | Plain Python |
+|---|---:|---:|
+| Average time per session, for all eight changes | 8.2 minutes (was 9.4) | 6.9 minutes (was 6.0) |
+| Of that, building | 2.0 minutes (was 3.4) | none |
+| Changed programs that build at the first attempt | 32 of 32 | 32 of 32, built afterwards |
+| Builds that differ from CPython in separate runs | 0 of 800 | 0 of 800 |
+| Answers that differ from the reference programs | 5 of 800 | 4 of 800 |
+
+**The extra time went from 55% to 19%, but part of that is chance.** One session in plain Python tested much longer than the others (10.2 minutes against 5.5 to 6.0). The build times are the steadier measure: 3.4 minutes became 2.0, with a median of 12 seconds a build instead of 22. Set against the average of all eight sessions in plain Python, 6.5 minutes, that is about 31% more. The four builds beyond the first of a program were repeats by choice, not refusals. The one new wrong answer is a session that does not accept `digits 007`, which the request leaves open.
 
 ### Wrong output without an error
 

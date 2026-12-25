@@ -1,0 +1,1151 @@
+"""A small deductive database: facts, rules, constraints and queries."""
+import sys
+from dataclasses import dataclass
+
+KEYWORDS = ("if", "not", "is", "mod", "then", "by")
+COMPARISONS = ("=", "!=", "<", "<=", ">", ">=")
+LIMIT = 999999
+MAX_DERIVED = 2000
+MAX_ANSWERS = 20
+ATOM_KINDS = ("atom", "not", "count")  # the kinds of conditions that have an atom
+TEXT_COMMANDS = ("fact", "forget", "rule", "never", "ask", "suppose", "count", "why")
+# The least and the greatest number of fields.
+PLAIN_COMMANDS = {
+    "drop": (2, 2), "facts": (1, 2), "rules": (0, 0), "check": (0, 0), "relations": (0, 0),
+    "mark": (0, 0), "back": (0, 0), "keep": (0, 0),
+}
+
+
+class CommandError(Exception):
+    pass
+
+
+# A value is (0, number, "") or (1, 0, name), so that numbers sort before names.
+def number_value(number):
+    return (0, number, "")
+
+
+def name_value(name):
+    return (1, 0, name)
+
+
+def show_value(value):
+    if value[0] == 0:
+        return str(value[1])
+    return value[2]
+
+
+@dataclass
+class Term:
+    kind: str          # "value", "var" or "wild"
+    value: tuple       # the constant, for kind "value"
+    name: str          # the variable name, for kind "var"
+
+
+@dataclass
+class Atom:
+    relation: str
+    terms: list
+
+
+@dataclass
+class Expr:
+    op: str            # "term" or an arithmetic operator
+    term: Term
+    args: list         # two operands for an operator
+
+
+@dataclass
+class Cond:
+    kind: str          # "atom", "not", "cmp", "is" or "count"
+    atom: Atom
+    op: str
+    left: Term
+    right: Term
+    expr: Expr
+
+
+@dataclass
+class Rule:
+    head: Atom
+    body: list
+
+
+NO_TERM = Term("wild", number_value(0), "")
+NO_ATOM = Atom("", [])
+NO_EXPR = Expr("term", NO_TERM, [])
+
+
+# ---------------------------------------------------------------- reading
+
+@dataclass
+class Token:
+    text: str
+    kind: str          # "name", "var", "number", "wild", "keyword", "symbol", "end"
+    column: int
+
+
+def is_word_char(char):
+    return char.isalnum() or char == "_"
+
+
+def is_name(word):
+    if not "a" <= word[0] <= "z" or word in KEYWORDS:
+        return False
+    for char in word:
+        if "A" <= char <= "Z":
+            return False
+    return True
+
+
+def classify(word, column):
+    if word in KEYWORDS:
+        return "keyword"
+    if word == "_":
+        return "wild"
+    if word.isdigit():
+        if int(word) > LIMIT:
+            raise CommandError(f"column {column}: number too large")
+        return "number"
+    if "A" <= word[0] <= "Z":
+        return "var"
+    if is_name(word):
+        return "name"
+    raise CommandError(f"column {column}: bad word {word}")
+
+
+def tokenize(line, start):
+    tokens = []
+    position = start
+    while position < len(line):
+        char = line[position]
+        column = position + 1
+        if char == " ":
+            position += 1
+        elif is_word_char(char):
+            end = position
+            while end < len(line) and is_word_char(line[end]):
+                end += 1
+            word = line[position:end]
+            tokens.append(Token(word, classify(word, column), column))
+            position = end
+        else:
+            pair = line[position:position + 2]
+            if pair in ("!=", "<=", ">="):
+                symbol = pair
+            elif char in "(),=<>+-*/":
+                symbol = char
+            else:
+                raise CommandError(f"column {column}: unexpected character {char}")
+            tokens.append(Token(symbol, "symbol", column))
+            position += len(symbol)
+    tokens.append(Token("", "end", len(line.rstrip(" ")) + 1))
+    return tokens
+
+
+class Parser:
+    def __init__(self, tokens):
+        self.tokens = tokens
+        self.index = 0
+
+    def peek(self):
+        return self.tokens[self.index]
+
+    def fail(self):
+        token = self.peek()
+        if token.kind == "end":
+            raise CommandError(f"column {token.column}: unexpected end")
+        raise CommandError(f"column {token.column}: unexpected {token.text}")
+
+    def take(self):
+        token = self.peek()
+        self.index += 1
+        return token
+
+    def accept(self, text):
+        if self.peek().text == text:
+            self.index += 1
+            return True
+        return False
+
+    def expect(self, text):
+        if not self.accept(text):
+            self.fail()
+
+    def finish(self):
+        if self.peek().kind != "end":
+            self.fail()
+
+    def variable(self):
+        if self.peek().kind != "var":
+            self.fail()
+        return self.take().text
+
+    def term(self, wild_allowed):
+        token = self.peek()
+        if token.kind == "name":
+            self.take()
+            return Term("value", name_value(token.text), "")
+        if token.kind == "number":
+            self.take()
+            return Term("value", number_value(int(token.text)), "")
+        if token.text == "-":
+            self.take()
+            if self.peek().kind != "number":
+                self.fail()
+            return Term("value", number_value(-int(self.take().text)), "")
+        if token.kind == "var":
+            self.take()
+            return Term("var", number_value(0), token.text)
+        if token.kind == "wild" and wild_allowed:
+            self.take()
+            return NO_TERM
+        self.fail()
+        return NO_TERM
+
+    def atom(self):
+        if self.peek().kind != "name":
+            self.fail()
+        relation = self.take().text
+        terms = []
+        if self.accept("("):
+            terms.append(self.term(True))
+            while self.accept(","):
+                terms.append(self.term(True))
+            self.expect(")")
+        return Atom(relation, terms)
+
+    def atoms(self):
+        result = [self.atom()]
+        while self.accept(","):
+            result.append(self.atom())
+        return result
+
+    def comparison(self, left):
+        if self.peek().text not in COMPARISONS:
+            self.fail()
+        op = self.take().text
+        right = self.term(False)
+        return Cond("cmp", NO_ATOM, op, left, right, NO_EXPR)
+
+    def cond(self):
+        token = self.peek()
+        if token.text == "not":
+            self.take()
+            return Cond("not", self.atom(), "", NO_TERM, NO_TERM, NO_EXPR)
+        if token.kind == "name":
+            following = self.tokens[self.index + 1].text
+            if following in COMPARISONS:
+                return self.comparison(self.term(False))
+            return Cond("atom", self.atom(), "", NO_TERM, NO_TERM, NO_EXPR)
+        left = self.term(False)
+        if left.kind == "var" and self.accept("is"):
+            if self.accept("count"):
+                return Cond("count", self.atom(), "", left, NO_TERM, NO_EXPR)
+            return Cond("is", NO_ATOM, "", left, NO_TERM, self.expression())
+        return self.comparison(left)
+
+    def conds(self):
+        result = [self.cond()]
+        while self.accept(","):
+            result.append(self.cond())
+        return result
+
+    def expression(self):
+        result = self.product()
+        while self.peek().text in ("+", "-"):
+            op = self.take().text
+            result = Expr(op, NO_TERM, [result, self.product()])
+        return result
+
+    def product(self):
+        result = self.operand()
+        while self.peek().text in ("*", "/", "mod"):
+            op = self.take().text
+            result = Expr(op, NO_TERM, [result, self.operand()])
+        return result
+
+    def operand(self):
+        if self.accept("("):
+            inner = self.expression()
+            self.expect(")")
+            return inner
+        if self.peek().kind == "name":
+            self.fail()
+        return Expr("term", self.term(False), [])
+
+
+# ---------------------------------------------------------------- printing
+
+def show_term(term, bindings):
+    if term.kind == "wild":
+        return "_"
+    if term.kind == "var":
+        if term.name in bindings:
+            return show_value(bindings[term.name])
+        return term.name
+    return show_value(term.value)
+
+
+def show_atom(atom, bindings):
+    if not atom.terms:
+        return atom.relation
+    inner = ", ".join([show_term(term, bindings) for term in atom.terms])
+    return f"{atom.relation}({inner})"
+
+
+def rank(expr):
+    if expr.op in ("+", "-"):
+        return 1
+    if expr.op in ("*", "/", "mod"):
+        return 2
+    return 3
+
+
+def show_expr(expr, bindings):
+    if expr.op == "term":
+        return show_term(expr.term, bindings)
+    left = show_expr(expr.args[0], bindings)
+    right = show_expr(expr.args[1], bindings)
+    if rank(expr.args[0]) < rank(expr):
+        left = f"({left})"
+    if rank(expr.args[1]) <= rank(expr):
+        right = f"({right})"
+    return f"{left} {expr.op} {right}"
+
+
+def show_cond(cond, bindings):
+    if cond.kind == "atom":
+        return show_atom(cond.atom, bindings)
+    if cond.kind == "not":
+        return "not " + show_atom(cond.atom, bindings)
+    left = show_term(cond.left, bindings)
+    if cond.kind == "is":
+        return f"{left} is {show_expr(cond.expr, bindings)}"
+    if cond.kind == "count":
+        return f"{left} is count {show_atom(cond.atom, bindings)}"
+    return f"{left} {cond.op} {show_term(cond.right, bindings)}"
+
+
+def show_conds(conds):
+    return ", ".join([show_cond(cond, {}) for cond in conds])
+
+
+def show_fact(relation, row):
+    if not row:
+        return relation
+    inner = ", ".join([show_value(value) for value in row])
+    return f"{relation}({inner})"
+
+
+# ---------------------------------------------------------------- variables
+
+def atom_variables(atom):
+    return [term.name for term in atom.terms if term.kind == "var"]
+
+
+def cond_atoms(conds):
+    return [cond.atom for cond in conds if cond.kind in ATOM_KINDS]
+
+
+def expr_terms(expr):
+    if expr.op == "term":
+        return [expr.term]
+    return expr_terms(expr.args[0]) + expr_terms(expr.args[1])
+
+
+def cond_terms(cond):
+    if cond.kind in ("atom", "not"):
+        return cond.atom.terms
+    if cond.kind == "cmp":
+        return [cond.left, cond.right]
+    if cond.kind == "count":
+        return [cond.left] + cond.atom.terms
+    return [cond.left] + expr_terms(cond.expr)
+
+
+def variables_in_order(conds):
+    names = []
+    for cond in conds:
+        for term in cond_terms(cond):
+            if term.kind == "var" and term.name not in names:
+                names.append(term.name)
+    return names
+
+
+def require_ground(atoms):
+    for atom in atoms:
+        for term in atom.terms:
+            if term.kind == "var":
+                raise CommandError(f"{term.name} is not known")
+            if term.kind == "wild":
+                raise CommandError("_ is not known")
+
+
+def require_known(conds):
+    """Check that every variable is known where it is used; return the known ones."""
+    known = set()
+    for cond in conds:
+        if cond.kind == "atom":
+            known.update(atom_variables(cond.atom))
+            continue
+        needed = cond_terms(cond)
+        if cond.kind == "is":
+            needed = expr_terms(cond.expr)
+        elif cond.kind == "count":
+            needed = cond.atom.terms
+        for term in needed:
+            if term.kind == "var" and term.name not in known:
+                raise CommandError(f"{term.name} is not known")
+            if term.kind == "wild" and cond.kind not in ("not", "count"):
+                raise CommandError("_ is not known")
+        if cond.kind in ("is", "count"):
+            known.add(cond.left.name)
+    return known
+
+
+# ---------------------------------------------------------------- matching
+
+class Table:
+    """A set of rows with an index for every column."""
+
+    def __init__(self):
+        self.rows = []
+        self.members = set()
+        self.columns = {}
+
+    def add(self, row):
+        if row in self.members:
+            return False
+        self.members.add(row)
+        self.rows.append(row)
+        for column, value in enumerate(row):
+            key = (column, value)
+            if key not in self.columns:
+                self.columns[key] = []
+            self.columns[key].append(row)
+        return True
+
+    def candidates(self, atom, bindings):
+        for column, term in enumerate(atom.terms):
+            if term.kind == "value":
+                return self.columns.get((column, term.value), [])
+            if term.kind == "var" and term.name in bindings:
+                return self.columns.get((column, bindings[term.name]), [])
+        return self.rows
+
+
+def fit(atom, row, bindings):
+    """Return the bindings extended so that the atom equals the row, or None."""
+    result = dict(bindings)
+    for term, value in zip(atom.terms, row):
+        if term.kind == "value":
+            if term.value != value:
+                return None
+        elif term.kind == "var":
+            if term.name not in result:
+                result[term.name] = value
+            elif result[term.name] != value:
+                return None
+    return result
+
+
+def evaluate(expr, bindings):
+    """The value of an expression, or None if the condition cannot hold."""
+    if expr.op == "term":
+        if expr.term.kind == "var":
+            return bindings[expr.term.name]
+        return expr.term.value
+    left = evaluate(expr.args[0], bindings)
+    right = evaluate(expr.args[1], bindings)
+    if left is None or right is None or left[0] != 0 or right[0] != 0:
+        return None
+    a = left[1]
+    b = right[1]
+    if expr.op == "+":
+        result = a + b
+    elif expr.op == "-":
+        result = a - b
+    elif expr.op == "*":
+        result = a * b
+    elif b == 0:
+        return None
+    elif expr.op == "/":
+        result = a // b
+    else:
+        result = a % b
+    if result < -LIMIT or result > LIMIT:
+        return None
+    return number_value(result)
+
+
+def term_value(term, bindings):
+    if term.kind == "var":
+        return bindings[term.name]
+    return term.value
+
+
+def compare(op, a, b):
+    if op == "=":
+        return a == b
+    if op == "!=":
+        return a != b
+    if op == "<":
+        return a < b
+    if op == "<=":
+        return a <= b
+    if op == ">":
+        return a > b
+    return a >= b
+
+
+def count_fitting(atom, bindings, table):
+    count = 0
+    for row in table.candidates(atom, bindings):
+        if fit(atom, row, bindings) is not None:
+            count += 1
+    return count
+
+
+def test_cond(cond, bindings, tables):
+    """Apply a condition that is not a positive atom; return bindings or None."""
+    if cond.kind == "not":
+        table = tables[cond.atom.relation]
+        for row in table.candidates(cond.atom, bindings):
+            if fit(cond.atom, row, bindings) is not None:
+                return None
+        return bindings
+    if cond.kind == "cmp":
+        a = term_value(cond.left, bindings)
+        b = term_value(cond.right, bindings)
+        if compare(cond.op, a, b):
+            return bindings
+        return None
+    if cond.kind == "count":
+        value = number_value(count_fitting(cond.atom, bindings, tables[cond.atom.relation]))
+    else:
+        value = evaluate(cond.expr, bindings)
+    if value is None:
+        return None
+    name = cond.left.name
+    if name in bindings:
+        if bindings[name] == value:
+            return bindings
+        return None
+    result = dict(bindings)
+    result[name] = value
+    return result
+
+
+def solutions(conds, sources, tables, start):
+    """Yield (bindings, rows) for every way in which all conditions hold.
+
+    sources[i] is the table that the i-th condition takes its rows from, if it
+    is a positive atom; "not" and "count" conditions always look at the complete
+    tables.
+    """
+    stack = [(0, start, ())]
+    while stack:
+        index, bindings, used = stack.pop()
+        if index == len(conds):
+            yield bindings, used
+            continue
+        cond = conds[index]
+        if cond.kind == "atom":
+            for row in sources[index].candidates(cond.atom, bindings):
+                extended = fit(cond.atom, row, bindings)
+                if extended is not None:
+                    stack.append((index + 1, extended, used + (row,)))
+        else:
+            extended = test_cond(cond, bindings, tables)
+            if extended is not None:
+                stack.append((index + 1, extended, used))
+
+
+def head_row(rule, bindings):
+    return tuple([term_value(term, bindings) for term in rule.head.terms])
+
+
+def sources_for(conds, tables):
+    return [tables.get(cond.atom.relation) for cond in conds]
+
+
+# ---------------------------------------------------------------- derivation
+
+def layers(rules, relations):
+    """The layer of every relation, or None if there are no possible layers."""
+    result = {name: 0 for name in relations}
+    heads = set()
+    for rule in rules:
+        heads.add(rule.head.relation)
+        result[rule.head.relation] = 1
+    changed = True
+    while changed:
+        changed = False
+        for rule in rules:
+            head = rule.head.relation
+            for cond in rule.body:
+                if cond.kind not in ATOM_KINDS:
+                    continue
+                wanted = result[cond.atom.relation]
+                if cond.kind != "atom":
+                    wanted += 1
+                if wanted > result[head]:
+                    if wanted > len(heads) + 1:
+                        return None
+                    result[head] = wanted
+                    changed = True
+    return result
+
+
+class Model:
+    """All facts, given and derived."""
+
+    def __init__(self, relations, given, rules):
+        self.tables = {}
+        self.given = given
+        self.derived = 0
+        self.too_many = False
+        for name in relations:
+            table = Table()
+            for row in given[name]:
+                table.add(row)
+            self.tables[name] = table
+        layer_of = layers(rules, relations)
+        for layer in sorted(set(layer_of.values())):
+            if layer > 0 and not self.too_many:
+                group = [rule for rule in rules if layer_of[rule.head.relation] == layer]
+                self.saturate(group)
+
+    def add(self, relation, row, delta):
+        if not self.tables[relation].add(row):
+            return
+        self.derived += 1
+        if self.derived > MAX_DERIVED:
+            self.too_many = True
+        if relation not in delta:
+            delta[relation] = Table()
+        delta[relation].add(row)
+
+    def apply(self, rule, sources, delta):
+        found = []
+        seen = set()
+        table = self.tables[rule.head.relation]
+        for bindings, used in solutions(rule.body, sources, self.tables, {}):
+            row = head_row(rule, bindings)
+            if row not in table.members and row not in seen:
+                seen.add(row)
+                found.append(row)
+                if self.derived + len(found) > MAX_DERIVED:
+                    break
+        for row in found:
+            self.add(rule.head.relation, row, delta)
+
+    def saturate(self, rules):
+        delta = {}
+        for rule in rules:
+            if not self.too_many:
+                self.apply(rule, sources_for(rule.body, self.tables), delta)
+        while delta and not self.too_many:
+            following = {}
+            for rule in rules:
+                for index, cond in enumerate(rule.body):
+                    if self.too_many:
+                        return
+                    if cond.kind == "atom" and cond.atom.relation in delta:
+                        sources = sources_for(rule.body, self.tables)
+                        sources[index] = delta[cond.atom.relation]
+                        self.apply(rule, sources, following)
+            delta = following
+
+    def heights(self, rules):
+        """The height of every fact, and the facts of each height as tables."""
+        height = {}
+        reached = {name: Table() for name in self.tables}
+        newest = {}
+        for name, rows in self.given.items():
+            for row in rows:
+                height[(name, row)] = 0
+                reached[name].add(row)
+        newest = dict(reached)
+        level = 1
+        while True:
+            found = []
+            for rule in rules:
+                if level == 1:
+                    choices = [sources_for(rule.body, reached)]
+                else:
+                    choices = []
+                    for index, cond in enumerate(rule.body):
+                        if cond.kind == "atom" and cond.atom.relation in newest:
+                            sources = sources_for(rule.body, reached)
+                            sources[index] = newest[cond.atom.relation]
+                            choices.append(sources)
+                for sources in choices:
+                    for bindings, used in solutions(rule.body, sources, self.tables, {}):
+                        key = (rule.head.relation, head_row(rule, bindings))
+                        if key not in height:
+                            height[key] = level
+                            found.append(key)
+            if not found:
+                return height
+            newest = {}
+            for name, row in found:
+                reached[name].add(row)
+                if name not in newest:
+                    newest[name] = Table()
+                newest[name].add(row)
+            level += 1
+
+
+# ---------------------------------------------------------------- the program
+
+@dataclass
+class Mark:
+    """What the database was like when a mark was set."""
+    arity: dict
+    given: dict
+    rules: dict
+    nevers: dict
+    rule_count: int
+    never_count: int
+
+
+class Database:
+    def __init__(self):
+        self.arity = {}
+        self.given = {}
+        self.rules = {}
+        self.nevers = {}
+        self.rule_count = 0
+        self.never_count = 0
+        self.marks = []
+        self.cache = None
+        self.output = []
+
+    def emit(self, text):
+        self.output.append(text)
+
+    def check_relations(self, atoms, may_create):
+        """Check the atoms of a command; return the relations that are new."""
+        new = {}
+        for atom in atoms:
+            name = atom.relation
+            if name in self.arity:
+                expected = self.arity[name]
+            elif name in new:
+                expected = new[name]
+            elif may_create:
+                new[name] = len(atom.terms)
+                continue
+            else:
+                raise CommandError(f"no relation {name}")
+            if len(atom.terms) != expected:
+                raise CommandError(f"{name} has {expected} terms")
+        return new
+
+    def create(self, new):
+        for name, count in new.items():
+            self.arity[name] = count
+            self.given[name] = set()
+            self.cache = None
+
+    def current_rules(self):
+        return [self.rules[number] for number in sorted(self.rules)]
+
+    def model(self, extra):
+        """The model of the given facts, with extra given atoms if any."""
+        if not extra and self.cache is not None:
+            model = self.cache
+        else:
+            given = self.given
+            if extra:
+                given = {name: set(rows) for name, rows in self.given.items()}
+                for atom in extra:
+                    given[atom.relation].add(tuple([term.value for term in atom.terms]))
+            model = Model(self.arity, given, self.current_rules())
+            if not extra:
+                self.cache = model
+        if model.too_many:
+            raise CommandError("too many facts")
+        return model
+
+    def answers(self, model, conds):
+        names = variables_in_order(conds)
+        sources = sources_for(conds, model.tables)
+        found = set()
+        for bindings, used in solutions(conds, sources, model.tables, {}):
+            found.add(tuple([bindings[name] for name in names]))
+        return names, sorted(found)
+
+    def describe(self, names, values):
+        return ", ".join([f"{name} = {show_value(value)}" for name, value in zip(names, values)])
+
+    def print_answers(self, model, conds):
+        names, found = self.answers(model, conds)
+        if not found:
+            self.emit("no")
+        elif not names:
+            self.emit("yes")
+        else:
+            for values in found[:MAX_ANSWERS]:
+                self.emit(self.describe(names, values))
+            if len(found) > MAX_ANSWERS:
+                self.emit(f"{len(found) - MAX_ANSWERS} more")
+            self.emit(f"{len(found)} answers")
+
+    # ---- commands with a text
+
+    def command_fact(self, parser):
+        atoms = parser.atoms()
+        parser.finish()
+        new = self.check_relations(atoms, True)
+        require_ground(atoms)
+        self.create(new)
+        added = 0
+        for atom in atoms:
+            row = tuple([term.value for term in atom.terms])
+            if row not in self.given[atom.relation]:
+                self.given[atom.relation].add(row)
+                self.cache = None
+                added += 1
+        self.emit(f"{added} new facts")
+
+    def command_forget(self, parser):
+        atoms = parser.atoms()
+        parser.finish()
+        self.check_relations(atoms, False)
+        gone = 0
+        for atom in atoms:
+            rows = self.given[atom.relation]
+            matching = [row for row in rows if fit(atom, row, {}) is not None]
+            for row in matching:
+                rows.remove(row)
+                self.cache = None
+                gone += 1
+        self.emit(f"{gone} facts gone")
+
+    def command_rule(self, parser):
+        head = parser.atom()
+        parser.expect("if")
+        body = parser.conds()
+        parser.finish()
+        atoms = [head] + cond_atoms(body)
+        new = self.check_relations(atoms, True)
+        known = require_known(body)
+        for term in head.terms:
+            if term.kind == "wild":
+                raise CommandError("_ is not known")
+            if term.kind == "var" and term.name not in known:
+                raise CommandError(f"{term.name} is not known")
+        rule = Rule(head, body)
+        relations = set(self.arity)
+        relations.update(new)
+        if layers(self.current_rules() + [rule], relations) is None:
+            raise CommandError(f"{head.relation} depends on its own negation")
+        self.create(new)
+        self.rule_count += 1
+        self.rules[self.rule_count] = rule
+        self.cache = None
+        self.emit(f"rule {self.rule_count}")
+
+    def command_never(self, parser):
+        conds = parser.conds()
+        parser.finish()
+        atoms = cond_atoms(conds)
+        new = self.check_relations(atoms, True)
+        require_known(conds)
+        self.create(new)
+        self.never_count += 1
+        self.nevers[self.never_count] = conds
+        self.emit(f"never {self.never_count}")
+
+    def command_ask(self, parser):
+        conds = parser.conds()
+        parser.finish()
+        self.check_relations(cond_atoms(conds), False)
+        require_known(conds)
+        self.print_answers(self.model([]), conds)
+
+    def command_suppose(self, parser):
+        supposed = parser.atoms()
+        parser.expect("then")
+        conds = parser.conds()
+        parser.finish()
+        atoms = supposed + cond_atoms(conds)
+        self.check_relations(atoms, False)
+        require_ground(supposed)
+        require_known(conds)
+        self.print_answers(self.model(supposed), conds)
+
+    def command_count(self, parser):
+        conds = parser.conds()
+        parser.expect("by")
+        by = [parser.variable()]
+        while parser.accept(","):
+            by.append(parser.variable())
+        parser.finish()
+        self.check_relations(cond_atoms(conds), False)
+        known = require_known(conds)
+        for name in by:
+            if name not in known:
+                raise CommandError(f"{name} is not known")
+        names, found = self.answers(self.model([]), conds)
+        positions = [names.index(name) for name in by]
+        groups = {}
+        for values in found:
+            key = tuple([values[position] for position in positions])
+            groups[key] = groups.get(key, 0) + 1
+        for key in sorted(groups):
+            self.emit(f"{self.describe(by, key)}: {groups[key]}")
+        self.emit(f"{len(groups)} groups")
+
+    def command_why(self, parser):
+        atom = parser.atom()
+        parser.finish()
+        self.check_relations([atom], False)
+        require_ground([atom])
+        model = self.model([])
+        row = tuple([term.value for term in atom.terms])
+        if row not in model.tables[atom.relation].members:
+            self.emit("no")
+            return
+        self.prove(model, atom.relation, row)
+
+    def best_way(self, model, numbers, relation, row, sources_by_height):
+        """The rule and the values that prove a derived fact."""
+        for number in numbers:
+            rule = self.rules[number]
+            if rule.head.relation != relation:
+                continue
+            start = fit(rule.head, row, {})
+            if start is None:
+                continue
+            names = variables_in_order(rule.body)
+            sources = sources_for(rule.body, sources_by_height)
+            best = None
+            for bindings, used in solutions(rule.body, sources, model.tables, start):
+                key = (tuple([bindings[name] for name in names]), used)
+                if best is None or key < best[0]:
+                    best = (key, bindings, used)
+            if best is not None:
+                return number, best[1], best[2]
+        return None
+
+    def prove(self, model, relation, row):
+        height = model.heights(self.current_rules())
+        below = {}
+
+        def tables_below(limit):
+            if limit not in below:
+                tables = {name: Table() for name in model.tables}
+                for (name, fact), level in height.items():
+                    if level < limit:
+                        tables[name].add(fact)
+                below[limit] = tables
+            return below[limit]
+
+        numbers = sorted(self.rules)
+        printed = set()
+        # Entries are (depth, text, relation, row); a fact has an empty text.
+        stack = [(0, "", relation, row)]
+        while stack:
+            depth, text, name, fact = stack.pop()
+            indent = "  " * depth
+            if text:
+                self.emit(indent + text)
+                continue
+            shown = show_fact(name, fact)
+            level = height[(name, fact)]
+            if level == 0:
+                self.emit(f"{indent}{shown}, given")
+                continue
+            if (name, fact) in printed:
+                self.emit(f"{indent}{shown}, see above")
+                continue
+            printed.add((name, fact))
+            number, bindings, used = self.best_way(model, numbers, name, fact, tables_below(level))
+            self.emit(f"{indent}{shown}, by rule {number}")
+            children = []
+            position = 0
+            for cond in self.rules[number].body:
+                if cond.kind == "atom":
+                    children.append((depth + 1, "", cond.atom.relation, used[position]))
+                    position += 1
+                else:
+                    children.append((depth + 1, show_cond(cond, bindings), "", ()))
+            stack.extend(reversed(children))
+
+    # ---- the other commands
+
+    def command_drop(self, kind, number):
+        collection = self.rules if kind == "rule" else self.nevers
+        if number not in collection:
+            raise CommandError(f"no {kind} {number}")
+        del collection[number]
+        if kind == "rule":
+            self.cache = None
+
+    def command_facts(self, name, sort):
+        """Print the facts of a relation; the sort is "given", "derived" or "" for all."""
+        if name not in self.arity:
+            raise CommandError(f"no relation {name}")
+        model = self.model([])
+        rows = sorted(model.tables[name].rows)
+        if sort:
+            rows = [row for row in rows if (row in self.given[name]) == (sort == "given")]
+        for row in rows:
+            suffix = ", given" if row in self.given[name] else ""
+            self.emit(show_fact(name, row) + suffix)
+        self.emit(f"{len(rows)} facts")
+
+    def command_rules(self):
+        if not self.rules and not self.nevers:
+            self.emit("no rules")
+        for number in sorted(self.rules):
+            rule = self.rules[number]
+            self.emit(f"rule {number}: {show_atom(rule.head, {})} if {show_conds(rule.body)}")
+        for number in sorted(self.nevers):
+            self.emit(f"never {number}: {show_conds(self.nevers[number])}")
+
+    def command_check(self):
+        model = self.model([])
+        if not self.nevers:
+            self.emit("nothing to check")
+        for number in sorted(self.nevers):
+            names, found = self.answers(model, self.nevers[number])
+            if not found:
+                self.emit(f"never {number}: holds")
+            elif not names:
+                self.emit(f"never {number}: broken")
+            else:
+                for values in found:
+                    self.emit(f"never {number}: {self.describe(names, values)}")
+
+    def command_relations(self):
+        model = self.model([])
+        if not self.arity:
+            self.emit("no relations")
+            return
+        layer_of = layers(self.current_rules(), self.arity)
+        for name in sorted(self.arity):
+            given = len(self.given[name])
+            derived = len(model.tables[name].rows) - given
+            self.emit(f"{name}/{self.arity[name]}: {given} given, {derived} derived, layer {layer_of[name]}")
+
+    def command_mark(self):
+        given = {name: set(rows) for name, rows in self.given.items()}
+        self.marks.append(Mark(dict(self.arity), given, dict(self.rules), dict(self.nevers),
+                               self.rule_count, self.never_count))
+        self.emit(f"mark {len(self.marks)}")
+
+    def take_mark(self):
+        if not self.marks:
+            raise CommandError("no mark")
+        return self.marks.pop()
+
+    def command_back(self):
+        mark = self.take_mark()
+        self.arity = mark.arity
+        self.given = mark.given
+        self.rules = mark.rules
+        self.nevers = mark.nevers
+        self.rule_count = mark.rule_count
+        self.never_count = mark.never_count
+        self.cache = None
+        self.emit(f"back at mark {len(self.marks) + 1}")
+
+    def command_keep(self):
+        self.take_mark()
+        self.emit(f"{len(self.marks)} marks left")
+
+    # ---- dispatch
+
+    def run_text(self, word, line, start):
+        if not line[start:].strip(" "):
+            raise CommandError("wrong number of fields")
+        parser = Parser(tokenize(line, start))
+        if word == "fact":
+            self.command_fact(parser)
+        elif word == "forget":
+            self.command_forget(parser)
+        elif word == "rule":
+            self.command_rule(parser)
+        elif word == "never":
+            self.command_never(parser)
+        elif word == "ask":
+            self.command_ask(parser)
+        elif word == "suppose":
+            self.command_suppose(parser)
+        elif word == "count":
+            self.command_count(parser)
+        else:
+            self.command_why(parser)
+
+    def run_plain(self, word, fields):
+        least, most = PLAIN_COMMANDS[word]
+        if not least <= len(fields) <= most:
+            raise CommandError("wrong number of fields")
+        if word == "drop":
+            kind = fields[0]
+            if kind not in ("rule", "never"):
+                raise CommandError(f"bad field {kind}")
+            text = fields[1]
+            if not text.isdigit() or not 1 <= int(text) <= 9999:
+                raise CommandError(f"bad field {text}")
+            self.command_drop(kind, int(text))
+        elif word == "facts":
+            name = fields[0]
+            for char in name:
+                if not ("a" <= char <= "z" or "0" <= char <= "9" or char == "_"):
+                    raise CommandError(f"bad field {name}")
+            if not is_name(name):
+                raise CommandError(f"bad field {name}")
+            sort = ""
+            if len(fields) > 1:
+                sort = fields[1]
+                if sort not in ("given", "derived"):
+                    raise CommandError(f"bad field {sort}")
+            self.command_facts(name, sort)
+        elif word == "rules":
+            self.command_rules()
+        elif word == "check":
+            self.command_check()
+        elif word == "mark":
+            self.command_mark()
+        elif word == "back":
+            self.command_back()
+        elif word == "keep":
+            self.command_keep()
+        else:
+            self.command_relations()
+
+    def run_line(self, line):
+        stripped = line.strip(" ")
+        if not stripped or stripped.startswith("#"):
+            return
+        fields = [field for field in stripped.split(" ") if field]
+        word = fields[0]
+        if word in TEXT_COMMANDS:
+            start = len(line) - len(line.lstrip(" ")) + len(word)
+            self.run_text(word, line, start)
+        elif word in PLAIN_COMMANDS:
+            self.run_plain(word, fields[1:])
+        else:
+            raise CommandError(f"unknown command {word}")
+
+
+def main():
+    database = Database()
+    lines = sys.stdin.read().split("\n")
+    for number, line in enumerate(lines, 1):
+        try:
+            database.run_line(line.rstrip("\r"))
+        except CommandError as error:
+            database.emit(f"line {number}: {error}")
+    for text in database.output:
+        print(text)
+
+
+if __name__ == "__main__":
+    main()

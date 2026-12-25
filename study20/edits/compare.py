@@ -1,4 +1,4 @@
-"""Run the changed programs on the inputs of this folder: compare.py native|plain BUILD_DIR, which holds WHO/TASK.
+"""Run the changed programs on the inputs of this folder: compare.py native|plain|again/native|again/plain BUILD_DIR, which holds WHO/TASK.
 
 Counts the answers that differ from the reference solution, and the builds that differ from their own program under CPython."""
 import subprocess

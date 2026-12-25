@@ -156,9 +156,9 @@ In every set before, the authors were not told about the compiler. This time fou
 | Lines | 15,313 | 14,589 |
 | Time per session, for all four programs | 8 to 15 minutes, average 10.2 | 7 to 11 minutes, average 8.9 |
 
-**The authors, not the compiler, made the difference.** The version from three rounds ago (3bf2b5e) builds the same 16. The told sessions wrote no `getattr` with computed names, no `f(*values)` and no generators, which the earlier sets use 10 to 20 times in 1,000 lines together with lambdas and decorators, and their programs are as correct as the others. Building all four took a session 1 to 2 minutes, and 5 minutes in one case where a single build took 4. That was a search in the type inference that repeated itself. It is fixed, and the same analysis now takes 36 seconds instead of 174. Those 16 programs run 2.6 to 6.9 times as fast as in CPython, and none is slower.
+**The authors, not the compiler, made the difference.** The version from three rounds ago (3bf2b5e) builds the same 16. The told sessions wrote no `getattr` with computed names, no `f(*values)` and no generators, which sets eight to fifteen use 3 to 18 times in 1,000 lines, and their programs are as correct as the others. Building all four took a session 1 to 2 minutes, and 5 minutes in one case where a single build took 4. That was a search in the type inference that repeated itself. It is fixed, and the same analysis now takes 36 seconds instead of 174. Those 16 programs run 2.6 to 6.9 times as fast as in CPython, and none is slower.
 
-This is one set with eight sessions, so the numbers will vary. Python is still quicker to write, by about 15% here. With Genesis 1.6 it was about three times.
+This is one set with eight sessions, so the numbers will vary. Python is still quicker to write, by about 15% here. Writing Genesis 1.6 took about three times as long as Python, on smaller tasks.
 
 ### Wrong output without an error
 

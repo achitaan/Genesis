@@ -3,6 +3,7 @@
 import argparse
 import ast
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import background  # noqa: E402
+import cases  # noqa: E402
 import check  # noqa: E402
 from clock import Clock  # noqa: E402
 from desugar import Desugar  # noqa: E402
@@ -210,6 +212,7 @@ def main():
     p.add_argument("--fallback", action="store_true", help="when a program can't be compiled, say why and let CPython run it")
     p.add_argument("--check", action="store_true", help="run the program on many inputs, in Python and as built, and refuse it if the results differ")
     p.add_argument("--sample", action="append", default=[], metavar="FILE", help="with --check: a file, or a folder of files, with typical input for the program; may be repeated")
+    p.add_argument("--case", action="append", default=[], metavar="FOLDER", help="with --check: a folder with a typical command line in `args`, input in `stdin` and the files the program starts with in `files/`; may be repeated")
     p.add_argument("--same-as", metavar="ORIGINAL", help="with --check: compare the build with this program instead, of which the source is an edited copy")
     p.add_argument("--background", action="store_true", help="with build: build a copy of the program as it is now, and return at once; wait gives the result")
     p.add_argument("--earlier", action="store_true", help="with wait: only the builds before the newest one")
@@ -217,19 +220,20 @@ def main():
     a = p.parse_args()
     if a.background and a.command != "build" or a.earlier and a.command != "wait":
         p.error("--background goes with build, and --earlier with wait")
-    if (a.sample or a.same_as) and not a.check or a.check and a.command != "build":
-        p.error("--check goes with build, and --sample and --same-as go with --check")
+    if (a.sample or a.case or a.same_as) and not a.check or a.check and a.command != "build":
+        p.error("--check goes with build, and --sample, --case and --same-as go with --check")
     if a.fallback and (a.strict or a.command == "prove"):
         p.error("--fallback goes with build or run, and not with --strict")
     out = a.out or Path(a.source).stem
     if a.command == "wait":
         return background.wait(a.source, out, a.earlier)
+    given = cases.read(a.sample, a.case, a.args) if a.check else []
     if a.background:
         options = [x for x, on in (("--strict", a.strict), ("--fallback", a.fallback), ("--check", a.check)) if on]
-        background.start(a.source, out, check.read(a.sample), options, a.same_as, a.args)
+        background.start(a.source, out, given, options, a.same_as)
         print(f"{a.source}: building in the background. This version counts as built only when `wait` says so.", file=sys.stderr)
         return 0
-    python = check.Python(a.same_as or a.source, check.read(a.sample), a.args) if a.check else None
+    python = check.Python(a.same_as or a.source, given) if a.check else None
     try:
         s = analyse(a.source)
         r = report(s)
@@ -277,10 +281,14 @@ def checked(a, s, out, python):
         found, reached = python.results()
         if not found:
             raise Refused(0, "the check could not run the program in Python")
-        r = check.compare(found, reached, new, truth, a.args)
+        r = check.compare(found, reached, new, truth)
         if r.differ:
             example = out.with_name(out.name + ".input")
-            example.write_bytes(r.example[0])
+            case = r.example[0]
+            cases.save(case, example)
+            if not case.args and not case.files:
+                shutil.rmtree(example)
+                example.write_bytes(case.stdin)
             return refused(a, f"{a.source}: {r.text()}. The input is in {example}")
         new.replace(out)
         print(f"{a.source}: {r.text()}", file=sys.stderr)

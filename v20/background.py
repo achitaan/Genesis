@@ -1,6 +1,6 @@
 """Builds that run while the author goes on (`genesis.py build --background`, then `genesis.py wait`).
 
-Each build works on its own copy of the program and of its samples, in .NAME.builds beside the executable NAME, so later
+Each build works on its own copy of the program and of its cases, in .NAME.builds beside the executable NAME, so later
 edits cannot get into it. Its result is stored with a hash of that copy and counts for no other version. The
 executable is removed when a build starts, and only the newest build puts one there.
 """
@@ -13,6 +13,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+import cases
 
 HERE = Path(__file__).resolve().parent
 STALE = 3  # the status of wait() when the program is not the version that was built last
@@ -46,8 +48,8 @@ def builds(folder):
     return sorted((p for p in folder.iterdir() if p.name.isdigit()), key=lambda p: int(p.name)) if folder.is_dir() else []
 
 
-def start(source, out, samples, options, original=None, args=()):
-    """Begin to build the program as it is now, and return without waiting. samples: their contents."""
+def start(source, out, given, options, original=None):
+    """Begin to build the program as it is now, and return without waiting. given: the cases for --check."""
     source, out, folder = Path(source), Path(out).absolute(), home(out)
     folder.mkdir(exist_ok=True)
     with Locked(folder):
@@ -58,13 +60,13 @@ def start(source, out, samples, options, original=None, args=()):
         copy = job / "source" / source.name
         copy.write_bytes(source.read_bytes())
         command = [sys.executable, str(HERE / "genesis.py"), "build", *options]
-        for i, data in enumerate(samples):
-            (job / f"sample{i}").write_bytes(data)
-            command += ["--sample", str(job / f"sample{i}")]
+        for i, case in enumerate(given):
+            cases.save(case, job / f"case{i}")
+            command += ["--case", str(job / f"case{i}")]
         if original:
             (job / "original.py").write_bytes(Path(original).read_bytes())
             command += ["--same-as", str(job / "original.py")]
-        command += ["-o", str(job / "built"), "--", copy.name, *args]
+        command += ["-o", str(job / "built"), copy.name]
         (job / "job.json").write_text(json.dumps({"hash": digest(copy), "out": str(out), "at": time.strftime("%H:%M:%S"), "command": command}))
         out.unlink(missing_ok=True)
         # The lock belongs to the build until it ends, in whatever way.

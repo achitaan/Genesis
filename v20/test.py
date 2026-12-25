@@ -11,8 +11,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import background
+import cases
 import check
+import explore
 import genesis  # noqa: E402
+import sandbox
+from cases import Case  # noqa: E402
 from types_ import Refused  # noqa: E402
 
 # Programs whose output, exit code and error must match CPython.
@@ -135,13 +139,73 @@ def checks():
             return f"a right build: {r.stderr}"
         other.write_text(f"#!{sys.executable}\n" + text.replace("* 2", "+ 4"))
         other.chmod(0o755)
-        python = check.Python(src, [b"twice 4\n"], runs=300)
+        python = check.Python(src, [Case(b"twice 4\n")], runs=300)
         try:
             found = check.compare(*python.results(), other, src)
         finally:
             python.close()
-        if not found.differ or not found.example[0].startswith(b"twice"):
+        if not found.differ or not found.example[0].stdin.startswith(b"twice"):
             return f"a wrong build: {found.text()}"
+    return None
+
+
+def checks_files():
+    """--check --case also compares the files that a program leaves, for many command lines."""
+    text = """import argparse
+
+p = argparse.ArgumentParser()
+p.add_argument("source")
+p.add_argument("-o", "--out", default="total.txt")
+p.add_argument("--twice", action="store_true")
+a = p.parse_args()
+with open(a.source) as f:
+    total = sum(int(line) for line in f if line.strip())
+with open(a.out, "w") as f:
+    f.write(f"total {total * 2 if a.twice else total}\\n")
+print("done")
+"""
+    given = Case(b"", ("numbers", "-o", "a file"), (("empty/", b""), ("numbers", b"1\n2\n40\n")))
+    with tempfile.TemporaryDirectory() as tmp:
+        src, folder = Path(tmp) / "p.py", Path(tmp) / "case"
+        src.write_text(text)
+        cases.save(given, folder)
+        if cases.read([], [folder]) != [given]:
+            return "a case is not read as it was written"
+        r = subprocess.run([sys.executable, HERE / "genesis.py", "build", "--check", "--case", folder, src, "-o", f"{tmp}/x"], capture_output=True, text=True)
+        if r.returncode or "matches Python on" not in r.stderr or not Path(f"{tmp}/x").exists():
+            return f"a right build: {r.stderr}"
+        other = Path(tmp) / "other" / src.name  # the same name, because the program prints it
+        other.parent.mkdir()
+        other.write_text(f"#!{sys.executable}\n" + text.replace("total * 2", "total * 3"))
+        other.chmod(0o755)
+        python = check.Python(src, [given], runs=300)
+        try:
+            records, reached = python.results()
+            found = check.compare(records, reached, other, src)
+        finally:
+            python.close()
+        if not found.differ or "the file " not in found.text() or "--twice" not in found.example[0].args:
+            return f"a wrong file: {found.text()}"
+        if len({r[0].args for r in records}) < 20 or len({r[0].files for r in records}) < 20:
+            return "too few command lines or files were tried"
+    return None
+
+
+def confined():
+    """What runs in the sandbox can write in its folder and not beside it, and no made argument leads out of it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        inside, beside = Path(tmp) / "inside", Path(tmp) / "beside"
+        inside.mkdir()
+        code = f"import sys; sys.path.insert(0, {str(HERE)!r}); import sandbox; print(sandbox.only({str(inside)!r})); open({str(inside / 'x')!r}, 'w').close(); open({str(beside)!r}, 'w')"
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        if r.stdout.strip() == "True" and ("PermissionError" not in r.stderr or beside.exists() or not (inside / "x").exists()):
+            return f"a write outside the folder: {r.stderr}"
+    for word in ("/", "/x", "~", "../x", "a/../../x", "--out=/x", "..", "x=.."):
+        if not explore.outside(word):
+            return f"{word} leads out of the folder"
+    for word in ("a/b", "a..b", "-", "--out=x", "...", "1/2"):
+        if explore.outside(word):
+            return f"{word} stays in the folder"
     return None
 
 
@@ -255,10 +319,16 @@ def main():
     if problem := checks():
         bad += 1
         print(f"FAIL check: {problem}")
+    if problem := checks_files():
+        bad += 1
+        print(f"FAIL check of files: {problem}")
+    if problem := confined():
+        bad += 1
+        print(f"FAIL sandbox: {problem}")
     if problem := in_background():
         bad += 1
         print(f"FAIL background: {problem}")
-    print(f"{len(SAME) + len(PROOFS) + len(REFUSED) + 3 - bad} passed, {bad} failed")
+    print(f"{len(SAME) + len(PROOFS) + len(REFUSED) + 5 - bad} passed, {bad} failed")
     return bad != 0
 
 

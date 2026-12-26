@@ -1,0 +1,1 @@
+check --ignore fast --ignore long --ignore overlap m.srt

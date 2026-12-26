@@ -1,0 +1,18 @@
+regatta Tie
+class X Open 1000
+boat B2 X Bo
+boat B10 X Cy
+boat B1 X Di
+race R1 Open 09:00:00
+finish B1 09:10:00
+finish B2 09:11:00
+finish B10 09:12:00
+penalty B10 100
+penalty B1 12
+penalty B2 013
+race R2 Open 10:00:00
+finish B1 10:30:00
+finish B2 10:30:00
+penalty B2 20
+finish B10 10:40:00
+penalty B10 37

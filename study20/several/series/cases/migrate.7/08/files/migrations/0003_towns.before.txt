@@ -1,0 +1,3 @@
+table people
+  id int key
+  age int null

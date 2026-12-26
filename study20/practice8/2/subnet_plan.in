@@ -1,0 +1,40 @@
+# head office and lab
+pool office 10.0.0.0/22
+pool lab 192.168.8.0/28
+reserve office 10.0.0.0/28 core routers
+reserve office 10.0.3.0/24
+alloc office 200 staff
+alloc office 60 phones
+alloc office 25 printers
+alloc office 2 link
+show office
+find 10.0.1.77
+find 10.0.0.35
+find 10.0.2.200
+find 8.8.8.8
+free office phones
+free office printers
+show office
+alloc lab 6 bench
+alloc lab 5 robots
+alloc lab 1 probe
+show lab
+free lab bench
+alloc lab 14 everything
+summary 10.1.0.0/24 10.1.1.0/24 10.1.2.0/23 10.1.2.128/25 10.9.0.1
+summary 0.0.0.0/1 128.0.0.0/1
+
+# mistakes
+pool office 172.16.0.0/16
+pool other 10.0.2.0/24
+pool broken 10.0.0.1/24
+pool broken 10.0.0.0/40
+pool broken 10.0.0/8
+pool broken 10.0.0.999/32
+reserve office 10.0.0.0/30 clash
+reserve office 11.0.0.0/24 outside
+alloc office none x
+alloc office 10
+alloc nowhere 10 x
+free office ghost
+shrink office

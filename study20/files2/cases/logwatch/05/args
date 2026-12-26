@@ -1,0 +1,1 @@
+scan rules.txt logs --from-end --state new/dir/state.json

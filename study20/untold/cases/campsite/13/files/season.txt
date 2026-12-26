@@ -1,0 +1,30 @@
+book "Guest No 1" caravan 2027-07-06 2027-07-09 2 power
+book "Guest No 2" tent 2027-07-11 2027-07-15 3 dog:2 power
+book "Guest No 3" tent 2027-07-16 2027-07-21 4 breakfast
+book "Guest No 4" caravan 2027-07-02 2027-07-08 5 sauna firewood:2
+book "Guest No 5" tent 2027-07-07 2027-07-09 1 
+book "Guest No 6" caravan 2027-07-12 2027-07-15 2 power
+book "Guest No 7" cabin 2027-07-17 2027-07-21 3 dog:2 power
+book "Guest No 8" tent 2027-07-03 2027-07-08 4 breakfast
+book "Guest No 9" caravan 2027-07-08 2027-07-14 5 sauna firewood:2
+book "Guest No 10" tent 2027-07-13 2027-07-15 1 
+book "Guest No 11" tent 2027-07-18 2027-07-21 2 power
+book "Guest No 12" caravan 2027-07-04 2027-07-08 3 dog:2 power
+book "Guest No 13" tent 2027-07-09 2027-07-14 4 breakfast
+book "Guest No 14" caravan 2027-07-14 2027-07-20 5 sauna firewood:2
+book "Guest No 15" tent 2027-07-19 2027-07-21 1 
+book "Guest No 16" tent 2027-07-05 2027-07-08 2 power
+book "Guest No 17" caravan 2027-07-10 2027-07-14 3 dog:2 power
+book "Guest No 18" tent 2027-07-15 2027-07-20 4 breakfast
+book "Guest No 19" tent 2027-07-01 2027-07-07 5 sauna firewood:2
+book "Guest No 20" caravan 2027-07-06 2027-07-08 1 
+book "Guest No 21" tent 2027-07-11 2027-07-14 2 power
+book "Guest No 22" caravan 2027-07-16 2027-07-20 3 dog:2 power
+book "Guest No 23" tent 2027-07-02 2027-07-07 4 breakfast
+book "Guest No 24" tent 2027-07-07 2027-07-13 5 sauna firewood:2
+book "Guest No 25" caravan 2027-07-12 2027-07-14 1 
+book "Guest No 26" tent 2027-07-17 2027-07-20 2 power
+book "Guest No 27" tent 2027-07-03 2027-07-07 3 dog:2 power
+book "Guest No 28" caravan 2027-07-08 2027-07-13 4 breakfast
+report 2027-07-01 2027-07-31
+report 2027-07-10 2027-07-10 csv

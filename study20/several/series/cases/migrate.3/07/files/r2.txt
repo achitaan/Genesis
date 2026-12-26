@@ -1,0 +1,19 @@
+table cities was towns
+  nr int was id key
+  name text
+table roads
+  start int -> cities.nr
+  goal int null -> people.id
+  owner int
+  length decimal(8,1) default 0
+  key start, goal2
+  goal2 int was goal2x -> cities.nr
+  unique goal
+  index length
+table people
+  id int key
+table tolls
+  id int key
+  road int -> cities.nr
+  year int null
+  price int null

@@ -1,0 +1,5 @@
+name: Notes app
+people: ann, bob
+labels: bug
+field severity: low, mid, high
+field customer: text

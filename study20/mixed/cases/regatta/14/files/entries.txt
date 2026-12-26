@@ -1,0 +1,37 @@
+regatta Harbour Week
+discards 3 5 7
+class Jun1 Junior 1256
+class Jun2 Junior 1270
+class Sen1 Senior 976
+class Sen2 Senior 1060
+class Sen3 Senior 1096
+boat GBR70-1 Jun2 Nia Vance
+boat GBR15-2 Jun2 Quin Dunn
+boat NED57-3 Jun1 Ann Vance
+boat NED36-4 Jun2 Jo Marsh
+boat GBR53-5 Jun2 Rex Birk
+boat IRL88-6 Jun2 Ed Roe
+boat D61-7 Jun2 Hal Dale
+boat NED11-8 Jun2 Pia Marsh
+boat NED22-9 Jun2 Jo Dale
+boat IRL23-10 Jun1 Ann Wick
+boat NED2-11 Jun2 Ole Reed
+boat NED63-12 Jun1 Quin Holm
+boat IRL6-13 Jun2 Jo Reed
+boat GBR42-14 Jun2 Nia Kim
+boat GBR64-15 Jun1 Quin Dale
+boat GBR5-16 Sen1 Ann Dale
+boat NED84-17 Sen1 Di Wick
+boat IRL8-18 Sen3 Quin Kim
+boat GBR2-19 Sen1 Bo Ames
+boat GBR86-20 Sen1 Bo Marsh
+boat GBR11-21 Sen1 Kai Cole
+boat GBR1-22 Sen1 Pia Kim
+boat NED59-23 Sen2 Ole Reed
+boat IRL82-24 Sen3 Ole Roe
+boat NED67-25 Sen2 Hal Dunn
+boat D81-26 Sen3 Rex Ames
+boat IRL27-27 Sen2 Hal Reed
+boat NED59-28 Sen3 Flo Birk
+boat GBR23-29 Sen1 Ed Lee
+boat NED70-30 Sen2 Nia Lee

@@ -1,0 +1,48 @@
+# staff
+staff Asha 5 till,keys
+staff Bilal 5 till,stock
+staff Carys 4 bakery,till
+staff Dmitri 5 stock,keys
+staff Elena 3 bakery
+staff Femi 2 till
+staff Asha 3 till
+staff Gus 9 till
+staff Hana 3 juggling
+off Asha sun
+off Bilal weekend late
+off Carys mon
+off Elena weekdays early
+off Zed mon
+off Femi funday
+prefer Asha early
+prefer Dmitri late
+prefer Carys early
+prefer Bilal night
+need daily early keys 1
+need daily late till 1
+need weekdays day stock 1
+need daily early bakery 1
+need weekend day till 2
+need sat late bakery 3
+need mon noon till 1
+need mon late till 0
+fix Femi sat day till
+fix Femi sat late till
+fix Elena mon late till
+rota
+solve
+rota
+gaps
+person Asha
+person Dmitri
+person Femi
+person Nobody
+swap Asha mon Dmitri mon
+swap Asha mon Bilal mon
+swap Femi sat Femi sat
+swap Elena mon Carys tue
+swap Asha sat Femi sat
+person Femi
+solve
+person Elena
+shuffle

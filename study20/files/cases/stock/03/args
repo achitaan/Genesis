@@ -1,0 +1,1 @@
+apply monday.txt --keep-going --rejects out/rejected.txt

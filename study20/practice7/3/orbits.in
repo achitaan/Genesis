@@ -1,0 +1,56 @@
+-- Earth and Mars, mu in km3/s2
+body Earth 398600.4418 6378.137
+body Mars 42828.37 3396.2
+body Hole -5 1
+body Moon 4902.8
+
+orbit iss around Earth a=6778 e=0.0005 i=51.64 node=120 peri=30 anomaly=10
+orbit geo around Earth a=42164.17
+orbit molniya around Earth a=26600 e=0.74 i=63.4 node=40 peri=270
+orbit low around Earth a=6678.137 i=28.5
+orbit phobos around Mars a=9376 e=0.0151 i=1.08
+show iss
+show geo
+show molniya
+show phobos
+
+-- a state vector out of a textbook
+orbit book around Earth from -6045 -3490 2500 -3.457 6.618 2.533
+show book
+track book for 6000 every 1500
+orbit flat around Earth from 7000 0 0 0 7.546049 0
+show flat
+orbit back around Earth from 0 8000 0 7 0 0
+show back
+orbit again around Earth from 1000 7000 3000 -6.5 0.5 1.5
+track again for 0 every 60
+
+track molniya for 43200 every 7200
+transfer low to geo
+transfer geo to low
+transfer low to molniya
+transfer low to phobos
+transfer low to moon
+
+orbit chaser around Earth a=6700 i=51.64 node=120 anomaly=39
+meet chaser iss within 60 for 20000 every 60
+meet chaser iss within 500 for 60000 every 60
+meet geo low within 10 for 7200 every 60
+meet geo phobos within 10 for 7200 every 60
+
+-- things that go wrong
+orbit comet around Earth from 7000 0 0 0 12 0
+orbit stone around Earth from 7000 0 0 1 0 0
+orbit centre around Earth from 0 0 0 1 0 0
+orbit crash around Earth a=6600 e=0.1
+orbit open around Earth a=9000 e=1.2
+orbit tilt around Earth a=9000 i=200
+orbit short around Earth e=0.1
+orbit typo around Earth a=9000 q=3
+orbit lost around Pluto a=9000
+orbit half around Earth from 1 2 3
+orbit
+track iss for 100000 every 1
+track iss for 100 every -5
+track iss for ever
+launch iss

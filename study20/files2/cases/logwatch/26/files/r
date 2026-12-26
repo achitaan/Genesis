@@ -1,0 +1,5 @@
+[m]
+count = 5
+within = 60
+pause = 30
+group = file

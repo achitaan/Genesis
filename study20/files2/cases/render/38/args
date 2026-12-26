@@ -1,0 +1,1 @@
+web/src site --vars web/common.ini --vars web/dark.ini --profile prod --exclude 'drafts/*' --prune

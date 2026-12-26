@@ -1,0 +1,60 @@
+%rem build a small config file
+%define project Falcon
+%define banner(text) == $upper($text) ==
+%define max(a, b) $eval(($a > $b) * $a + ($a <= $b) * $b)
+%set port 8000
+$banner($project settings)
+name = ${project}_server
+cost = $$5 and a lone $ sign
+%% this line starts with a percent sign
+%macro server(host, id, tags...)
+[server.$id]
+host = $lower($host)
+port = $eval($port + $id)
+tags = $quote($tags)
+%end
+%for n in 1..3
+$server(NODE$n.example, $n, web, tier$n)
+%next
+%for colour in red, green, blue
+colour_$colour = $len($colour)
+%next
+%set port $port + 100
+%if $port > 8050
+high_port = $port
+%if $port == 8100
+exactly = yes
+%else
+exactly = no
+%endif
+%else
+low_port = $port
+%endif
+largest = $max(17, $max(4, 23))
+rule = $repeat(-=, 10)
+nested = $banner($lower("A, (B)"))
+%list
+%undef banner
+$banner(gone)
+%define loop $loop
+$loop
+%define twice(x) $x $x
+$twice(1, 2)
+$twice((a, b))
+$eval(10 // 0)
+$eval(__import__)
+$max(1, 2
+%undef nothing
+%set 9lives 1
+%error stopping is optional for $project
+%frobnicate
+%if maybe +
+never
+%endif
+%for bad
+never
+%next
+%define dup(a, a) x
+%else
+$repeat(x, 9999)
+%macro open

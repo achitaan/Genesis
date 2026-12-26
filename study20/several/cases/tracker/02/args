@@ -1,0 +1,1 @@
+list "status!=done and (label=bug or priority<=2)" --sort priority,created:desc

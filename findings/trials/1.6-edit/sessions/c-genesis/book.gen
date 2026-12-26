@@ -1,0 +1,52 @@
+@{
+ l=split(s,"\n")
+ rate=nat(trim(l[0]),20000)
+ for i,f in rows(s) {
+  if i==0 {continue}
+  if len(f)==0 {continue}
+  op=f[0]
+  id=f[1]
+  if op=="cancel" {
+   if ?left[id]>0 {emit("cancelled",id,?left[id]) ?left[id]=0} else {emit("unknown",id)}
+   continue
+  }
+  p=nat(f[2],1000000)
+  q=nat(f[3],10000)
+  if p<1 or q<1 {emit("bad",i+1) continue}
+  if id in used {emit("duplicate",id) continue}
+  $used[id]=op
+  if op=="buy" {other="sell" sign=1} else {other="buy" sign=0-1}
+  if f[4]=="fok" {
+   ?z["avail"]=0
+   for o in words($book[other]) {
+    if ?left[o]>0 and ?key[o]<=sign*p {?z["avail"]+=?left[o]}
+   }
+   if ?z["avail"]<q {emit("killed",id) continue}
+  }
+  ?left[id]=q
+  ?price[id]=p
+  $m["rest"]=""
+  for o in words($book[other]) by ?key[o] {
+   if ?left[o]>0 {
+    if ?left[id]>0 and ?key[o]<=sign*p {
+     k=min(?left[o],?left[id])
+     val=mul(k,?price[o])
+     fee=min(val,mulDivUp(val,max(0,rate),10000))
+     if op=="buy" {emit("trade",id,o,?price[o],k,fee)} else {emit("trade",o,id,?price[o],k,fee)}
+     ?z["f"]+=fee
+     ?left[o]-=k
+     ?left[id]-=k
+     ?z["v"]+=k
+     ?z["n"]+=mul(k,?price[o])
+    }
+   }
+  }
+  if ?left[id]>0 {$book[op]+=" "+id if op=="buy" {?key[id]=0-p} else {?key[id]=p}}
+ }
+ for side in words("buy sell") {
+  for o in words($book[side]) by ?key[o] {
+   if ?left[o]>0 {emit(side,o,?price[o],?left[o])}
+  }
+ }
+ emit("volume",?z["v"],"notional",?z["n"],"fees",?z["f"],"average",?z["n"]/max(1,?z["v"]))
+}

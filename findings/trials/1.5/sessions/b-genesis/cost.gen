@@ -1,0 +1,22 @@
+@{
+ for i,f in rows(s){
+  if len(f)>0 {
+   c=nat(f[0],64000)
+   m=nat(f[1],262144)
+   e=nat(f[2],86400)
+   b=nat(f[3],86400)
+   a=nat(f[4],10)
+   if c<1||m<1||e<1||b<0||a<1 {
+    emit("invalid_cost_input")
+   } else {
+    r=satAdd(satMul(504576,max(c,125)),satMul(83375,max(m,128)))
+    v=ceilMulDiv(r,e,12800000)
+    g=ceilMulDiv(r,300,12800000)
+    u=ceilMulDiv(211520000,satAdd(satAdd(e,b),720),12800000)
+    h=ceilMulDiv(1350656000,b,12800000)
+    t=satAdd(satAdd(satAdd(v,satMul(g,2)),satAdd(u,h)),1620)
+    emit(v,g,g,u,h,1620,t,satMul(t,a))
+   }
+  }
+ }
+}

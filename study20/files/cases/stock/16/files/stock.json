@@ -1,0 +1,30 @@
+{
+  "place": "main",
+  "next": 4,
+  "items": {
+    "B-10": {
+      "name": "Bolt M10",
+      "unit": "pcs",
+      "min": 30,
+      "price": "0.25",
+      "tags": [
+        "metal",
+        "small"
+      ],
+      "places": {
+        "main": 40,
+        "van": 6
+      }
+    },
+    "TAPE": {
+      "name": "Tape, grey",
+      "unit": "rolls",
+      "min": 2,
+      "price": "4.50",
+      "tags": [],
+      "places": {
+        "main": 3
+      }
+    }
+  }
+}

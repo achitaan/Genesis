@@ -1,0 +1,35 @@
+addres a = 1.2.3.4
+address any = 1.2.3.4
+address b 1.2.3.4
+address b =
+address b = 1.2.3.4 1.2.3 x$
+address d = 10.1.0.1/16
+address e = 1.2.3.9-1.2.3.4 tcp
+address f = 01.2.3.4
+address g = !!a
+address g2 = = 1.1.1.1
+service s = tcp/70000
+service s = tcp/80-70 http/8
+service s = !icmp/3
+service s = 1.1.1.1
+include
+include gone/../lost.fw
+policy p default maybe {
+  allow a : b
+  allow a -> b : tcp log log
+  allow a b -> : tcp
+  permit a -> b : tcp
+  allow a -> b : log
+  allow a -> b -> c : tcp
+  allow a : tcp -> b
+  allow a -> b/8 : tcp/080
+  use a b
+  include sub/two.fw
+  policy q default deny {
+}
+}
+allow a -> b : tcp
+include sub/two.fw
+include ./sub//two.fw
+service log = tcp
+service a = undefined

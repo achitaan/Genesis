@@ -1,0 +1,5 @@
+2026-03-01 10:00:03 WARN auth: login failed for user bob
+2026-03-01 10:00:19 INFO mail: 
+2026-03-01 10:00:44 ERROR mail: upstream timed out, retry 3
+2026-03-01 10:00:46 INFO auth: login ok
+2026-03-01 

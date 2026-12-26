@@ -1,0 +1,5 @@
+reaction iron: Fe -> Fe^2+ + e^-
+have Fe 5.5845 g
+reaction electrons-only: H^+ + e^- -> H2
+want H2 1 mol
+reaction decay: e^- -> e^-

@@ -1,0 +1,129 @@
+SUBTITLES - the subtitle bench of a film club
+
+A film club shows old films with subtitles made by its members. The files must be checked, moved in time,
+fitted to another copy of the film, and joined or split for films on several discs.
+
+    python3 subtitles.py COMMAND [OPTION...] FILE...
+
+Options and FILEs may stand in any order after COMMAND. An argument that begins with "-" is an option; if the
+option takes a value, the next argument is its value, whatever it looks like. Forms like --by=5 and shortened
+names are not allowed. If an option is given twice, the last one counts; only those marked "repeatable" are
+collected, in the order given. INTEGER is one or more digits.
+TIME is SECONDS, MINUTES:SECONDS or HOURS:MINUTES:SECONDS, then perhaps "." or "," and 1 to 3 more digits, a
+decimal fraction of a second. The first number has one or more digits, the numbers after a ":" are 00 to 59
+with two digits. So 90, 1:30, 90.0 and 0:01:30,000 are the same, and 0.5 is 500 ms. A FILE has a name that
+ends in ".srt" or ".vtt", which says its format. For check, shift and stretch, a FILE that is an existing
+folder stands for all files directly in it with such a name, sorted by name (ASCII); their paths are
+FOLDER/NAME, slashes at the end of FOLDER left out. It may hold none. shift and stretch need exactly one of
+--out and --in-place; split needs --out:
+    --out DIR      write each file into the folder DIR, under its own name
+    --in-place     write each file back to where it was
+    --to FORMAT    only with --out: write in this format, srt or vtt, and let the name end with it;
+                   without --to the format stays the same
+Folders that do not exist are created. Files that exist are overwritten, inputs too if it comes to that:
+everything is read before anything is written.
+SUBTITLE FILES
+Lines end in "\n" or "\r\n"; the last line may lack it. Blanks and tabs at the end of a line are dropped; a
+line that has nothing else is an empty line. One or more empty lines separate blocks. A cue is a block with a
+start, an end and a text of zero or more lines. The end must not be before the start.
+- srt: every block is a cue: a line of digits only (its value has no meaning), then a line
+  "HH:MM:SS,mmm --> HH:MM:SS,mmm", then the text. HH is two or more digits, the others are exactly as long as
+  shown, MM and SS are at most 59.
+- vtt: the first line is "WEBVTT", alone or followed by a blank and any text. The lines after it up to the
+  first empty line have no meaning. Then come blocks. A block whose first line does not contain "-->" and has
+  NOTE, STYLE or REGION as its first word is dropped. Every other block is a cue: perhaps one line that does
+  not contain "-->" (a label, dropped), then a line "HH:MM:SS.mmm --> HH:MM:SS.mmm", then the text. "HH:" may
+  be left out; a blank and any text may follow the second time (dropped).
+
+If a file cannot be read or is faulty, nothing is written, the exit status is 3, and stdout has only one line
+for each such file, in the order of the files:
+    FILE: cannot be read              it does not exist, or it is a folder
+    FILE: line N: not understood      N is the first line that breaks the rules
+A block that ends too early breaks them in its last line. A vtt file without a right first line, even an empty
+one, breaks them in line 1. An srt file without blocks is right and has no cues.
+
+Files are written with "\n", srt times with "," and vtt times with ".", always with hours, of at least two
+digits. The cues are sorted by start; those with the same start keep their order. srt: number (from 1), times
+and text of each cue, one empty line between cues, none at the end; without cues the file has 0 bytes. vtt:
+the line "WEBVTT", then for each cue an empty line, the times and the text.
+For every file written, in that order, stdout has a line "wrote PATH (N cues)", always with the word "cues".
+PATH is the path of the file read with --in-place, DIR/NAME (slashes at the end of DIR left out) with --out,
+and the value of --output for join.
+
+check [--max-line N] [--max-rate N] [--min-time N] [--ignore KIND]... FILE...
+Lists what makes subtitles hard to read. The values N are INTEGERs, the defaults 42, 20 and 500. For each cue,
+in the order of the file, the problems are listed in this order (KIND: when; DETAIL):
+    order: it starts before the start of the cue before it; no DETAIL
+    overlap: it starts before the end of the cue before it, and "order" does not hold for it (even if
+           that is ignored); DETAIL "N ms", from its start to that end
+    short: it lasts less than --min-time ms; DETAIL "N ms", how long it lasts
+    fast: it has more than --max-rate characters per second, or lasts 0 ms and has characters; DETAIL
+           "N characters in M ms". All characters of the text lines count, blanks and tags too.
+    long: a text line has more than --max-line characters; DETAIL "N characters", those of its longest
+           line; only once for each cue
+    empty: it has no text lines; no DETAIL
+--ignore (repeatable) leaves out a KIND. Each problem is a line "FILE: cue K at START: KIND" or
+"FILE: cue K at START: KIND, DETAIL", with K counted from 1 and START in the srt form. After those of a file
+comes "FILE: N cues, P problems", at the very end "total: F files, N cues, P problems", always the plural. The
+exit status is 1 if the total P is not 0.
+
+shift --by OFFSET [--from TIME] [--until TIME] FILE...
+Moves start and end of all cues, or only of those that start at or after --from and before --until, by OFFSET,
+a TIME with perhaps "+" or "-" in front.
+
+stretch --pair OLD=NEW --pair OLD=NEW FILE...
+Fits the times to another copy of the film: what was at the time OLD must be at NEW. All four are TIMEs;
+--pair is repeatable and needed exactly twice; the two OLD must differ and the later OLD must have the later
+NEW. The straight line through both pairs gives the new time for every start and end, calculated exactly and
+rounded to whole ms, halves up (towards later times).
+
+After shift and stretch, a cue whose new start is before 0 gets the start 0, but if its new end is at or
+before 0 as well, it is dropped. No other cues are dropped.
+
+join --output FILE [--length TIME]... FILE FILE...
+Puts the cues of two or more FILEs into one. The times of the first stay; those of every other file are moved
+by the total length of the films before it. The k-th --length (repeatable) is the length of the film of the
+k-th FILE; where there is none, it is the latest end of a cue in that FILE, or 0 without cues. There must be
+fewer --length than FILEs. The ending of the --output name says the format.
+
+split --at TIME [--at TIME]... [--keep-times] --out DIR [--to FORMAT] FILE
+Cuts one FILE at every --at (repeatable, at least one, each above 0; their order does not matter, equal ones
+count once). The pieces of NAME.srt are NAME-1.srt, NAME-2.srt and so on; all are written, even without cues.
+A piece runs from A (0 or a cut) to B (the next cut or the end of all). It gets every cue that starts before B
+and ends after A, and every cue that lasts 0 ms and starts at or after A and before B. What such a cue has
+before A or after B is cut off. The times in a piece are counted from its A; with --keep-times they stay those
+of the whole film.
+EXIT STATUS
+0 if all went well, 1 if check found problems, 3 for files that are not right, 2 for usage errors; then stdout
+is empty and nothing is written. Usage errors come first: if there is one, files that are not right are not
+reported. They are: no or an unknown COMMAND; an unknown option, or one that the COMMAND does not have; a
+missing option, value or FILE; a wrong value or KIND; a wrong number of FILEs; --to or --out together with
+--in-place; a FILE or --output with another ending (unless the FILE is a folder and the COMMAND allows
+folders); a DIR that exists and is not a folder; an --output that is an existing folder; and two files that
+would be written to the same PATH.
+EXAMPLE
+Command: python3 subtitles.py shift --by -2.5 --out fixed --to vtt reel.srt
+File reel.srt:
+    1
+    00:00:01,000 --> 00:00:02,200
+    Is anybody there?
+
+    2
+    00:00:02,300 --> 00:00:04,750
+    - Only the wind.
+    - And the <i>sea</i>.
+
+    3
+    00:01:10,000 --> 00:01:12,000
+    THE END
+Stdout (exit status 0):
+    wrote fixed/reel.vtt (2 cues)
+File fixed/reel.vtt (reel.srt stays as it is):
+    WEBVTT
+
+    00:00:00.000 --> 00:00:02.250
+    - Only the wind.
+    - And the <i>sea</i>.
+
+    00:01:07.500 --> 00:01:09.500
+    THE END

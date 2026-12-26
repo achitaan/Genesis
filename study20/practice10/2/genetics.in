@@ -1,0 +1,52 @@
+# pea genetics
+gene Y yellow green
+gene R round wrinkled
+parent P1 YYRR
+parent P2 yyrr
+parent F1 YyRr
+cross P1 P2
+punnett F1 F1
+cross F1 F1
+prob F1 F1 Y_rr
+prob F1 F1 YyRr
+chisq F1 F1 315 108 101 32
+sample F1 F1 160 7
+# incomplete dominance and a lethal allele
+gene C red white incomplete pink
+parent pink Cc
+cross pink pink
+gene A agouti black
+lethal AA
+parent mouse Aa
+punnett mouse mouse
+cross mouse mouse
+# linked genes in fruit flies
+gene B grey black
+gene V long vestigial
+link B V 0.17
+parent female BV/bv
+parent male bv/bv
+gametes female
+cross female male
+parent trans Bv/bV
+cross trans male
+chisq female male 965 206 185 944
+threepoint SCE=580 sce=592 Sce=45 sCE=40 SCe=89 scE=94 SsE=1
+threepoint SCE=580 sce=592 Sce=45 sCE=40 SCe=89 scE=94 ScE=3 sCe=5
+# mistakes
+gene Y gold silver
+gene AB tall short
+link Y Q 0.1
+link Y R 0.8
+link Y R x
+lethal Aa
+parent bad Yz
+parent bad YyY
+parent dead AA
+cross F1 nobody
+cross F1 mouse
+punnett P1
+prob F1 F1 Y_
+chisq F1 F1 10 20
+sample F1 F1 0 1
+mutate F1

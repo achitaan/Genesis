@@ -1,0 +1,8 @@
+title: Speed up invoice, tax 0
+status: active
+priority: 3
+owner: li-wei
+labels: bug, docs, slow-query
+needs:
+
+2026-02-15 zoe: opened

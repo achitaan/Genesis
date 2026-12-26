@@ -1,0 +1,68 @@
+; A few circuits with known answers
+.solve
+.title Voltage divider
+V1 in 0 12
+R1 in out 1k
+R2 out 0 2k
+.solve
+.thevenin out 0
+.sweep R2 0 3k 1k
+
+.title Wheatstone bridge
+V1 top 0 10
+R1 top a 100
+R2 top b 220
+R3 a 0 150
+R4 b 0 3k3
+R5 a b 47
+.solve
+.thevenin a b
+.sweep V1 -5 5 5
+.sweep V1 5 0 1
+.sweep V9 0 1 1
+
+.title Two sources and a wire
+V1 a 0 1.5
+V2 b c 9
+R1 a b 33
+R2 c 0 68.5
+R3 c d 0        ; a wire
+R4 d 0 1M
+I1 0 d 20m
+.solve
+.thevenin d 0
+.thevenin d x
+.thevenin d d
+
+.title Cube of 1 ohm resistors
+R1 A B 1
+R2 A D 1
+R3 A E 1
+R4 B C 1
+R5 B F 1
+R6 C D 1
+R7 C G 1
+R8 D H 1
+R9 E F 1
+R10 E H 1
+R11 F G 1
+R12 G H 1
+R13 G 0 0
+I1 G A 1
+.thevenin A G
+
+.title Mistakes
+V1 a 0 5
+V2 a 0 6
+.solve
+R1 b c 10
+.solve
+R1 b c 10
+R2 a a 1
+R3 a b -1
+R4 a b 1x5
+R5 a b 1.5k2
+R6 a b
+C1 a b 10u
+.sweep V1 0 5
+.plot V1

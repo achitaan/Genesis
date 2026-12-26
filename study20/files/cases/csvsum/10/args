@@ -1,0 +1,1 @@
+bad.csv bad2.csv --skip-bad --rejects logs/rejected.txt --by region --calc sum:amount --calc sum:units

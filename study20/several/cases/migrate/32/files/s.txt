@@ -1,0 +1,8 @@
+table	x
+  id   decimal(38,0)   key
+ b text   default 'a  b' null unique
+ index  b ,id
+  c varchar(9999) was d default ''''
+ id2 int null -> y.id
+table y
+ id int key

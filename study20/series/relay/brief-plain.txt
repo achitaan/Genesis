@@ -1,0 +1,7 @@
+DIR holds two Python programs that other people wrote and have changed since: library.py, specified in the part "library" of library.task.txt, and rules.py, specified in the part "rules" of rules.task.txt. The change requests that came after the specification are in NAME.change1.txt, NAME.change2.txt and so on (NAME is library or rules). The one with the highest number, K, is new. The programs as you find them already do all the earlier ones.
+
+Make the newest change in both programs, first in library.py, then in rules.py. When a change is finished, run `/tmp/trial22/hand NAME` in DIR to hand that program in.
+
+Work the way you would in a real project: the code should stay as well structured as it was, because somebody else will have to make more changes. Test each changed program with python3 on the example of the request and on inputs of your own until you are confident that the change is correct and that everything else works as before. The example of the original task is in NAME.0.in.
+
+Work only inside DIR, also for temporary files, do not read other folders, and do not start other agents. Finish with one line per program saying whether the change is complete.

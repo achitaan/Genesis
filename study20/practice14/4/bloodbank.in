@@ -1,0 +1,53 @@
+# donors
+donor ana O-
+donor ben A+
+donor cy AB+
+donor dee B-
+donor eve O+
+donor ana A+
+donor zed Q+
+donate ana rbc plasma
+donate ben rbc platelets
+donate cy plasma platelets
+donate dee
+donate eve rbc
+donate eve
+donate nobody
+screen U001 pass
+screen U002 pass
+screen U003 pass
+screen U004 pass
+screen U005 pass
+screen U005 pass
+screen U999 pass
+stock
+request "Mr Fox" A+ rbc 2
+request baby O- rbc 1 urgent
+request gran AB- plasma 3
+request kid B+ marrow 1
+request kid B+ rbc zero
+pending
+screen U007 pass
+screen U008 maybe
+screen U008 pass
+advance 4
+screen U006 pass
+issue baby
+issue baby
+advance 3
+pending
+screen U006 fail
+donor fay O-
+donate fay rbc
+screen U009 pass
+advance 30
+donate ana
+advance 26
+donate ana rbc
+screen U010 fail
+donate ana
+cancel "Mr Fox"
+cancel nobody
+frobnicate
+advance
+stock

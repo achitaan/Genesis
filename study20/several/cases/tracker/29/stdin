@@ -1,0 +1,15 @@
+# set up
+init "Garden shed" --people kim,lou --labels wood,roof,paint
+
+new "Buy timber" --by kim --on 2026-04-01 --labels wood
+new 'Build the frame' --by kim --on 2026-04-01 --priority 2 --owner lou --labels "wood, roof"
+  new "Paint it" --on 2026-04-02 --by lou --labels paint --priority 5
+   # plan
+set 2 needs=1 --by kim --on 2026-04-02
+set 3 needs=2,1 title="Paint it green" --by kim --on 2026-04-02
+set 1 status=active owner=kim --by kim --on 2026-04-03
+say 1 "It's 40 boards" --by kim --on 2026-04-03
+set 1 status=done --by kim --on 2026-04-05
+list blocked=no
+show 2
+board --by label

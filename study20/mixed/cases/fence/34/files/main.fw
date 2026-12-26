@@ -1,0 +1,5 @@
+include lib/names.fw
+policy main default deny {
+  allow office -> web : http
+  deny any -> 10.0.0.0/8 : any log
+}

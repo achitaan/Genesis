@@ -1,0 +1,11 @@
+watch load d tx.q rx.q rx.n on
+set load=1 d=0xA5
+step
+set load=0
+step 8
+expect got=0xA5 full=1 tx.busy=0
+set load=1 d=0b1100
+step
+set load=0 d=0
+step 8
+expect got=12 full=0 rx.n=0

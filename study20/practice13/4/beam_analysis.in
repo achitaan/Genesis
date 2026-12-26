@@ -1,0 +1,43 @@
+# floor joist check
+point 1 5
+beam joist simple 4.0
+stiffness 11 8000
+udl 0 4 3.5
+solve
+
+beam lintel simple 2.4
+stiffness 210 1900
+point 1.2 18
+udl 0.3 2.1 6
+limit 500
+solve
+
+beam balcony cantilever 1.8
+stiffness 210 3000
+udl 0 1.8 4
+point 1.8 2.5
+limit 180
+solve
+
+beam rocker simple 6
+point 5.5 2
+couple 1 40
+solve
+
+beam empty simple 3
+solve
+
+beam bad arch 3
+udl 0 1 2
+beam short simple -1
+beam crane cantilever 5
+point 7 10
+point two 10
+udl 3 2 1
+stiffness 0 100
+limit 0
+couple 2.5
+hoist 3
+stiffness 70 450
+point 5 12
+solve

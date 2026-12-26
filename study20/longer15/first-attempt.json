@@ -1,0 +1,96 @@
+[
+ {
+  "program": "longer15_opus1_crates",
+  "built": false,
+  "message": "longer15_opus1_crates.py:254: functools.lru_cache is not supported yet"
+ },
+ {
+  "program": "longer15_opus1_terms",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer15_opus1_waterworks",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer15_opus1_workshop",
+  "built": false,
+  "message": "longer15_opus1_workshop.py:91: += on a list attribute is not supported yet; use extend"
+ },
+ {
+  "program": "longer15_opus2_crates",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer15_opus2_terms",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer15_opus2_waterworks",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer15_opus2_workshop",
+  "built": false,
+  "message": "longer15_opus2_workshop.py:86: += on a list attribute is not supported yet; use extend"
+ },
+ {
+  "program": "longer15_sonnet1_crates",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ },
+ {
+  "program": "longer15_sonnet1_terms",
+  "built": false,
+  "message": "/tmp/tmpxthsea3e/program.cpp:17:651: error: \u2018uint64_t O_Term::m_hash()\u2019 conflicts with a previous declaration"
+ },
+ {
+  "program": "longer15_sonnet1_waterworks",
+  "built": false,
+  "message": "longer15_sonnet1_waterworks.py:168: late:World.until is not supported here"
+ },
+ {
+  "program": "longer15_sonnet1_workshop",
+  "built": false,
+  "message": "longer15_sonnet1_workshop.py:61: += on a list attribute is not supported yet; use extend"
+ },
+ {
+  "program": "longer15_sonnet2_crates",
+  "built": false,
+  "message": "longer15_sonnet2_crates.py:286: self.man may be int or none or set or tuple here, and self.man -= step works differently for each"
+ },
+ {
+  "program": "longer15_sonnet2_terms",
+  "built": false,
+  "message": "/tmp/tmp_asvd9uf/program.cpp:18:444: error: \u2018uint64_t O_Term::m_hash()\u2019 conflicts with a previous declaration"
+ },
+ {
+  "program": "longer15_sonnet2_waterworks",
+  "built": false,
+  "message": "longer15_sonnet2_waterworks.py:114: copy.copy of this value is not supported yet"
+ },
+ {
+  "program": "longer15_sonnet2_workshop",
+  "built": true,
+  "message": "",
+  "correct": true,
+  "runs": "67 of 67 runs match"
+ }
+]

@@ -1,0 +1,129 @@
+KITCHEN - recipes, a pantry and shopping lists
+
+kitchen reads a book of recipes written in a small language, knows what is in the pantry, and prints recipes for any number of people, writes shopping lists and
+takes used ingredients out of the pantry.
+
+1. COMMAND LINE
+    python3 kitchen/main.py COMMAND [ARGUMENT...] [OPTION...]
+    list                     [--book F] [--tag TAG]
+    show   RECIPE            [--book F] [--format text|markdown|json]
+    shop   RECIPE...         [--book F] [--pantry F] [--format ...] [--aisles F] [--out F] [--all]
+    cook   RECIPE...         [--book F] [--pantry F]
+    ready                    [--book F] [--pantry F]
+    add    AMOUNT ITEM       [--pantry F]
+    pantry                   [--pantry F] [--format text|markdown|json]
+    check                    [--book F]
+COMMAND comes first; options may stand before, between and after the arguments. An option's value is the next argument (`--option=value`, shortened options, an
+option given twice and values that start with `-` do not occur). Defaults: --book recipes.txt, --pantry pantry.txt, --format text. RECIPE is `NAME` or `NAME:N`,
+N being the number of servings wanted; without N it is the number in the book. N is a whole number, directly after the colon. RECIPE... means one or more.
+AMOUNT is one argument, such as `1.5 kg` or `3`.
+
+2. WORDS, NUMBERS AND AMOUNTS
+- In every input file and in the arguments RECIPE, AMOUNT and ITEM, white space at both ends is dropped and a run of spaces and tabs counts as one space. Then,
+  in files, empty lines and lines that start with `#` are ignored.
+- A name (of a recipe, item or aisle) is one or more letters, digits, spaces, `-` and `'`. Upper and lower case do not matter when names are compared. Recipes
+  and aisles are printed as they are written where they are defined (a recipe on its `recipe` line); items are always printed in lower case.
+- A whole number is one or more digits, with a value of at least 1. NUMBER is `2`, `0.5` (digits on both sides of the point), `3/4`, or `1 1/2` (digits, a
+  space, a fraction). It must be more than 0, and `3/0` is no number. If a word of the form digits/digits follows a number made of digits only, it always
+  belongs to the number.
+- An amount is `NUMBER UNIT` or `NUMBER`. The units are g and kg (mass), ml, l, tsp = 5 ml, tbsp = 15 ml and cup = 240 ml (volume); an amount without unit is a
+  count. Units are lower case. A word after a number that is a unit is always taken as the unit; any other word starts the item.
+- All calculations are exact. The same item measured by mass, by volume and by count is three separate things that are never added or set against each other. An
+  "entry" is an item with one such kind.
+- Printing an amount: mass of 1000 g or more in kg, less in g; volume of 1000 ml or more in l, less in ml; a count without unit. This is decided on the exact
+  amount. Then the number is rounded to two decimals, halves up, and zeros at the end of the decimals (and a bare point) are dropped: `1.5 kg`, `0.33 g`, `12`,
+  `0`. "AMOUNT ITEM" is then for example `1.5 kg flour` or `2 onion`.
+- Entries are sorted by item (ASCII order of the lower case name), then mass, volume, count.
+
+3. FILES
+- The book is a list of recipes. Each starts with `recipe NAME` and ends with a line `end`. Between them, in any order (keywords are lower case):
+    serves N             a whole number; exactly once
+    tags TAG, TAG...     at most once; a tag is made of a-z, 0-9 and `-`; no tag twice
+    use AMOUNT ITEM      an ingredient
+    with NUMBER RECIPE   that many servings of another recipe (or one defined later in the book)
+    step TEXT            any text, not empty
+- A recipe has at least one `use` or `with` line. No two recipes have the same name. An empty book is allowed. That the recipe of a `with` line exists is not a
+  matter of the file's form (see `check`).
+- The pantry has lines `AMOUNT ITEM`; several lines for one entry are added up. A pantry file that does not exist is an empty pantry. `cook` and `add` write it
+  anew: one line per entry, sorted, entries with nothing left are dropped, comments are lost. The numbers are exact and in g, ml or without unit: a whole number
+  `1500 g flour`, or else a fraction in lowest terms `1/2 onion`, `400/3 ml milk`. If nothing is left the file is empty.
+- The aisles file has lines `AISLE: ITEM, ITEM...` with at least one item. No item stands in it twice, no two aisles have the same name, and none is called
+  Other. White space around the commas and the colon, here and in `tags`, does not matter.
+- If a file is not of this form, or the book or the aisles file does not exist, stdout is only the line `error FILE:LINE`, FILE as given on the command line and
+  LINE counting all lines of the file from 1, and the exit status is 3. LINE is the first line, reading from the top, at which the file is seen to be wrong. For
+  a recipe that lacks `serves` or ingredients this is its `end` line; a line `recipe` inside a recipe is wrong; for a recipe that is not ended when the file
+  ends it is its `recipe` line. LINE is 0 if the file does not exist. A command reads the files it has options for, in the order book, pantry, aisles
+  (`shop --all` does not read the pantry; without --aisles there is no aisles file) and stops at the first wrong one, before it looks for any recipe.
+
+4. COMMANDS
+A recipe is bad if following its `with` lines, and those of the recipes reached, leads to a recipe that is not in the book or to any recipe that contains
+itself.
+- list: One line per recipe, sorted by lower case name: `NAME (N): TAG, TAG`, or `NAME (N)` if there are no tags. With --tag only recipes with exactly that tag.
+  If there are none, nothing is printed.
+- show: Prints a recipe with all amounts multiplied by wanted servings / N of the book. Ingredients stay in the order of the book and are not added up. A `use`
+  line is shown as AMOUNT ITEM, a `with` line as `NUMBER servings of NAME` (rounded like an amount; NAME as written in the `with` line; always "servings"). Bad
+  recipes can be shown.
+- shop: Adds up all ingredients of the recipes given (a recipe given twice counts twice). A `with` line stands for the ingredients of that recipe for that many
+  servings, and so on downwards. Without --all the pantry's amounts are subtracted and only entries of which something is missing remain. With --out the list is
+  written to that file instead of stdout, missing folders are made, an existing file is replaced, and stdout is `wrote FILE (K items)`, K being the number of
+  entries (also `1 items`).
+- cook: Works out the same total and takes it from the pantry. If something is missing it prints a line `missing AMOUNT ITEM` for each such entry (the amount
+  that is missing), sorted, status 4. Otherwise it writes the pantry and prints `cooked NAME (N)` for each RECIPE, in the order given.
+- ready: For each recipe in the order of `list`, for the servings of the book: `yes NAME` if the pantry has enough for it (each recipe by itself),
+  `no NAME (K missing)` with the number of missing entries, or `bad NAME`.
+- add: Adds the amount to the pantry, writes it, and prints `ITEM: AMOUNT` with the new amount of that entry. AMOUNT and ITEM that are not of the form above are
+  wrong usage.
+- pantry: Prints the entries, sorted.
+- check: Prints the faults of the book: for each recipe in file order, first a line `NAME: unknown recipe OTHER` for each of its `with` lines whose recipe is
+  not in the book (OTHER as written there), then `NAME: contains itself` if following `with` lines from it leads back to it. After that, for each item of `use`
+  lines with more than one kind in the whole book, sorted by item, `ITEM: measured by mass and volume` (kinds in the order mass, volume, count, joined by " and
+  "). Exit status 1. If there are no faults it prints `ok, K recipes` (K may be 0 or 1), status 0.
+
+5. FORMATS
+- show, text: the title `Soup (serves 8)`; if there are tags `tags: quick, hot`; an empty line; `Ingredients`; one line like `- 500 g tomato` or
+  `- 2 servings of Stock` per ingredient; and only if there are steps an empty line, `Steps` and lines `1. Chop.`, numbered from 1.
+- show, markdown: the lines `# Soup`, `Serves 8`, `## Ingredients`, then the same `- ` lines; if there are steps `## Steps` and the same numbered lines; if
+  there are tags ``Tags: `quick` `hot` ``. One empty line stands between any two of these parts, so also after each heading.
+- shop, text: `Shopping list for Soup (8), Bread (4)` with all RECIPEs in the order given, then a line `  AMOUNT ITEM` (two spaces) per entry, sorted. With
+  --aisles each aisle that has entries comes as a line `AISLE` followed by its entries, aisles in file order, at the end `Other` for all items without an aisle.
+  If there are no entries at all the second and last line is `Nothing to buy`.
+- shop, markdown: `# Shopping list`, `For Soup (8), Bread (4)`, then with --aisles for each such aisle `## AISLE` and its entries as lines `- [ ] AMOUNT ITEM`;
+  without --aisles just the entries; or `Nothing to buy`. One empty line stands between any two of these parts (not between entries).
+- pantry, text: one line `AMOUNT ITEM` per entry, or `The pantry is empty`. Markdown: `# Pantry`, an empty line, then lines `- AMOUNT ITEM`, or
+  `The pantry is empty`.
+- json (one object or list, indented by 2 spaces per level, every member and element on its own line, `": "` after keys, `[]` for an empty list, strings escaped
+  only where JSON demands it; keys in this order):
+    show    {"name": "Soup", "serves": 8, "tags": ["quick"], "ingredients": ["500 g tomato"], "steps": ["Chop."]}
+    shop    {"recipes": [{"name": "Soup", "serves": 8}], "items": [{"aisle": "Greens", "item": "tomato", "amount": "500 g"}]}
+    pantry  [{"item": "tomato", "amount": "500 g"}]
+- In shop, json, the items come in the order of the text format; "aisle" is null without --aisles and "Other" where that applies.
+
+6. EXIT STATUS
+- 0: done. 1: `check` found faults.
+- 2: wrong usage: unknown or missing command, option or argument, a surplus argument, a value of the wrong form. This is found before any file is read. Stdout
+  is empty.
+- 3: a file is wrong (section 3).
+- 4: not possible: `cook` lacks something, or a RECIPE cannot be used. The latter is looked at in the order given, and stdout is one line for the first such
+  RECIPE: `unknown recipe NAME` (as given, without `:N`), or, in shop and cook, `bad recipe NAME` (as in the book). Whenever the status is not 0, no file is
+  written or changed. Every line of output and of written files ends with a newline.
+
+7. EXAMPLE
+The file recipes.txt is:
+    recipe Tomato Soup
+      serves 4
+      use 1 kg tomato
+      use 1 1/2 onion
+      with 2 Stock
+    end
+    recipe Stock
+      serves 8
+      use 2 l water
+      use 1 onion
+    end
+The file pantry.txt has the two lines `250 g Tomato` and `1 onion`. `python3 kitchen/main.py shop "tomato soup:6" --out lists/today.txt` prints
+`wrote lists/today.txt (3 items)`, leaves the other files as they are and writes lists/today.txt (onion: 1 1/2 * 6/4 for the soup, 3/8 for 3 servings of stock,
+less 1 in the pantry, is 1.625):
+    Shopping list for Tomato Soup (6)
+      1.63 onion
+      1.25 kg tomato
+      750 ml water

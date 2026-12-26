@@ -1,0 +1,1 @@
+scan etc/rules.txt var/log --alerts var/alerts.csv --format csv --state var/state.json

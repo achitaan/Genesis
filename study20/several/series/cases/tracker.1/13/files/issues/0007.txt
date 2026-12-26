@@ -1,0 +1,8 @@
+title: Typo on start page | footer
+status: opened
+priority: 5
+owner:
+labels:
+needs:
+
+2026-01-31 zoe: opened

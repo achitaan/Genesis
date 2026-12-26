@@ -1,0 +1,30 @@
+@{
+ for [op,id,q:1..1000,c:0..1000000] in rows(s,0) {
+  if min(q,c)<0 {continue}
+  ?seen[id]+=1
+  if op=="buy" {
+   ?bought[id]+=q
+   ?paid[id]+=q*c
+  } elif ?bought[id]-?sold[id]>=q {
+   ?sold[id]+=q
+   ?rev[id]+=q*c
+  } else {
+   ?rej[id]+=1
+  }
+ }
+ for [op,id,q:1..1000,c:0..1000000] in rows(s,0) {
+  if min(q,c)<0 {continue}
+  if op=="buy" {
+   u=max(0,min(q,?sold[id]-?used[id]))
+   ?used[id]+=u
+   ?cost[id]+=u*c
+  }
+ }
+ for id in sortedKeys(seen) {
+  emit(id,?bought[id]-?sold[id],?paid[id]-?cost[id],?rev[id]-?cost[id],?rej[id])
+  ?sum["paid"]+=?paid[id]
+  ?sum["cost"]+=?cost[id]
+  ?sum["rev"]+=?rev[id]
+ }
+ emit("total",?sum["paid"]-?sum["cost"],?sum["rev"]-?sum["cost"])
+}

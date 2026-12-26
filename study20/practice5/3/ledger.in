@@ -1,0 +1,63 @@
+# chart of accounts
+account 1000 asset Cash at Bank
+account 1100 asset Accounts Receivable
+account 1500 asset Equipment
+account 2000 liability Accounts Payable
+account 3000 equity Owner Capital
+account 4000 income Consulting Fees
+account 5000 expense Rent
+account 5100 expense Supplies
+account 1000 asset Duplicate Cash
+account 9000 mystery Unknown
+entry 2026-01-02 Owner invests
+debit 1000 20000
+credit 3000 20000
+post
+entry 2026-01-05 Buy laptops
+debit 1500 4200.50
+credit 2000 4200.50
+post
+entry 2026-01-10 Invoice Acme
+debit 1100 7500
+credit 4000 7500
+post
+entry 2026-01-15 January rent
+debit 5000 1800
+credit 1000 1700
+post
+credit 1000 100
+post
+entry 2026-01-20 Stationery
+debit 5100 12.345
+debit 5100 -4
+debit 7777 10
+debit 5100 85.20
+credit 1000 85.20
+post
+entry 2026-01-22 Mistake
+debit 5100 50
+cancel
+post
+debit 1000 5
+reverse 5 2026-01-25
+reverse 5 2026-01-26
+reverse 42 2026-01-26
+entry 2026-13-01 Bad date
+close 2026-01-31
+entry 2026-01-28 Late entry
+debit 1000 10
+credit 4000 10
+post
+cancel
+entry 2026-02-03 Acme pays part
+debit 1000 5000
+credit 1100 5000
+post
+balance 1000
+balance 8888
+statement 1000
+trial
+income
+sheet
+frobnicate 12
+entry 2026-02-10 Never posted

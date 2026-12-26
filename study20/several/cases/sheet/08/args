@@ -1,0 +1,1 @@
+calc o.txt --format grid --out o.txt --range G5:E1

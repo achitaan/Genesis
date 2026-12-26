@@ -1,0 +1,1 @@
+make n2.txt second --dialect postgres --dry-run --dir db

@@ -1,0 +1,4 @@
+table people
+  id int key
+  age int null
+  town text null

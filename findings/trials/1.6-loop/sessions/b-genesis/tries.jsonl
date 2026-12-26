@@ -1,0 +1,12 @@
+{"at": 1797998651257727132, "task": "book", "own_input": false, "stage": "ok"}
+{"at": 1797998651501109582, "task": "sheet", "own_input": false, "stage": "ok"}
+{"at": 1797998651881451975, "task": "seats", "own_input": false, "stage": "ok"}
+{"at": 1797998652069612250, "task": "plan", "own_input": false, "stage": "ok"}
+{"at": 1797998652378854682, "task": "sheet", "own_input": true, "stage": "ok"}
+{"at": 1797998652652759711, "task": "book", "own_input": true, "stage": "ok"}
+{"at": 1797998652899696511, "task": "seats", "own_input": true, "stage": "ok"}
+{"at": 1797998653144196199, "task": "plan", "own_input": true, "stage": "ok"}
+{"at": 1797998653491844009, "task": "seats", "own_input": true, "stage": "ok"}
+{"at": 1797998654009465309, "task": "plan", "own_input": true, "stage": "ok"}
+{"at": 1797998654479478894, "task": "book", "own_input": true, "stage": "ok"}
+{"at": 1797998654865657314, "task": "sheet", "own_input": true, "stage": "ok"}

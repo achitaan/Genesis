@@ -1,0 +1,748 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+In all four tasks input lines are numbered from 1, counting every line. A line is a command with its fields, separated by one or more spaces; spaces at the start and the end of a line have no meaning. Blank lines and lines whose first non-space character is # are ignored everywhere, also inside blocks. The input is plain ASCII without tabs, and lines are at most 500 characters long.
+
+A "number" is one or more of the digits 0-9 without a sign, an "integer" is a number with or without a - directly before it. Leading zeros are allowed and are not printed again, except where a message repeats a field or token as typed.
+
+An error never stops the program: it is printed at its place in the output as "line N: MESSAGE", with N the number of the line at fault, which is the line of the command if nothing else is said. A command that fails changes nothing and prints nothing else. Where several errors apply to one command, only the first one in the stated order is printed. In all four tasks the order begins like this:
+  1. "unknown command WORD", with WORD being the first word of the line
+  2. "wrong number of fields", if there are more or fewer fields after the command word than its form has
+  3. "bad field FIELD" for the first field from the left, as typed, that has a wrong form or is out of its range
+Then follow the errors named in the tasks, for each command in the order in which they are named there.
+
+A block begins with a certain command and goes on to the next line that has only the word end in it. All lines up to there belong to the block, also if the first line of it is wrong; in that case they are skipped without a message. If there is no such line before the end of the input, all remaining lines belong to the block, and after the errors 2 and 3 of its first line the error is "WORD without end", WORD being the command word, on the first line of the block.
+
+Commands print only what is said here; the others print nothing. Output lines have no trailing spaces, and there are no blank lines in the output. Words such as "steps" and "cells" do not change for the number 1. A percentage is always rounded down to a whole number. The examples below are indented by four extra spaces, which belong neither to the input nor to the output.
+
+machine:
+Translate and run programs for a small decimal computer. Its store has 1000 cells, numbered from 0 to 999, and there are eight registers, r0 to r7. Every cell and every register holds an integer from -9999999 to 9999999. Besides there are the place (the number of the cell with the next instruction), the flag (-1, 0 or 1), and a queue of input values.
+
+An instruction is a number in a cell, code * 100000 + mode * 10000 + register * 1000 + operand. The instructions, with their codes, are:
+
+  0 halt          1 load R, V     2 store R, P    3 add R, V      4 sub R, V      5 mul R, V
+  6 div R, V      7 rem R, V      8 cmp R, V      9 jump T       10 jeq T        11 jne T
+ 12 jlt T        13 jgt T        14 jle T        15 jge T        16 call T       17 ret
+ 18 push V       19 pop P        20 read P       21 print V
+
+R is one of the registers r0 to r7; its number is the register digit of the instruction. V, P and T are written in one of these forms, where E is an expression:
+
+  #E       mode 0    only for V        the value is the operand itself
+  E        mode 1    for V, P and T    the cell with the number E
+  rK       mode 2    for V and P       the register rK; the operand is K
+  [rK]     mode 3    for V, P and T    the cell whose number is in the register rK; the operand is K
+
+A V stands for the content of this cell or register, a P for the cell or register itself, into which something is written, and a T for the cell to go to. The operand is from 0 to 999. Digits that an instruction does not use are 0. So "store r2, [r3]" is 232003.
+
+A program is given in a block:
+
+  program NAME
+  ... lines of the program ...
+  end
+
+In a program everything from a ; to the end of the line is ignored, also after end; lines that are then blank are ignored. A NAME is a letter or _ followed by any letters, digits and _; capital and small letters differ. A line of a program is "LABEL:", or a STATEMENT, or "LABEL: STATEMENT". LABEL is a NAME. A STATEMENT is one of the instructions above or
+
+  const NAME = E       the NAME stands for this value; no cell is filled
+  data E, E, ...       one or more E; one cell for each, with this value
+  space E              so many cells with 0
+
+An expression E is made of numbers, NAMEs, the signs + - * with their usual meaning and precedence, - before a factor, and ( ). A LABEL stands for the number of the cell that is filled next after it. The names of the instructions, const, data, space and r0 to r7 are reserved: they cannot be used as LABEL, in const, or in an E. Parentheses and signs - are nested at most 20 deep.
+
+The lines are cut into tokens from left to right: NAMEs, numbers (both as long as possible), and the signs : , # [ ] ( ) + - * and =. Spaces between tokens are optional. The first cell filled is cell 0. A program is translated in three stages.
+
+Stage 1 looks at every line by itself, and prints an error for every line that has one, in the order of the lines. For one line, only the first of these errors is printed:
+  - "column C: unexpected character X", where no token begins. C is always the position in the input line, counted from 1.
+  - "column C: unexpected TOKEN" for the first token, from the left, that cannot continue a valid line (this includes a form of operand that is not allowed here, a reserved word in an E, and more tokens after the end of a STATEMENT), or "column C: unexpected end of line", C being the position just after the last character that is neither a space nor behind a ;. If a STATEMENT begins with a NAME that is no instruction and none of const, data and space, the message is "column C: unknown instruction NAME".
+  - "NAME is reserved", for the LABEL, then for the NAME after const
+  - "NAME is defined twice", if the LABEL, or then the NAME after const, was defined before in the same program (lines with one of the errors above define nothing; the LABEL of a line counts as defined before the NAME after const, also if that NAME then has this error)
+Stage 2 is done if there was no error yet. It goes through the lines, gives out the cells, and calculates the E of const and space. In these, only NAMEs that are defined further up, or as LABEL of the same line, are known. The first error ends the translation: "unknown name NAME"; "number V is out of range" (for space the E must be from 1 to 1000); "program is longer than 1000 cells", on the line that would fill a cell beyond 999.
+Stage 3 calculates all other E. It prints an error for every line that has one: "unknown name NAME" or "number V is out of range". An operand must be from 0 to 999.
+In both stages an E is calculated from left to right, both sides of a sign before the sign itself, and the first problem is the one that counts. All numbers and all results on the way must be from -9999999 to 9999999, else "number V is out of range", with V as a plain number.
+
+If there was no error, the program is kept under its NAME, instead of an older one with this name, and it prints "NAME: N cells". The errors 2 and 3 above apply to the line with program; the field must be a NAME. Programs with an error are not kept.
+
+  list NAME       prints the program: for every cell "AAA VALUE TEXT", with the cell number in three digits, the value, and for the cells of instructions the instruction as text (see below); for cells made by data and space only "AAA VALUE". Before the cell to which it belongs, a line "LABEL:" is printed for every LABEL, in the order of the lines; LABELs behind the last cell come at the end. If all this gives no line, it prints "empty program".
+  names NAME      prints "NAME = VALUE" for every NAME defined in the program, in ASCII order, or "no names"
+  load NAME       puts the program into the store from cell 0 on. All other cells and the registers are 0, only r7 is 1000. The place is the LABEL start, if the program has one, else 0. The flag is 0, there is no input, no break and no watch, and all counts begin anew.
+For these three the error is "unknown program NAME". For all the following commands the error is "nothing loaded", if there was no load yet. A CELL is from 0 to 999, a VALUE is an integer from -9999999 to 9999999.
+  input VALUE ...     one or more VALUEs, which come at the end of the queue
+  run LIMIT           LIMIT is from 1 to 9999999
+  step N              N is from 1 to 99
+  break CELL
+  watch CELL
+  clear CELL          removes the break and the watch of this cell; error "nothing set at CELL" if there is neither
+  regs
+  set WHERE VALUE     WHERE is a register, a CELL, or the word at, which stands for the place. For at the error is "no cell VALUE", if VALUE is not from 0 to 999.
+  show CELL CELL      the first CELL must not be greater than the second one (else "bad field", with the second one); the same for dump
+  dump CELL CELL
+  profile N           N is from 1 to 99
+
+What an instruction does. First the cell at the place is read. Then V, P or T is found, also for jumps that are not done, before anything is changed. After the instruction the place is one higher, except as follows.
+  load: R becomes V. store: P becomes R. add, sub, mul, div, rem: R becomes R + V, R - V, R * V, the quotient of R and V, and the remainder. The quotient is rounded towards 0, and the remainder has the sign of R (-7 and 2 give -3 and -1). cmp: the flag becomes -1, 0 or 1, as R is less than, equal to or greater than V. jump goes to T; jeq, jne, jlt, jgt, jle, jge go to T if the flag is =, not =, <, >, <=, >= 0. push: r7 becomes one less, then V is written into the cell whose number is in r7. pop: the content of the cell whose number is in r7 is taken, r7 becomes one more, then the content is written to P. call does the same as push with the number of the next cell, and then goes to T. ret takes a value as pop does, and goes to the cell with this number. read: the first value of the queue is taken away from it and written to P. print: V is put out. halt: the machine stops; the place stays at this instruction.
+An instruction that cannot be done changes nothing. The first of these reasons that applies counts: "no cell N", if the place is not from 0 to 999; "bad instruction N", if the content N of the cell is not an instruction as described above (unused digits that are not 0 are wrong, too); "no cell N", if for [rK] the content N of rK is not from 0 to 999; "division by zero"; "number too large", if a result of add, sub or mul does not fit in a register; "no input left"; "no cell N", if for push, pop, call or ret the cell N to be used would not be from 0 to 999.
+
+run does instructions until one of these is true, and prints "output V V V" with all values that were put out during it, if there are any, and then one line. N is always the number of instructions done by this command.
+  - "stopped at CELL: REASON, N steps": the instruction at the place CELL cannot be done; it is not counted.
+  - "halted at CELL, N steps": halt was done; it is counted.
+  - "watch CELL changed from A to B at PLACE, N steps": the instruction at PLACE has given another content to a CELL with a watch.
+  - "break at PLACE, N steps": after an instruction, there is a break at the new place.
+  - "limit at PLACE, N steps": LIMIT instructions are done; PLACE is the new one.
+After every instruction, these are looked at in this order. A break at the place where run begins does not stop it before the first instruction.
+
+step does N instructions, or fewer if halt or an instruction that cannot be done is met; breaks and watches do not matter. For every instruction done it prints "AAA TEXT", with the number of its cell in three digits and the instruction as text, and then, if there are any, " -> " and the effects with ", " between them: "rK = V" for every register that has another content now, in the order of the registers, "cell C = V" if a cell has another content now, "flag = V" if the flag is another one, "out V" for print, "to PLACE" if the new place is not the next cell (this is not printed for halt). After halt or for an instruction that cannot be done, it also prints the same line as run.
+
+regs prints "r0 = V, r1 = V, ..." up to r7, and "at PLACE, flag F, N steps, M inputs left", N counting all instructions done since load.
+
+show prints for all cells from the first to the second CELL "AAA TEXT". An instruction as text is written like "load r1, #5", "store r2, [r3]", "jump 12", "pop r4", "halt", with the operand always as a plain number. If the content V of a cell is not an instruction, the TEXT is "data V".
+
+dump prints the contents from the first to the second CELL, ten in a line: "AAA: V V V", with the number of the first cell of the line. Lines in which all contents are 0 are left out; if no line is left, it prints "all 0".
+
+profile prints for the N cells from which most instructions were done since load, the most first, then by cell number: "AAA K times, P%: TEXT", with P the share in all instructions done, and TEXT for the present content as for show. Cells that were never used are left out. If nothing was done since load, it prints "nothing has run".
+
+Example input:
+
+    program squares
+            const COUNT = 3
+            load r1, #0
+    again:  add r1, #1        ; the next number
+            load r2, r1
+            mul r2, r2
+            print r2
+            store r2, table
+            cmp r1, #COUNT
+            jlt again
+            halt
+    table:  data 0, 2 * (COUNT - 1), -1
+    end
+    list squares
+    names squares
+    load squares
+    step 3
+    run 100
+    regs
+    profile 2
+    watch 9
+    set at 0
+    run 100
+    break 1
+    run 100
+    run 5
+    dump 0 11
+    show 8 10
+    load cubes
+    program sum
+    start:  read r3
+            call twice
+            push #7
+            pop total
+            read [r4]
+            div r3, [r4]
+    twice:  add r3, r3
+            ret
+    total:  space 1
+    end
+    load sum
+    input 5 0
+    step 9
+    run 9
+    program wrong
+    x:      load r1
+    load:   halt
+    x:      jump r3
+            add r1, 5 $ 3
+            move r1, r2
+            space 0
+    x:      halt
+    end
+    program late
+            load r1, #size
+            store r1, there
+            jump 990 + 10
+    end
+    run 0
+    break 1000
+    stop
+Output:
+
+    squares: 12 cells
+    000 101000 load r1, #0
+    again:
+    001 301001 add r1, #1
+    002 122001 load r2, r1
+    003 522002 mul r2, r2
+    004 2120002 print r2
+    005 212009 store r2, 9
+    006 801003 cmp r1, #3
+    007 1210001 jlt 1
+    008 0 halt
+    table:
+    009 0
+    010 4
+    011 -1
+    COUNT = 3
+    again = 1
+    table = 9
+    000 load r1, #0
+    001 add r1, #1 -> r1 = 1
+    002 load r2, r1 -> r2 = 1
+    output 1 4 9
+    halted at 8, 20 steps
+    r0 = 0, r1 = 3, r2 = 9, r3 = 0, r4 = 0, r5 = 0, r6 = 0, r7 = 1000
+    at 8, flag 0, 23 steps, 0 inputs left
+    001 3 times, 13%: add r1, #1
+    002 3 times, 13%: load r2, r1
+    output 1
+    watch 9 changed from 9 to 1 at 5, 6 steps
+    break at 1, 2 steps
+    output 4
+    watch 9 changed from 1 to 4 at 5, 5 steps
+    000: 101000 301001 122001 522002 2120002 212009 801003 1210001 0 4
+    010: 4 -1
+    008 halt
+    009 data 4
+    010 data 4
+    line 29: unknown program cubes
+    sum: 9 cells
+    000 read r3 -> r3 = 5
+    001 call 6 -> r7 = 999, cell 999 = 2, to 6
+    006 add r3, r3 -> r3 = 10
+    007 ret -> r7 = 1000, to 2
+    002 push #7 -> r7 = 999, cell 999 = 7
+    003 pop 8 -> r7 = 1000, cell 8 = 7
+    004 read [r4] -> cell 0 = 0
+    stopped at 5: division by zero, 7 steps
+    stopped at 5: division by zero, 0 steps
+    line 46: column 16: unexpected end of line
+    line 47: load is reserved
+    line 48: column 14: unexpected r3
+    line 49: column 19: unexpected character $
+    line 50: column 9: unknown instruction move
+    line 55: unknown name size
+    line 56: unknown name there
+    line 57: number 1000 is out of range
+    line 59: bad field 0
+    line 60: bad field 1000
+    line 61: unknown command stop
+
+lifts:
+Simulate the lifts of a building, second by second. The floors are numbered from 1 at the bottom. A lift has a name, a letter A-Z.
+
+  building FLOORS                      FLOORS is from 2 to 40
+  lift NAME LOW HIGH ROOM SPEED        ROOM is from 1 to 20, SPEED from 1 to 9
+  person TIME FROM TO                  TIME is from 1 to 100000
+  stream TIME GAP COUNT FROM TO        GAP is from 0 to 1000, COUNT from 1 to 500
+  close NAME
+  open NAME
+  home NAME FLOOR
+  log WHAT                             WHAT is all, none or a NAME
+  run TIME
+  finish
+  show
+  where NUMBER                         NUMBER is from 1 to 99999
+  predict NUMBER
+  besthome NAME
+  report
+  floors
+  slowest N                            N is from 1 to 50
+  waits WIDTH                          WIDTH is from 1 to 1000
+
+FLOOR, LOW, HIGH, FROM and TO are from 1 to 40. For all but building the first error is "no building", if there was none yet. "no lift NAME" is the error if a lift is not there, "no person NUMBER" if there is no person with this number.
+
+building begins anew at time 0, without lifts and persons and with the log none.
+
+lift adds a lift, which serves all floors from LOW to HIGH, has room for ROOM persons and needs SPEED seconds from one floor to the next. In the beginning it is empty, rests at the floor LOW with closed doors, is in service, and has no direction and no home. Errors: "no floor N" for the first of LOW and HIGH that the building does not have; "lift goes nowhere" if LOW is not less than HIGH; "lift NAME is there already"; "more than 8 lifts". Afterwards all persons who wait without a lift choose anew (see below).
+
+person announces a person who will come at this TIME to the floor FROM and wants to go to the floor TO. Persons are numbered 1, 2, 3 and so on in the order in which they are announced. It prints "person NUMBER". stream announces COUNT persons, the first one for the TIME, each of the others GAP seconds after the one before. It prints "persons A to B", or "person A" if COUNT is 1. Errors: "no floor N" for the first of FROM and TO that the building does not have; "already on floor N" if both are the same; "time TIME is over" if TIME is not greater than the present time; "no lift from FROM to TO" if there is no lift, in service or not, that serves both floors.
+
+run goes on to this TIME; error "time TIME is over" if it is not greater than the present time. finish goes on second by second as long as there is anyone who is still to come, is riding, or is waiting for a lift, and then prints "finished at TIME, N left waiting", N being the number of persons who wait without a lift.
+
+What happens in every second. First the time goes up by 1. Then the persons who come at this time choose a lift, in the order of their numbers. Then the lifts are looked at in the order in which they were added: a lift that rests, or whose present action ends at this time, does the next thing.
+
+Choosing a lift: of the lifts in service that serve both floors, the person takes the one with the lowest cost, among several the one added first, and then waits for this lift only. If there is none, the person waits without a lift. The cost is SPEED * WAY + 5 * PERSONS. PERSONS is the number of those who ride in the lift or wait for it. WAY is a number of floors. It is the distance between the floor of the lift and FROM, if the lift has no direction, or if the person wants to go in the direction of the lift and FROM is the floor of the lift or lies beyond it in this direction. Otherwise it is the distance from the floor of the lift to the farthest goal in its direction, plus the distance from there to FROM. The goals of a lift are the floors to which its riders want to go and those where somebody waits for it; if none lies beyond the floor of the lift in its direction, its own floor is taken instead. While a lift moves, its floor is the one that it has just left, until it arrives at the next one.
+
+A lift does one action after the other: it opens its doors (2 seconds), lets one person enter or leave (1 second), closes its doors (2 seconds), or moves up or down by one floor (SPEED seconds). An action that begins at the time T ends at the time T plus these seconds, and then the lift does the next thing at once.
+  When the doors are open (after opening, or after someone has entered or left):
+  1. If riders want to go to this floor, the one with the lowest number leaves.
+  2. Otherwise, if the lift is now empty and has no goal beyond this floor in its direction, it has no direction any more. (This does not end the action; 3 follows.)
+  3. If there is room, and there are persons who wait here for this lift and want to go in its direction (in any direction, if it has none), the one who came first enters, the one with the lowest number if several came at the same time. The lift now has the direction of this person.
+  4. Otherwise it closes its doors.
+  When the doors are closed (after closing, after a move, or when it rests), and it has a direction:
+  1. If a rider wants to go to this floor, or there is room and somebody waits here for this lift and wants to go in its direction, it opens its doors.
+  2. If it has a goal beyond this floor in its direction, it moves by one floor in this direction.
+  3. If somebody waits here for this lift, its direction is reversed, and it opens its doors.
+  4. If it has a goal on the other side, its direction is reversed, and it moves by one floor.
+  5. Otherwise it has no direction any more, and it goes on as follows.
+  When the doors are closed and it has no direction:
+  1. If somebody waits here for this lift, it takes the direction of the one who came first (the lowest number if there are several), and opens its doors.
+  2. If somebody waits for it elsewhere, it takes the direction to the nearest floor of this sort, the lower one if two are equally near, and moves by one floor.
+  3. If it has a home and is not there, it moves by one floor towards it; it still has no direction.
+  4. Otherwise it rests.
+Persons enter and leave at the time when their action begins.
+
+close takes a lift out of service (error "lift NAME is closed" if it is). The persons who wait for it, together with those who wait without a lift, choose anew, in the order of their numbers; all the others stay with their lift. The riders are still brought to their floors, and the lift still goes home. open takes it into service again (error "lift NAME is not closed"), and all persons who wait without a lift choose anew, in the order of their numbers. While they choose, nobody counts as waiting for a lift who has not yet chosen anew.
+
+home gives the lift a home. Errors: "no floor N", then "no lift NAME", then "lift NAME does not serve floor N".
+
+log says which lifts are written about from now on, and prints nothing itself. While run, finish, lift, close and open are done, these lines are printed at the moment when they happen, for the lifts chosen by log:
+  "T: person N at FROM takes NAME to TO"      the person has chosen this lift
+  "T: NAME opens at F"                        begins to open the doors
+  "T: person N enters NAME at F"
+  "T: person N leaves NAME at F"
+  "T: NAME closes at F"                       begins to close the doors
+  "T: NAME rests at F"                        begins to rest
+
+show prints "time T", then a line with the names of the lifts (left out if there are no lifts), then the floors from the highest to the lowest. The floor number takes two characters, right-aligned (two spaces in the line of names), then every lift takes five. These are "  A  " with its name in the line of names, "     " at a floor that it does not serve, "  .  " at a floor where it is not, and at its floor a space, a sign, the number of riders in two characters, right-aligned, and another sign: "[" and "]" while it rests, "^" and "^" while it moves up, "v" and "v" while it moves down, "<" and ">" in all other cases. Behind that, " NUMBER>TO" follows for every person who waits at this floor, for any lift or without one, in the order in which they came (by number if at the same time).
+
+where prints one of
+  "person N comes to FROM at TIME"
+  "person N waits at FROM for NAME since TIME", with "nothing" instead of the NAME for persons without a lift
+  "person N rides in NAME since TIME"
+  "person N left NAME at TO at TIME"
+
+predict tells what will happen to a person if no more commands are given: "person N enters NAME at TIME and leaves it at TIME", or "person N is left waiting" for somebody who will wait without a lift. The error is "person N is done" for a person who has left the lift. Nothing changes, and nothing is written by log; the same for besthome.
+
+besthome looks for the best home for a lift: for every floor F that it serves, think of the lift getting the home F now, and then finish. The best F is the one for which the sum of the waiting times of all persons who have entered a lift by then is the smallest, among several the lowest one. It prints "best home for NAME: F, wait X", X being the average of these times for this F, or - if nobody has entered. The error, after "no lift NAME", is "nobody to move" if nobody is still to come or waiting for a lift.
+
+An average is printed with one digit after the point, rounded half up. The waiting time of a person is the time from coming to entering, the riding time that from entering to leaving.
+
+report prints
+  "time T: A came, B waiting, C riding, D done"           A is the number of all who came so far
+  "wait: average X, longest L by person N"                for all who have entered; "wait: none" if there are none
+  "ride: average X, longest L by person N"                for all who are done, or "ride: none"
+  "NAME: C carried, F floors, S stops, busy P%"           for every lift, with ", closed" at the end if it is out of service
+The N is the lowest number if there are several. C is the number of persons who left the lift, F the number of floors by which it has moved (moves that are over), S how often it began to open its doors. P is the share of the seconds since it was added in which, at the end of what happens in this second, it was not resting; 0 if there are no such seconds.
+
+floors prints, from the highest floor to the lowest, "floor F: U up, D down, A arrived, wait X": how many persons who came to F so far want to go up and down, how many left a lift at F, and the average waiting time of those who came to F and have entered, or - if there are none. Floors where nobody came and nobody arrived are left out; if there are none left, it prints "nobody came".
+
+slowest prints for the N persons who needed the longest time from coming to leaving, the longest first, then by number, "person P: S seconds from FROM to TO, W of them waiting", or "nobody is done".
+
+waits prints how many waiting times, of those who have entered, lie in the classes 0 to WIDTH - 1, WIDTH to 2 * WIDTH - 1 and so on, up to the last class that is not empty: "A-B: K ****", with A and B the lowest and highest time of the class and K the number. The number of stars is K * 40 / M, rounded up, with M the greatest K. If nobody has entered, it prints "nobody has entered".
+
+Example input:
+
+    building 6
+    lift A 1 6 2 2
+    lift B 1 4 8 1
+    log all
+    person 1 1 6
+    person 2 1 4
+    stream 3 1 3 5 1
+    person 5 3 3
+    person 5 4 9
+    run 9
+    show
+    where 2
+    where 3
+    predict 5
+    log A
+    run 27
+    besthome B
+    home B 3
+    person 60 2 1
+    close B
+    person 28 4 3
+    log none
+    finish
+    where 4
+    report
+    floors
+    slowest 2
+    waits 10
+    run 40
+    close A
+    person 70 4 5
+    finish
+    show
+    fly 3
+Output:
+
+    person 1
+    person 2
+    persons 3 to 5
+    line 8: already on floor 3
+    line 9: no floor 9
+    1: person 1 at 1 takes A to 6
+    1: A opens at 1
+    2: person 2 at 1 takes B to 4
+    2: B opens at 1
+    3: person 3 at 5 takes A to 1
+    3: person 1 enters A at 1
+    4: person 4 at 5 takes A to 1
+    4: A closes at 1
+    4: person 2 enters B at 1
+    5: person 5 at 5 takes A to 1
+    5: B closes at 1
+    time 9
+        A    B
+     6  .
+     5  .        3>1 4>1 5>1
+     4  .    .
+     3  .   ^ 1^
+     2 ^ 1^  .
+     1  .    .
+    person 2 rides in B since 4
+    person 3 waits at 5 for A since 3
+    person 5 enters A at 53 and leaves it at 66
+    16: A opens at 6
+    18: person 1 leaves A at 6
+    19: A closes at 6
+    23: A opens at 5
+    25: person 3 enters A at 5
+    26: person 4 enters A at 5
+    27: A closes at 5
+    best home for B: 1, wait 19.2
+    person 6
+    person 7
+    finished at 82, 0 left waiting
+    person 4 left A at 1 at 40
+    time 82: 7 came, 0 waiting, 0 riding, 7 done
+    wait: average 20.3, longest 48 by person 5
+    ride: average 13.4, longest 28 by person 5
+    A: 6 carried, 18 floors, 9 stops, busy 100%
+    B: 1 carried, 4 floors, 2 stops, busy 17%, closed
+    floor 6: 0 up, 0 down, 1 arrived, wait -
+    floor 5: 0 up, 3 down, 0 arrived, wait 30.7
+    floor 4: 0 up, 1 down, 1 arrived, wait 32.0
+    floor 3: 0 up, 0 down, 1 arrived, wait -
+    floor 2: 0 up, 1 down, 0 arrived, wait 14.0
+    floor 1: 2 up, 0 down, 4 arrived, wait 2.0
+    person 5: 76 seconds from 5 to 1, 48 of them waiting
+    person 7: 39 seconds from 4 to 3, 32 of them waiting
+    0-9: 2 ****************************************
+    10-19: 1 ********************
+    20-29: 2 ****************************************
+    30-39: 1 ********************
+    40-49: 1 ********************
+    line 29: time 40 is over
+    line 31: time 70 is over
+    finished at 82, 0 left waiting
+    time 82
+        A    B
+     6  .
+     5  .
+     4  .    .
+     3  .   [ 0]
+     2  .    .
+     1 < 0>  .
+    line 34: unknown command fly
+
+nonograms:
+Make and solve picture puzzles. A picture has up to 25 columns and 25 rows. Every cell is empty, or marked with one of four colours. In input and output they are written as . for an empty cell, X for the main colour, a, b and c for the others, and ? for a cell that is not yet known. Columns are numbered from the left, rows from the top, both from 1.
+
+A CLUE tells what is in one column (from the top to the bottom) or row (from the left to the right). It is 0 if all cells are empty, or it is made of one or more ITEMs with spaces between them. An ITEM is a number from 1 to 25 with one of the letters a, b, c directly after it, or without a letter for the main colour. Every ITEM stands for as many cells side by side, all with this colour, and the ITEMs come in this order. Between two neighbouring ITEMs of the same colour there is at least one empty cell; two of different colours can touch.
+
+  puzzle WIDTH HEIGHT           a new puzzle; both are from 1 to 25
+  columns CLUE, CLUE, ...       the clues of all columns, from the left
+  rows CLUE, CLUE, ...          the clues of all rows, from the top
+  picture                       begins a block; every line of it is a row of a picture
+  clues
+  show
+  set ROW COLUMN VALUE          VALUE is one of . X a b c ?
+  clear
+  undo N                        N is from 1 to 99
+  line SIDE NUMBER              SIDE is row or column
+  enter SIDE NUMBER
+  lines
+  probe
+  solve
+  check
+  count LIMIT                   LIMIT is from 1 to 1000
+  solution N                    N is from 1 to 100
+  common LIMIT                  LIMIT is from 2 to 1000
+  turn
+  mirror
+
+ROW, COLUMN and NUMBER are from 1 to 25. For all but puzzle and picture the error "no puzzle" comes after the errors for fields. For all but puzzle, picture, columns and rows the next error is "clues are missing", if columns or rows have not been given yet. "no row N" and "no column N" are the errors, in the order of the fields, if the puzzle does not have this row or column.
+
+puzzle begins without clues and with all cells unknown.
+
+columns and rows give the clues, or replace them. All cells become unknown then. A comma separates two CLUEs, with or without spaces around it. If there is nothing after the command word, the error is "wrong number of fields". For the next errors, all words between spaces and commas count as fields: a "bad field" is a word that is neither a number from 0 to 25, nor a number from 1 to 25 followed directly by a, b or c. Then come: "clue K is empty" or "clue K has a 0 too many" (a 0 together with other words in one CLUE) for the first CLUE with one of these; "no puzzle"; "N clues instead of M" if the number is wrong; "clue K needs N cells" for the first CLUE that does not fit even with the smallest gaps, N being the cells it needs then.
+
+picture makes a puzzle from a finished picture: its clues are taken from the picture, and all cells are unknown. Every line of the block is a row, made of 1 to 25 of the characters . X a b c. Errors: "picture is empty" if there are no rows; "bad row TEXT" on the line of a row that has a wrong form, with TEXT as typed, or "row has N cells instead of M" on the line of a row that is not as long as the first one, for the first row with one of these errors; "more than 25 rows".
+
+clues prints "columns CLUE, CLUE, CLUE" and "rows CLUE, CLUE".
+
+show prints the picture with its clues. Let W be the length of the longest ITEM (or 0) in the clues of the columns, H the greatest number of ITEMs in one of them, and L the length of the longest CLUE of a row. The first H lines hold the clues of the columns, one ITEM below the other, so that all end in the last of these lines; these lines begin with L + 2 spaces. Then there is a line for every row: its CLUE, right-aligned to L characters, a space, and "|". In all lines, there follows for every column its ITEM or cell, right-aligned to W characters, with one space between two columns.
+
+set writes a VALUE into a cell. After "no row N" and "no column N" the error is "no VALUE in this puzzle" for a colour that is not in any clue. clear makes all cells unknown.
+
+The ways of a row or column are all ways to fill it so that it agrees with its CLUE and with all of its cells that are known. A cell of it is sure if it is the same in all these ways.
+
+line prints "SIDE N, CLUE: CELLS, K ways, sure CELLS": the cells of this row or column as they are now, the number of ways, and what is sure, with ? for the other cells. If there are no ways, it ends after "0 ways". enter writes what is sure into the cells of this row or column, and prints "N new cells", the number of cells that were unknown and are known now. The error is "no way for SIDE N" if there are no ways.
+
+lines does the same as enter for all rows from the top, then for all columns from the left, then again for all rows and so on; every one uses what was written before. It stops when a whole round through all rows and columns has written nothing new, or at once when there is no way for a row or column. It prints "N new cells in R rounds", R being the number of rounds in which something new was written (also if the last one was not finished), and in the second case ", no way for SIDE K" after it. What was written stays.
+
+probe tries out the unknown cells, row by row from the top and in every row from the left. For a cell, every value that the puzzle can have (. and the colours that are in its clues) is put into it for a trial, and then all is done as for lines; the value is possible if this does not end with "no way". The trial is taken back afterwards. The first cell for which fewer than two values are possible ends the search. If one is possible, it is written into the cell, and it prints "only VALUE is possible at row R, column C"; if none is, "nothing is possible at row R, column C". If there is no such cell, it prints "trying shows nothing".
+
+solve does lines and probe in turns, beginning with lines, and prints what they print. After lines, if there was no way, it prints "no solution" and ends; if all cells are known, it prints "solved" and ends. If probe finds that nothing is possible, "no solution" follows and it ends. If trying shows nothing, this is not printed, but "stuck with N unknown cells", and it ends.
+
+check prints "no way for row 2, column 1, column 5" with all rows, then all columns, for which there is no way; otherwise "N unknown cells", or "solved" if there are none.
+
+A solution is a way to fill all unknown cells so that all rows and columns agree with their clues. The known cells stay as they are. The solutions are in the ASCII order of their text, row after row from the top.
+count prints "N solutions", or "more than LIMIT solutions".
+solution prints the rows of the solution with the number N. The error is "only K solutions" if there are fewer.
+common prints the rows of a picture in which every cell has the value that it has in all solutions, or ? if it differs. Errors: "no solution"; "more than LIMIT solutions".
+
+turn turns the puzzle clockwise by a quarter, with its clues and cells: the first row becomes the last column. mirror exchanges left and right in the same way: the first column becomes the last one.
+
+undo takes back the last N steps. A step is every set, clear, enter, lines, probe, solve, turn and mirror that was done without an error, also if it changed nothing. The error is "only K steps to take back", if there are fewer since the last puzzle, columns, rows or picture without an error.
+
+Example input:
+
+    puzzle 5 4
+    columns 2, 1 1, 2, 1a 1, 1a
+    show
+    rows 3, 1 2a, 1 1, 2
+    line row 2
+    enter row 1
+    lines
+    undo 2
+    picture
+      .X..Xa
+      XX.aab
+      .X.X..
+    end
+    clues
+    line row 2
+    set 1 6 .
+    check
+    undo 1
+    solve
+    show
+    mirror
+    turn
+    show
+    puzzle 3 3
+    columns 1, 1, 1
+    rows 1, 1, 1
+    probe
+    count 3
+    count 6
+    solution 2
+    set 1 3 .
+    common 5
+    picture
+      XX
+      X.X
+    end
+    columns 1, 2
+    columns 1, 4, 0
+    rows 1, 0 2, 1
+    set 1 1 a
+    line column 4
+    sove
+Output:
+
+    line 3: clues are missing
+    row 2, 1 2a: ?????, 6 ways, sure ?????
+    1 new cells
+    15 new cells in 2 rounds, no way for row 1
+    columns 1, 3, 0, 1a 1, 1 1a, 1a 1b
+    rows 1 1 1a, 2 2a 1b, 1 1
+    row 2, 2 2a 1b: ??????, 4 ways, sure ?X?a??
+    17 unknown cells
+    18 new cells in 2 rounds
+    solved
+                      1a  1 1a
+              1  3  0  1 1a 1b
+     1 1 1a | .  X  .  .  X  a
+    2 2a 1b | X  X  .  a  a  b
+        1 1 | .  X  .  X  .  .
+              1b 1a
+            1 2a  1
+            1  2  1
+    1b 1a | .  b  a
+     1a 1 | .  a  X
+     1 1a | X  a  .
+        0 | .  .  .
+        3 | X  X  X
+        1 | .  X  .
+    trying shows nothing
+    more than 3 solutions
+    6 solutions
+    ..X
+    X..
+    .X.
+    ??.
+    ???
+    ???
+    line 35: row has 3 cells instead of 2
+    line 37: 2 clues instead of 3
+    line 38: clue 2 needs 4 cells
+    line 39: clue 2 has a 0 too many
+    line 40: no a in this puzzle
+    line 41: no column 4
+    line 42: unknown command sove
+
+ledger:
+Keep the books of a club for one year. A DATE is MM-DD, with a month from 01 to 12 and a day from 01 to 31, for all months. An AMOUNT is an integer, or an integer followed directly by a point and exactly two digits; it is not 0 and at most 9999999.99, with or without -. Amounts are always printed with two digits after the point, such as -0.50. "In 11 characters" means right-aligned, with spaces before it (longer ones take the room they need).
+
+An ACCOUNT is written as a path of 1 to 5 names with : between them, such as costs:rent:hall. The first name is one of assets, debts, equity, income and costs; the others are a letter a-z followed by at most 11 letters a-z and digits. The account costs:rent:hall lies below costs:rent, and that one below costs. The five accounts with a single name are always there. The order of accounts is that of their first names as in the list above, then that of the second names (in ASCII order), then of the third names and so on; an account comes before those below it.
+
+An entry has a number, a DATE, a TEXT (one or more words, printed with one space between two of them) and two or more lines, each with an ACCOUNT and an AMOUNT. The sum of its amounts is 0. Entries are numbered 1, 2, 3 and so on in the order in which they are made. In all lists they are in the order of their dates, then of their numbers. Cancelled entries keep their number, but count for nothing any more, except in show.
+
+  open ACCOUNT
+  shut ACCOUNT
+  rename ACCOUNT NAME                         NAME is as the names after the first one in an ACCOUNT
+  entry DATE TEXT                             begins a block
+  move DATE ACCOUNT ACCOUNT AMOUNT TEXT
+  share DATE ACCOUNT AMOUNT ACCOUNT WEIGHT ... = TEXT        one or more pairs ACCOUNT WEIGHT; WEIGHT is from 1 to 1000
+  repeat NUMBER TIMES                         NUMBER is from 1 to 99999, TIMES from 1 to 11
+  cancel NUMBER
+  close MONTH                                 MONTH is from 1 to 12
+  settle ACCOUNT DATE AMOUNT
+  show NUMBER
+  find KIND FIELD ...                         one or more pairs KIND FIELD
+  balance DATE
+  trial DATE
+  register ACCOUNT DATE DATE
+  result DATE DATE
+  months ACCOUNT
+  budget ACCOUNT AMOUNT
+  compare MONTH MONTH
+
+Where there are two DATEs or MONTHs, the second one must not be before the first one (else "bad field" with the second one, after all other bad fields). They mean the time from the first to the second one, both included. For share, "wrong number of fields" is also the error if the first field = is missing, or has not the right number of fields before it, or none after it. The AMOUNT of share and budget must be greater than 0 and without -.
+
+Several commands have these errors in common: "no account ACCOUNT", for the first ACCOUNT in the command that is not there; "account ACCOUNT is shut", for the first one that is shut (all accounts are first looked at for the one error, then for the other); "month M is closed", M being a plain number; "no entry NUMBER"; "entry NUMBER is cancelled".
+
+open makes an account, or opens it again if it is shut. Errors: "account ACCOUNT is there already" if it is there and not shut; "no account A" and "account A is shut" for the account A directly above it.
+shut: No new entries can be made with a shut account. Errors: "no account ACCOUNT"; "account ACCOUNT is shut"; "account ACCOUNT must stay" for the five accounts with a single name; "account A is open" for the first account A below it, in the order of accounts, that is not shut; "account ACCOUNT holds AMOUNT" if the sum of its own lines, those of the accounts below it not included, is not 0.
+rename changes the last name of the account; all accounts below it, all lines and all budgets go with it. Errors: "no account ACCOUNT"; "account ACCOUNT must stay", as for shut; "account A is there already" for the new path A.
+
+entry: The lines of the block are the lines of the entry, "ACCOUNT AMOUNT" or "ACCOUNT". One line can be without an AMOUNT; it gets the amount that makes the sum 0. After the general errors of the line with entry comes "month M is closed", if the DATE lies in a closed month; then the lines are looked at, and for every line at fault its first error is printed, each with its own line number: "wrong number of fields", "bad field FIELD", "no account ACCOUNT", "account ACCOUNT is shut", "second line without amount" (for every such line after the first line without AMOUNT that has no other error). If there was none, these errors follow on the line with entry: "entry needs two lines"; "entry is off by AMOUNT", the AMOUNT being the sum, if it is not 0 and every line has an AMOUNT; "nothing is left for ACCOUNT", if the line without AMOUNT would get 0. An entry with an error is not made and gets no number. Otherwise it prints "entry NUMBER".
+move makes an entry with two lines: the first ACCOUNT with - AMOUNT, then the second one with AMOUNT (the AMOUNT may be negative itself). It prints "entry NUMBER". Errors: "no account ACCOUNT"; "account ACCOUNT is shut"; "month M is closed"; "accounts are the same".
+share makes an entry that divides an AMOUNT: first a line for the first ACCOUNT with - AMOUNT, then a line for every pair, in this order. Every pair gets AMOUNT * WEIGHT / (sum of the WEIGHTs), rounded down to whole hundredths. The hundredths that are left over are given out one by one to the pairs for which the rounding has taken away most, the earlier one if two are equal. Lines with 0.00 are left out. It prints "entry NUMBER". Errors: "no account ACCOUNT"; "account ACCOUNT is shut"; "month M is closed".
+repeat makes copies of an entry, with the same day in each of the next TIMES months, and prints "entries A to B", or "entry A" for a single one. Errors: "no entry NUMBER"; "entry NUMBER is cancelled"; "account ACCOUNT is shut", for its first line for which this is true; "only N months are left" if the year ends too early; "month M is closed" for the first one of these months.
+cancel cancels an entry. Errors: "no entry NUMBER"; "entry NUMBER is cancelled"; "account ACCOUNT is shut", as for repeat; "month M is closed"; "entry NUMBER is settled" if one of its lines is settled.
+close closes all months up to this one and prints "N entries closed", the number of entries in the months that were open until now. The error is "month M is closed", if it is.
+
+settle compares the ACCOUNT with a statement of the bank, which says that it holds AMOUNT. It looks for lines of this ACCOUNT (without the accounts below it) that are not settled yet, in entries up to DATE; these are the open lines. Together with all lines of the ACCOUNT that are already settled, of any date, the lines that it chooses must have the sum AMOUNT. It chooses as many lines as possible. Among several such ways, look at the first open line, in the order of the entries and then of the lines in an entry, that is chosen in one way but not in the other: the way that has it counts. The chosen lines are settled from now on. It prints "N lines settled, M open", and then for every open line that was not chosen "DATE AMOUNT NUMBER TEXT", with the AMOUNT of the line in 11 characters. Errors: "no account ACCOUNT"; "more than 16 open lines"; "cannot be settled".
+
+show prints "entry NUMBER DATE TEXT", with " (cancelled)" after it if it is, and then for every line the ACCOUNT, filled up with spaces to the length of the longest one in the entry, a space, the AMOUNT in 11 characters, and " *" if the line is settled. The error is "no entry NUMBER".
+
+find prints the entries for which all pairs are true, as "DATE SIZE NUMBER TEXT", the SIZE being the sum of the positive amounts of the entry, in 11 characters; at last it prints "N entries". The pairs are: word W (one of the words of the TEXT is W; capital and small letters are the same), account ACCOUNT (one of the lines has this ACCOUNT or one below it), from DATE, to DATE (both including this day), over AMOUNT (the SIZE is greater than it). Every KIND may be there several times. A KIND that is none of these is a bad field. If the number of fields is odd or 0, it is wrong. The error "no account ACCOUNT" comes after all bad fields.
+
+The reports balance and trial take all entries up to the DATE.
+balance prints a tree: for every account in which, or below which, there is an account whose own lines have a sum that is not 0, a line with its last name, two spaces before it for every account above it, and the sum of its own lines and those of all accounts below it. The names, with the spaces before them, are filled up with spaces to the longest one, then there is a space, and the amounts are right-aligned to the longest one. If there is no such account, it prints "nothing to show".
+trial prints for every account whose own lines have a sum that is not 0 the path, filled up to the longest one (the word total included), a space, and the sum: positive ones in 11 characters, negative ones without - in 11 characters after 12 more spaces. At last there is a line "total" of the same form, with the sum of the positive ones in 11 characters, a space, and the sum of the negative ones without - in 11 characters. If there is no such account, it prints only "nothing to show".
+register prints "before AMOUNT", the sum of all lines of the ACCOUNT and those below it before the first DATE. Then it prints for every such line in the time given "DATE AMOUNT HELD NUMBER TEXT": the amount of the line and the sum up to and including it, both in 11 characters, and the NUMBER and TEXT of the entry. The error is "no account ACCOUNT".
+result prints for every account that is income or below it, and whose own lines in the time given have a sum that is not 0, its path and this sum with the sign reversed, then "sum of income" and the sum of these; then the same for costs, without reversing the sign, with "sum of costs"; and at last "result" with the first sum minus the second one. The lines are aligned as for balance.
+months prints for every month with lines of the ACCOUNT or those below it "MM CHANGE HELD BAR": the month in two digits, the sum of these lines, the sum of all such lines up to the end of the month, both in 11 characters, and a bar of + if the change is positive, of - if it is negative. The length of the bar is 30 * CHANGE / MOST, without sign, rounded up, with MOST the greatest change without its sign. (If the change is 0, there is no bar.) If there are no lines, it prints "no lines". The error is "no account ACCOUNT".
+
+budget plans an AMOUNT for every month for this ACCOUNT, together with those below it, instead of an older plan. Errors: "no account ACCOUNT"; "no budget for ACCOUNT" if it is neither income nor costs nor below them.
+compare prints for every ACCOUNT with a plan, in the order of accounts, "ACCOUNT: USED of PLANNED, P%, LEFT left". USED is the sum of the lines of the ACCOUNT and those below it in these months, with the sign reversed for income; PLANNED is the plan for all these months together; P is the share of USED in PLANNED, for a negative USED calculated without its sign and with a - before it (but not before 0); LEFT is PLANNED minus USED. If there are no plans, it prints "no budgets".
+
+Example input:
+
+    open assets:bank
+    open assets:cash
+    open costs:food
+    open costs:rent
+    open costs:food:fruit
+    open income:fees
+    open equity:start
+    open income:gifts:big
+    entry 01-02 Opening of the year
+      assets:bank 1500
+      assets:cash 80.50
+      equity:start
+    end
+    move 01-05 assets:bank costs:rent 450 Rent of the hall
+    repeat 2 3
+    move 01-17 assets:cash costs:food:fruit 12.35 Apples and pears
+    share 02-10 assets:bank 100 costs:food 1 costs:food:fruit 1 costs:rent 1 = Big shopping
+    move 02-28 income:fees assets:bank 900.00 Fees of the members
+    entry 02-31 Wrong
+      assets:bank 12.5
+      assets:gold 12
+      assets:cash
+      costs:food
+    end
+    entry 02-31 Off
+      assets:bank 12
+      assets:cash -11.99
+    end
+    show 7
+    balance 02-28
+    trial 01-31
+    register costs:food 02-01 12-31
+    result 01-01 02-28
+    months assets:bank
+    budget costs:food 40
+    budget income:fees 500
+    compare 1 2
+    find account costs:food over 20
+    settle assets:bank 02-28 1900
+    show 8
+    cancel 8
+    cancel 6
+    close 2
+    cancel 5
+    move 02-28 assets:cash assets:bank 5 Coins
+    rename costs:food meals
+    shut costs:meals
+    shut costs:meals:fruit
+    repeat 8 11
+    pay 3
+Output:
+
+    line 8: no account income:gifts
+    entry 1
+    entry 2
+    entries 3 to 5
+    entry 6
+    entry 7
+    entry 8
+    line 20: bad field 12.5
+    line 21: no account assets:gold
+    line 23: second line without amount
+    line 25: entry is off by 0.01
+    entry 7 02-10 Big shopping
+    assets:bank          -100.00
+    costs:food             33.34
+    costs:food:fruit       33.33
+    costs:rent             33.33
+    assets     1468.15
+      bank     1400.00
+      cash       68.15
+    equity    -1580.50
+      start   -1580.50
+    income     -900.00
+      fees     -900.00
+    costs      1012.35
+      food       79.02
+        fruit    45.68
+      rent      933.33
+    assets:bank          1050.00
+    assets:cash            68.15
+    equity:start                     1580.50
+    costs:food:fruit       12.35
+    costs:rent            450.00
+    total                1580.50     1580.50
+    before 12.35
+    02-10       33.34       45.69 7 Big shopping
+    02-10       33.33       79.02 7 Big shopping
+    income:fees       900.00
+    sum of income     900.00
+    costs:food         33.34
+    costs:food:fruit   45.68
+    costs:rent        933.33
+    sum of costs     1012.35
+    result           -112.35
+    01     1050.00     1050.00 ++++++++++++++++++++++++++++++
+    02      350.00     1400.00 ++++++++++
+    03     -450.00      950.00 -------------
+    04     -450.00      500.00 -------------
+    income:fees: 900.00 of 1000.00, 90%, 100.00 left
+    costs:food: 79.02 of 80.00, 98%, 0.98 left
+    02-10      100.00 7 Big shopping
+    1 entries
+    line 39: cannot be settled
+    entry 8 02-28 Fees of the members
+    income:fees     -900.00
+    assets:bank      900.00
+    4 entries closed
+    line 45: month 2 is closed
+    line 47: account costs:meals:fruit is open
+    line 48: account costs:meals:fruit holds 33.33
+    line 49: entry 8 is cancelled
+    line 50: unknown command pay

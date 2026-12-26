@@ -1,0 +1,1 @@
+data --by region --calc sum:amount --format csv --out history.csv --append

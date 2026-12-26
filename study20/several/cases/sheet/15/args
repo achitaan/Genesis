@@ -1,0 +1,1 @@
+calc cyc.txt --format json --range N1:A1

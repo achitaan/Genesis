@@ -1,0 +1,122 @@
+Please change the program "library" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+Bills. Up to now the debts of a member are only one AMOUNT. From now on the program knows what they are for.
+
+1. Every fee that is not 0 (from return or lost) becomes an open item of the member, with the present day, the book and the AMOUNT. The debts of a member are the sum of what is left of his open items. An item of which nothing is left is gone. The items are kept in the order in which they began.
+
+2. pay can have a third field, "pay MEMBER AMOUNT BOOK". Then the money is only for the open items of this book. Without BOOK it is for all items. In both cases the oldest item is paid first, as far as the money goes, then the next one. With BOOK:
+   - the error "no book BOOK" comes after "no member MEMBER", and the last error is "MEMBER owes only AMOUNT for BOOK", if the money is more than what is left of the items of this book (it is 0.00 if there are none);
+   - the entry in the history is "paid AMOUNT for BOOK".
+   The line that pay prints is the same in both cases: "MEMBER owes AMOUNT" with all his debts that are left.
+
+3. The new command "waive MEMBER BOOK" takes away all open items of this member for this book. It prints "AMOUNT waived" with what was left of them, and "waived AMOUNT for BOOK" becomes an entry in the history. It is only possible when the library is open. Errors: "closed on day DAY", "no member MEMBER", "no book BOOK", then "MEMBER owes nothing for BOOK".
+
+4. The new command "bill MEMBER" prints for all open items in order "day DAY: AMOUNT for BOOK", with the day on which the item began and its whole AMOUNT, and with ", AMOUNT left" after it if a part of it has been paid. Then it prints "owes AMOUNT" with all debts. If there are no items, it prints only "nothing to pay". Error: "no member MEMBER".
+
+5. lend has a new error, "MEMBER owes AMOUNT since day DAY", if the oldest open item of the member began more than 30 days ago, that is, if its day plus 30 is before the present day. This is so whatever the LIMIT of his group is. AMOUNT is what is left of this item, DAY the day on which it began. It comes directly after the old error "MEMBER owes AMOUNT" and before "MEMBER has late books".
+
+6. The table of money gets a last column "waived", with the sums of all that was ever waived for the present members of each group, and the sum in the line total, but only if the sum in the line total is not 0. What was waived still counts under fees, but not under paid or owed.
+
+Example input:
+
+    kind novel 5 1 0.50
+    kind film 2 0 1
+    group adult 3 100 20
+    group child 2 50 5
+    book emma novel austen 9.99 2 Emma
+    book omens novel pratchett+gaiman 12 1 Good Omens
+    book north film hitchcock 6 1 North by Northwest
+    member anna adult
+    member bert child
+    weekday 7 closed
+    lend anna emma
+    lend anna north
+    lend bert omens
+    bill anna
+    day 6
+    return anna north
+    money
+    day 8
+    return anna emma
+    bill anna
+    pay anna 4 emma
+    pay anna 1 nothing
+    pay anna 3.20
+    bill anna
+    pay anna 0.60 emma
+    waive anna north
+    waive anna emma
+    history anna
+    return bert omens
+    money
+    day 10
+    lend anna omens
+    lend anna north
+    lost anna north
+    day 14
+    waive anna north
+    day 38
+    lend anna emma
+    day 39
+    lend anna emma
+    return anna omens
+    pay anna 1 emma
+    pay anna 0.40
+    bill anna
+    lend bert omens
+    day 41
+    lend anna emma
+Output:
+
+    copy 1 until day 6
+    copy 1 until day 3
+    copy 1 until day 6
+    nothing to pay
+    day 4: north of anna is late
+    late by 3 days, fee 3.00
+    group members fees paid owed
+    adult       1 3.00 0.00 3.00
+    child       1 0.00 0.00 0.00
+    total       2 3.00 0.00 3.00
+    day 7: emma of anna is late
+    day 7: omens of bert is late
+    late by 1 days, fee 0.50
+    day 6: 3.00 for north
+    day 8: 0.50 for emma
+    owes 3.50
+    line 21: anna owes only 0.50 for emma
+    line 22: no book nothing
+    anna owes 0.30
+    day 8: 0.50 for emma, 0.30 left
+    owes 0.30
+    line 25: anna owes only 0.30 for emma
+    line 26: anna owes nothing for north
+    0.30 waived
+    day 1: lent emma until day 6
+    day 1: lent north until day 3
+    day 6: returned north
+    day 6: fee 3.00 for north
+    day 8: returned emma
+    day 8: fee 0.50 for emma
+    day 8: paid 3.20
+    day 8: waived 0.30 for emma
+    late by 1 days, fee 0.25
+    group members fees paid owed waived
+    adult       1 3.50 3.20 0.00   0.30
+    child       1 0.25 0.00 0.25   0.00
+    total       2 3.75 3.20 0.25   0.30
+    copy 1 until day 15
+    copy 1 until day 12
+    fee 6.00
+    line 36: closed on day 14
+    day 16: omens of anna is late
+    line 38: anna has late books
+    line 40: anna has late books
+    late by 21 days, fee 10.50
+    line 42: anna owes only 0.00 for emma
+    anna owes 16.10
+    day 10: 6.00 for north, 5.60 left
+    day 39: 10.50 for omens
+    owes 16.10
+    line 45: bert owes 0.25 since day 8
+    line 47: anna owes 5.60 since day 10

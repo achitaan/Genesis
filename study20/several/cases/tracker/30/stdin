@@ -1,0 +1,5 @@
+say 3 "one" --by tom --on 2026-01-20
+set 3 status=active --by tom --on 2026-01-21
+
+set 3 priority=1 status=done --by tom --on 2026-01-22
+say 3 never --by tom --on 2026-01-23

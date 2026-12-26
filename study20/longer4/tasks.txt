@@ -1,0 +1,62 @@
+heap:
+Simulate a memory manager: pools of cells, named blocks, references, garbage collection.
+Input is printable ASCII; words are separated by spaces. Skip blank lines and lines starting with `#`. Any other line is a command; it prints only what is stated, or on error changes nothing and prints `line N: MESSAGE` (N counts all lines from 1) for the first of: `unknown command`; `bad arguments` (wrong word count or malformed word); `unknown pool` or `unknown block` (a named one that must exist does not); then those after "!", in order.
+P, H, A, B are names: 1-8 lowercase letters. Block names are unique over all pools. N is 1-5 digits, at least 1. Block sizes are N rounded up to a multiple of 4; pool sizes are exact. Addresses start at 0. A gap is a maximal run of free cells.
+- `pool P N POLICY`: new empty pool; POLICY is first, best, worst or next. ! `duplicate pool`
+- `alloc H P N`: place a new block at the start of a large enough gap: first = lowest address; best = smallest gap; worst = largest gap (ties: lowest address); next = lowest gap starting at or after the pool's cursor, else the lowest. The cursor starts at 0 and becomes the end (start + size) of each block placed by alloc or moved by resize. Prints `H at START size SIZE`. ! `duplicate block`, `no room`
+- `resize H N`: shrink in place, or grow in place if the gap directly after the block suffices; else move it as alloc would, its old cells counting as occupied during the search. Prints as alloc. ! `no room`
+- `free H`: remove the block and all links from and to it.
+- `link A B` / `unlink A B`: add / remove a reference from A to B; A = B and different pools are allowed. ! `already linked` / `not linked`
+- `root H` / `unroot H`: set / clear the root mark. ! `already root` / `not root`
+- `collect P`: free each block of P not reachable through links from any root of any pool (roots are reachable). Prints `freed H` for each in address order, then `collected K blocks, C cells`.
+- `compact P`: slide blocks to the lowest addresses, keeping order; the cursor becomes 0. Prints `moved H OLD to NEW` for each block that moved, in address order, then `compacted K blocks` (K = number moved).
+- `undo`: restore the complete state before the latest successful command of those above not yet undone, even if it changed nothing. ! `nothing to undo`
+- `map P`: per block or gap in address order `START-LAST NAME`, LAST its last cell, NAME `-` for a gap.
+- `stats`: per pool, alphabetical: `P used U/N largest L frag X%`, L the largest gap (0 if none), X = floor(100*(F-L)/F) for F free cells, 0 if F = 0.
+
+kinship:
+Keep a family register with titles.
+Input is printable ASCII; words are separated by spaces. Skip blank lines and lines starting with `#`. Any other line is a command; it prints only what is stated, or on error changes nothing and prints `line N: MESSAGE` (N counts all lines from 1) for the first of: `unknown command`; `bad arguments` (wrong word count or malformed word); `unknown person` or `unknown title` (a named one that must exist does not); then those after "!", in order.
+A, B, C, M, F, T are names: 1-10 lowercase letters. SEX is m or f. Y, K are 1-4 digits. The current year starts at 0. Age = current year - birth year.
+- `year Y`: set the year. ! `year in past` (below current)
+- `founder A SEX Y`: new person born in Y, parents unknown. ! `duplicate person`, `not yet born` (Y after current)
+- `birth C SEX M F`: new child of mother M and father F, born now. ! `duplicate person`, `wrong sex` (M not f or F not m), `dead` (either), `too young` (either under 16)
+- `marry A B`: any sexes. ! `same person`, `dead`, `too young`, `already married`, `too close` (a+b at most 3, see relation)
+- `title T A RULE`: new title held by A; RULE is elder, male or salic. ! `duplicate title`, `dead`
+- `death A`: ends A's marriage; each title A holds, alphabetically, passes to the first in its line, printing `T: A -> B`, B being `extinct` if the line is empty. ! `dead`
+- `abdicate T`: bar the holder (not descendants) from T forever and pass it on, printing as death. ! `extinct`
+- `line T K`: first K people in line, `I. B age G`, I from 1; `none` if nothing. ! `extinct`
+The line of T: walk down from its first holder, each person before their children, each child's whole branch before the next child; children in order of entry, but for male and salic sons before daughters. For salic, skip daughters with their branches. Keep first visits only, then drop the dead, the barred and the holder.
+- `relation A B`: what B is to A.
+Let a, b be the generations from A and B up to a common ancestor (one is one's own ancestor at 0); choose least a+b, then least a. TERM by B's sex: b=0: father/mother, a=2 grandfather/grandmother, then one more `great-` in front per generation; a=0: son/daughter, grandson/granddaughter, likewise; a=b=1: brother/sister, with `half-` in front unless both parents are shared; b=1: uncle/aunt, a=1: nephew/niece, one `great-` per generation beyond 2; else `cousin D removed R`, D = min(a,b)-1, R = |a-b|. Print the first that applies: `self`; `spouse` (current); TERM; `TERM of spouse` (B to A's spouse); `spouse of TERM` (B's spouse to A); `unrelated`.
+
+automata:
+Work with regular languages over a small alphabet.
+Input is printable ASCII; words are separated by spaces. Skip blank lines and lines starting with `#`. Any other line is a command; it prints only what is stated, or on error changes nothing and prints `line N: MESSAGE` (N counts all lines from 1) for the first of: `unknown command`; `bad arguments` (wrong word count or malformed word); `no alphabet` (any command but alphabet before one is set); `unknown name` (A or B undefined); `bad symbol` (S has a letter outside the alphabet); `syntax at P`.
+A, B, C are names: 1-8 lowercase letters. S is lowercase letters, or `-` for the empty string (also when printed). K is 1-2 digits. Shortlex order: shorter first, then by alphabet order at the first difference.
+- `alphabet LETTERS`: 1-6 distinct lowercase letters, in alphabet order as given. Forgets all names.
+- `def C REGEX`: define or redefine C. REGEX is any word.
+Grammar: alternatives separated by `|`; each is one or more items; an item is an atom followed by any number of `*`, `+`, `?` or `{D}` (exactly D times, D one digit). Atoms: a letter of the alphabet; `.` (any one letter); `_` (empty string); `(` alternatives `)`; `[LETTERS]` or `[^LETTERS]` (one letter among / not among these; at least one listed, all from the alphabet, repeats allowed). P is the least P such that no valid regex starts with the first P characters; if there is none but the regex is incomplete, its length + 1.
+- `let C OP A` with OP not, star or reverse; `let C OP A B` with OP and, or, minus (in A, not in B) or then (concatenation): define or redefine C from current values; C may be A or B.
+- `show A`: the minimal complete deterministic automaton (with a dead state if needed). States are numbered from 0 = start, breadth-first by letters in alphabet order. Per state `I a:J b:K`, in the same order, with ` accept` appended if accepting.
+- `info A`: `I states, empty`, or `I states, finite N, longest L`, or `I states, infinite`; I counts the states of show, N the strings, L is the greatest length.
+- `test A S`: the states of show visited, from 0, separated by spaces, then ` yes` or ` no`.
+- `list A K`: the first K strings of A in shortlex order, one per line; `none` if nothing.
+- `compare A B`: the first that holds of `equal`, `subset` (A within B), `superset`, `disjoint`, `overlap`; unless equal, then ` S`, the shortlex-first string in exactly one of them.
+- `nearest A S`: `E T`, T in A needing the fewest single-letter insertions, deletions and replacements E to be made from S; ties: shortlex-first T. `none` if A is empty.
+
+soundlaw:
+Derive words through ordered sound changes.
+Input is printable ASCII; words are separated by spaces. Skip blank lines and lines starting with `#`. Any other line is a command; it prints only what is stated, or on error changes nothing and prints `line N: MESSAGE` (N counts all lines from 1) for the first of: `unknown command`; `bad arguments` (wrong word count or malformed word); `unknown language` (it must exist but does not); then those after "!" in order.
+L, M, R are names: 1-10 lowercase letters. W is 1-20 lowercase letters. An empty form prints as `0`.
+- `class X LETTERS`: X, an uppercase letter, matches any one of LETTERS, distinct lowercase letters. ! `duplicate class`
+- `language L` or `language L M`: new language (with parent M). ! `duplicate language`
+- `word W`: add a word, for all languages. ! `duplicate word`
+- `rule L R FROM TO LEFT RIGHT`: append rule R to L. FROM and TO are `0` (nothing) or letters, lowercase or class. LEFT and RIGHT are `0` (no condition) or such letters, each with at most one `?` (optional) or `*` (zero or more) after it; LEFT may start and RIGHT end with `#` (word edge), also alone. ! `duplicate rule` (in L), `unknown class X` (leftmost), `class mismatch`
+The i-th class in TO yields its letter at the position the letter matched by FROM's i-th class has in that class; mismatch: FROM has no i-th class or lengths differ.
+A rule scans left to right. Where FROM matches, with a match of LEFT ending just before and one of RIGHT starting just after it, replace it and go on after it; else go on one letter later. Matching sees the word as before the rule. If FROM is 0, insert TO at every position, ends included, where LEFT and RIGHT hold.
+L's history: its parent's current history, if any, then its own rules in order.
+- `drop L R`: remove R. ! `unknown rule` (not L's own)
+- `derive L W` (W need not be added): W, then `  M.R FORM` for each rule R (owned by M) of the history that changed the word, then `= FORM`.
+- `table L`: per added word, in order of entry, `W  FORM`, W padded right to the longest; then per form shared by several words, alphabetically, `merged FORM: W1 W2`, words in order of entry. ! `no words`
+- `compare L M`: align each added word's forms in L and M at least cost (equal pair 0, unequal pair 1, letter against `-` 1). Among the cheapest, build from the ends backwards, preferring at each step a pair, then L's letter against `-`, then `-` against M's. Prints `X:Y N` per distinct pair (X from L), highest N first, then by X, then Y, `-` before letters; then `distance D`, the total cost. ! `no words`

@@ -1,0 +1,82 @@
+table zone_0
+  id bigint key
+  c0 int null
+  c1 text
+  c2 bool
+  c3 decimal(9,3) null
+  c4 timestamp
+  c5 varchar(12)
+  unique c2, id
+table area_1
+  id bigint key
+  c0 int
+  c1 bool
+  c2 timestamp null
+  c3 int
+  c4 bool
+  c5 timestamp null
+  up bigint -> zone_0.id
+  index up
+table area_2
+  id bigint key
+  c0 int
+  c1 decimal(9,3) null
+  c2 int
+  c3 decimal(9,3)
+  c4 int null
+  c5 decimal(9,3)
+  up bigint -> area_1.id
+  index up
+  unique c2, id
+table zone_3
+  id bigint key
+  c0 int null
+  c1 timestamp
+  c2 bool
+  c3 int null
+  c4 timestamp
+  c5 bool
+  up bigint -> area_1.id
+  index up
+table area_4
+  id bigint key
+  c0 int
+  c1 varchar(12)
+  c2 timestamp null
+  c3 decimal(9,3)
+  c4 bool
+  c5 text null
+  up bigint -> area_2.id
+  index up
+  unique c2, id
+table area_5
+  id bigint key
+  c0 int
+  c1 int null
+  c2 int
+  c3 int
+  c4 int null
+  c5 int
+  up bigint -> area_2.id
+  index up
+table zone_6
+  id bigint key
+  c0 int null
+  c1 text
+  c2 bool
+  c3 decimal(9,3) null
+  c4 timestamp
+  c5 varchar(12)
+  up bigint -> zone_3.id
+  index up
+  unique c2, id
+table area_7
+  id bigint key
+  c0 int
+  c1 bool
+  c2 timestamp null
+  c3 int
+  c4 bool
+  c5 timestamp null
+  up bigint -> zone_3.id
+  index up

@@ -1,0 +1,19 @@
+regatta Harbour Week
+discards 1 4
+class Ope1 Open 1032
+class Ope2 Open 1026
+class Ope3 Open 850
+boat IRL68-1 Ope2 Nia Wick
+boat NED21-2 Ope3 Di Reed
+boat IRL74-3 Ope2 Ed Young
+boat GBR77-4 Ope1 Quin Birk
+boat GBR89-5 Ope3 Cy Stone
+boat GBR66-6 Ope2 Ida Wick
+boat GBR9-7 Ope2 Cy Wick
+boat D39-8 Ope1 Bo Wick
+boat GBR94-9 Ope1 Pia Holm
+boat IRL87-10 Ope1 Gus Young
+boat D31-11 Ope3 Nia Roe
+boat NED67-12 Ope2 Kai Holm
+boat NED48-13 Ope2 Sue Young
+boat D20-14 Ope3 Cy Cole

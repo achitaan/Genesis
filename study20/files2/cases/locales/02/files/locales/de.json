@@ -1,0 +1,27 @@
+{
+  "menu": {
+    "help": "Hilfe",
+    "file": {
+      "save": "Speichern",
+      "open": "{datei} oeffnen..."
+    }
+  },
+  "app": {
+    "name": "Photo Box",
+    "tagline": ""
+  },
+  "errors": {
+    "disk": "Voll: von {total} noch {free} frei, {free}!",
+    "net": "Keine Verbindung.",
+    "path": ""
+  },
+  "note": " eingerueckt ",
+  "blank": "nicht leer",
+  "count": "zu viele",
+  "legacy": {
+    "x": "X",
+    "y": {
+      "z": "Z"
+    }
+  }
+}

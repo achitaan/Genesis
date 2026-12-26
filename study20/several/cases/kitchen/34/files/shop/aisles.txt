@@ -1,0 +1,5 @@
+# our shop
+Greens: onion, carrot, celery root, lemon, mint
+Dairy: milk, Yoghurt, butter, egg
+Dry goods: flour, red lentils, salt
+Oils and juices: olive oil, lemon juice

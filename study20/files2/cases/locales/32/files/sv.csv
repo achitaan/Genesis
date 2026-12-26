@@ -1,0 +1,65 @@
+key,en,sv
+account.title,"your, is order price.",
+account.text.short,"new {date} order price ready ready price","ny new {date} order price ready ready price"
+account.text.long,"item please","ny item please"
+account.button,"order {n} now your","ny order {n} now your"
+account.hint,"list, {date} of please please new ""date""","ny list, {date} of please please new ""date"""
+account.error.short,"again now ready",
+account.error.long,"page {name} item list item","ny page {name} item list item"
+account.label,"page check price of later","ny page check price of later"
+basket.title,"ready order price now please","ny ready order price now please"
+basket.text.short,"check {n} again please open","ny check {n} again please open {zz}"
+basket.text.long,"order page",
+basket.button,"is date the open","ny is date the open"
+basket.hint,"page your item","ny page your item"
+basket.error.short,"open {n} is now.","ny open {n} is now"
+basket.error.long,"ready {n} date is item","ny ready {n} date is item"
+basket.label,"again, {name} please",
+checkout.title,"check please name your","ny check please name your"
+checkout.text.short,"open now","ny open now"
+checkout.text.long,"order {name} new price new open","ny order {name} new price new open {zz}"
+checkout.button,"your {n} now of date check the","ny your {n} now of date check the"
+checkout.hint,"date {name} check date again",
+checkout.error.short,"page price your of name","ny page price your of name"
+checkout.error.long,"the new later date your now","ny the new later date your now"
+checkout.label,"file later","ny file later"
+dialog.title,"now later name item check new","ny now later name item check new"
+dialog.text.short,"new, later ""again""",
+dialog.text.long,"again file new check.","ny again file new check"
+dialog.button,"date {n} price item of","ny date {n} price item of {zz}"
+dialog.hint,"the again date price of is","ny the again date price of is"
+dialog.error.short,"ready name price","ny ready name price"
+dialog.error.long,"price {name} list list your the",
+dialog.label,"again {date} date your now now your","ny again {date} date your now now your"
+export.title,"ready {n} new new","ny ready {n} new new"
+export.text.short,"name file now ready your order","ny name file now ready your order"
+export.text.long,"later, ready later your now your","ny later, ready later your now your"
+export.button,"check {name} the your",
+export.hint,"name later","ny name later {zz}"
+export.error.short,"order item new file order of","ny order item new file order of"
+export.error.long,"open name","ny open name"
+export.label,"open later now again.","ny open later now again"
+filter.title,"now new open your",
+filter.text.short,"ready price new","ny ready price new"
+filter.text.long,"date your file","ny date your file"
+filter.button,"is {date} again","ny is {date} again"
+filter.hint,"later, is name ready new","ny later, is name ready new"
+filter.error.short,"now open open the",
+filter.error.long,"of, item","ny of, item"
+filter.label,"list file","ny list file"
+gallery.title,"is your now ""later""","ny is your now ""later"""
+gallery.text.short,"list ""ready""","ny list ""ready"""
+gallery.text.long,"file price",
+gallery.button,"open the","ny open the"
+gallery.hint,"check your order later.","ny check your order later"
+gallery.error.short,"order list new page","ny order list new page"
+gallery.error.long,"later, list file date ""the""","ny later, list file date ""the"" {zz}"
+gallery.label,"now {date} new later again item open",
+history.title,"later {date} page new item name","ny later {date} page new item name"
+history.text.short,"order your the price","ny order your the price"
+history.text.long,"price is","ny price is"
+history.button,"page {name} order open","ny page {name} order open"
+history.hint,"now name item order",
+history.error.short,"name {name} is","ny name {name} is"
+history.error.long,"the price file price your is","ny the price file price your is"
+history.label,"price please later","ny price please later {zz}"

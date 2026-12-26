@@ -1,0 +1,7 @@
+# van run
+receive TAPE 10 - new box
+move TAPE 2 main van
+issue B-10 7 van
+
+issue TAPE 12 main
+count B-10 0 van lost

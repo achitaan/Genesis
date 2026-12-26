@@ -1,0 +1,6 @@
+list "status=done" --all --sort worked:desc
+archive --before 2026-03-01
+restore 1,12
+archive --before 2026-02-20
+show 1 --format markdown
+restore 13

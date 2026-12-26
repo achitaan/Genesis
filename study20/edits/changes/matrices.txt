@@ -1,0 +1,108 @@
+Please change the finished program "matrices" as follows. Everything that is not named here stays exactly as it is, and the words of the old specification keep their meaning.
+
+1. Single entries in an EXPR. A[R, C] is the number in the row R and the column C of the matrix A. It binds as tightly as A', and both can follow each other in any order and number: a'[1, 2], [1, 2; 3, 4][2, 1], (a * b)[n, n + 1]. R and C are EXPRs. It can stand in all places where a ' can stand, so not directly after the N of A ^ N, but "a[1, 1] ^ 2" is right. First A is calculated, then R, then C; then these are checked from left to right, with messages like those of the FUNCTIONs row and col: "entry cannot take KIND", if A is a number, or R or C a matrix; "entry cannot take NUMBER", if R or C is not a whole number from 1 to the number of rows or columns of A.
+
+2. A new FUNCTION part(A, R, C, H, W): the matrix of the H rows and W columns of A that has the entry in row R and column C of A as its upper left one. It is checked like the other FUNCTIONs: A is a matrix; R from 1 to the number of rows of A; C from 1 to the number of columns; H from 1 to the number of rows from row R on, W from 1 to the number of columns from column C on. As for all FUNCTIONs, part cannot be a NAME any more.
+
+3. digits N, with N from 0 to 9, or digits off, is a new command (anything else is a bad field). It prints nothing. From then on, until the next digits command, the numbers and the entries of matrices printed by print, and the entries of the matrices printed by reduce and factor, are decimals with N digits after the point, rounded, a half always away from 0: with digits 2, 2/3 is 0.67, 3 is 3.00 and -1/8 is -0.13. With digits 0 there is no point. A number that is rounded to 0 has no "-". The width of the columns belongs to what is printed. All other output (list, steps, sums, vectors, messages and so on) still has fractions, and all calculations stay exact. digits off, as it is at the beginning, prints fractions again.
+
+4. drop can have 1 to 20 NAMEs. Checked for one NAME after the other: "NAME is not known", then "NAME is there twice" if it stands further left in this command already. With an error nothing is dropped.
+
+5. undo, without fields, takes back the last matrix, let or drop command that did something and is not taken back yet: every NAME that it had set or dropped has the value again that it had before, or none if it had none. Several undo one after the other go back step by step, as far as to the beginning. Commands with errors changed nothing and do not count, and an undo cannot be taken back itself; digits is not changed by undo. It prints for every NAME of the command that is taken back, by name, the line that list prints for it now, or "NAME is gone" if it is not known any more. Error: "nothing to undo".
+
+6. traits has a new word, permutation, for square matrices: every row and every column has exactly one 1 and otherwise only 0. It stands between orthogonal and idempotent.
+
+Example input:
+
+    undo
+    matrix a
+      1 2 3
+      4 5/3 6
+      7 8 -10/7
+    end
+    let n = 2
+    print a[n, n]
+    print a'[3, 1] ^ 2 - part(a, 2, 1, 2, 2)[1, 2]
+    print a[n + 2, 1]
+    print n[1, 1]
+    print a[1, 2, 3]
+    print a ^ 2[1, 1]
+    print part(a, 2, 2, 2, 3)
+    digits 2
+    print part(a, 2, 1, 2, 3)
+    print [-1/8, 1/8; -1/999, 5]
+    reduce a
+    list
+    digits 0
+    print -5/2
+    digits 10
+    let b = a'
+    let b = a[1, 1]
+    drop a b a
+    drop a c
+    drop n a b
+    list
+    undo
+    digits off
+    print a
+    undo
+    undo
+    let part = 5
+    let p = [0, 0, 1; 1, 0, 0; 0, 1, 0]
+    traits p
+    let i = id(1)
+    traits i
+    undo
+    undo
+    undo
+    undo
+    undo
+Output:
+
+    line 1: nothing to undo
+    5/3
+    22/3
+    line 10: entry cannot take 4
+    line 11: entry cannot take number
+    line 12: column 13: unexpected ,
+    line 13: column 12: unexpected [
+    line 14: part cannot take 3
+    4.00  1.67   6.00
+    7.00  8.00  -1.43
+    -0.13  0.13
+     0.00  5.00
+    row 2 - 4 * row 1
+    row 3 - 7 * row 1
+    row 2 * -3/19
+    row 1 - 2 * row 2
+    row 3 + 6 * row 2
+    row 3 * -133/2227
+    row 1 - 21/19 * row 3
+    row 2 - 18/19 * row 3
+    8 steps
+    1.00  0.00  0.00
+    0.00  1.00  0.00
+    0.00  0.00  1.00
+    a: 3x3
+    n: 2
+    -3
+    line 22: bad field 10
+    line 25: a is there twice
+    line 26: c is not known
+    nothing known
+    a: 3x3
+    b: 1
+    n: 2
+    1    2      3
+    4  5/3      6
+    7    8  -10/7
+    b: 3x3
+    b is gone
+    line 34: bad field part
+    p: 3x3, rank 3, square, invertible, orthogonal, permutation, stochastic
+    i: 1x1, rank 1, square, symmetric, diagonal, upper, lower, invertible, orthogonal, permutation, idempotent, stochastic
+    i is gone
+    p is gone
+    n is gone
+    a is gone
+    line 43: nothing to undo

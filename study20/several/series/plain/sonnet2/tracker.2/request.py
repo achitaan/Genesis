@@ -1,0 +1,38 @@
+"""What one command line asks for, after it has been checked."""
+from query.nodes import Condition
+from query.order import SortKey
+from query.parser import everything
+
+
+class Change:
+    """One FIELD=VALUE of `set`, already checked."""
+
+    def __init__(self, field: str, text: str, names: list[str], ids: list[int]):
+        self.field = field
+        self.text = text
+        self.names = names
+        self.ids = ids
+
+
+class Request:
+    def __init__(self, command: str):
+        self.command = command
+        self.store = "issues"
+        self.text = ""
+        self.number = 0
+        self.changes: list[Change] = []
+        self.people: list[str] = []
+        self.labels: list[str] = []
+        self.by = ""
+        self.day = ""
+        self.priority = 3
+        self.due = ""
+        self.owner = ""
+        self.format = ""
+        self.group = "status"
+        self.query: Condition = everything()
+        self.sort: list[SortKey] = []
+        self.person = ""
+        self.first_day = ""
+        self.last_day = ""
+        self.last = 0

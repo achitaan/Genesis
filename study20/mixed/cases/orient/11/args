@@ -1,0 +1,1 @@
+splits --slow 200 --class M21 c.txt e.csv cards/1.txt cards/2.txt

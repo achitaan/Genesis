@@ -1,0 +1,19 @@
+; Latin to Spanish, much simplified
+sounds ch ll rr
+class V = a e i o u
+class S = p t c
+class Z = b d g
+class N = n m
+class L = l r
+
+stage Late
+rule final-m: m > 0 / _#
+rule raise: u > o / _#, _s#
+rule voicing: S > Z / V_V, V_L ! #V_
+stage Early
+rule diph-e: e > ie / N_L, #(S)_rr, t_rr
+rule diph-o: o > ue / p_r, n_v , b_n
+rule ct: ct > ch
+rule double: ll > l / _#
+rule initial-f: f > h / #_V
+rule prothesis: 0 > e / #_sS

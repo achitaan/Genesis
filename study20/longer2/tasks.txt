@@ -1,0 +1,297 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+sheet:
+A spreadsheet engine. Input is ASCII, one command per line. Replace tabs by spaces, then strip each line. Skip blank lines and lines starting with #. Words are separated by runs of spaces. Errors print "line N: MESSAGE" (N counts every input line from 1) and change nothing.
+
+The grid has columns A-Z and rows 1-99. CELL is a capital letter and a row without leading zeros. RANGE is CELL or CELL:CELL, the second corner neither left of nor above the first.
+
+Commands:
+- set CELL CONTENT: CONTENT, the rest of the line, is a formula if it starts with =, an integer if it is digits with an optional leading -, otherwise text.
+- clear RANGE: empties the cells.
+- copy RANGE CELL: copies the block, empty cells included, as it was before the command; its top left lands on CELL.
+- insert N, delete N: insert an empty row before row N (1-99), or remove row N.
+- undo: reverts the latest not yet undone successful set, clear, copy, insert or delete, even one without effect.
+- formula CELL: prints "CELL: " and the content: plain integer, text, = plus the formula's tokens joined without spaces, or "(empty)".
+- show RANGE: prints a table.
+
+Errors, in order: "unknown command"; "bad arguments" (wrong word count, invalid operand, missing CONTENT); "bad formula"; "off grid" (a copy target outside the grid, or insert when row 99 is not empty); "nothing to undo".
+
+Formula grammar (spaces allowed between tokens, longest token wins, case-sensitive):
+expr = sum [op sum], op one of = <> < <= > >=
+sum = term {(+|-) term}
+term = unary {(*|/) unary}
+unary = - unary | primary
+primary = digits | "text" | REF | #REF! | (expr) | IF(expr,expr,expr) | F(arg{,arg})
+F is SUM, MIN, MAX or COUNT; arg = REF:REF | expr. REF is a CELL with optional $ before letter and row. Range corners are ordered as in RANGE. Quoted text has no escapes.
+
+Copy shifts every reference part without $ by the block's offset. A reference leaving the grid, or a range with a corner leaving it or corners no longer ordered, becomes #REF! as a whole. Insert and delete adjust all formulas, ignoring $. Insert: rows >= N grow by 1; a single reference or range start beyond 99 gives #REF!, a range end stays 99. Delete: a single reference to row N, or a range only in row N, becomes #REF!; otherwise single references and range starts > N, and range ends >= N, shrink by 1.
+
+Values are integers, text, empty or errors. A cell that refers to itself, directly or through other formulas (counting whole ranges and unused IF branches), is #CYCLE!. Otherwise:
+- Operands are evaluated left to right; the first error is the result.
+- Arithmetic: empty is 0, text gives #VALUE!, / is floor division, dividing by zero gives #DIV/0!.
+- Comparison gives 1 or 0. Empty is 0. Two texts compare by character code. Text against number gives #VALUE!.
+- IF: the condition is treated as in arithmetic; nonzero picks the second argument, zero the third. The other is not evaluated.
+- F: an argument that is exactly a REF or range contributes its integer cells, row by row, skipping empty and text; others are treated as in arithmetic. The first error met is the result, also for COUNT. MIN and MAX of nothing are 0.
+- #REF! is an error. A formula resulting in empty has value 0.
+
+show prints a header (two spaces, then column letters), then per row its number right-aligned to width 2 and the values, all joined with " | ". Columns are as wide as their widest value, at least 1. Integers are right-aligned, everything else left-aligned. Trailing spaces are removed.
+
+Reference chains can span the whole grid. Nesting stays under 50 levels, integers under 1000 digits.
+
+Example:
+set A1 10
+set A2 20
+set A3 =SUM(A1:A2)
+set B1 item
+set B3 =IF(A3>25, "big", "small")
+copy A3 C3
+insert 2
+formula A4
+show A1:C4
+delete 1
+formula A3
+show A1:A3
+undo
+set A2 =A2+1
+show A1:A4
+set A2 =A2+
+undo x
+Output:
+A4: =SUM(A1:A3)
+   | A  | B    | C
+ 1 | 10 | item |
+ 2 |    |      |
+ 3 | 20 |      |
+ 4 | 30 | big  | 0
+A3: =SUM(A1:A2)
+   | A
+ 1 |
+ 2 | 20
+ 3 | 20
+   | A
+ 1 |      10
+ 2 | #CYCLE!
+ 3 |      20
+ 4 | #CYCLE!
+line 16: bad formula
+line 17: bad arguments
+
+exchange:
+A stock exchange matching engine. Input is ASCII, one command per line, words separated by runs of spaces or tabs. Skip blank lines and lines whose first word starts with #. Errors print "line N: MESSAGE" (N counts every input line from 1) and change nothing.
+
+NAME and ID are 1 or more letters, digits, _ or -. QTY is 1-9 digits. PRICE is 1-7 digits, a dot and 2 digits; prices print without extra leading zeros (0.05, 10.00).
+
+Commands:
+- symbol NAME PRICE QTY: defines tick size and lot size; prints nothing.
+- order ID TRADER SYMBOL SIDE QTY TYPE [OPTION...]: SIDE is buy or sell. TYPE is "market", "limit PRICE", "stop TRIGGER" or "stoplimit TRIGGER PRICE". Options, each at most once, any order: tif=day, tif=ioc, tif=fok, show=QTY. Default tif is ioc for market and stop, day for the others.
+- cancel ID: removes a resting order or waiting stop and prints "cancelled ID".
+- book SYMBOL, trader NAME: reports.
+
+Errors, first that applies: "bad command" (unknown word, wrong shape); "unknown symbol"; "duplicate symbol"; "duplicate id" (used by any earlier accepted order); "no such order" (neither resting nor waiting); "bad quantity" (zero, or not a multiple of the lot); "bad price" (any price or trigger, likewise with the tick); "bad option" (tif=day or show on market or stop; show with tif other than day, zero, no multiple of the lot, or above the order quantity). For symbol only zero is bad.
+
+A valid order prints "accepted ID". A stop or stoplimit then prints "pending ID" and waits; other orders are executed at once.
+
+Executing an order:
+1. With fok, if other traders' opposite resting orders at acceptable prices total less (hidden quantity included) than the order, print "killed ID" and stop. Acceptable is any price for market, otherwise the limit or better.
+2. While quantity remains and the best opposite resting order (best price, then longest in its queue) is acceptable: if it has the same trader, remove it and print "cancelled ID self-trade" (its ID). Otherwise trade the smaller of the incoming remainder and its displayed quantity, at its price. Print "trade SYMBOL QTY @ PRICE buy=ID sell=ID", then "filled ID" if the resting order has nothing left.
+3. Print "filled ID" if nothing remains; else, for tif=day, rest at the back of the queue for its price and print "resting ID REMAINING"; else print "expired ID REMAINING".
+
+Icebergs (show=): a resting order displays the smaller of show and its remainder. When trades exhaust that and hidden quantity is left, it is refilled likewise and the order moves to the back of its price queue. Other orders display everything.
+
+Stops: after each accepted order has finished, a waiting buy stop of that symbol is ready if the last trade price is at or above its trigger, a sell stop if at or below; none before the first trade. Take the earliest entered ready stop, print "triggered ID", and execute it as a market or limit order. Repeat with the new last price until none is ready.
+
+book prints "book SYMBOL last=PRICE" (or last=none), then "ask PRICE QTY COUNT" per ask level and "bid PRICE QTY COUNT" per bid level, from highest to lowest price, with total displayed quantity and number of orders; then "stop ID SIDE TRIGGER" per waiting stop in entry order.
+
+trader prints "trader NAME", then per symbol traded, sorted by character code, two spaces and "SYMBOL bought=QTY avg=PRICE sold=QTY avg=PRICE net=N". avg is value divided by quantity, rounded half up to 2 decimals, or - for quantity 0. net is bought minus sold. Without trades print two spaces and "none".
+
+Example:
+symbol ACME 0.05 10
+order a1 ann ACME sell 50 limit 10.00 show=20
+order b1 bob ACME sell 30 limit 10.00
+order b2 bob ACME sell 40 stop 9.90
+order c1 cy ACME buy 60 limit 10.05
+order d1 dee ACME buy 30 limit 9.90
+order c2 cy ACME buy 10 limit 9.85
+book ACME
+order e1 eve ACME sell 10 limit 9.90
+order e2 eve ACME buy 15 market
+order a1 ann ACME buy 10 market
+order f1 ann ACME buy 20 limit 10.00 tif=fok
+cancel b2
+trader cy
+Output:
+accepted a1
+resting a1 50
+accepted b1
+resting b1 30
+accepted b2
+pending b2
+accepted c1
+trade ACME 20 @ 10.00 buy=c1 sell=a1
+trade ACME 30 @ 10.00 buy=c1 sell=b1
+filled b1
+trade ACME 10 @ 10.00 buy=c1 sell=a1
+filled c1
+accepted d1
+resting d1 30
+accepted c2
+resting c2 10
+book ACME last=10.00
+ask 10.00 10 1
+bid 9.90 30 1
+bid 9.85 10 1
+stop b2 sell 9.90
+accepted e1
+trade ACME 10 @ 9.90 buy=d1 sell=e1
+filled e1
+triggered b2
+trade ACME 20 @ 9.90 buy=d1 sell=b2
+filled d1
+trade ACME 10 @ 9.85 buy=c2 sell=b2
+filled c2
+expired b2 10
+line 10: bad quantity
+line 11: duplicate id
+accepted f1
+killed f1
+line 13: no such order
+trader cy
+  ACME bought=70 avg=9.98 sold=0 avg=- net=70
+
+chess:
+A chess referee that keeps one game, checks moves and reports on it. Input is ASCII, one command per line, words separated by runs of spaces or tabs. Skip blank lines and lines whose first word starts with #. Errors print "line N: MESSAGE" (N counts every input line from 1). The game begins in the normal starting position, under standard chess rules.
+
+Commands (an unknown word, wrong word count or invalid operand gives "bad command"):
+- go MOVE [MOVE...]: plays moves in order. The first failing one prints its error and ends the command; earlier ones stand.
+- undo [N]: takes back N half-moves (1-4 digits, not zero, default 1) and prints "undone N"; if fewer were played since the start or last valid fen, only the error "nothing to undo".
+- fen FEN: starts a new game there and prints "loaded"; if invalid (or not six fields), only the error "bad fen".
+- export: prints the position as FEN.
+- moves [SQUARE]: prints the legal moves (from SQUARE) in SAN, sorted by character code, on one line; "none" if there are none or the game is over.
+- status: prints "SIDE to move; legal COUNT; material M", plus "; check" if in check. SIDE is white or black. M is White's minus Black's material (P1 N3 B3 R5 Q9), with + if positive. If the game is over, prints the result line instead.
+- pgn: prints the moves since the start or last fen like "1. e4 e5 2. Nf3" ("7... Kd8 8. Ke2" if Black began), then the result (1-0, 0-1, 1/2-1/2, or * if not over), words packed greedily into lines of at most 60 characters.
+
+SAN output: O-O, O-O-O, otherwise piece letter (none for pawns), origin, x for captures, target, =Q, =R, =B or =N for promotion, then # for checkmate or + for check. Pawn captures give the origin file. Other pieces give it only if others of the same type can legally move to the same target: the file if none of those shares it, else the rank if none shares it, else both.
+
+Move input: remove one trailing + or #. The rest must equal a legal move's SAN without + or #, or its coordinates: e2e4, e7e8q (promotion), e1g1 (castling). Otherwise, if it equals the SAN of two or more legal non-pawn moves with their origin left out, the error is "ambiguous move MOVE"; else "illegal move MOVE" (MOVE as typed). If the game is over, it is "game over".
+
+Each played move prints "N. SAN" for White or "N... SAN" for Black, N being the move number. If the game is then over, a result line follows: "result 1-0 REASON" (or 0-1, 1/2-1/2); likewise after "loaded". Reasons, checked in this order: checkmate; stalemate; insufficient material (only kings and at most one knight or bishop in total); fifty moves (halfmove clock 100 or more); repetition (third occurrence since the start or last fen of the same first four exported FEN fields). Draws are automatic.
+
+The en passant field is exported as "-" unless an en passant capture is legal.
+
+A valid fen has exactly six fields: placement (8 ranks of 8 squares, no adjacent digits, one king per side, no pawns on ranks 1 and 8); w or b; "-" or some of KQkq in that order, each with king and rook at home; "-" or the square an enemy pawn just skipped (rank 6 with w, 3 with b; it and the pawn's origin empty, the pawn beyond it); halfmove clock, 1-4 digits; move number, 1-4 digits, not zero. The side not to move must not be in check.
+
+Example:
+go e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7 a6
+pgn
+undo 2
+export
+fen 4k3/P7/8/8/8/8/8/R3K2R w Q - 0 40
+moves e1
+go a8
+go a8=Q Ke7 h1h7
+status
+fen k7/8/8/8/8/8/8/1N2KN2 w - - 0 1
+go Nd2
+go Nbd2
+pgn
+undo 5
+Output:
+1. e4
+1... e5
+2. Bc4
+2... Nc6
+3. Qh5
+3... Nf6
+4. Qxf7#
+result 1-0 checkmate
+line 1: game over
+1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0
+undone 2
+r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3
+loaded
+Kd1 Kd2 Ke2 Kf1 Kf2 O-O-O
+line 7: illegal move a8
+40. a8=Q+
+40... Ke7
+41. Rh7+
+black to move; legal 3; material +19; check
+loaded
+line 11: ambiguous move Nd2
+1. Nbd2
+1. Nbd2 *
+line 14: nothing to undo
+
+firewall:
+A simulator of a stateful network firewall with address translation. Input is ASCII, one command per line, words separated by runs of spaces or tabs. Skip blank lines and lines whose first word starts with #. Errors print "line N: MESSAGE" (N counts every input line from 1) and change nothing.
+
+IP is four numbers 0-255 joined by dots. PORT is 1-65535. T and N are integers >= 0. Numbers have no extra leading zeros. NET is IP or IP/LEN (LEN 0-32) with all host bits zero. NAME is a lower-case letter followed by lower-case letters, digits, _ or -. Interfaces and groups share one set of names; defining "local" is bad syntax. ACTION is accept, drop or reject. PROTO is tcp, udp or icmp.
+
+Commands:
+- iface NAME IP/LEN [default]: an interface with own address IP (host bits allowed) on that network.
+- group NAME LIST: LIST is NETs and groups joined by commas.
+- policy ACTION: used when no rule matches; initially drop.
+- rule ACTION [KEY=VALUE...]: appends a rule.
+- insert N ACTION [KEY=VALUE...]: puts one before rule N (1 to count+1).
+- delete N: removes rule N. Rules are numbered by current position.
+- masquerade IFACE: source translation; repeating is harmless.
+- forward IFACE PROTO PORT IP:PORT: destination translation, tcp or udp only.
+- packet T IFACE PROTO SRC DST [FLAG]: SRC and DST are IP:PORT, or plain IP for icmp. FLAG is syn, fin or rst, tcp only.
+- show rules, show conns.
+
+Keys, each at most once, all must match: in=IFACE; out=IFACE or out=local; src=LIST and dst=LIST, or !LIST for addresses not in it; proto=PROTO; dport=PORT or LOW-HIGH (inclusive; requires proto tcp or udp).
+
+Errors, first that applies: "unknown command"; "bad syntax"; "unknown name X" (leftmost not defined as the needed kind); "duplicate name X"; "duplicate network" (as another interface); "duplicate default"; "duplicate forward" (same interface, protocol and port); "bad index"; "time goes backwards" (T below that of an earlier valid packet).
+
+An address's route is the interface with the longest network containing it, else the default interface, else none.
+
+A connection has an original and a reply tuple (protocol, source, destination). A valid packet is handled in steps, ending at the first output:
+1. Remove connections idle (T minus last packet time) for at least 300 (tcp), 30 (udp) or 10 (icmp).
+2. If the route of SRC is not the arrival interface: "T drop spoof".
+3. Find the lowest numbered connection with a tuple equal to the packet's, trying original before reply. If found, print "T accept conn=ID S -> D", S and D being the destination and source of its other tuple. Fin or rst then removes it.
+4. A tcp packet without syn: "T drop invalid".
+5. If DST's IP is the arrival interface's own address and a forward there fits protocol and port, DST becomes its IP:PORT.
+6. OUT is local if DST's IP is any interface's own address, else its route. No route: "T drop no-route". Same as the arrival interface: "T drop hairpin".
+7. The first matching rule, else the policy, decides, using DST from step 5, and counts a hit. For drop or reject print "T ACTION (rule N)" or "T ACTION (policy)".
+8. If accepted and OUT has masquerade, SRC's IP becomes OUT's own address. If the reply tuple (protocol, DST, SRC) then equals any connection's tuple, SRC takes the lowest port from 40000 to 65535 avoiding that; if none, or for icmp: "T drop no-port".
+9. Create a connection, numbered from 1 without reuse, with the packet's tuple as it arrived and the reply tuple. Print "T accept new conn=ID SRC -> DST via OUT (rule N)", or (policy), as translated.
+
+show rules prints per rule "N ACTION KEYS hits=H", the keys as typed, ordered in, out, src, dst, proto, dport; then "policy ACTION hits=H" (counting across policy changes). show conns prints, by number, "ID PROTO SRC -> DST reply SRC -> DST idle=I", where I is the latest valid packet's time minus the connection's last; or "none".
+
+Example:
+iface lan 10.0.0.1/24
+iface dmz 10.0.1.1/24
+iface wan 203.0.113.5/24 default
+group web 10.0.1.10,10.0.1.11
+masquerade wan
+forward wan tcp 80 10.0.1.10:8080
+rule accept in=lan out=wan
+rule accept in=wan proto=tcp dport=8080-8081 dst=web
+insert 1 reject src=10.0.0.66 dst=!web
+packet 0 lan tcp 10.0.0.5:5000 198.51.100.7:443 syn
+packet 1 lan tcp 10.0.0.6:5000 198.51.100.7:443 syn
+packet 2 wan tcp 198.51.100.7:443 203.0.113.5:40000
+packet 3 wan tcp 198.51.100.9:6000 203.0.113.5:80 syn
+packet 4 dmz tcp 10.0.1.10:8080 198.51.100.9:6000 fin
+packet 5 lan icmp 10.0.0.66 198.51.100.7
+packet 6 lan udp 10.0.1.9:53 10.0.1.10:53
+packet 5 lan icmp 10.0.0.5 198.51.100.7
+packet 301 lan udp 10.0.0.5:900 10.0.0.1:53
+rule accept src=servers
+show conns
+show rules
+Output:
+0 accept new conn=1 203.0.113.5:5000 -> 198.51.100.7:443 via wan (rule 2)
+1 accept new conn=2 203.0.113.5:40000 -> 198.51.100.7:443 via wan (rule 2)
+2 accept conn=2 198.51.100.7:443 -> 10.0.0.6:5000
+3 accept new conn=3 198.51.100.9:6000 -> 10.0.1.10:8080 via dmz (rule 3)
+4 accept conn=3 203.0.113.5:80 -> 198.51.100.9:6000
+5 reject (rule 1)
+6 drop spoof
+line 17: time goes backwards
+301 drop (policy)
+line 19: unknown name servers
+2 tcp 10.0.0.6:5000 -> 198.51.100.7:443 reply 198.51.100.7:443 -> 203.0.113.5:40000 idle=299
+1 reject src=10.0.0.66 dst=!web hits=1
+2 accept in=lan out=wan hits=2
+3 accept in=wan dst=web proto=tcp dport=8080-8081 hits=1
+policy drop hits=1

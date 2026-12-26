@@ -1,0 +1,66 @@
+{
+ "longer2_opus1_sheet": {
+  "python": 0.5931,
+  "native": 0.2368
+ },
+ "longer2_opus2_sheet": {
+  "python": 0.4403,
+  "native": 0.1824
+ },
+ "longer2_sonnet1_sheet": {
+  "python": 0.4968,
+  "native": 0.1888
+ },
+ "longer2_sonnet2_sheet": {
+  "python": 0.4719,
+  "native": 0.1581
+ },
+ "longer2_opus1_exchange": {
+  "python": 0.4034,
+  "native": 0.191
+ },
+ "longer2_opus2_exchange": {
+  "python": 0.5396,
+  "native": 0.2001
+ },
+ "longer2_sonnet1_exchange": {
+  "python": 0.636,
+  "native": 0.246
+ },
+ "longer2_sonnet2_exchange": {
+  "python": 0.4844,
+  "native": 0.182
+ },
+ "longer2_opus1_firewall": {
+  "python": 1.066,
+  "native": 0.3397
+ },
+ "longer2_opus2_firewall": {
+  "python": 1.0021,
+  "native": 0.3408
+ },
+ "longer2_sonnet1_firewall": {
+  "python": 0.9751,
+  "native": 0.1945
+ },
+ "longer2_sonnet2_firewall": {
+  "python": 1.0502,
+  "native": 0.2785
+ },
+ "longer2_opus1_chess": {
+  "python": 1.9043,
+  "native": 0.4607
+ },
+ "longer2_opus2_chess": {
+  "python": 2.7702,
+  "native": 0.5694
+ },
+ "longer2_sonnet1_chess": {
+  "python": 1.652,
+  "native": 0.5032
+ },
+ "longer2_sonnet2_chess": {
+  "python": 2.3975,
+  "native": 0.7385
+ }
+}

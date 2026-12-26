@@ -1,0 +1,54 @@
+# night shift
+CHUTE north capacity=30
+CHUTE south capacity=25
+CHUTE bulky capacity=80
+CHUTE danger capacity=10
+CHUTE express capacity=15
+CHUTE north capacity=5
+CHUTE HELD capacity=5
+CHUTE east size=5
+PARCEL P0 1.0 10x10x10 AB1-2CD
+RULE danger 1 WHEN flag has hazard
+RULE bulky 2 WHEN longest > 100
+RULE bulky 2 WHEN volume >= 90
+RULE express 3 WHEN flag has express AND weight <= 5
+RULE north 5 WHEN postcode ^ AB
+RULE south 5 WHEN postcode ^ S AND flag lacks fragile
+RULE west 5 WHEN postcode ^ W
+RULE north 5 WHEN colour = red
+RULE north 5 WHEN weight ~ 3
+RULE north low WHEN weight > 3
+DEFAULT south
+PARCEL P1 12.5 40x30x20 AB1-2CD
+PARCEL P2 18 30x30x30 AB12-9ZZ
+PARCEL P3 9.25 20x20x20 AB3-1AA fragile
+PARCEL P4 2 15x10x5 S1-4QT express
+PARCEL P5 7 120x15x15 S2-8LM
+PARCEL P6 4.5 50x50x40 EC1-1AA
+PARCEL P7 0.750 10x10x10 AB1-2CD hazard fragile
+PARCEL P8 11 30x20x10 S9-0XY hazard
+PARCEL P9 6 25x25x25 SW1-3BB fragile
+PARCEL P10 24 30x30x30 S4-4PP
+PARCEL P1 1 10x10x10 AB1-2CD
+PARCEL P11 heavy 10x10x10 AB1-2CD
+PARCEL P12 1 10x0x10 AB1-2CD
+PARCEL P13 1 10x10x10 nowhere
+PARCEL P14 1 10x10x10 AB1-2CD urgent
+PARCEL P15 31 10x10x10 AB1-2CD
+PARCEL P16 8 30x30x20 AB7-7GH
+HOLD P2
+HOLD P2
+HOLD P99
+RELEASE P1
+STATUS
+DISPATCH north
+DISPATCH danger
+RELEASE P2
+DISPATCH north
+DISPATCH north
+DISPATCH east
+HOLD P1
+HOLD P6
+TELEPORT P4
+HOLD
+DISPATCH south

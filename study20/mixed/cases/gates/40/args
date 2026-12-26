@@ -1,0 +1,1 @@
+run --out sums.txt add.gd add.gs --top add4

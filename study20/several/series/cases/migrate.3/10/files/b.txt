@@ -1,0 +1,6 @@
+table a2 was a
+  nr int was id key
+  up int null -> a2.nr
+table b
+  id int key
+  a int -> a2.nr

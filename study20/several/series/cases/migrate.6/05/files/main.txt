@@ -1,0 +1,11 @@
+table a
+  id int key
+  b int -> b.id
+include parts/b.txt
+table c
+  id int key
+  x text default 5
+  include2 int
+include ./parts/../parts/d.txt
+table a
+  id int key

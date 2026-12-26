@@ -1,0 +1,1 @@
+pay clock --staff staff.txt --out p --round 30 --paid-break 30 --night 23:00-05:00 --night-extra 100 --overtime-after 30

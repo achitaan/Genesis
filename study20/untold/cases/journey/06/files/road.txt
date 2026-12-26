@@ -1,0 +1,244 @@
+service B-1 bus 123456 1.15 0.35
+  call CAS - 05:40
+  call ELM 05:48 05:48
+  call KIR 05:59 06:02
+  call LOW 06:16 06:16
+  call HIL 06:25 -
+service B-2 bus 123456 1.15 0.35
+  call HIL - 05:47
+  call LOW 05:56 05:56
+  call KIR 06:10 06:13
+  call ELM 06:24 06:24
+  call CAS 06:32 -
+service B-3 bus 123456 1.15 0.35
+  call CAS - 06:55
+  call ELM 07:03 07:03
+  call KIR 07:14 07:17
+  call LOW 07:31 07:31
+  call HIL 07:40 -
+service B-4 bus 123456 1.15 0.35
+  call HIL - 07:02
+  call LOW 07:11 07:11
+  call KIR 07:25 07:28
+  call ELM 07:39 07:39
+  call CAS 07:47 -
+service B-5 bus 123456 1.15 0.35
+  call CAS - 08:10
+  call ELM 08:18 08:18
+  call KIR 08:29 08:32
+  call LOW 08:46 08:46
+  call HIL 08:55 -
+service B-6 bus 123456 1.15 0.35
+  call HIL - 08:17
+  call LOW 08:26 08:26
+  call KIR 08:40 08:43
+  call ELM 08:54 08:54
+  call CAS 09:02 -
+service B-7 bus 123456 1.15 0.35
+  call CAS - 09:25
+  call ELM 09:33 09:33
+  call KIR 09:44 09:47
+  call LOW 10:01 10:01
+  call HIL 10:10 -
+service B-8 bus 123456 1.15 0.35
+  call HIL - 09:32
+  call LOW 09:41 09:41
+  call KIR 09:55 09:58
+  call ELM 10:09 10:09
+  call CAS 10:17 -
+service B-9 bus 123456 1.15 0.35
+  call CAS - 10:40
+  call ELM 10:48 10:48
+  call KIR 10:59 11:02
+  call LOW 11:16 11:16
+  call HIL 11:25 -
+service B-10 bus 123456 1.15 0.35
+  call HIL - 10:47
+  call LOW 10:56 10:56
+  call KIR 11:10 11:13
+  call ELM 11:24 11:24
+  call CAS 11:32 -
+service B-11 bus 123456 1.15 0.35
+  call CAS - 11:55
+  call ELM 12:03 12:03
+  call KIR 12:14 12:17
+  call LOW 12:31 12:31
+  call HIL 12:40 -
+service B-12 bus 123456 1.15 0.35
+  call HIL - 12:02
+  call LOW 12:11 12:11
+  call KIR 12:25 12:28
+  call ELM 12:39 12:39
+  call CAS 12:47 -
+service B-13 bus 123456 1.15 0.35
+  call CAS - 13:10
+  call ELM 13:18 13:18
+  call KIR 13:29 13:32
+  call LOW 13:46 13:46
+  call HIL 13:55 -
+service B-14 bus 123456 1.15 0.35
+  call HIL - 13:17
+  call LOW 13:26 13:26
+  call KIR 13:40 13:43
+  call ELM 13:54 13:54
+  call CAS 14:02 -
+service B-15 bus 123456 1.15 0.35
+  call CAS - 14:25
+  call ELM 14:33 14:33
+  call KIR 14:44 14:47
+  call LOW 15:01 15:01
+  call HIL 15:10 -
+service B-16 bus 123456 1.15 0.35
+  call HIL - 14:32
+  call LOW 14:41 14:41
+  call KIR 14:55 14:58
+  call ELM 15:09 15:09
+  call CAS 15:17 -
+service B-17 bus 123456 1.15 0.35
+  call CAS - 15:40
+  call ELM 15:48 15:48
+  call KIR 15:59 16:02
+  call LOW 16:16 16:16
+  call HIL 16:25 -
+service B-18 bus 123456 1.15 0.35
+  call HIL - 15:47
+  call LOW 15:56 15:56
+  call KIR 16:10 16:13
+  call ELM 16:24 16:24
+  call CAS 16:32 -
+service B-19 bus 123456 1.15 0.35
+  call CAS - 16:55
+  call ELM 17:03 17:03
+  call KIR 17:14 17:17
+  call LOW 17:31 17:31
+  call HIL 17:40 -
+service B-20 bus 123456 1.15 0.35
+  call HIL - 17:02
+  call LOW 17:11 17:11
+  call KIR 17:25 17:28
+  call ELM 17:39 17:39
+  call CAS 17:47 -
+service B-21 bus 123456 1.15 0.35
+  call CAS - 18:10
+  call ELM 18:18 18:18
+  call KIR 18:29 18:32
+  call LOW 18:46 18:46
+  call HIL 18:55 -
+service B-22 bus 123456 1.15 0.35
+  call HIL - 18:17
+  call LOW 18:26 18:26
+  call KIR 18:40 18:43
+  call ELM 18:54 18:54
+  call CAS 19:02 -
+service B-23 bus 123456 1.15 0.35
+  call CAS - 19:25
+  call ELM 19:33 19:33
+  call KIR 19:44 19:47
+  call LOW 20:01 20:01
+  call HIL 20:10 -
+service B-24 bus 123456 1.15 0.35
+  call HIL - 19:32
+  call LOW 19:41 19:41
+  call KIR 19:55 19:58
+  call ELM 20:09 20:09
+  call CAS 20:17 -
+
+# weekend
+service C-1 bus 67 1.05 0.40
+  call BRI - 08:00
+  call LOW 08:17 08:19
+  call CAS 08:40 -
+service C-2 bus 67 1.05 0.40
+  call CAS - 08:07
+  call LOW 08:28 08:30
+  call BRI 08:47 -
+service C-3 bus 67 1.05 0.40
+  call BRI - 09:50
+  call LOW 10:07 10:09
+  call CAS 10:30 -
+service C-4 bus 67 1.05 0.40
+  call CAS - 09:57
+  call LOW 10:18 10:20
+  call BRI 10:37 -
+service C-5 bus 67 1.05 0.40
+  call BRI - 11:40
+  call LOW 11:57 11:59
+  call CAS 12:20 -
+service C-6 bus 67 1.05 0.40
+  call CAS - 11:47
+  call LOW 12:08 12:10
+  call BRI 12:27 -
+service C-7 bus 67 1.05 0.40
+  call BRI - 13:30
+  call LOW 13:47 13:49
+  call CAS 14:10 -
+service C-8 bus 67 1.05 0.40
+  call CAS - 13:37
+  call LOW 13:58 14:00
+  call BRI 14:17 -
+service C-9 bus 67 1.05 0.40
+  call BRI - 15:20
+  call LOW 15:37 15:39
+  call CAS 16:00 -
+service C-10 bus 67 1.05 0.40
+  call CAS - 15:27
+  call LOW 15:48 15:50
+  call BRI 16:07 -
+service C-11 bus 67 1.05 0.40
+  call BRI - 17:10
+  call LOW 17:27 17:29
+  call CAS 17:50 -
+service C-12 bus 67 1.05 0.40
+  call CAS - 17:17
+  call LOW 17:38 17:40
+  call BRI 17:57 -
+service C-13 bus 67 1.05 0.40
+  call BRI - 19:00
+  call LOW 19:17 19:19
+  call CAS 19:40 -
+service C-14 bus 67 1.05 0.40
+  call CAS - 19:07
+  call LOW 19:28 19:30
+  call BRI 19:47 -
+service N-1 night 567 3.33 1.11
+  call DUN - 23:05
+  call GRA 23:33 23:35
+  call JUN 23:49 23:54
+  call CAS 24:03 24:06
+  call KIR 24:28 24:29
+  call ABE 25:04 -
+service N-2 night 567 3.33 1.11
+  call ABE - 23:12
+  call KIR 23:47 23:48
+  call CAS 24:10 24:13
+  call JUN 24:22 24:27
+  call GRA 24:41 24:43
+  call DUN 25:11 -
+service N-3 night 567 3.33 1.11
+  call DUN - 24:15
+  call GRA 24:43 24:45
+  call JUN 24:59 25:04
+  call CAS 25:13 25:16
+  call KIR 25:38 25:39
+  call ABE 26:14 -
+service N-4 night 567 3.33 1.11
+  call ABE - 24:22
+  call KIR 24:57 24:58
+  call CAS 25:20 25:23
+  call JUN 25:32 25:37
+  call GRA 25:51 25:53
+  call DUN 26:21 -
+service N-5 night 567 3.33 1.11
+  call DUN - 25:25
+  call GRA 25:53 25:55
+  call JUN 26:09 26:14
+  call CAS 26:23 26:26
+  call KIR 26:48 26:49
+  call ABE 27:24 -
+service N-6 night 567 3.33 1.11
+  call ABE - 25:32
+  call KIR 26:07 26:08
+  call CAS 26:30 26:33
+  call JUN 26:42 26:47
+  call GRA 27:01 27:03
+  call DUN 27:31 -

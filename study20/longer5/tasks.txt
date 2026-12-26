@@ -1,0 +1,128 @@
+almanac:
+Keep a diary of repeating events. Words are separated by spaces, one or more; outer spaces are ignored. Blank lines print nothing.
+
+Word forms:
+- ID: 1 to 8 lowercase letters.
+- DATE: `YYYY-MM-DD`, a real Gregorian date in years 2000 to 2099.
+- TIME: `HH:MM`, 00:00 to 23:59.
+- NUM: 1 to 3 digits, value 1 to 999; leading zeros allowed.
+- RULE: `once`, or `daily:K`, `weekly:K`, `monthly:K`, `nth:K`, where K is a NUM.
+
+Commands:
+- `add ID DATE TIME NUM RULE NUM`: an event lasting the first NUM minutes, first starting at DATE TIME; the last NUM is its number of occurrences, always one for `once`. They repeat every K days, weeks or months: `monthly` on the same day number, `nth` on the same weekday and ordinal (such as third Tuesday). Months lacking that day are passed over without using up an occurrence. Occurrences starting after 2099 do not exist. Prints `added ID N`, N being those that exist.
+- `drop ID`: `dropped ID`.
+- `skip ID DATE`: removes the occurrence starting then; `skipped ID DATE`.
+- `move ID DATE1 DATE2 TIME`: moves the occurrence starting on DATE1; `moved ID DATE2 TIME`.
+- `day DATE`: prints `DATE Www` (Mon Tue Wed Thu Fri Sat Sun), then per occurrence sharing a minute with that date `HH:MM-HH:MM ID`, by actual start moment, then ID. An earlier start shows as 00:00; an end at or after midnight shows as 24:00. If none, `free` follows.
+- `next DATE TIME NUM`: the first NUM occurrences starting then or later, ordered likewise, each `DATE Www HH:MM ID`; if none, `none`.
+- `clash ID1 ID2`: counts pairs, one occurrence of each, sharing a minute: `clashes N first DATE HH:MM` with the earliest shared minute, or `clashes 0`.
+- `gap DATE1 DATE2 NUM`: the earliest NUM consecutive unoccupied minutes from DATE1 00:00 to the end of DATE2: `gap DATE HH:MM` or `no gap`.
+- `busy DATE1 DATE2`: `busy M of T`: covered and all minutes in those dates, inclusive.
+- `list`: per event in ID order, `ID MINUTES RULE N`, N being its present occurrences, no leading zeros; without events, `empty`.
+
+A failing command changes nothing and prints only `error: ` and the first applicable message:
+1. `unknown command`
+2. `wrong arguments` (number of words)
+3. arguments left to right: `bad id`, `bad date`, `bad time`, `bad number`, `bad rule`
+4. `bad range` (`gap`, `busy`: DATE2 before DATE1)
+5. `same event` (`clash`)
+6. `duplicate id` (`add`)
+7. `unknown id`
+8. `no occurrence` (none starts on DATE, DATE1)
+9. `day taken` (another occurrence of ID starts on DATE2)
+
+poly:
+Calculate with polynomials in x, y and z whose coefficients are integers modulo the prime 10007. Lines have at most 200 characters.
+
+Blank lines print nothing. The first word, ended by a space or the line's end, is the command. Then come tokens: NUM (a maximal run of digits, at most 9), VAR (`x`, `y`, `z`), NAME (one letter `A` to `Z`), and `+ - * ^ ( ) = ;`. Spaces between tokens are optional: `diff xy` means `diff x y`.
+
+Expressions (E): `+` and `-` bind loosest, then `*`, both grouping leftwards; then prefix `-`, repeatable; then `^`, with one NUM as exponent, not reduced modulo 10007. So `-x^2` is -(x^2); `2*-x` is valid; `x^2^3`, `2x`, `+x` are not. Atoms are NUM, VAR, NAME and `(E)`. Anything to the power 0 is 1.
+
+A polynomial P prints its nonzero terms by descending total degree, then exponent of x, then of y. Coefficients print in -5003 to 5003. Example: `-x^2*y + 3*z - 1`. Exponent 1 and a coefficient 1 before a variable are omitted; zero prints `0`.
+
+Commands:
+- `let NAME = E`: stores and prints `NAME = P`.
+- `show E`: prints P.
+- `diff VAR E`: partial derivative.
+- `put VAR E1 ; E2`: E1 with VAR replaced by E2.
+- `div E1 ; E2`: repeatedly takes the first term, in printing order, of what remains of E1. If E2's first term divides it, subtracts the multiple of E2 cancelling it, adding the multiplier to the quotient; otherwise moves it to the remainder. Prints `quotient P`, then `remainder P`.
+- `gcd VAR E1 ; E2`: greatest common divisor, leading coefficient 1, or `0` if both are zero.
+- `roots VAR E`: on one line, ascending, each root R (0 to 10006) with multiplicity as `R:M`, separated by single spaces; `none`; or `all` for zero.
+- `info E`: `degree D terms T vars V`, D being the total degree (0 for zero), V the variables present, like `xz`, or `-`.
+- `drop NAME`: `dropped NAME`.
+- `list`: each stored `NAME = P` alphabetically, or `empty`.
+
+Failing commands change nothing and print the first applicable:
+1. `error: unknown command`
+2. `error: syntax` (the rest does not fit)
+3. `error: unknown name N` (leftmost not stored, except `let`'s target)
+4. `error: too large` (any subexpression, including partial products, has degree above 20)
+5. `error: division by zero` (`div`, E2 zero)
+6. `error: not univariate` (`gcd`, `roots`: another variable remains in a value)
+7. `error: too large` (`put`: replacement in a single term of E1's value gives degree above 20)
+
+ballot:
+Count ranked votes. Words are separated by spaces, one or more; outer spaces are ignored. Blank lines print nothing. NAME: 1 to 10 lowercase letters. NUM, K: 1 to 4 digits, at least 1; leading zeros allowed, never printed.
+
+Commands:
+- `stand NAME`: `NAME stands`, last in standing order.
+- `withdraw NAME`: `NAME withdraws`. Ballots keep the name; counting ignores it while not standing.
+- `vote NUM NAME...`: NUM identical votes, best first; `ballot K`, K counting from 1, never reused.
+- `amend K NAME...`: replaces the ranking; `amended K`.
+- `spoil K`: `spoiled K`; deletes it.
+- `ballots`: ascending, `K NUM a>(b)>c`, parentheses marking names not standing; or `none`.
+- `compare A B`: `A X B Y neither Z`: votes preferring A, preferring B, all others. Ranked beats unranked.
+- `first`: `NAME V P%` by V descending, V being votes whose highest standing candidate this is, P its share of all V to one decimal, halves up (`0.0` if all are 0).
+- `score`: with C candidates, a vote gives its p-th standing candidate C-p points, others 0. `RANK NAME POINTS`, points descending; RANK is 1 plus the number with more.
+- `knockout`: repeatedly score as if only those remaining stood, removing everyone below average: `out NAME...`; when nobody is, `left NAME...`.
+- `beats`: the link from A to B has strength X (as in `compare`) if X>Y, otherwise 0. A path is as strong as its weakest link. A beats B if its strongest path there exceeds B's strongest back. `RANK NAME` by RANK, 1 plus the number who beat NAME.
+- `seats NUM`: each vote weighs 1.000. Prints `quota Q.000`, Q=floor(T/(NUM+1))+1, T being votes ranking any standing candidate. Each round prints `round R: NAME W, NAME W` for candidates neither elected nor excluded, W being weight held, three decimals; then:
+  1. If they do not outnumber unfilled seats, elect all, highest W first.
+  2. Otherwise, if any W reaches Q, elect only the highest. Its votes, each weighing w, pass at w*(W-Q)/W, rounded down to thousandths.
+  3. Otherwise exclude the lowest (tie: latest standing); its votes pass unchanged.
+
+  Votes pass to their next such candidate, or vanish. Choices print `elect NAME` or `exclude NAME`. Seats filled: `winners NAME...` in order elected.
+
+Other listings and ties follow standing order.
+
+Failing commands change nothing and print `error: ` and the first applicable:
+1. `unknown command`
+2. `wrong arguments` (number of words)
+3. left to right: `bad number`, `bad name`
+4. `already standing`
+5. `too many candidates` (20 stand)
+6. `unknown ballot`
+7. `not standing NAME` (leftmost)
+8. `repeated NAME` (earliest second appearance, `compare` included)
+9. `no candidates` (`first` to `seats` above)
+10. `not enough candidates` (`seats`)
+
+tiles:
+Referee an 11 by 11 word game. Words are separated by spaces, one or more; outer spaces are ignored. Blank lines print nothing.
+
+Forms: WORD, 2 to 11 lowercase letters; NAME, 1 to 8 lowercase letters; TILES, 1 to 7 characters, each a lowercase letter or `?` (blank); SQUARE, column `A`-`K` then row `1`-`11`, like `F6`, the centre; DIR, `across` (column increases) or `down` (row increases).
+
+Values: aeioulnrst 1, dg 2, bcmp 3, fhvwy 4, k 5, jx 8, qz 10, blank 0. Take a square's distances from column F and row 6. Equal distances: 0, 3, 4 double the word, 5 triples it, 1, 2 double the letter. Distances 0 and 4, either way: letter tripled.
+
+Commands:
+- `word WORD`: `WORD allowed`.
+- `ban WORD`: `WORD banned`; the board stays.
+- `player NAME`: `NAME joins`, score 0, empty rack.
+- `give NAME TILES`, `take NAME TILES`: change the rack; print `NAME RACK`.
+- `lay NAME SQUARE DIR WORD`: plays WORD from there; no turns. Squares holding the right letter are reused; others, in order, get the letter from the rack, or a blank if it has none left. Prints `NAME scores S`, then `WORD P` for the main word and for each cross word (2 or more letters, perpendicular, through a new tile) along it; then `bonus 20` if 7 tiles were new. P is the letters' sum times all word multipliers; only new tiles' squares multiply, in main and cross words alike. S totals everything.
+- `try NAME SQUARE DIR WORD`: same output, changes nothing.
+- `undo`: reverses the latest `lay` not yet undone, racking its tiles; `undone NAME WORD`.
+- `best NAME`: the valid `lay` with highest S; ties: fewest new tiles, WORD alphabetically, lowest row, lowest column, across. `NAME SQUARE DIR WORD S` or `no move`.
+- `board`: 11 lines, row 1 first: `.` empty, blanks as uppercase letters.
+- `players`: `NAME SCORE RACK` in joining order, or `none`.
+
+RACK is sorted, blanks last, or `-` if empty.
+
+Failing commands change nothing and print `error: ` and the first applicable:
+1. `unknown command`
+2. `wrong arguments` (number of words)
+3. left to right: `bad word`, `bad name`, `bad tiles`, `bad square`, `bad direction`
+4. `already allowed`; `dictionary full` (60 words); `not allowed` (`ban`); `name taken`; `unknown player`; `nothing to undo`
+5. `rack full` (over 7 tiles, `give` or `undo`); `rack lacks tiles` (`take`, exact tiles)
+6. `lay`, `try`: `not allowed`; `off board`; `word runs on` (square just before or after occupied); `square taken` (different letter); `no new tile`; `must cover F6` (empty board); `not connected` (otherwise: nothing reused, no new tile beside occupied squares); `rack lacks tiles`; `bad cross word W` (first not allowed)
+

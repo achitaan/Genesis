@@ -1,0 +1,21 @@
+sounds aa ii uu th sh ng
+class V = a e i o u aa ii uu
+class C = p t k b d g s th sh h l r m n ng
+class P = p t k
+class B = b d g
+class H = f th h
+class F = i e ii
+class U = ii uu aa
+class W = i u a
+rule umlaut: a > e / _ C(C)F ! _ h
+rule shorten: U > W / _CC, _C#
+stage I
+rule verner: P > B / V_V, V_#
+rule grimm: P > H ! s_, #_r
+rule harmony repeat: o > u / _(C)(C)u
+stage II
+stage II-b
+rule gem: C > @@ / V_ii
+rule epenthesis: 0 > e / C_l#, C_r#, C_n#
+rule nasal: ng > n ; back
+rule drop: V > 0 / V(C)*V C_#

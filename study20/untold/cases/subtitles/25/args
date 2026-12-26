@@ -1,0 +1,1 @@
+split --at 5 --at 0 --out o good.srt

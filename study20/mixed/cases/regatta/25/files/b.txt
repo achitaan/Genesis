@@ -1,0 +1,9 @@
+
+#x
+class K2 Keel 02000
+boat Z-9 K2 Bo
+finish Z-9 23:59:59 02
+race E2 Keel 00:00:00
+boat q K1 Lou
+finish q 23:59:59
+discards 3

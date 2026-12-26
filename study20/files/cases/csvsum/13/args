@@ -1,0 +1,1 @@
+tab.tsv --delimiter tab --calc sum:amount --calc min:amount --calc max:amount --calc mean:units

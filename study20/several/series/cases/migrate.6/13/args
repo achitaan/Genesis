@@ -1,0 +1,1 @@
+make r2.txt cities --dir db --dialect mysql --accept

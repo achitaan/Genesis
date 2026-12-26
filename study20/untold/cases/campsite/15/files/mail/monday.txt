@@ -1,0 +1,12 @@
+
+# Monday
+pay 2 120.50
+   invoice   2
+	
+cancel 1 2027-05-21
+invoice 1
+cancel 5 2027-06-24
+pay 5 0
+cancel 7 2027-06-24
+quote cabin 2027-06-24 2027-06-28 6 breakfast
+book "  Zoe  # 2 " T1 2027-07-01 2027-07-02 1

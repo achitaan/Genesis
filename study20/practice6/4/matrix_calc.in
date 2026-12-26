@@ -1,0 +1,60 @@
+# definitions
+matrix A
+2 1
+1 3
+end
+matrix B
+1/2 0 -1
+0.25 4 2
+end
+matrix S
+1 2 3
+4 5 6
+7 8 9
+end
+matrix R
+1 2
+3
+end
+matrix Z
+1 1/0
+end
+matrix T
+1
+end
+let C = A * B
+let D = (A + 2 * I2)^2 - A^T / 2
+let E = A + B
+let F = B * A
+let G = A^-1
+let H 3
+show A * G
+show 3 * (2 - 5)/4
+show 2 + A
+show A / 0
+show A $ B
+show (A
+show Q
+det A
+det S
+det B
+det 7
+rref S
+rref B
+kernel S
+kernel A
+charpoly A
+charpoly S
+charpoly -A
+show S^-1
+show A^20
+show A^x
+solve A 5 10
+solve S 6 15 24
+solve S 1 2 4
+solve B 1 1
+solve A 1
+solve A 1 two
+invert A
+matrix U
+1 2

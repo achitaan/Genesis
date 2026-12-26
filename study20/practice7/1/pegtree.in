@@ -1,0 +1,58 @@
+# A calculator language with left-recursive operators
+Program  <- _ Statement (Semi Statement)* Semi? !.
+Statement <- Let / Print / Expr
+Let      <- "let" !Letter _ Name Equals Expr
+Print    <- 'print' !Letter _ Expr
+Expr     <- Sum
+Sum      <- Sum Plus Product
+          / Sum Minus Product     # a - b - c groups to the left
+          / Product
+Product  <- Product Times Power / Power
+Power    <- Atom Caret Power / Atom
+Atom     <- Number _ / Call / Name / String _ / Open Expr Close
+Call     <- Call Open Args? Close      # f(1)(2)
+          / Name
+Args     <- Expr (Comma Expr)*
+@Name    <- !Keyword Letter (Letter / [0-9])* _
+@Number  <- [0-9]+ ('.' [0-9]+)?
+@String  <- '"' ('\\' . / [^"\\])* '"'
+~Keyword <- ("let" / "print") !Letter
+~Letter  <- [a-zA-Z_]
+@Plus    <- '+' _
+@Minus   <- '-' _
+@Times   <- [*/%] _
+~Caret   <- '^' _
+~Equals  <- '=' !'=' _
+~Open    <- '(' _
+~Close   <- ')' _
+~Comma   <- ',' _
+~Semi    <- ';' _
+~_       <- [ \t]*
+
+# indirect left recursion, and a language no context-free grammar describes
+Path     <- Member / Index / Word
+Member   <- Path '.' Word
+Index    <- Path '[' Word ']'
+@Word    <- [a-z]+
+Counted  <- &(As 'c') 'a'+ Bs !.
+As       <- 'a' As? 'b'
+Bs       <- 'b' Bs? 'c'
+-----
+1 - 2 - 3
+let x = 2 ^ 3 ^ 2 * y; print x
+f(1)(a, "q\"z")
+ (1 + 2) * 3.5 ;
+letter + printer
+let let = 3
+1 + * 2
+f(1, 2
+12 $
+"open
+
+a.b[c].d => Path
+a.b[ => Path
+aabbcc => Counted
+aabbc => Counted
+abc123 => Name
+; => Semi
+x => Nowhere

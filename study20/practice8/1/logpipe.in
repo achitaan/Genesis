@@ -1,0 +1,39 @@
+09:00:01 GET /index 200 12
+09:00:04 GET /cart 200 48
+09:00:09 POST /cart 201 95
+09:01:00 GET /search 500 1200
+09:01:02 GET /search 200 310
+25:00:00 GET /late 200 10
+09:01:30 GET /index 304 3
+
+09:02:00 POST /checkout 502 2050
+09:02:10 broken line
+09:02:15 POST /checkout 200 640
+09:02:20 GET /index two 9
+09:03:00 DELETE /cart 404 15
+09:03:59 GET /search 200 280
+---
+where status >= 500
+where method == POST | select time path status
+group path count avg:ms max:ms | sort -count
+group method sum:ms | sort sum_ms | take 2
+where path has cart | moving ms 2 | select path ms ms_avg
+gaps | where gap > 20 | select time gap
+sort -ms | take 1
+where path != /index | where ms < 100 | group status count
+where status > 900
+take 0
+select path | where status == 200
+where path > 5
+where status has 5
+moving path 2
+moving ms 0
+group path median:ms
+group path
+gaps now
+take many
+sort
+select
+where status
+explode
+take 3 || take 1

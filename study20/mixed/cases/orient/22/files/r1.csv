@@ -1,0 +1,25 @@
+class,place,card,name,club,status,time,behind
+M70,1,717,Sif Lund,Pine,OK,0:25:00,0:00:00
+M70,2,233,Hal Ek,OK North,OK,0:25:10,0:00:10
+M70,3,523,Jon Aas,Pine,OK,0:26:20,0:01:20
+M70,4,666,Ann Dahl,OK North,OK,0:26:50,0:01:50
+M70,5,939,Una Vik,Moor,OK,0:27:30,0:02:30
+M70,6,309,Eva Lund,Moor,OK,0:27:40,0:02:40
+M70,7,640,Roy Holm,OK North,OK,0:28:00,0:03:00
+M70,8,44,Pia Dahl,OK North,OK,0:28:30,0:03:30
+M70,9,290,Lea Ness,OK North,OK,0:29:50,0:04:50
+Open,1,245,Hal Lie,Pine,OK,0:26:40,0:00:00
+Open,1,91,Sif Strand,OK North,OK,0:26:40,0:00:00
+Open,3,454,Una Lund,Pine,OK,0:28:40,0:02:00
+Open,4,666,Dan Rud,Pine,OK,0:30:20,0:03:40
+Open,5,134,Cid Ness,OK North,OK,0:30:30,0:03:50
+Open,5,350,Roy Rud,OK North,OK,0:30:30,0:03:50
+W21,1,251,Cid Ek,OK North,OK,0:25:50,0:00:00
+W21,2,838,Nils Ness,OK North,OK,0:26:20,0:00:30
+W21,3,544,Lea Lund,Pine,OK,0:30:30,0:04:40
+W21,,296,Lea Berg,Fox Hill,OVER,,
+M21,1,938,Bo Lund,Pine,OK,0:25:50,0:00:00
+M21,2,702,Mia Dahl,Moor,OK,0:26:30,0:00:40
+M21,3,9,Ola Berg,Pine,OK,0:27:30,0:01:40
+M21,4,366,Sif Rud,Fox Hill,OK,0:28:30,0:02:40
+M21,5,284,Jon Holm,Fox Hill,OK,0:29:30,0:03:40

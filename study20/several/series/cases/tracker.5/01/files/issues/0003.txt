@@ -1,0 +1,9 @@
+title: Print a note
+status: open
+priority: 2
+owner:
+labels:
+needs: 1
+customer: Rose Ltd
+
+2026-03-10 ann: opened

@@ -1,0 +1,14 @@
+@fee(c,m,t)=ceilMulDiv(504576*max(c,125)+83375*max(m,128),t,12800000)
+@{
+ for [c:1..64000,m:1..262144,e:1..86400,b:0..86400,a:1..10] in rows(s) {
+  if min(c,m)<0 or min(e,b)<0 or a<0 {emit("invalid_cost_input")}
+  else {
+   x=fee(c,m,e)
+   y=fee(c,m,300)
+   v=fee(250,1024,e+b+720)
+   z=fee(2000,4096,b)
+   t=x+y+y+v+z+1620
+   emit(x,y,y,v,z,1620,t,t*a)
+  }
+ }
+}

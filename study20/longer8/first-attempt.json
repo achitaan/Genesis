@@ -1,0 +1,82 @@
+[
+ {
+  "program": "longer8_opus1_melody",
+  "built": false,
+  "message": "longer8_opus1_melody.py:287: this name can hold regular expressions with different groups, which is not supported yet"
+ },
+ {
+  "program": "longer8_opus1_mosaic",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer8_opus1_museum",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer8_opus1_railway",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer8_opus2_melody",
+  "built": false,
+  "message": "longer8_opus2_melody.py:333: returning an iterator is not supported here"
+ },
+ {
+  "program": "longer8_opus2_mosaic",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer8_opus2_museum",
+  "built": false,
+  "message": "longer8_opus2_museum.py:366: __call__ on a NamedTuple is not supported yet"
+ },
+ {
+  "program": "longer8_opus2_railway",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer8_sonnet1_melody",
+  "built": false,
+  "message": "longer8_sonnet1_melody.py:339: this name can hold regular expressions with different groups, which is not supported yet"
+ },
+ {
+  "program": "longer8_sonnet1_mosaic",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer8_sonnet1_museum",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer8_sonnet1_railway",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer8_sonnet2_melody",
+  "built": false,
+  "message": "longer8_sonnet2_melody.py:315: this name can hold regular expressions with different groups, which is not supported yet"
+ },
+ {
+  "program": "longer8_sonnet2_mosaic",
+  "built": false,
+  "message": "longer8_sonnet2_mosaic.py:194: returning an iterator is not supported here"
+ },
+ {
+  "program": "longer8_sonnet2_museum",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer8_sonnet2_railway",
+  "built": true,
+  "message": ""
+ }
+]

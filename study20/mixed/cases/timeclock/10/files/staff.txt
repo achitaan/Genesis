@@ -1,0 +1,9 @@
+# id; rate; name
+ann;12.12;Ann Stone
+bob;20.87;Bob van der Meer
+cat;15.12;Cat Kim
+dan;21.34;Dan van der Meer
+eve;14.42;Eve Lee
+fay;13.06;Fay Stone
+gil;22.00;Gil Lee
+hue;18.92;Hue Stone

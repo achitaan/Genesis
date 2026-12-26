@@ -1,0 +1,4 @@
+set load=1 d=0xA5
+step
+set load=0
+watch full

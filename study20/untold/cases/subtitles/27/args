@@ -1,0 +1,1 @@
+join --length 1 --length 2 --output j.srt good.srt good.srt

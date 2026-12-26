@@ -1,0 +1,38 @@
+[affixes]
+# kind flag strip add condition
+SUFFIX S - s [^sxzhy]
+SUFFIX S - s [aeiou]y
+SUFFIX S y ies [^aeiou]y
+SUFFIX S - es (s|x|z|sh|ch)
+SUFFIX D - ed [^ey]
+SUFFIX D - d e
+SUFFIX D y ied [^aeiou]y
+SUFFIX G e ing e
+SUFFIX G - ing [^e]
+SUFFIX L - ly
+PREFIX U - un
+PREFIX R - re
+SUFFIX X - s [
+INFIX Q a b
+[words]
+a an and the of in to it is was were are had that not for on by with be
+I we she he they their there his her one two hour/S
+letter/S box/S carry/SDG copy/SDGR open/SDGRU write/RG wrote
+usual/LU happy/U quiet/L careful/L kind/LU
+harbour/S island/S Orkney umbrella/S university honest/L
+receive/SDG believe/SDGU separate/DGL storm/S
+boat/S arrive/SDG morning/S friend/SL dry/D weather lot later time user
+sail/SDG through wait/SDG don't know/SGU
+h3llo ship/SZ
+[text]
+The bots arived in teh harbour on a unusually quiet morning.
+We recieved two two boxes and an letters by the the university.
+she had had an honest freind in Orkney, and wrote seperately to her.
+
+"open the box," he wrote. An hour later it was unopend .
+They carryed umbrelas through the storm;they don't know the boat's weathr.
+The islands' harbours are unkindly, alot of the time.
+ORKNEY is an university island. The xylophone was reopened 3.5 hours later?
+Copies are recopied; I believ it's OK.
+A user was unfreindly,and the friendlly boats
+were sailing.

@@ -1,0 +1,82 @@
+[
+ {
+  "program": "longer7_opus1_escape",
+  "built": false,
+  "message": "obj:Stdout_ has no supported method reconfigure"
+ },
+ {
+  "program": "longer7_opus1_knitting",
+  "built": false,
+  "message": "obj:Stdout_ has no supported method reconfigure"
+ },
+ {
+  "program": "longer7_opus1_lighting",
+  "built": false,
+  "message": "longer7_opus1_lighting.py:191: unexpected argument None for Timing"
+ },
+ {
+  "program": "longer7_opus1_sequence",
+  "built": false,
+  "message": "obj:Stdout_ has no supported method reconfigure"
+ },
+ {
+  "program": "longer7_opus2_escape",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_opus2_knitting",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_opus2_lighting",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_opus2_sequence",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_sonnet1_escape",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_sonnet1_knitting",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_sonnet1_lighting",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_sonnet1_sequence",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_sonnet2_escape",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_sonnet2_knitting",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_sonnet2_lighting",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer7_sonnet2_sequence",
+  "built": true,
+  "message": ""
+ }
+]

@@ -1,0 +1,35 @@
+# the mill pond
+size 20 10
+seed 2024
+steps 60
+every 6
+drought 20 8
+species weed kind=plant symbol=" spread=40
+species lily kind=plant spread=12
+species snail kind=grazer energy=12 meal=4 breed=30 lifespan=35 eats=weed
+species carp kind=grazer energy=14 meal=6 breed=24 eats=weed,lily
+species pike kind=hunter energy=30 meal=10 breed=60 lifespan=80 eats=carp,snail
+species pike kind=hunter
+species newt kind=flyer
+species perch kind=hunter symbol=s
+species eel kind=hunter meal=lots
+species frog kind=grazer colour=green
+map
+""".....lll...........
+"""......ll.....s.....
+..s.........."""".....
+.....c.......""""..s..
+........P..........?
+....""""............
+....""""....c.......
+.p..............s...
+..................""
+.....s............""
+endmap
+scatter weed 30
+scatter snail 8
+scatter carp 5
+scatter shark 3
+size 0 10
+steps many
+tide high

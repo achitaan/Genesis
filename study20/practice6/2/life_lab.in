@@ -1,0 +1,57 @@
+# classics
+pattern glider
+bob$2bo$3o!
+pattern blinker
+3o!
+drawing block
+OO
+OO
+end
+pattern lwss
+bo2bo$o4b$o3bo$4o!
+drawing pi
+OOO
+O.O
+O.O
+end
+pattern rpent
+b2o$2o$bo!
+pattern twin
+2o$2o!
+study glider 40
+study blinker 10
+study block 5
+study lwss 40
+study pi 200
+study rpent 150
+show glider 8
+show pi 30
+collide glider block 6 6 120
+collide blinker blinker 0 0 10
+collide blinker block 5 0 30
+study ghost 10
+study glider 9999
+show blinker soon
+rule B36/S23
+pattern replicator
+2b3o$bo2bo$o3bo$o2bo$3o!
+study replicator 40
+show replicator 24
+rule B0/S1
+rule 23/3
+pattern broken
+2o$xo!
+pattern endless
+3o
+!
+drawing empty
+..
+end
+drawing odd
+O?O
+end
+explode glider
+rule B1/S012345678
+study block 100
+drawing unfinished
+OO

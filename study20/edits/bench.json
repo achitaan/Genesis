@@ -1,0 +1,130 @@
+{
+ "opus1_templates": {
+  "python": 0.3844,
+  "native": 0.0915
+ },
+ "opus2_templates": {
+  "python": 0.5347,
+  "native": 0.1492
+ },
+ "sonnet1_templates": {
+  "python": 0.8554,
+  "native": 0.1524
+ },
+ "sonnet2_templates": {
+  "python": 0.3881,
+  "native": 0.1185
+ },
+ "opus1_jobs": {
+  "python": 0.3289,
+  "native": 0.0748
+ },
+ "opus2_jobs": {
+  "python": 0.2878,
+  "native": 0.0601
+ },
+ "sonnet1_jobs": {
+  "python": 0.4586,
+  "native": 0.1143
+ },
+ "sonnet2_jobs": {
+  "python": 0.3391,
+  "native": 0.0831
+ },
+ "opus1_ciphers": {
+  "python": 0.7566,
+  "native": 0.148
+ },
+ "opus2_ciphers": {
+  "python": 1.0528,
+  "native": 0.1231
+ },
+ "sonnet1_ciphers": {
+  "python": 1.0343,
+  "native": 0.1407
+ },
+ "sonnet2_ciphers": {
+  "python": 0.913,
+  "native": 0.1338
+ },
+ "opus1_library": {
+  "python": 0.3478,
+  "native": 0.1194
+ },
+ "opus2_library": {
+  "python": 0.3247,
+  "native": 0.1144
+ },
+ "sonnet1_library": {
+  "python": 0.33,
+  "native": 0.0879
+ },
+ "sonnet2_library": {
+  "python": 0.2565,
+  "native": 0.1273
+ },
+ "opus1_rules": {
+  "python": 0.8566,
+  "native": 0.3636
+ },
+ "opus2_rules": {
+  "python": 0.7753,
+  "native": 0.253
+ },
+ "sonnet1_rules": {
+  "python": 0.5963,
+  "native": 0.1032
+ },
+ "sonnet2_rules": {
+  "python": 0.6193,
+  "native": 0.0916
+ },
+ "opus1_belts": {
+  "python": 0.1973,
+  "native": 0.1174
+ },
+ "opus2_belts": {
+  "python": 0.2736,
+  "native": 0.0663
+ },
+ "sonnet1_belts": {
+  "python": 1.5148,
+  "native": 0.2424
+ },
+ "sonnet2_belts": {
+  "python": 1.5657,
+  "native": 0.2388
+ },
+ "opus1_matrices": {
+  "python": 0.4697,
+  "native": 0.0522
+ },
+ "opus2_matrices": {
+  "python": 0.8869,
+  "native": 0.0822
+ },
+ "sonnet1_matrices": {
+  "python": 0.5974,
+  "native": 0.1065
+ },
+ "sonnet2_matrices": {
+  "python": 0.5993,
+  "native": 0.0653
+ },
+ "opus1_grades": {
+  "python": 0.585,
+  "native": 0.0778
+ },
+ "opus2_grades": {
+  "python": 0.6397,
+  "native": 0.0556
+ },
+ "sonnet1_grades": {
+  "python": 0.4579,
+  "native": 0.0444
+ },
+ "sonnet2_grades": {
+  "python": 0.5068,
+  "native": 0.0382
+ }
+}

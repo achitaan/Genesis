@@ -1,0 +1,5 @@
+table b was a
+  x2 text key was x note 'new key'
+  y int unique default 4
+  nr int null was id
+  unique nr

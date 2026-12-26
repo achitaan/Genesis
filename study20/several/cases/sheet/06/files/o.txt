@@ -1,0 +1,103 @@
+# orders
+decimals D 2
+decimals E 2
+decimals G 0
+A1: Nr
+B1: Article
+C1: Qty
+D1: Price
+E1: Total
+F1: Remark
+G1: Share %
+A2: 100
+B2: Bolt "M8"
+C2: 1
+D2: 1.00
+E2: =C2*D2
+F2: =IF(E2>=100,"big",IF(C2=1,"single",""))
+G2: =E2/E$15*100
+A3: 107
+B3: Nut, brass
+C3: 5
+D3: 38.31
+E3: =C3*D3
+F3: =IF(E3>=100,"big",IF(C3=1,"single",""))
+G3: =E3/E$15*100
+A4: 114
+B4: Washer
+C4: 9
+D4: 25.62
+E4: =C4*D4
+F4: =IF(E4>=100,"big",IF(C4=1,"single",""))
+G4: =E4/E$15*100
+A5: 121
+B5: Pipe | 2 m
+C5: 4
+D5: 12.93
+E5: =C5*D5
+F5: =IF(E5>=100,"big",IF(C5=1,"single",""))
+G5: =E5/E$15*100
+A6: 128
+B6: Glue
+C6: 8
+D6: 49.24
+E6: =C6*D6
+F6: =IF(E6>=100,"big",IF(C6=1,"single",""))
+G6: =E6/E$15*100
+A7: 135
+B7: Tape
+C7: 3
+D7: 36.55
+E7: =C7*D7
+F7: =IF(E7>=100,"big",IF(C7=1,"single",""))
+G7: =E7/E$15*100
+A8: 142
+B8: Hinge
+C8: 7
+D8: 23.86
+E8: =C8*D8
+F8: =IF(E8>=100,"big",IF(C8=1,"single",""))
+G8: =E8/E$15*100
+A9: 149
+B9: Lamp
+C9: 2
+D9: 10.17
+E9: =C9*D9
+F9: =IF(E9>=100,"big",IF(C9=1,"single",""))
+G9: =E9/E$15*100
+A10: 156
+B10: Bolt "M8"
+C10: 6
+D10: 47.48
+E10: =C10*D10
+F10: =IF(E10>=100,"big",IF(C10=1,"single",""))
+G10: =E10/E$15*100
+A11: 163
+B11: Nut, brass
+C11: 1
+D11: 34.79
+E11: =C11*D11
+F11: =IF(E11>=100,"big",IF(C11=1,"single",""))
+G11: =E11/E$15*100
+A12: 170
+B12: Washer
+C12: 5
+D12: 21.10
+E12: =C12*D12
+F12: =IF(E12>=100,"big",IF(C12=1,"single",""))
+G12: =E12/E$15*100
+A13: 177
+B13: Pipe | 2 m
+C13: 9
+D13: 8.41
+E13: =C13*D13
+F13: =IF(E13>=100,"big",IF(C13=1,"single",""))
+G13: =E13/E$15*100
+B15: Sum
+C15: =SUM(C2:C13)
+E15: =SUM(E2:E13)
+B16: Mean
+E16: =ROUND(AVG(E2:E13),1)
+B17: Best
+E17: =MAX(E2:E13)
+F17: =LOOKUP(E17,E2:E13,B2:B13)&" x "&LOOKUP(E17,E2:E13,C2:C13)

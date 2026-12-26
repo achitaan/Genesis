@@ -1,0 +1,56 @@
+@{
+ lines=split(s,"\n")
+ for i,l in lines {
+  t=words(trim(l))
+  if len(t)==0 {continue}
+  name=t[0]
+  ?ln[name]=i
+ }
+ for pass in sortedKeys(ln) {
+  for c in sortedKeys(ln) {
+   if c in done {continue}
+   e=words(trim(lines[?ln[c]]))
+   ?wait["n"]=0
+   for i,x in e {
+    if i>=2 and i%2==0 and nat(x)<0 and x in ln and not (x in done) {?wait["n"]+=1}
+   }
+   if ?wait["n"]>0 {continue}
+   $err[c]=""
+   $op["o"]=""
+   ?acc["v"]=0
+   for i,x in e {
+    if i<2 or $err[c]!="" {continue}
+    if i%2==1 {$op["o"]=x continue}
+    ?cur["v"]=nat(x)
+    if nat(x)<0 {
+     if not (x in ln) {$err[c]="#REF" continue}
+     if $err[x]!="" {$err[c]=$err[x] continue}
+     ?cur["v"]=?val[x]
+    }
+    b=?cur["v"]
+    a=?acc["v"]
+    o=$op["o"]
+    if o=="" {?acc["v"]=b}
+    elif o=="+" {?acc["v"]=a+b}
+    elif o=="-" {?acc["v"]=a-b}
+    elif o=="*" {
+     m=mul(abs(a),abs(b))
+     if flag(a<0)!=flag(b<0) {?acc["v"]=0-m} else {?acc["v"]=m}
+    } else {
+     if b==0 {$err[c]="#DIV" continue}
+     d=abs(a)/max(1,abs(b))
+     if flag(a<0)!=flag(b<0) {?acc["v"]=0-d} else {?acc["v"]=d}
+    }
+    if o!="" and abs(?acc["v"])>1000000000000 {$err[c]="#BIG"}
+   }
+   ?val[c]=?acc["v"]
+   $done[c]="y"
+  }
+ }
+ for c in sortedKeys(ln) {
+  if not (c in done) {emit(c,"#CYCLE") ?cnt["e"]+=1}
+  elif $err[c]!="" {emit(c,$err[c]) ?cnt["e"]+=1}
+  else {emit(c,?val[c]) ?cnt["ok"]+=1}
+ }
+ emit("ok",?cnt["ok"],"errors",?cnt["e"])
+}

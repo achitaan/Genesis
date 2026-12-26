@@ -1,0 +1,46 @@
+# install
+set 1 1.0 200
+set 2 2.0 250
+set 3 3.0 300
+set 4 3.1 100
+set 6 3.25 100
+set 5 6.0 400
+set 1 9.0 100
+set x 2 3
+hang 1 border 20 1.0
+fly 1 1.2 5      # too fast
+fly 1 1.2 12
+hang 1 border 20 1.0
+fly 1 9 8        # rope lock
+balance 1
+balance 1
+fly 2 1.2 12
+fly 1 9 8
+hang 2 backdrop 60 7.0
+balance 2
+fly 2 7 6
+fly 1 1.2 8
+fly 2 15 8
+fly 1 1.0 8
+fly 3 1.5 10
+hang 3 chandelier 300 2.5
+hang 3 chandelier 90 2.5
+hang 3 border 10 1
+hang 3 piano 45 1.0
+balance 3
+fly 3 2.0 5
+plot
+cue open 2:8:10 3:14:8 5:12:4
+cue bad 5:5:5 5:6:5
+cue worse 9:1:1
+cue empty
+cue typo 1-2-3
+cue act2 3:2.5:10 5:1.5:12
+fly 6 5 10
+strike 3 ghost
+strike 3 chandelier
+fly 3 10 10
+balance 3
+fly 3 10 10
+dance
+plot

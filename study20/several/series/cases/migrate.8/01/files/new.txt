@@ -1,0 +1,4 @@
+table orders
+  id int key
+  state enum(new,paid,sent)
+  size enum(s,m,l) default 'm'

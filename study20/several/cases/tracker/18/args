@@ -1,0 +1,1 @@
+board --by label "status!=dropped and status!=done"

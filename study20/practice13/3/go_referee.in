@@ -1,0 +1,46 @@
+size 4
+size 5
+komi 0.3
+komi 2.5
+white C3
+black B3
+white C3
+black C4
+white D4
+black C2
+white D2
+black E5
+white E3
+black D3   # takes C3
+board
+white C3   # immediate recapture
+white A3
+black E4
+board
+white A5
+size 9
+black A4
+white B5
+black Z9
+black I3
+black F1
+black B3
+white A1
+black B4
+white D5
+black A2
+white D1
+black B1
+white C5
+board
+black C1
+white E2
+black A1
+board
+white pass
+black pass
+white E1
+dead B2
+dead E2
+dead E3
+jump C3

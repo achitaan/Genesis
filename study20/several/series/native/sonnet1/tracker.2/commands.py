@@ -1,0 +1,147 @@
+"""One function for each command: reads its arguments and carries it out."""
+
+import changes
+import journal
+from arguments import Arguments
+from errors import Refused, UsageError
+from model import Issue, Project
+from query.conditions import Condition, Everything
+from query.parser import parse_query
+from query.sorting import parse_sort_keys, sort_issues
+from reports.agenda import agenda
+from reports.board import board
+from reports.history import show_history
+from reports.listing import list_issues
+from reports.show import show_issue
+from store import load_project
+from values import (
+    read_choice,
+    read_count,
+    read_date,
+    read_different_names,
+    read_id,
+    read_name,
+    read_priority,
+    read_sorted_names,
+    read_text,
+)
+
+
+def _expect_count(arguments: Arguments, least: int, most: int) -> None:
+    if not least <= len(arguments.positional) <= most:
+        raise UsageError("wrong number of arguments")
+
+
+def run_init(folder: str, arguments: Arguments) -> None:
+    _expect_count(arguments, 1, 1)
+    name = read_text(arguments.positional[0])
+    people = read_different_names(arguments.required("--people"))
+    if not people:
+        raise UsageError("a project needs people")
+    labels = read_different_names(arguments.optional("--labels", ""))
+    changes.init(folder, name, people, labels)
+
+
+def run_new(folder: str, arguments: Arguments) -> None:
+    _expect_count(arguments, 1, 1)
+    title = read_text(arguments.positional[0])
+    person = read_name(arguments.required("--by"))
+    day = read_date(arguments.required("--on"))
+    priority = read_priority(arguments.optional("--priority", "3"))
+    owner = ""
+    if "--owner" in arguments.options:
+        owner = read_name(arguments.options["--owner"])
+    due = ""
+    if "--due" in arguments.options:
+        due = read_date(arguments.options["--due"])
+    labels = read_sorted_names(arguments.optional("--labels", ""))
+    changes.new(folder, title, person, day, priority, owner, due, labels)
+
+
+def run_set(folder: str, arguments: Arguments) -> None:
+    if len(arguments.positional) < 2:
+        raise UsageError("too few arguments")
+    number = read_id(arguments.positional[0])
+    wanted = [changes.read_change(text) for text in arguments.positional[1:]]
+    person = read_name(arguments.required("--by"))
+    day = read_date(arguments.required("--on"))
+    changes.set_fields(folder, number, wanted, person, day)
+
+
+def run_say(folder: str, arguments: Arguments) -> None:
+    _expect_count(arguments, 2, 2)
+    number = read_id(arguments.positional[0])
+    text = read_text(arguments.positional[1])
+    person = read_name(arguments.required("--by"))
+    day = read_date(arguments.required("--on"))
+    changes.say(folder, number, text, person, day)
+
+
+def run_show(folder: str, arguments: Arguments) -> None:
+    _expect_count(arguments, 1, 1)
+    number = read_id(arguments.positional[0])
+    form = read_choice(arguments.optional("--format", "text"), ["text", "markdown", "json"])
+    project = load_project(folder)
+    if not project.has_issue(number):
+        raise Refused(f"no issue {number}")
+    print("\n".join(show_issue(project, project.issue(number), form)))
+
+
+def _query_argument(arguments: Arguments) -> Condition:
+    _expect_count(arguments, 0, 1)
+    if arguments.positional:
+        return parse_query(arguments.positional[0])
+    return Everything()
+
+
+def _find(project: Project, condition: Condition) -> list[Issue]:
+    return [issue for issue in project.issues if condition.holds(issue, project)]
+
+
+def run_list(folder: str, arguments: Arguments) -> None:
+    condition = _query_argument(arguments)
+    keys = parse_sort_keys(arguments.optional("--sort", "id"))
+    form = read_choice(arguments.optional("--format", "table"), ["table", "csv", "json"])
+    issues = _find(load_project(folder), condition)
+    print("\n".join(list_issues(sort_issues(issues, keys), form)))
+
+
+def run_board(folder: str, arguments: Arguments) -> None:
+    condition = _query_argument(arguments)
+    fields = ["status", "priority", "owner", "label"]
+    field = read_choice(arguments.optional("--by", "status"), fields)
+    project = load_project(folder)
+    print("\n".join(board(project, _find(project, condition), field)))
+
+
+def run_agenda(folder: str, arguments: Arguments) -> None:
+    condition = _query_argument(arguments)
+    day = read_date(arguments.required("--on"))
+    project = load_project(folder)
+    print("\n".join(agenda(project, _find(project, condition), day)))
+
+
+def run_history(folder: str, arguments: Arguments) -> None:
+    condition = _query_argument(arguments)
+    person = ""
+    if "--person" in arguments.options:
+        person = read_name(arguments.options["--person"])
+    first_day = ""
+    if "--from" in arguments.options:
+        first_day = read_date(arguments.options["--from"])
+    last_day = ""
+    if "--to" in arguments.options:
+        last_day = read_date(arguments.options["--to"])
+    if first_day and last_day and first_day > last_day:
+        raise UsageError("--from is later than --to")
+    last = 0
+    if "--last" in arguments.options:
+        last = read_count(arguments.options["--last"])
+    forms = ["text", "markdown", "json", "summary"]
+    form = read_choice(arguments.optional("--format", "text"), forms)
+    project = load_project(folder)
+    if person and person not in project.people:
+        raise Refused(f"unknown person {person}")
+    entries = journal.entries(_find(project, condition))
+    kept = journal.keep(entries, person, first_day, last_day, last)
+    print("\n".join(show_history(project, kept, form)))

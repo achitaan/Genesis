@@ -1,0 +1,56 @@
+stray words
+# building a small house
+[resources]
+crew 4
+crane 1
+mixer 2
+crew 9
+saw zero
+
+[tasks]
+survey   2  crew:1 due=2
+clear    3  crew:2 after=survey
+dig      4  crew:2 mixer:1 after=clear
+footing  3  crew:3 mixer:2 after=dig due=12
+frame    6  crew:3 crane:1 after=footing
+roof     4  crew:2 crane:1 after=frame due=24
+wiring   3  crew:1 after=frame
+plumbing 4  crew:2 after=footing
+windows  2  crew:2 crane:1 after=frame
+paint    3  crew:2 after=wiring,plumbing,windows,roof due=28
+garden   5  crew:2 after=clear
+fence    2  crew:1 after=clear due=9
+dig      1
+bogus    0
+heavy    2  crew:7
+odd      2  color=red
+ghost    2  robot:1
+
+[weather]
+sunny
+
+[run]
+gantt
+cpm
+level slack
+gantt
+load crew
+load crane
+load mixer
+why footing
+why garden
+why windows
+why survey
+why nobody
+load nails
+level due
+gantt
+why fence
+level random
+compare
+dance now
+[tasks]
+loop1 1 after=loop2
+loop2 1 after=loop1
+[run]
+cpm

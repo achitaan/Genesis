@@ -1,0 +1,90 @@
+2026-03-01 10:00:03 WARN auth: login failed for user bob
+2026-03-01 10:00:19 INFO mail: 
+2026-03-01 10:00:44 ERROR mail: upstream timed out, retry 3
+2026-03-01 10:00:46 INFO auth: login ok
+2026-03-01 10:01:13 DEBUG mail: cache miss
+2026-03-01 10:01:14 WARN db-main: slow query, 4379 ms
+2026-03-01 10:01:37 INFO mail: 
+2026-03-01 10:02:10 WARN db-copy: slow query, 3851 ms
+2026-03-01 10:02:20 INFO web: 
+2026-03-01 10:02:37 INFO web: 
+2026-03-01 10:02:59 INFO mail: 
+2026-03-01 10:03:13 FATAL db-copy: lost "primary" connection
+2026-03-01 10:03:43 FATAL db-copy: lost "primary" connection
+2026-03-01 10:04:02 WARN db-main: slow query, 817 ms
+2026-03-01 10:04:23 WARN auth: login failed for user bob
+2026-03-01 10:04:26 INFO mail: GET /items/34
+2026-03-01 10:04:59 WARN db-main: slow query, 1924 ms
+2026-03-01 10:05:02 INFO web: GET /items/97
+2026-03-01 10:05:25 ERROR db-copy: lost "primary" connection
+    at module line 373
+2026-03-01 10:05:33 ERROR db-copy: lost "primary" connection
+2026-03-01 10:05:44 DEBUG mail: cache miss
+    at module line 480
+2026-03-01 10:06:32 WARN auth: login failed for user probe
+2026-03-01 10:06:51 ERROR web: upstream timed out, retry 0
+2026-03-01 10:07:16 INFO mail: GET /items/60
+    at module line 403
+2026-03-01 10:07:44 ERROR mail: upstream timed out, retry 3
+2026-03-01 10:07:53 FATAL db-copy: lost "primary" connection
+2026-03-01 10:07:54 ERROR mail: upstream timed out, retry 0
+2026-03-01 10:07:56 WARN db-main: slow query, 2097 ms
+2026-03-01 10:08:28 INFO auth: login ok
+2026-03-01 10:08:32 WARN db-copy: slow query, 3147 ms
+2026-03-01 10:08:48 DEBUG web: cache miss
+2026-03-01 10:08:50 DEBUG web: cache miss
+    at module line 384
+2026-03-01 10:09:10 INFO auth: login ok
+2026-03-01 10:09:29 INFO mail: 
+    at module line 302
+2026-03-01 10:09:59 INFO web: GET /items/74
+    at module line 491
+2026-03-01 10:10:36 ERROR mail: upstream timed out, retry 2
+2026-03-01 10:10:37 INFO web: GET /items/39
+2026-03-01 10:11:05 INFO auth: login ok
+2026-03-01 10:11:18 INFO mail: GET /items/0
+2026-03-01 10:11:41 WARN db-copy: slow query, 4217 ms
+2026-03-01 10:11:53 INFO auth: login ok
+2026-03-01 10:12:01 WARN db-copy: slow query, 1197 ms
+2026-03-01 10:12:08 INFO auth: login ok
+    at module line 337
+2026-03-01 10:12:51 WARN auth: login failed for user probe
+2026-03-01 10:13:13 INFO web: 
+2026-03-01 10:13:46 INFO web: 
+2026-03-01 10:14:04 INFO web: 
+2026-03-01 10:14:09 INFO mail: GET /items/73
+2026-03-01 10:14:31 WARN db-main: slow query, 3614 ms
+2026-03-01 10:14:35 WARN auth: login failed for user ann
+2026-03-01 10:14:53 INFO web: 
+2026-03-01 10:15:04 INFO mail: GET /items/19
+2026-03-01 10:15:25 DEBUG mail: cache miss
+2026-03-01 10:15:35 ERROR web: upstream timed out, retry 3
+2026-03-01 10:16:11 FATAL db-main: lost "primary" connection
+2026-03-01 10:16:22 INFO web: 
+2026-03-01 10:16:38 ERROR web: upstream timed out, retry 2
+2026-03-01 10:16:43 WARN db-main: slow query, 3333 ms
+2026-03-01 10:16:43 FATAL db-copy: lost "primary" connection
+    at module line 482
+2026-03-01 10:17:07 INFO mail: 
+2026-03-01 10:17:42 ERROR db-main: lost "primary" connection
+2026-03-01 10:18:13 INFO mail: 
+2026-03-01 10:18:29 INFO mail: GET /items/59
+2026-03-01 10:18:51 INFO auth: login ok
+2026-03-01 10:19:12 INFO web: GET /items/64
+2026-03-01 10:19:17 ERROR mail: upstream timed out, retry 3
+2026-03-01 10:19:25 INFO auth: login ok
+    at module line 285
+2026-03-01 10:20:12 INFO auth: login ok
+2026-03-01 10:20:25 WARN db-copy: slow query, 4611 ms
+2026-03-01 10:20:44 WARN auth: login failed for user test
+2026-03-01 10:21:05 WARN db-copy: slow query, 961 ms
+2026-03-01 10:21:37 WARN db-main: slow query, 1425 ms
+2026-03-01 10:22:09 INFO auth: login ok
+2026-03-01 10:22:44 WARN db-main: slow query, 1116 ms
+2026-03-01 10:22:51 ERROR web: upstream timed out, retry 2
+2026-03-01 10:22:55 WARN db-copy: slow query, 3820 ms
+2026-03-01 10:23:13 DEBUG web: cache miss
+2026-03-01 10:23:30 FATAL db-copy: lost "primary" connection
+2026-03-01 10:23:42 WARN db-copy: slow query, 1309 ms
+2026-03-01 10:23:56 FATAL db-copy: lost "primary" connection
+2026-03-01 10:24:17 FATAL db-copy: lost "primary" connection

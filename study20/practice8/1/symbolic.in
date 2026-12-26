@@ -1,0 +1,44 @@
+def f x 2 ^ 3 * x 5 * + 7 -
+show f
+diff f x df
+diff df x ddf
+eval f x=2
+eval f x=1/3
+def g x y + 3 ^
+diff g x
+diff g z
+eval g x=1 y=-2
+eval g x=1
+def h 1 x / y -
+show h
+diff h x dh
+eval h x=0 y=1
+eval h x=4 y=0.25
+def k f g *
+show k
+diff k y
+def c 3 4 / 2 ^
+show c
+def a x x +
+def b 2 x *
+same a b
+same a f
+def zero x x -
+show zero
+def p x 2 ^ 3 ^
+def q x 0 ^ x *
+def n 0 x -
+def w x y * -1/2 *
+show w
+def bad +
+def bad x y
+def bad 1 0 /
+def bad x y ^
+def bad x 99 ^
+def bad 1.2.3
+eval f x
+eval f x=abc
+show nothing
+diff f
+
+frobnicate f

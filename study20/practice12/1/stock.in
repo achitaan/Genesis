@@ -1,0 +1,51 @@
+# items
+item BOLT fifo reorder 50 Steel bolt M8
+item WIRE lifo Copper wire
+item PAINT average reorder 5 White paint 5 l
+item BOLT fifo Duplicate
+item GLUE hifo Wood glue
+item GLUE
+2025-01-05 buy BOLT 100 @ 0.20
+2025-01-06 buy WIRE 40 @ 3.10
+2025-01-06 buy PAINT 10 @ 18.00
+2025-01-20 buy BOLT 200 @ 0.26
+2025-01-21 buy WIRE 25 @ 3.45
+2025-01-22 buy PAINT 7 @ 21.50
+stock
+layers BOLT
+2025-01-25 sell BOLT 150 @ 0.55
+2025-01-26 sell WIRE 30 @ 5.00
+2025-01-27 sell PAINT 6 @ 34.90
+layers BOLT
+layers WIRE
+layers PAINT
+2025-02-01 return BOLT 60
+2025-02-01 return BOLT 100
+2025-02-02 return WIRE 8
+2025-02-02 return PAINT 1
+layers BOLT
+layers WIRE
+2025-02-03 writeoff PAINT 8 Frozen in the shed
+2025-02-04 writeoff PAINT 1
+2025-02-05 count BOLT 205
+2025-02-05 count WIRE 45
+2025-02-05 count WIRE 45
+2025-02-05 count WIRE 0
+2025-02-06 count WIRE 3
+2025-02-07 sell BOLT 170 @ 0.60
+2025-02-08 sell BOLT 900 @ 0.60
+2025-01-01 buy BOLT 5 @ 0.10
+2025-02-30 buy BOLT 5 @ 0.10
+2025-02-10 buy NAIL 5 @ 0.10
+2025-02-10 buy BOLT -5 @ 0.10
+2025-02-10 buy BOLT 5 @ cheap
+2025-02-10 lend BOLT 5
+stock
+profit 2025-01
+profit
+journal PAINT
+journal NAIL
+compare BOLT
+compare PAINT
+layers
+audit

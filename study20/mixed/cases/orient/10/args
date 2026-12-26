@@ -1,0 +1,1 @@
+splits --slow 0 --dir out --class M70 --class Open c.txt e.csv k.txt

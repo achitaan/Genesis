@@ -1,0 +1,47 @@
+# Hospitals and the number of posts they offer
+hospital Mercy 2: Dora Carl Abel Bess Fay
+hospital City 1: Bess Abel Dora Carl
+hospital Coast 2: Abel Carl Bess Erik Dora Zoe
+hospital Hill 0: Abel
+
+applicant Abel: Hill Mercy Coast City
+applicant Bess: Mercy City Coast
+applicant Carl: City Coast Mercy
+applicant Dora: City Mercy Coast
+applicant Erik: Coast Mercy
+why Abel City
+applicant Fay: Coast Atlantis
+hospital Mercy 3: Abel
+hospital Lake two: Abel
+hospital Park 1: Abel Abel
+nurse Gina: Mercy
+
+propose applicants
+why Abel Hill
+why Bess Mercy
+why Carl City
+why Dora City
+why Fay Mercy
+why Erik Moon
+why Abel Coast
+
+propose hospitals
+why Abel Mercy
+propose patients
+
+check Abel=Mercy Bess=City Carl=Coast Dora=Mercy Erik=Coast
+check Abel=City Bess=Mercy Carl=Coast Dora=Mercy
+check Abel=Mercy Abel=City
+check Abel=Mercy Carl=Mercy Dora=Mercy
+check Fay=Mercy
+check Abel
+check Hugo=Mercy
+shuffle everybody
+
+# A classic case in which the two sides disagree
+hospital North 1: Yann Xena
+hospital South 1: Xena Yann
+applicant Xena: North South
+applicant Yann: South North
+propose applicants
+propose hospitals

@@ -1,0 +1,134 @@
+Please change the finished program "jobs" as follows. Everything that is not named here stays exactly as it is, and the words of the old specification keep their meaning.
+
+1. Shared locks. There is a new step "share LOCK" for programs, with the same fields and errors as the step lock. A job that does it wants to have the lock together with others, while a job that does the step lock wants to have it alone, as up to now. A lock is now had by nobody, by one job alone, or by one or more jobs that share it.
+   - lock: the job has the lock at once if nobody has it. share: the job has the lock at once if nobody has it, or if it is shared and no job is in its line. Otherwise the job is waiting, at the end of the line of this lock; there is only one line for both. If the job has the lock itself, alone or shared, it fails in both cases with "has lock LOCK already".
+   - unlock is for both: the job is not one of those who have the lock any more.
+   - Whenever a job has stopped having a lock (by unlock, because it is over, or by the command free below), and also when a job in the line of a lock was killed, the line is looked at: as long as the first job in the line can have the lock now, it has it at once and becomes ready. One that wants the lock alone can have it if nobody has it; one that wants to share can have it if nobody has it or if it is shared. For a job that is killed this happens at the place where the box in whose line it stood is looked at.
+   - The lines of the log stay the same, also for share ("job J waits for lock LOCK").
+   - For lend and for the circle in waits, a job that waits for a lock waits for all jobs that have it.
+   - waits: if more than one job has the lock, the line is "job J waits for lock LOCK of jobs K, L", with these jobs in the order in which they got it; for one job it stays "of job K".
+   - things: a lock that is shared is printed as "lock LOCK: shared by K, L", in the order in which they got it, also if it is only one job. In the line behind ", then ", " (share)" stands directly after the number of every job that wants to share.
+   - listing prints the step as "share LOCK".
+
+2. kill JOB all. The command kill can have a second field, which must be the word all (any other word is a bad field). It has the same errors as kill JOB, so the JOB itself must not be over. Then it kills the JOB and all jobs that come from it, that is, its children, their children and so on, also those that come from it through a job that is over already. Those that are not over at the beginning of the command are killed one after the other in the order of their numbers, each one exactly as kill JOB does it. Then it prints "N jobs killed". kill without all still kills only one job and prints nothing.
+
+3. free JOB LOCK is a new command that takes a lock from a job that has it, alone or shared. The job itself goes on without being told, so that it fails if it does an unlock for this lock later. Errors after those for the fields: "no job JOB", "no lock LOCK", and "job JOB does not have lock LOCK". It prints nothing.
+
+4. report: a job that was put back from a processor to the queue at least once has ", pushed off N times" at the end of its line, N being how often this happened: by the policies turns and rank, and by the command processors. Leaving the processor by freeze does not count.
+
+Example input:
+
+    processors 3
+    policy turns
+    slice 2
+    log on
+    lock file
+    program look
+      share file
+      work 4
+      unlock file
+      work 1
+    end
+    program edit
+      lock file
+      work 2
+      unlock file
+    end
+    program boss
+      start look
+      start edit
+      share file
+      work 3
+      share file
+    end
+    listing look
+    start look 3
+    start boss 5
+    run 3
+    things
+    waits
+    start look 1
+    run 1
+    things
+    waits
+    kill 4 all
+    things
+    free 1 file
+    free 1 file
+    free 1 tape
+    free 9 file
+    run 4
+    start boss 2
+    run 1
+    things
+    kill 6 all
+    kill 6 all
+    kill 5 some
+    run 9
+    report
+Output:
+
+    program look
+      share file
+      work 4
+      unlock file
+      work 1
+    end
+    work 5, with its jobs 5
+    job 1 is look
+    job 2 is boss
+    0: job 1 on processor 1
+    0: job 2 on processor 2
+    0: job 2 starts job 3 (look)
+    0: job 2 starts job 4 (edit)
+    0: job 3 on processor 3
+    2: job 4 on processor 1
+    2: job 4 waits for lock file
+    2: job 1 on processor 1
+    2: job 2 on processor 2
+    2: job 3 on processor 3
+    lock file: shared by 1, 2, 3, then 4
+    job 4 waits for lock file of jobs 1, 2, 3
+    job 5 is look
+    3: job 2 fails: has lock file already
+    3: job 5 on processor 2
+    3: job 5 waits for lock file
+    lock file: shared by 1, 3, then 4, 5 (share)
+    job 4 waits for lock file of jobs 1, 3
+    job 5 waits for lock file of jobs 1, 3
+    1 jobs killed
+    lock file: shared by 1, 3, 5
+    line 37: job 1 does not have lock file
+    line 38: no lock tape
+    line 39: no job 9
+    4: job 5 on processor 1
+    4: job 1 on processor 2
+    4: job 1 fails: does not have lock file
+    4: job 3 on processor 2
+    5: job 3 ends
+    job 6 is boss
+    8: job 6 on processor 1
+    8: job 6 starts job 7 (look)
+    8: job 6 starts job 8 (edit)
+    8: job 5 on processor 2
+    8: job 7 on processor 3
+    lock file: shared by 6, 7
+    3 jobs killed
+    line 45: job 6 is killed
+    line 46: bad field some
+    9: job 5 ends
+    time 18, 8 jobs, 8 over
+    job 1 look: failed at 4, from 0, rank 3, worked 4, ready 0, slept 0, waited 0, frozen 0, pushed off 2 times
+    job 2 boss: failed at 3, from 0, rank 5, worked 3, ready 0, slept 0, waited 0, frozen 0, pushed off 1 times
+    job 3 look: ended at 5, from 0, rank 5, worked 5, ready 0, slept 0, waited 0, frozen 0, pushed off 2 times
+    job 4 edit: killed at 4, from 0, rank 5, worked 0, ready 2, slept 0, waited 2, frozen 0
+    job 5 look: ended at 9, from 3, rank 1, worked 5, ready 0, slept 0, waited 1, frozen 0, pushed off 1 times
+    job 6 boss: killed at 9, from 8, rank 2, worked 1, ready 0, slept 0, waited 0, frozen 0
+    job 7 look: killed at 9, from 8, rank 2, worked 1, ready 0, slept 0, waited 0, frozen 0
+    job 8 edit: killed at 9, from 8, rank 2, worked 0, ready 1, slept 0, waited 0, frozen 0
+    processor 1: 9 ticks, 50%
+    processor 2: 5 ticks, 27%
+    processor 3: 5 ticks, 27%
+    program look: 4 jobs, 2 ended, mean time 5
+    program edit: 2 jobs, 0 ended, mean time -
+    program boss: 2 jobs, 0 ended, mean time -

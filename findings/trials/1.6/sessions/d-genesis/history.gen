@@ -1,0 +1,13 @@
+@{
+ graph="queued dispatching cancelled\ndispatching dispatching queued provisioning failed terminating cancelling\nprovisioning running failed terminating cancelling\nrunning uploading timed_out terminating cancelling\nuploading completed failed terminating cancelling\nterminating failed timed_out completed cancelling\ncancelling cancelled"
+ for [id,nx] in rows(s) {
+  ?seen[id]+=1
+  if advance(st,id,"queued",nx,graph) {?acc[id]+=1}
+  else {?rej[id]+=1}
+ }
+ for id in sortedKeys(seen) {
+  x=$st[id]
+  if x=="" {x="queued"}
+  emit(id,x,?acc[id],?rej[id],flag(x in "cancelled completed timed_out failed"))
+ }
+}

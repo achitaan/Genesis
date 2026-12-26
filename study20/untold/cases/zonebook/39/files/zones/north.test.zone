@@ -1,0 +1,66 @@
+$TTL 1h
+@ SOA ns1 hostmaster 97302 4h 1h 2w 10m
+  NS ns1
+  NS ns1.south.test.
+  MX 10 mail
+ns1 A 10.9.0.1
+mail A 10.9.0.2
+host18 A 10.13.249.96
+  5m A 10.12.89.59
+  TXT "rack 4" "owner sam"
+host27 300 CNAME host27
+host6 A 10.10.183.173
+host19 A 10.15.105.140
+host17 300 A 10.7.238.222
+host35 A 10.0.222.105
+host21 1d A 10.16.1.166
+host36 A 10.12.100.143
+  A 10.3.151.223
+host1 CNAME vpn.office
+vpn.office CNAME host24
+host24 MX 28 host12
+host15 2h A 10.15.200.103
+host31 A 10.16.175.148
+host30 A 10.3.203.75
+host39 1d MX 47 host35
+host23 A 10.4.155.124
+cal A 10.19.243.253
+  A 10.7.36.32
+host28 A 10.8.247.215
+host33 A 10.11.98.7
+host20 A 10.2.103.146
+  5m A 10.14.206.163
+host16 2h MX 11 host39
+host5 300 MX 37 cal
+host4 A 10.8.255.131
+  5m A 10.20.146.71
+host22 300 A 10.10.17.141
+cam.lab A 10.18.199.221
+git A 10.19.253.1
+host3 A 10.16.63.127
+host2 CNAME host3
+host7 300 A 10.2.244.42
+host37 CNAME host14
+host0 2h MX 15 host37
+host32 CNAME host37
+host12 300 A 10.2.217.122
+wiki CNAME host21
+host10 300 A 10.6.103.158
+  TXT "rack 5" "owner sam"
+host25 1d A 10.1.155.154
+  A 10.7.248.221
+host9 300 CNAME host16
+print.office 2h CNAME host13
+host13 A 10.11.215.220
+  5m A 10.3.200.72
+host26 CNAME host34
+host29 300 A 10.20.117.210
+  A 10.4.65.239
+db 300 MX 16 host21
+bench.lab 2h MX 14 host36
+host14 1d A 10.1.172.107
+  A 10.9.134.145
+host11 1d A 10.15.206.72
+host38 300 MX 8 host28
+host34 CNAME host5
+host8 A 10.20.54.17

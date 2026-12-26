@@ -1,0 +1,45 @@
+[envelopes]
+Groceries, 400, no
+Transport, 120, yes
+Housing, 950, no
+Fun, $100, yes
+Fun, 80, no
+Gifts, -5, no
+Health, 60, maybe
+[rules]
+market|grocer|bakery, groceries
+rail|bus|fuel, transport
+rent|power co, housing
+cinema|bowling|games, fun
+([unclosed, fun
+spa, wellness
+[ledger]
+2025-01-01, Salary, "2,400.00"
+2025-01-02, Rent, -900
+2025-01-05, Corner Market, -86.40
+2025-01-09, City Rail, -35
+2025-01-14, Cinema, -24.50
+20/01/2025, Green Grocer #12, -120.15
+28 Jan 2025, Power Co, -71.30
+2025-02-01, Salary, 2400
+2025-02-02, Rent, (900.00)
+2025-02-07, Corner Market, -230
+2025-02-11, Fuel stop, -140
+2025-02-15, Bowling night, -130
+2025-02-18, Green Grocer #7, -210.555
+2025-02-20, Market refund, 15.00, Groceries
+2025-02-22, Mystery shop, -42
+2025-02-30, Impossible, -1
+2025-03-01, Salary, 2450
+2025-03-02, Rent, -900
+2025-03-03, Power Co, -80
+2025-03-04, Corner Market, -55
+2025-03-08, Dentist, -90, health
+2025-03-09, Nothing, 0
+2025-03-10, Broken, twelve
+2025-03-11, Short row
+2025-05-02, Rent, -900
+2025-05-03, Power Co, -65
+2025-05-06, Night bus, -12
+[extras]
+hello

@@ -1,0 +1,98 @@
+race J1 Junior 10:00:00
+code IRL88-6 DNS
+finish GBR70-1 10:15:32 1
+finish NED22-9 10:43:41 3
+finish IRL23-10 10:38:22 3
+finish GBR15-2 10:37:50 3
+finish GBR42-14 10:38:09 3
+finish IRL6-13 10:38:32 3
+finish NED11-8 10:14:59 1
+finish D61-7 10:44:38 3
+finish NED57-3 10:41:04 3
+finish NED36-4 10:27:46 2
+finish GBR64-15 10:39:07 3
+finish GBR53-5 10:29:32 2
+penalty GBR53-5 20
+code NED63-12 DNE
+race S1 Senior 10:05:00
+finish NED70-30 10:30:43 2
+finish IRL8-18 10:15:53 1
+finish IRL27-27 10:29:16 2
+code GBR86-20 DNC
+finish NED59-28 10:29:43 2
+finish NED67-25 10:30:34 2
+penalty NED67-25 50
+finish IRL82-24 10:25:51 2
+finish GBR23-29 10:27:24 2
+code GBR1-22 DNE
+finish NED59-23 10:30:05 2
+finish NED84-17 10:26:51 2
+finish GBR11-21 10:24:40 2
+code GBR5-16 DNC
+code GBR2-19 DNE
+race J2 Junior 11:30:00
+finish GBR42-14 12:16:44 3
+finish IRL88-6 12:15:05 3
+code GBR53-5 DNS
+finish D61-7 12:16:32 3
+code NED2-11 DSQ
+code NED22-9 RDG
+finish NED11-8 11:42:50 1
+penalty NED11-8 100
+finish IRL6-13 11:45:00 1
+code GBR64-15 DSQ
+finish NED57-3 12:05:25 3
+finish GBR15-2 12:10:53 3
+finish IRL23-10 12:12:12 3
+finish NED36-4 11:42:17 1
+finish NED63-12 12:17:24 3
+finish GBR70-1 12:13:06 3
+race S2 Senior 11:35:00
+finish NED67-25 12:28:12 4
+finish GBR23-29 12:18:35 4
+finish GBR11-21 11:45:10 1
+penalty GBR11-21 100
+finish IRL82-24 12:29:04 4
+finish NED84-17 12:18:16 4
+finish GBR86-20 12:13:19 4
+finish IRL27-27 12:20:09 4
+finish GBR2-19 12:15:24 4
+code GBR1-22 RDG
+finish NED59-28 12:25:42 4
+finish NED70-30 12:26:56 4
+code GBR5-16 DNS
+finish IRL8-18 12:25:55 4
+finish NED59-23 12:19:22 4
+finish D81-26 12:08:19 3
+race J3 Junior 13:00:00
+finish NED11-8 13:41:46 3
+finish GBR42-14 13:37:27 3
+code GBR70-1 RET
+finish D61-7 13:45:05 3
+code IRL88-6 RDG
+finish NED57-3 13:46:58 3
+finish IRL6-13 13:26:19 2
+code IRL23-10 RDG
+finish NED22-9 13:39:45 3
+finish NED63-12 13:35:17 3
+penalty NED63-12 20
+finish GBR15-2 13:14:26 1
+code GBR64-15 RDG
+finish GBR53-5 13:47:56 3
+finish NED2-11 13:39:03 3
+race S3 Senior 13:05:00
+finish NED59-28 13:46:12 3
+code GBR2-19 RET
+code GBR1-22 DNS
+finish NED84-17 13:39:47 3
+finish NED70-30 13:38:55 3
+code GBR11-21 RET
+finish GBR5-16 13:41:03 3
+finish IRL8-18 13:17:30 1
+finish D81-26 13:31:05 2
+finish IRL82-24 13:15:29 1
+finish NED59-23 13:15:09 1
+finish NED67-25 13:45:10 3
+finish IRL27-27 13:31:44 2
+finish GBR23-29 13:40:11 3
+code GBR86-20 RET

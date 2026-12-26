@@ -1,0 +1,66 @@
+{
+ "longer9_opus1_infer": {
+  "python": 1.7399,
+  "native": 0.4387
+ },
+ "longer9_opus2_infer": {
+  "python": 2.6194,
+  "native": 0.6117
+ },
+ "longer9_sonnet1_infer": {
+  "python": 1.7764,
+  "native": 0.5254
+ },
+ "longer9_sonnet2_infer": {
+  "python": 1.6513,
+  "native": 0.4566
+ },
+ "longer9_opus1_frames": {
+  "python": 1.3153,
+  "native": 0.9229
+ },
+ "longer9_opus2_frames": {
+  "python": 1.0312,
+  "native": 0.5779
+ },
+ "longer9_sonnet1_frames": {
+  "python": 1.1754,
+  "native": 0.7937
+ },
+ "longer9_sonnet2_frames": {
+  "python": 1.6259,
+  "native": 1.0821
+ },
+ "longer9_opus1_terrain": {
+  "python": 0.3961,
+  "native": 0.1241
+ },
+ "longer9_opus2_terrain": {
+  "python": 0.6664,
+  "native": 0.1932
+ },
+ "longer9_sonnet1_terrain": {
+  "python": 0.3715,
+  "native": 0.142
+ },
+ "longer9_sonnet2_terrain": {
+  "python": 0.4923,
+  "native": 0.1411
+ },
+ "longer9_opus1_tricks": {
+  "python": 0.2668,
+  "native": 0.0843
+ },
+ "longer9_opus2_tricks": {
+  "python": 0.3271,
+  "native": 0.1395
+ },
+ "longer9_sonnet1_tricks": {
+  "python": 0.6989,
+  "native": 0.1588
+ },
+ "longer9_sonnet2_tricks": {
+  "python": 0.5483,
+  "native": 0.1073
+ }
+}

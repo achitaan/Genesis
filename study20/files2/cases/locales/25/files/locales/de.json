@@ -1,0 +1,8 @@
+{
+  "title": "Shop",
+  "menu": {
+    "open": "Open {file}",
+    "quit": "Quit"
+  },
+  "total": "{n} items"
+}

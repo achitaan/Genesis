@@ -1,0 +1,1 @@
+diff v1.txt --format sql --dialect postgres v2.txt

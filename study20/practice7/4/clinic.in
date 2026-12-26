@@ -1,0 +1,42 @@
+; Saturday walk-in clinic
+DOCTOR|AK|Dr. Aiko Kimura|08:00|12:00|consult,vaccine,bloods,physical
+DOCTOR|RM|Dr. Ravi Menon|08:30|11:30|consult,suture,vaccine
+DOCTOR|NB|Nurse Bea Novak|09:00|12:00|vaccine,bloods
+DOCTOR|XX|Dr. Ghost|12:00|09:00|consult
+DOCTOR|AK|Dr. Again|09:00|10:00|consult
+BREAK|AK|10:00|20
+BREAK|RM|10:15|15
+BREAK|NB|07:00|15
+PATIENT|p1|Olu Adeyemi|1988
+PATIENT|p2|Maria Santos|1947
+PATIENT|p3|Kofi Mensah|2025
+PATIENT|p4|Lena Hofer|1999
+PATIENT|p5|Sam Whitaker|1975
+PATIENT|p6|Priya Nair|2010
+PATIENT|p7|Jonas Berg|1962
+PATIENT|p8|Yara Haddad|1993
+PATIENT|p9|Tomas Vega|2001
+PATIENT|p10|Ingrid Olsen|1938
+PATIENT|p11|Methuselah|1700
+ARRIVE|08:00|p1|consult|routine|-
+ARRIVE|08:00|p2|consult|routine|AK
+ARRIVE|08:05|p3|vaccine|routine
+ARRIVE|08:10|p4|physical|checkup|AK
+ARRIVE|08:20|p5|suture|emergency|-
+ARRIVE|08:20|p6|bloods|routine|NB
+ARRIVE|08:45|p7|consult|urgent|RM
+ARRIVE|09:00|p8|vaccine|checkup|AK
+ARRIVE|09:00|p9|physical|routine|-
+ARRIVE|09:40|p10|bloods|routine|AK
+ARRIVE|10:00|p1|vaccine|checkup|-
+ARRIVE|10:50|p4|suture|urgent|AK
+ARRIVE|11:35|p7|physical|checkup|-
+ARRIVE|11:20|p6|suture|routine|-
+ARRIVE|25:00|p1|consult|routine
+ARRIVE|09:00|p99|consult|routine
+ARRIVE|09:00|p1|massage|routine
+ARRIVE|09:00|p1|consult|whenever
+ARRIVE|09:10
+CANCEL|p8
+CANCEL|p42
+DISCHARGE|p1

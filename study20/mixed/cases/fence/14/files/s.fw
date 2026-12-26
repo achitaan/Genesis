@@ -1,0 +1,20 @@
+service all = tcp udp icmp
+service noicmp = any !icmp
+service nearly = any !tcp/0 !udp/65535
+service hole = tcp !tcp/100-200 !tcp/443 udp/0-99 udp/100-65535
+service join = tcp/80 tcp/81-90 tcp/85-99 udp/7 udp/7
+address world = 0.0.0.0/1 128.0.0.0-255.255.255.255
+address none-left = 10.0.0.0/24 !10.0.0.0-10.0.0.254
+address twice = !10.0.0.128/25 10.0.0.0/24 10.0.0.128/25
+address split = any !10.0.0.0/8 !0.0.0.0 !255.255.255.255
+address nested = !split any
+policy sets default allow {
+  deny world -> none-left : all
+  deny twice -> split : noicmp log
+  allow nested -> 1.2.3.4/32 : nearly
+  allow 10.0.0.7 10.0.0.9 10.0.0.8 10.0.0.5-10.0.0.6 -> any : hole
+  deny any -> 0.0.0.0/0 : join icmp
+  allow any -> any : tcp/65535 udp/0 log
+}
+policy main default deny {
+}

@@ -1,0 +1,145 @@
+"""Splitting a command line and checking the values on it."""
+from trackerlib import values
+from trackerlib.changes import Assignment
+from trackerlib.errors import usage_error
+
+# The options of each command besides --store, then the required ones.
+OPTIONS = {
+    "init": (["--people", "--labels"], ["--people"]),
+    "new": (["--by", "--on", "--priority", "--owner", "--due", "--labels"], ["--by", "--on"]),
+    "set": (["--by", "--on"], ["--by", "--on"]),
+    "say": (["--by", "--on"], ["--by", "--on"]),
+    "show": (["--format"], []),
+    "list": (["--sort", "--format"], []),
+    "board": (["--by"], []),
+    "agenda": (["--on"], ["--on"]),
+    "batch": ([], []),
+}
+# The least and the most arguments of each command (-1: no limit).
+COUNTS = {
+    "init": (1, 1), "new": (1, 1), "set": (2, -1), "say": (2, 2),
+    "show": (1, 1), "list": (0, 1), "board": (0, 1),
+    "agenda": (0, 1), "batch": (0, 0),
+}
+
+
+class CommandLine:
+    def __init__(self, command):
+        self.command = command
+        self.arguments = []
+        self.options = {}
+
+    def option(self, name, default):
+        return self.options.get(name, default)
+
+
+def split_command_line(argv, in_batch):
+    """Sort the words into command, arguments and options."""
+    if len(argv) == 0 or argv[0] not in OPTIONS:
+        raise usage_error()
+    command = argv[0]
+    if in_batch and command == "batch":
+        raise usage_error()
+    allowed, required = OPTIONS[command]
+    line = CommandLine(command)
+    index = 1
+    while index < len(argv):
+        word = argv[index]
+        index += 1
+        if not word.startswith("--"):
+            line.arguments.append(word)
+            continue
+        if word not in allowed and (word != "--store" or in_batch):
+            raise usage_error()
+        if index >= len(argv) or argv[index].startswith("-"):
+            raise usage_error()
+        line.options[word] = argv[index]
+        index += 1
+    for name in required:
+        if name not in line.options:
+            raise usage_error()
+    least, most = COUNTS[command]
+    count = len(line.arguments)
+    if count < least or (most != -1 and count > most):
+        raise usage_error()
+    return line
+
+
+def text_value(text):
+    result = values.normalize(text)
+    if result == "":
+        raise usage_error()
+    return result
+
+
+def person_value(text):
+    if not values.is_name(text):
+        raise usage_error()
+    return text
+
+
+def date_value(text):
+    if not values.is_date(text):
+        raise usage_error()
+    return text
+
+
+def number_value(text):
+    number = values.parse_number(text)
+    if number == 0:
+        raise usage_error()
+    return number
+
+
+def priority_value(text):
+    priority = values.parse_priority(text)
+    if priority == 0:
+        raise usage_error()
+    return priority
+
+
+def labels_value(text):
+    labels = values.parse_labels(text)
+    if labels is None:
+        raise usage_error()
+    return labels
+
+
+def init_list(text):
+    names = values.parse_names(text)
+    if names is None or len(set(names)) != len(names):
+        raise usage_error()
+    return names
+
+
+def assignment_value(text):
+    pieces = text.split("=", 1)
+    if len(pieces) != 2:
+        raise usage_error()
+    field = pieces[0]
+    value = pieces[1].strip()
+    change = Assignment(field)
+    if field == "title":
+        change.text = text_value(value)
+    elif field == "priority":
+        change.text = str(priority_value(value))
+    elif field == "owner":
+        if value != "":
+            change.text = person_value(value)
+    elif field == "due":
+        if value != "":
+            change.text = date_value(value)
+    elif field == "labels":
+        change.names = labels_value(value)
+    elif field == "status":
+        if value not in values.STATUSES:
+            raise usage_error()
+        change.text = value
+    elif field == "needs":
+        numbers = values.parse_ids(value)
+        if numbers is None:
+            raise usage_error()
+        change.numbers = numbers
+    else:
+        raise usage_error()
+    return change

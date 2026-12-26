@@ -1,0 +1,56 @@
+e2e4
+# fool's mate
+game Fool's mate
+f2f3
+e7e5
+g2g4
+d8h4
+a2a3
+game Italian with castling
+e2e4
+e7e5
+g1f3
+b8c6
+f1c4
+f8c5
+legal e1
+e1g1
+g8f6
+board
+d2d4
+e5d4
+e4e5
+d7d5
+legal e5
+e5d6
+undo
+e5d6
+zz9
+e4
+e7e5
+c5c5
+hello there world
+game Shuffle
+g1f3
+g8f6
+f3g1
+f6g8
+g1f3
+g8f6
+f3g1
+f6g8
+fen 7k/P7/8/8/8/8/8/K7 w - -
+a7a8
+a7a8q
+board
+h8h7
+fen 7k/5K2/8/6Q1/8/8/8/8 w - -
+g5g6
+undo
+undo
+g5g7
+fen 8/8/8/8 w - -
+fen 8/8/8/8/8/8/8/K7 w - -
+fen k7/8/8/8/8/8/1r6/K1N5 w - -
+legal c1
+a1b2

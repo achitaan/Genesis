@@ -1,0 +1,13 @@
+address a = 1.1.1.0/24 !1.1.0.0/16
+address b = !1.1.1.1
+service s = tcp/80 !tcp
+service t = tcp
+policy main default deny {
+  allow any -> a : t
+  allow any -> any !any : any
+  allow any -> any : any !t !udp !icmp
+  allow any -> any : !t any
+}
+policy unseen default allow {
+  deny b -> any : s
+}

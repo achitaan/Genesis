@@ -1,0 +1,44 @@
+# a small lower school
+days Mon Tue Wed Thu Fri
+periods 4
+periods 40
+teacher Okoye max=3
+teacher Smith off=Fri
+teacher Tanaka off=Mon,Tue max=4
+teacher Weiss
+teacher Nobody off=Sun
+teacher Lazy max=zero
+room R1 general
+room R2 general
+room Lab science
+room Gym sport
+seats R2 26
+seats Gym 60
+seats Attic 5
+class 7A 28
+class 7B 25
+class 8A 24
+class 9Z -3
+lesson 7A Maths Okoye 4
+lesson 7B Maths Okoye 4
+lesson 8A Maths Okoye 3
+lesson 7A English Smith 3
+lesson 7B English Smith 3
+lesson 8A English Smith 3
+lesson 7A Science Tanaka 1 room=science double
+lesson 7B Science Tanaka 1 room=science double
+lesson 8A Science Tanaka 1 room=science double
+lesson 7A Sport Weiss 2 room=sport
+lesson 7B Sport Weiss 2 room=sport
+lesson 8A History Weiss 2
+lesson 7A History Weiss 2
+lesson 7C Art Weiss 1
+lesson 8A Art Picasso 1
+lesson 8A Music Weiss 1 room=studio
+lesson 8A Music Weiss two
+fix 7A Maths Mon 1
+fix 7B Sport Fri 4
+fix 8A English Fri 2
+fix 8A Drama Mon 1
+fix 7A Maths Sun 1
+bell 08:45

@@ -1,0 +1,5 @@
+mill: mills miller millers mill-wheel mill's miller's
+turn:turns turned
+
+#x
+water: waters   water-wheel

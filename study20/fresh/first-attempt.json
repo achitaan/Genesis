@@ -1,0 +1,286 @@
+[
+ {
+  "program": "fresh_opus1_bank",
+  "built": false,
+  "seconds": 0.06,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_opus1_bank.py:23: match statements are not supported yet\n"
+ },
+ {
+  "program": "fresh_opus1_calc",
+  "built": false,
+  "seconds": 0.07,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_opus1_calc.py:3: module operator is not supported yet\n"
+ },
+ {
+  "program": "fresh_opus1_deps",
+  "built": true,
+  "seconds": 2.85,
+  "proof": [
+   16,
+   0,
+   5,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_opus1_grid",
+  "built": true,
+  "seconds": 2.27,
+  "proof": [
+   13,
+   0,
+   6,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_opus1_inventory",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_opus1_inventory.py:28: match statements are not supported yet\n"
+ },
+ {
+  "program": "fresh_opus1_life",
+  "built": true,
+  "seconds": 1.93,
+  "proof": [
+   7,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_opus1_stats",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_opus1_stats.py:3: module statistics is not supported yet\n"
+ },
+ {
+  "program": "fresh_opus1_words",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_opus1_words.py:3: module re is not supported yet\n"
+ },
+ {
+  "program": "fresh_opus2_bank",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_opus2_bank.py:42: match statements are not supported yet\n"
+ },
+ {
+  "program": "fresh_opus2_calc",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_opus2_calc.py:3: module operator is not supported yet\n"
+ },
+ {
+  "program": "fresh_opus2_deps",
+  "built": true,
+  "seconds": 2.78,
+  "proof": [
+   16,
+   0,
+   5,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_opus2_grid",
+  "built": true,
+  "seconds": 2.33,
+  "proof": [
+   13,
+   0,
+   5,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_opus2_inventory",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_opus2_inventory.py:20: match statements are not supported yet\n"
+ },
+ {
+  "program": "fresh_opus2_life",
+  "built": true,
+  "seconds": 1.79,
+  "proof": [
+   7,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_opus2_stats",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_opus2_stats.py:3: module statistics is not supported yet\n"
+ },
+ {
+  "program": "fresh_opus2_words",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_opus2_words.py:3: module re is not supported yet\n"
+ },
+ {
+  "program": "fresh_sonnet1_bank",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_sonnet1_bank.py:4: module decimal is not supported yet\n"
+ },
+ {
+  "program": "fresh_sonnet1_calc",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_sonnet1_calc.py:3: module re is not supported yet\n"
+ },
+ {
+  "program": "fresh_sonnet1_deps",
+  "built": true,
+  "seconds": 2.56,
+  "proof": [
+   17,
+   0,
+   5,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_sonnet1_grid",
+  "built": true,
+  "seconds": 2.25,
+  "proof": [
+   12,
+   0,
+   8,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_sonnet1_inventory",
+  "built": false,
+  "seconds": 0.05,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_sonnet1_inventory.py:4: module decimal is not supported yet\n"
+ },
+ {
+  "program": "fresh_sonnet1_life",
+  "built": true,
+  "seconds": 1.87,
+  "proof": [
+   10,
+   0,
+   3,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_sonnet1_stats",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_sonnet1_stats.py:3: module statistics is not supported yet\n"
+ },
+ {
+  "program": "fresh_sonnet1_words",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_sonnet1_words.py:3: module re is not supported yet\n"
+ },
+ {
+  "program": "fresh_sonnet2_bank",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_sonnet2_bank.py:4: module decimal is not supported yet\n"
+ },
+ {
+  "program": "fresh_sonnet2_calc",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_sonnet2_calc.py:3: module operator is not supported yet\n"
+ },
+ {
+  "program": "fresh_sonnet2_deps",
+  "built": true,
+  "seconds": 2.35,
+  "proof": [
+   16,
+   0,
+   5,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_sonnet2_grid",
+  "built": true,
+  "seconds": 2.32,
+  "proof": [
+   11,
+   0,
+   8,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_sonnet2_inventory",
+  "built": false,
+  "seconds": 0.04,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_sonnet2_inventory.py:4: module decimal is not supported yet\n"
+ },
+ {
+  "program": "fresh_sonnet2_life",
+  "built": true,
+  "seconds": 1.69,
+  "proof": [
+   7,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "fresh_sonnet2_stats",
+  "built": false,
+  "seconds": 0.06,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_sonnet2_stats.py:3: module statistics is not supported yet\n"
+ },
+ {
+  "program": "fresh_sonnet2_words",
+  "built": false,
+  "seconds": 0.06,
+  "proof": [],
+  "message": "/tmp/w/fresh0/fresh_sonnet2_words.py:3: module re is not supported yet\n"
+ }
+]

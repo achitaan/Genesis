@@ -1,0 +1,34 @@
+@{
+ l=split(s,"\n")
+ gap=max(0,min(nat(trim(l[0])),600))
+ for [r,a:0..100000,b:0..100000] in rows(s) {
+  if a>=0 and b>=0 {
+   k=r+" "+str(100000+a)
+   ?last[k]=max(?last[k],b)
+   ?cnt[r]+=1
+  }
+ }
+ for k in sortedKeys(last) {
+  w=words(k)
+  r=w[0]
+  a=max(0,min(nat(w[1]),200000)-100000)
+  b=max(0,min(?last[k],100000))
+  hi=max(0,min(?hiend[r],100000))
+  if ?blocks[r]==0 or a>hi+gap {
+   ?blocks[r]+=1
+   ?lo[r]=a
+   ?hiend[r]=b
+   ?total[r]+=max(0,b-a)
+  }
+  elif b>hi {
+   ?hiend[r]=b
+   ?total[r]+=max(0,b-hi)
+  }
+  x=max(0,min(?hiend[r],100000))
+  y=max(0,min(?lo[r],100000))
+  ?longest[r]=max(?longest[r],x-y)
+ }
+ for r in sortedKeys(cnt) {
+  emit(r,?blocks[r],?total[r],?longest[r],?cnt[r])
+ }
+}

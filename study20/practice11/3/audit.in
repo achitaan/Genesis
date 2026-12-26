@@ -1,0 +1,53 @@
+resource repo/api
+resource repo/web
+resource db/customers sensitive
+resource db/metrics
+resource secrets/prod sensitive
+role viewer
+role dev inherits viewer
+role dba inherits viewer
+role lead inherits dev
+role root
+role auditor inherits ghost
+role loop-a inherits loop-b
+role loop-b inherits loop-a
+role intern
+role dev
+grant viewer read repo/*
+grant dev read,write repo/*
+grant dba * db/*
+deny dba delete db/customers
+grant lead delete repo/*
+grant lead read billing/*
+grant root * *
+grant auditor read db/*
+grant loop-a read db/metrics
+grant intern read repo/web
+grant dev fly repo/*
+grant nobody read repo/*
+user ana mfa
+user bo
+user cy
+user dee mfa
+user eli
+user bo
+assign ana root
+assign bo lead
+assign bo viewer
+assign cy dba
+assign cy dev
+assign dee auditor
+assign dee loop-a
+assign cy dba
+assign zed dev
+exclusive dev dba
+exclusive dba dba
+check bo delete repo/api
+check cy delete db/customers
+check cy admin db/customers
+check eli read repo/web
+check ana write secrets/prod
+check bo read,write repo/api
+check bo read repo/nothing
+audit
+frob x

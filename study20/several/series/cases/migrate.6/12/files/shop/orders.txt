@@ -1,0 +1,4 @@
+table orders
+  id bigint key
+  buyer int -> people.id
+include ../common/people.txt

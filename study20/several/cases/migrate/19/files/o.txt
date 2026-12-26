@@ -1,0 +1,10 @@
+table a
+ id int key
+ x int
+ y int
+ index x
+table b
+ id int key
+ a int -> a.id
+table c
+ id int key

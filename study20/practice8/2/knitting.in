@@ -1,0 +1,73 @@
+row 1: k to end
+pattern ribbed swatch
+cast on 14
+row 1: k2, *p2, k2; rep from *
+row 2: p2, *k2, p2; rep from *
+repeat 1-2 x2
+rows 7-8: bo to last 7, k to end   # deliberately odd
+end
+
+pattern lace edge
+cast on 11
+row 1: k1, *yo, k2tog, k1; rep from * to last 1, k1
+row 2: p to end
+row 3: sl, (k1, yo)x2, s2kp, (yo, k1)x2, k to last 1, sl1
+row 4: k1, p to last 1, k1
+row 5: k2, ssk, k to last 4, k2tog, k2
+row 6: kfb, m1, k to end
+end
+
+pattern empty
+cast on 3
+end
+
+pattern too long
+cast on 5
+row 1: k6
+row 2: k to end
+end
+pattern too short
+cast on 5
+row 1: k3
+pattern bad repeat
+cast on 7
+row 1: *k2, p2; rep from *
+pattern endless
+cast on 4
+row 1: *yo; rep from *
+pattern stuck
+cast on 4
+row 1: yo to end
+pattern uneven
+cast on 5
+row 1: k2tog to end
+pattern unknown stitch
+cast on 5
+row 1: k2, purl3
+pattern no count
+cast on 5
+row 1: (k1, p1), k1
+pattern bad last
+cast on 5
+row 1: k to last one
+pattern stray
+cast on 5
+row 1: k5; k
+pattern no star
+cast on 5
+row 1: *k1, p1
+pattern symbol
+cast on 5
+row 1: k2 @ p3
+pattern order
+cast on 5
+row 2: k5
+pattern late
+cast on 5
+row 1: k5
+cast on 6
+pattern early
+cast on 5
+repeat 1-2 x2
+pattern nonsense
+block and weave in ends

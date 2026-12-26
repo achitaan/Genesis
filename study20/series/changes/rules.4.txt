@@ -1,0 +1,109 @@
+Please change the program "rules" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+Bringing things back. What was removed by mistake must not be lost.
+
+1. The given facts that forget and revoke remove go into a bin, with their source, if they have one. A fact in the bin is not a given fact and has no effect on anything but the commands named here. Each fact is there at most once. If a command fact gives a fact that is in the bin, it leaves the bin (its source is the one of this command, or none, as always).
+
+2. The new command "restore ATOM, ATOM, ..." has the same text as forget, with the same errors; VARIABLEs and _ are allowed everywhere. All facts in the bin that fit one of the ATOMs leave the bin and are given again, with the source that they had. It prints "N facts back".
+
+3. The new command "bin" without fields prints all facts in the bin, sorted by the name of the relation, then by their terms from the first to the last, as "ATOM", with ", from NAME" after it if it has a source, and then "N facts". If the bin is empty, it prints only "nothing in the bin".
+
+4. The new command "empty" without fields empties the bin for ever and prints "N facts lost", N being the number of facts that were in it, also if it is 0.
+
+5. Dropped rules and nevers can come back, too. The new commands "undrop rule N" and "undrop never N", with the same fields as drop, bring back a rule or a never with its old number, and print "rule N is back" or "never N is back". It takes its old place by number, and is off if it was off when it was dropped, else on. Errors: "rule N is there" or "never N is there", if it is not dropped; "no rule N" or "no never N", if there never was one with this number; then, for a rule, "RELATION depends on its own negation" as for the command rule, if the layers would not be possible with this rule and all those that are there now, on or off.
+   empty changes nothing for dropped rules and nevers.
+
+Example input:
+
+    bin
+    fact road(aby, bex), road(bex, cole), road(cole, 7/2) from atlas
+    fact toll(bex), toll(cole)
+    rule way(X, Y) if road(X, Y)
+    rule free(X) if road(X, _), not toll(X)
+    rule toll(X) if way(X, 7/2)
+    never free(X), way(X, bex)
+    forget road(aby, _), toll(X)
+    bin
+    restore toll(cole), toll(7)
+    revoke atlas
+    bin
+    fact road(bex, cole)
+    bin
+    restore road(X)
+    restore road(cole, Y), river(Y)
+    restore road(X, Y), road(cole, Y)
+    facts road
+    off rule 1
+    drop rule 1
+    drop rule 2
+    drop never 1
+    rules
+    undrop rule 3
+    undrop rule 4
+    undrop rule 1
+    rules
+    check
+    rule road(X, X) if toll(X), not free(X)
+    undrop rule 2
+    drop rule 4
+    undrop rule 2
+    undrop rule 4
+    undrop never 1
+    on rule 1
+    check
+    restore road(
+    empty
+    empty
+    restore toll(X)
+Output:
+
+    nothing in the bin
+    3 new facts
+    2 new facts
+    rule 1
+    rule 2
+    rule 3
+    never 1
+    3 facts gone
+    road(aby, bex), from atlas
+    toll(bex)
+    toll(cole)
+    3 facts
+    1 facts back
+    2 facts gone
+    road(aby, bex), from atlas
+    road(bex, cole), from atlas
+    road(cole, 7/2), from atlas
+    toll(bex)
+    4 facts
+    1 new facts
+    road(aby, bex), from atlas
+    road(cole, 7/2), from atlas
+    toll(bex)
+    3 facts
+    line 15: road has 2 terms
+    line 16: no relation river
+    2 facts back
+    road(aby, bex), given, from atlas
+    road(bex, cole), given
+    road(cole, 7/2), given, from atlas
+    3 facts
+    rule 1 is off
+    rule 3: toll(X) if way(X, 7/2)
+    line 24: rule 3 is there
+    line 25: no rule 4
+    rule 1 is back
+    rule 1, off: way(X, Y) if road(X, Y)
+    rule 3: toll(X) if way(X, 7/2)
+    nothing to check
+    rule 4
+    line 30: free depends on its own negation
+    rule 2 is back
+    line 33: road depends on its own negation
+    never 1 is back
+    rule 1 is on
+    never 1: X = aby
+    line 37: column 14: unexpected end
+    1 facts lost
+    0 facts lost
+    0 facts back

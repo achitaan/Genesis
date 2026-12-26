@@ -1,0 +1,85 @@
+"""Carries out the commands; each returns what goes to stdout."""
+
+from changes.compare import Comparison
+from changes.matching import match_schemas
+from commandline import Request
+from history import History
+from output.changelist import changes_as_json, changes_as_text
+from schema.model import Schema
+from schema.reader import read_schema
+from schema.writer import format_schema
+from sql.statements import changes_as_sql
+
+
+def run(request: Request) -> str:
+    if request.command == "check":
+        return run_check(request)
+    if request.command == "format":
+        return format_schema(read_schema(request.arguments[0]))
+    if request.command == "sql":
+        return run_sql(request)
+    if request.command == "diff":
+        return run_diff(request)
+    if request.command == "make":
+        return run_make(request)
+    return run_log(request)
+
+
+def join_lines(lines: list[str]) -> str:
+    return "".join([line + "\n" for line in lines])
+
+
+def run_check(request: Request) -> str:
+    tables = read_schema(request.arguments[0]).tables
+    columns = sum([len(table.columns) for table in tables])
+    indexes = sum([len(table.indexes) for table in tables])
+    return f"ok, {len(tables)} tables, {columns} columns, {indexes} indexes\n"
+
+
+def run_sql(request: Request) -> str:
+    old = Schema()
+    new = read_schema(request.arguments[0])
+    changes = Comparison(old, new, match_schemas(old, new)).changes()
+    return join_lines(changes_as_sql(changes, request.dialect))
+
+
+def run_diff(request: Request) -> str:
+    old = read_schema(request.arguments[0])
+    new = read_schema(request.arguments[1])
+    matching = match_schemas(old, new)
+    comparison = Comparison(old, new, matching)
+    if request.down:
+        comparison = Comparison(new, old, matching.reversed())
+    changes = comparison.changes()
+    if request.format == "json":
+        return changes_as_json(changes)
+    if request.format == "text":
+        return changes_as_text(changes)
+    if not changes:
+        return "-- no changes\n"
+    return join_lines(changes_as_sql(changes, request.dialect))
+
+
+def run_make(request: Request) -> str:
+    history = History(request.folder)
+    old = history.schema()
+    new = read_schema(request.arguments[0])
+    matching = match_schemas(old, new)
+    changes = Comparison(old, new, matching).changes()
+    report = changes_as_text(changes)
+    if request.dry_run or not changes:
+        return report
+    way_back = Comparison(new, old, matching.reversed()).changes()
+    dialect = request.dialect
+    name = history.next_name(request.arguments[1])
+    up = history.write_script(name, "up", dialect, changes_as_sql(changes, dialect))
+    down = history.write_script(name, "down", dialect, changes_as_sql(way_back, dialect))
+    history.record(new, f"{name} {dialect} {len(changes)}")
+    return report + f"wrote {up}\nwrote {down}\n"
+
+
+def run_log(request: Request) -> str:
+    lines = History(request.folder).journal()
+    if lines is None:
+        return "no migrations\n"
+    return join_lines(lines)

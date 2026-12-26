@@ -1,0 +1,14 @@
+regatta Half
+class A Open 800
+class B Open 1600
+boat a A Al
+boat b B Bea
+boat c A Cy
+race R Open 09:00:00
+finish a 09:00:02
+finish b 09:00:04
+finish c 09:00:01
+race S Open 09:00:00
+finish a 19:10:02 3
+finish b 20:20:03 2
+finish c 13:10:01

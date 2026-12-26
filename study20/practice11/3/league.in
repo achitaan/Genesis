@@ -1,0 +1,40 @@
+points 3 1 0
+tiebreak gd,gf,h2h,fairplay
+tiebreak gd,coinflip
+fixtures single
+team ASH Ashford Rovers
+team BRI Bridgewater
+team CAL Calder Town
+team DUN Dunmore Athletic
+team ELM Elm Park
+team ASH Another Ashford
+schedule
+result ASH BRI 2-1
+result CAL DUN 0-0
+result ELM ASH 1-3
+result BRI CAL 2-0
+result DUN ELM 1-1
+result ASH CAL 0-1
+result BRI DUN 3-1
+result CAL ELM 2-2
+result DUN ASH 2-0
+result ELM BRI 0-1
+result BRI ASH 1-0       # duplicate meeting
+result ASH ASH 1-0
+result ASH XYZ 1-0
+result ASH DUN two-one
+result ASH DUN 4
+cards ASH 5 0
+cards BRI 2 1
+cards DUN 7 0
+cards QQQ 1 1
+cards CAL x 1
+table
+schedule
+form ASH
+form DUN
+form ZZZ
+deduct BRI 3 fielded an ineligible player
+deduct CAL 1
+table
+relegate ELM

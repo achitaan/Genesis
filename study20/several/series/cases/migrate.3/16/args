@@ -1,0 +1,1 @@
+make new.txt towns --dir db --dialect mysql

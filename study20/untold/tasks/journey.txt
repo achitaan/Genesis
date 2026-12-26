@@ -1,0 +1,129 @@
+JOURNEY - connections for a travel club
+
+A travel club goes on trips by train, bus and ferry. Its organiser has typed the timetables of the region into text
+files and writes down what the members ask: from where to where, when, how many people. The program answers with the
+sensible connections and what they cost.
+
+  python3 journey.py TIMETABLE [TIMETABLE ...]
+
+There are no options. The questions are read from stdin, the answers go to stdout. No file is written. All input is
+ASCII.
+
+TIMETABLE FILES
+All files together form one timetable; an entry may use stops that are defined later or in another file. Fields are
+separated by one or more blanks (spaces or tabs); blanks at both ends of a line are ignored. Empty lines and lines whose
+first non-blank character is # are ignored.
+  stop CODE CHANGE NAME...         a stop. CODE: 1 to 5 upper-case letters or digits. CHANGE: minutes needed to change there,
+                                   1 to 3 digits (0 allowed). NAME: the rest, one or more fields, joined by single spaces.
+  walk CODE CODE MINUTES           a footpath between two different stops, for both directions. MINUTES: 1 to 3 digits, not 0.
+  service ID KIND DAYS BASE STEP   a service. ID: letters, digits and -. KIND: lower-case letters, such as train. DAYS: the
+                                   days of the week on which it starts, 1 = Monday to 7 = Sunday, rising, none twice, such as
+                                   12345 or 67. BASE and STEP: money, digits with exactly two decimals, such as 1.50.
+  call CODE ARRIVAL DEPARTURE      a stop of the last service before this line in the same file
+A service has two or more calls, in travelling order, at different stops. Times are HH:MM, always five characters, from
+00:00 to 47:59, counted from midnight at the start of the day on which the service starts; 25:10 is ten past one in the
+next night. ARRIVAL is - at the first call, DEPARTURE is - at the last call, and nowhere else. At one call the departure
+is not before the arrival, and each arrival is later than the departure from the call before. Services run every week.
+
+It is an error if a line does not have this form, if a CODE is not defined, if a stop CODE, a service ID or a walk (in
+either direction) is defined twice, if a call has no service before it in its file, if a file cannot be read, or if no
+TIMETABLE is given. After any such error the program prints nothing on stdout and ends with status 2.
+
+QUESTIONS
+One question per line; blanks, empty lines and # lines as above. Questions are numbered from 1, without the ignored
+lines.
+  FROM TO after DAY HH:MM [OPTION ...]    leave at this time or later
+  FROM TO by DAY HH:MM [OPTION ...]       arrive at this time or earlier
+FROM and TO are stop codes, DAY is mon tue wed thu fri sat or sun, HH:MM is 00:00 to 23:59. Options, in any order, each
+at most once, only `without` as often as wanted:
+  via CODE       the journey must touch this stop
+  changes N      at most N changes, one digit 0 to 6; without this option 3
+  without KIND   use no services of this kind (lower-case letters; it need not exist)
+  adults N       number of adults, one or two digits; without this option 1
+  children N     number of children, one or two digits; without this option 0
+Adults and children together must be at least 1.
+
+JOURNEYS
+A journey is a series of rides, each on one service from one of its calls (boarding) to a later one (alighting).
+Journeys obey these rules:
+- The first ride starts at FROM, or at a stop with a walk from FROM. The last ride ends at TO, or at a stop with a walk
+  to TO.
+- Between two rides one either changes at the stop of alighting, and the next ride leaves at least CHANGE minutes of
+  that stop after the arrival; or one takes one walk to another stop, and the next ride leaves at least the MINUTES of
+  that walk after the arrival (CHANGE then does not count).
+- CHANGE does not matter at the start and at the end. Two walks never follow each other.
+- If there is a walk between FROM and TO, this walk alone is a journey too, with 0 rides.
+- A journey leaves when its first ride departs, or MINUTES earlier if it starts with a walk; it arrives when its last
+  ride arrives, or MINUTES later if it ends with a walk. The walk alone leaves at the time of the question for `after`,
+  and arrives at that time for `by`.
+- For `after` it leaves at the time of the question or later and arrives at most 24 hours after that time. For `by` it
+  arrives at that time or earlier and leaves at most 24 hours before it.
+- With N changes allowed it has at most N + 1 rides.
+- It touches FROM, TO and every call of its rides from boarding to alighting, both included.
+- A journey may touch a stop several times. Services started on earlier days count too, if they are still running.
+
+THE ANSWER
+For every number of rides, 0, 1, 2 and so on, one journey is the best:
+  for `after`: the earliest arrival; if equal, the latest leaving;
+  for `by`:    the latest leaving; if equal, the earliest arrival.
+If still equal, the rides are compared one after another from the first; at the first ride that differs, the earlier
+departure (day and time) wins, then the smaller ID, then the smaller code of the boarding stop, then of the alighting
+stop (smaller in ASCII order). The best journey is an option for the answer if it is strictly better than all options
+with fewer rides: for `after` it arrives earlier than each of them, for `by` it leaves later than each.
+
+A ride costs BASE + STEP x (number of calls after boarding up to and including alighting) for an adult; a child pays
+half of it, for each ride rounded up to a whole cent. Walks are free. If adults and children together are 10 or more,
+the total is reduced by 20 percent and the result rounded up to a whole cent.
+
+OUTPUT
+For each question a block, with one empty line between two blocks:
+  Question N: FROM to TO, after DAY HH:MM
+(or `by`), then for every option, fewest rides first,
+  Option K: leave DAY HH:MM, arrive DAY HH:MM, H:MM h, C changes, COST
+K counts from 1; H has no leading zero (0:45 h); C is the number of rides less 1, but 0 for a walk alone, and one says
+`1 change`; COST has two decimals and is for the whole group. Under it one line for each ride and each walk in order,
+indented by two spaces, with stop NAMEs:
+    DAY HH:MM NAME - DAY HH:MM NAME: KIND ID, S stops
+    DAY HH:MM NAME - DAY HH:MM NAME: walk
+S is the number of calls counted for the cost (`1 stop`). In the output times are always 00:00 to 23:59 with the day
+they fall on. A walk before the first ride ends when that ride departs, every other walk starts when the ride before it
+arrives. If there is no option, the only line under the heading is `No connection.`
+
+A question that is wrong gets a single line instead of the block, the first of these that applies:
+  Question N: cannot be read             it does not have the form described above
+  Question N: unknown stop CODE          the first unknown one of FROM, TO, via, in this order
+  Question N: start and end are the same
+(A stop code that does not have the form of a CODE is simply unknown.) The other questions are answered as usual. The
+exit status is 1 if at least one question was wrong, otherwise 0, also if there was no connection. Without questions
+nothing is printed and the status is 0.
+
+EXAMPLE python3 journey.py coast.txt with the file coast.txt (all blocks are indented by two spaces here):
+  # The coast
+  stop HAR 4 Harbour
+  stop MKT 3 Market Square
+  stop CEN 6 Central Station
+  stop ISL 0 Seal Island
+  walk HAR MKT 9
+
+  service R1 train 1234567 1.20 0.80
+    call CEN - 08:10
+    call MKT 08:19 08:20
+    call HAR 08:31 -
+  service B7 bus 12345 0.90 0.45
+    call CEN - 08:12
+    call MKT 08:30 -
+  service F2 ferry 67 6.50 0.00
+    call HAR - 08:40
+    call ISL 09:25 -
+and on stdin:
+  CEN MKT by wed 09:00
+  CEN ISL after sat 08:00 adults 2 children 1
+prints, with exit status 0:
+  Question 1: CEN to MKT, by wed 09:00
+  Option 1: leave wed 08:12, arrive wed 08:30, 0:18 h, 0 changes, 1.35
+    wed 08:12 Central Station - wed 08:30 Market Square: bus B7, 1 stop
+
+  Question 2: CEN to ISL, after sat 08:00
+  Option 1: leave sat 08:10, arrive sat 09:25, 1:15 h, 1 change, 23.25
+    sat 08:10 Central Station - sat 08:31 Harbour: train R1, 2 stops
+    sat 08:40 Harbour - sat 09:25 Seal Island: ferry F2, 1 stop

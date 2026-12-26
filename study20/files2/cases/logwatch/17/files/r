@@ -1,0 +1,9 @@
+[a]
+source = au?
+[b]
+source = *u*h*
+level=FATAL
+[c]
+source = a.th
+[d]
+contains = FAILED

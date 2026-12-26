@@ -1,0 +1,40 @@
+@{
+ for f in rows(s) {
+  if len(f)==0 {continue}
+  if ?m["hdr"]==0 {
+   ?m["hdr"]=1
+   ?m["cap"]=nat(f[0])
+   ?m["rate"]=nat(f[1])
+   continue
+  }
+  t=max(0,nat(f[0]))
+  id=f[1]
+  cost=max(0,nat(f[2]))
+  ?m["line"]+=1
+  cap=max(0,?m["cap"])
+  rate=max(0,?m["rate"])
+  if id in last {
+   gap=max(0,t-?last[id])
+   ?tok[id]=min(cap,?tok[id]+mul(rate,gap))
+  } else {
+   ?tok[id]=cap
+  }
+  ?last[id]=t
+  if cost<=?tok[id] {
+   ?tok[id]-=cost
+   ?acc[id]+=1
+   ?spent[id]+=cost
+  } else {
+   ?rej[id]+=1
+   if cost>cap or rate==0 {
+    emit(?m["line"],id,"need","never")
+   } else {
+    short=max(0,cost-?tok[id])
+    emit(?m["line"],id,"need",mulDivUp(short,1,max(1,rate)))
+   }
+  }
+ }
+ for id in sortedKeys(last) {
+  emit(id,?acc[id],?rej[id],?tok[id],?spent[id])
+ }
+}

@@ -1,0 +1,96 @@
+@{
+ lines=split(s,"\n")
+ for l in lines {
+  t=words(trim(l))
+  if len(t)==0 {continue}
+  if not ("h" in p) {
+   ?p["h"]=nat(t[1])
+   ?p["cap"]=nat(t[0])
+   ?p["free"]=nat(t[0])
+   continue
+  }
+  now=nat(t[0])
+  op=t[1]
+  u=t[2]
+  for x in lines {
+   g=str(?p["head"])
+   if ?p["head"]>=?p["n"] or ?exp[g]>now {continue}
+   ?p["head"]+=1
+   v=$gu[g]
+   if $st[v]!="hold" or $gid[v]!=g {continue}
+   at=?exp[g]
+   emit(at,v,"expired")
+   $st[v]=""
+   ?p["free"]+=?amt[v]
+   for y in lines {
+    k=str(?p["wh"])
+    if ?p["wh"]>=?p["wn"] {continue}
+    w=$wu[k]
+    if $st[w]!="wait" or $wid[w]!=k {?p["wh"]+=1 continue}
+    if ?amt[w]>?p["free"] {continue}
+    ?p["wh"]+=1
+    ?p["w"]-=1
+    ?p["free"]-=?amt[w]
+    $st[w]="hold"
+    ng=str(?p["n"])
+    $gu[ng]=w
+    $gid[w]=ng
+    ?exp[ng]=at+?p["h"]
+    ?p["n"]+=1
+    emit(at,w,"held",?amt[w])
+   }
+  }
+  if op=="hold" {
+   n=nat(t[3])
+   if $st[u]!="" or n>?p["cap"] {emit(now,u,"denied") continue}
+   ?amt[u]=n
+   if ?p["w"]==0 and n<=?p["free"] {
+    ?p["free"]-=n
+    $st[u]="hold"
+    ng=str(?p["n"])
+    $gu[ng]=u
+    $gid[u]=ng
+    ?exp[ng]=now+?p["h"]
+    ?p["n"]+=1
+    emit(now,u,"held",n)
+   } else {
+    $st[u]="wait"
+    k=str(?p["wn"])
+    $wu[k]=u
+    $wid[u]=k
+    ?p["wn"]+=1
+    ?p["w"]+=1
+    emit(now,u,"waiting")
+   }
+  } elif op=="pay" {
+   if $st[u]=="hold" {$st[u]="paid" emit(now,u,"paid",?amt[u])} else {emit(now,u,"denied")}
+  } else {
+   if $st[u]=="" {emit(now,u,"denied") continue}
+   if $st[u]=="wait" {?p["w"]-=1} else {?p["free"]+=?amt[u]}
+   $st[u]=""
+   emit(now,u,"cancelled")
+   for y in lines {
+    k=str(?p["wh"])
+    if ?p["wh"]>=?p["wn"] {continue}
+    w=$wu[k]
+    if $st[w]!="wait" or $wid[w]!=k {?p["wh"]+=1 continue}
+    if ?amt[w]>?p["free"] {continue}
+    ?p["wh"]+=1
+    ?p["w"]-=1
+    ?p["free"]-=?amt[w]
+    $st[w]="hold"
+    ng=str(?p["n"])
+    $gu[ng]=w
+    $gid[w]=ng
+    ?exp[ng]=now+?p["h"]
+    ?p["n"]+=1
+    emit(now,w,"held",?amt[w])
+   }
+  }
+ }
+ for u in sortedKeys(st) {
+  if $st[u]=="hold" {?sum["h"]+=?amt[u]}
+  if $st[u]=="paid" {?sum["p"]+=?amt[u]}
+ }
+ emit("free",?p["free"],"held",?sum["h"],"paid",?sum["p"],"waiting",?p["w"])
+}

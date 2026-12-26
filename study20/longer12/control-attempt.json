@@ -1,0 +1,82 @@
+[
+ {
+  "program": "longer12_opus1_blazon",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_opus1_folds",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_opus1_juggle",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_opus1_patience",
+  "built": false,
+  "message": "longer12_opus1_patience.py:74: setattr with this name is not supported yet"
+ },
+ {
+  "program": "longer12_opus2_blazon",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_opus2_folds",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_opus2_juggle",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_opus2_patience",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_sonnet1_blazon",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_sonnet1_folds",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_sonnet1_juggle",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_sonnet1_patience",
+  "built": false,
+  "message": "longer12_sonnet1_patience.py:38: the attribute __dict__ of this value is not supported yet"
+ },
+ {
+  "program": "longer12_sonnet2_blazon",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_sonnet2_folds",
+  "built": false,
+  "message": "longer12_sonnet2_folds.py:252: a conditional iterator is not supported here"
+ },
+ {
+  "program": "longer12_sonnet2_juggle",
+  "built": true,
+  "message": ""
+ },
+ {
+  "program": "longer12_sonnet2_patience",
+  "built": false,
+  "message": "longer12_sonnet2_patience.py:78: the attribute __dict__ of this value is not supported yet"
+ }
+]

@@ -1,0 +1,1 @@
+data/2024/jan.csv data --by date --calc distinct:product --calc sum:amount --where 'date~-03-' --where 'units>10' --format json --total

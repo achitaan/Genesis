@@ -1,0 +1,365 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+In all four tasks input lines are numbered from 1, counting every line, and words are separated by one or more spaces. Spaces at the start and the end of a line have no meaning. Blank lines and lines whose first non-space character is # are ignored everywhere, also inside blocks. A "number" is one or more of the digits 0-9 (no sign); leading zeros are allowed and are not printed again, except where a message repeats a field as typed. An error never stops the program: it is printed at its place in the output as "line N: MESSAGE", with N the number of the line at fault, and a command that fails changes nothing. Where several errors apply to one command, only the first one in the stated order is printed. Output lines have no trailing spaces, and there are no blank lines in the output. The input is plain ASCII without tabs. The examples below are indented by four extra spaces, which belong neither to the input nor to the output.
+
+infer:
+Find the types of expressions in a small functional language; nothing is ever evaluated. Commands, one per line:
+
+  assume NAME : TYPE         NAME has this type; prints nothing
+  let NAME = EXPR            NAME gets the type of EXPR; prints "NAME : TYPE"
+  let rec NAME = EXPR        the same, but NAME may be used inside EXPR
+  type EXPR                  prints the type of EXPR
+  find TYPE                  lists the names that can be used where TYPE is needed
+
+If the first word is not one of assume, let, type and find: "unknown command WORD". The rest of the line is first cut into tokens from left to right, always taking the longest possible token. Spaces between tokens are optional and ignored. Tokens:
+  - a name: a letter a-z, then letters a-z and digits. The words let, rec, in, if, then, else, case, of, true and false are keywords and not names.
+  - a number
+  - a text: any characters but " between two "
+  - a sign: \ . ( ) [ ] , : = + - * < | -> :: == && ||
+Where no token starts (this includes a " without a partner): "column C: unexpected character X". Then the tokens are parsed: "column C: unexpected TOKEN" at the first token that cannot continue a valid command, with the token as typed, or "unexpected end of line" if the tokens end too early. C is always the position in the input line of the first character of the token, counted from 1. Only then types are worked out.
+
+An EXPR is one of
+  \ NAME NAME... . EXPR                            a function of one or more parameters
+  let NAME = EXPR in EXPR   and   let rec NAME = EXPR in EXPR
+  if EXPR then EXPR else EXPR
+  case EXPR of [ ] -> EXPR | NAME :: NAME -> EXPR  takes a list apart
+  an operation
+Here the last EXPR always reaches as far as possible. In an operation these operators may be used, from the loosest to the tightest: ||, then &&, then == and < (at most one of these two; a < b < c is not valid), then :: (groups to the right), then + and -, then *; all the others group to the left. Their operands are applications: one or more atoms side by side, where f x y means (f x) y. An atom is a number, a text, true, false, a NAME, ( EXPR ), a tuple ( EXPR , EXPR ... ) of two or more parts, or a list [ EXPR , ... ], which may be empty. So the forms that start with \, let, if and case need brackets when they are operands or arguments.
+
+A TYPE is int, bool, text, a type variable (a name of a single letter), a list [ TYPE ], a tuple ( TYPE , TYPE ... ) of two or more parts, a function TYPE -> TYPE (-> groups to the right), or a type in ( ). Any other name in a type is an unexpected token. Types are printed as [int], (int, text) and int -> bool, with round brackets around a function that stands to the left of ->, and no other needless brackets. The variables in a printed type are named a, b, c ... z, a1, b1 ... z1, a2 ... in order of their first appearance from left to right.
+
+The types are worked out in the usual way of Hindley and Milner, in the exact order given here, because it decides which error is found and what it says. "Compare the type of E with T" means: work out the type of E, then make it equal to T by putting types in the place of type variables. Where that is impossible (also if a variable would have to contain itself), the error is "column C: expected T, found U", with U the type of E, and C the column of the first token of E, a bracket included. Both types are printed as they were known just before the two were made equal, but after E was worked out, and the naming of the variables runs on from T to U. Nothing else about the attempt is told.
+  - number: int. text: text. true and false: bool.
+  - name: its type, with new variables in the place of all its general variables (see below). "column C: unknown name NAME" if there is none.
+  - f x: work out f. If its type is a variable, that becomes a function type p -> r with new variables p and r. If it is any other type but a function: "column C: T is not a function", with C the column of the first token of f. Then compare x with the type of the parameter; the result type is the answer. f x y is (f x) y in this too.
+  - + - *: compare the left operand with int, then the right one; the answer is int. < does the same and gives bool. && and || compare both operands with bool, the left one first, and give bool.
+  - ==: work out the left operand, compare the right one with its type; bool.
+  - x :: y: work out x, with type t; compare y with [t]; the answer is [t].
+  - a tuple: work out its parts from left to right. A list: work out the first element and compare each of the others with its type; [] is a list of a new variable.
+  - if: compare the condition with bool, work out the then part, compare the else part with its type, which is the answer.
+  - \: every parameter gets a new variable as its type while the body is worked out. If a name appears twice, the later one counts.
+  - case: compare the EXPR after case with [t], t a new variable; work out the EXPR after the first ->, and compare the last EXPR with its type, which is the answer. In the last EXPR the first name has type t and the second one [t]; if they are the same name, the second counts.
+  - let x = E1 in E2: work out E1, make its type general, then work out E2, where x has that type. With rec, x has a new variable as its type while E1 is worked out, and E1 is compared with it.
+To make a type general means that all its type variables become general, except those that occur in the types, as known now, of the parameters, case names and let rec names around this let whose bodies are still being worked out (for let rec x itself, x no longer counts). A name inside an expression hides the same name further out.
+
+The commands assume and let make the type of their name general. Later commands can use it; giving a name a new type does not change the types of others. In let, with or without rec, EXPR is worked out as above. A let that fails leaves an older type of NAME in place.
+
+find prints "NAME : TYPE" for all names whose type becomes exactly the TYPE asked for if suitable types are put in the place of its own variables; the variables in the TYPE asked for stand for themselves and cannot be replaced. (So a -> a fits int -> int and b -> b, but int -> int does not fit a -> a.) The names are listed in the order in which they first got a type; a new type does not change their place. If there are none, it prints "nothing found".
+
+Lines are at most 500 characters long and brackets at most 20 deep.
+
+Example input:
+
+    let rec map = \f xs. case xs of [] -> [] | y :: ys -> f y :: map f ys
+    assume fst : (a, b) -> a
+    let twice = \f x. f (f x)
+    type map (\n. (n, n < 3)) [1, 2]
+    type \x. let y = \z. (x, z) in (y 1, y true)
+    type \x. x x
+    type map fst [(1, "one"), (true, "two")]
+    type twice fst
+    find (int -> int) -> int -> int
+    type (if true then 1 else 2) 3
+    type 1 < 2 < 3
+    let twice = \f x. f (f y)
+    find (a, a) -> a
+
+Output:
+
+    map : (a -> b) -> [a] -> [b]
+    twice : (a -> a) -> a -> a
+    [(int, bool)]
+    a -> ((a, int), (a, bool))
+    line 6: column 12: expected a, found a -> b
+    line 7: column 27: expected (int, text), found (bool, text)
+    line 8: column 12: expected a -> a, found (b, c) -> b
+    twice : (a -> a) -> a -> a
+    line 10: column 6: int is not a function
+    line 11: column 12: unexpected <
+    line 12: column 24: unknown name y
+    fst : (a, b) -> a
+
+frames:
+Describe binary messages, then turn values into bytes and back. A message is described by a block that runs to a line "end":
+
+  message NAME
+  one or more item lines
+  end
+
+An item line is one of
+  FIELD TYPE                             a field
+  FIELD TYPE times COUNT                 a list of COUNT values of the type
+  FIELD TYPE when COUNTER = NUMBER       only there if the counter has this value
+  FIELD TYPE times COUNT when COUNTER = NUMBER
+  fixed BITS NUMBER                      a constant of 1 to 32 bits without a sign
+  align                                  0 to 7 zero bits up to a multiple of 8
+  sum                                    a check sum of 8 bits
+and a TYPE is one of
+  uN            N bits, a number without a sign; N is 1 to 32
+  sN            N bits, a number with a sign in two's complement; N is 2 to 32
+  text LENGTH   LENGTH bytes
+  NAME          another message, described earlier
+
+NAME and FIELD are a letter a-z followed by letters a-z and digits, but none of the words fixed, align, sum, end, text, times, when. A message cannot have a name of u or s followed only by digits. A LENGTH or COUNT is a number from 1 to 999 or a COUNTER. A COUNTER is the name of an earlier field in the same message that has a type u1 to u16 and neither times nor when. The = has spaces around it.
+
+A block always takes all lines up to its "end" or, without one, up to the end of the input. Errors with the number of the block's first line, in this order: "bad header" (anything but one valid NAME after message); "missing end"; "message NAME already exists". Then the item lines are checked from the top. The first wrong one gives an error with its own line number, and the whole message is dropped. Errors in an item line, in this order:
+  - "malformed field": it has none of the forms above; every u or s followed by digits, every number and every name that could be a message or a counter is still good here
+  - for fixed: "bad size" (BITS out of range), "NUMBER does not fit in BITS bits"
+  - for a field: "field FIELD already exists"; then for the parts of the line from left to right "bad size" (N, LENGTH or COUNT out of range), "unknown message NAME", "NAME is not a counter" (also if there is no such field at all). The NUMBER after when may be any number.
+At last, with the number of the first line again: "message NAME is empty" if there are no item lines.
+
+All numbers are stored with the highest bit first, and items follow each other without gaps, so a field can start in the middle of a byte. align and sum count from the first bit of the message in which they stand, even if this message is part of another one and does not start at a full byte. align adds as few zero bits as are needed to make the length of the message so far a multiple of 8. sum first does the same as align; then come 8 bits with the sum, modulo 256, of all groups of 8 bits from the start of its message up to here.
+
+Commands on single lines:
+
+  encode NAME VALUE       prints the bytes
+  decode NAME BYTES       prints the values
+
+Any other first word: "unknown command WORD". Without a NAME, or for encode without a VALUE: "wrong number of fields". Then "unknown message NAME". The NAME ends at the next space.
+
+A VALUE is
+  - a number, or a - directly followed by a number
+  - a text: any characters but " between two " (a backslash has no special meaning)
+  - a list: [ ], or values between [ and ] with commas between them
+  - a message: { }, or FIELD : VALUE pairs between { and } with commas between them, in any order. FIELD is a letter a-z followed by letters a-z and digits, with no words excluded here.
+Spaces are allowed everywhere except inside numbers, names and after the -. If VALUE does not have this form: "column C: syntax error", where C is the position in the line, counted from 1, of the first character with which the line can no longer become a valid one, whatever follows; if the line just ends too early, it is the length of the line without the spaces at its end, plus 1.
+
+encode checks the value against the message and stops at the first error. All these errors have the form "PATH: MESSAGE". The path of a field is its name, for a field in an inner message "outer.inner", and for an element of a list "points[0]", counted from 0; so there are paths like "points[2].x". On its way into a message (the outermost first) encode first checks that the value is a message: "expected a message"; for the outermost one PATH is the name of the message here. Then it goes through the FIELD names of the value as typed: "unknown field", "given twice". Then it goes through the items in the order of the description, and into inner messages as it comes to them:
+  - field with a when that does not hold: "not allowed here" if it is given; otherwise nothing is stored for it
+  - "missing" if it is not given
+  - with times: "expected a list"; "length L, expected M", M being the value of COUNT; then the elements in order
+  - uN, sN: "expected a number"; "NUMBER does not fit in TYPE", such as "300 does not fit in u8"
+  - text: "expected a text"; with a counter as LENGTH "length L, expected M", M being the value of the counter; with a number as LENGTH "length L, at most LENGTH", and shorter texts are filled up with zero bytes at the end
+Nothing is given for fixed, align and sum. If the number of bits is no multiple of 8, zero bits are added at the end. The bytes are printed as two digits 0-9a-f each, with single spaces between them; if there are none, "no data" is printed.
+
+BYTES are digits 0-9, a-f or A-F, two for each byte, with spaces anywhere between them; they may be missing altogether, which means no bytes. Other characters or an odd number of digits: "malformed data". decode reads the items in the order of the description and stops at the first error. The paths are as above; for fixed, align and sum the word itself takes the place of the field name, as in "head.sum".
+  - "PATH: data ends too early" if an item needs more bits than there are. A text needs all its bytes at once, and sum needs the filling bits first, then its 8 bits.
+  - "PATH: padding is not zero" for align, and for the filling bits of sum
+  - "PATH: found X, expected Y" for a wrong constant or check sum
+Then, for the whole: "N bytes left over" if 8 or more bits are left, N being the number of full bytes among them; "bits set after the end" if fewer are left and not all are zero. If all is well, decode prints "NAME: N bits", the length without the bits left at the end, and then a line "  OFFSET PATH = VALUE" for every number and text, in the order they are stored, with OFFSET the number of bits before it, counted from the start of the data. Constants, sums and fields that are not there are not listed; for a list of length 0 there is the line "  OFFSET PATH = []". A text is printed between two ", and every byte in it outside 32 to 126 and also " and the backslash as \x and two digits 0-9a-f; if LENGTH is a number, all zero bytes at the end of the text are left out.
+
+Example input:
+
+    message point
+      x s8
+      y s8
+    end
+    message shape
+      fixed 4 10
+      kind u2
+      align
+      n u8
+      title text n when kind = 1
+      points point times n when kind = 2
+      tag text 3
+      sum
+    end
+    encode shape {kind: 1, n: 2, title: "hi", tag: "A"}
+    encode shape {kind: 2, n: 1, points: [{x: 5, y: -300}], tag: ""}
+    decode shape a8 02 01ff 05fd 000000 ac
+    decode shape a4026869 410000 be
+    decode shape a4026869
+    encode point {x: 1, y }
+    message bad
+      n s8
+      list u4 times n
+    end
+
+Output:
+
+    a4 02 68 69 41 00 00 b8
+    line 16: points[0].y: -300 does not fit in s8
+    shape: 80 bits
+      4 kind = 2
+      8 n = 2
+      16 points[0].x = 1
+      24 points[0].y = -1
+      32 points[1].x = 5
+      40 points[1].y = -3
+      48 tag = ""
+    line 18: sum: found 190, expected 184
+    line 19: tag: data ends too early
+    line 20: column 23: syntax error
+    line 23: n is not a counter
+
+terrain:
+Answer questions about water, walkers and views on a map of heights. The map is given in a block:
+
+  map
+  rows of numbers
+  end
+
+A block always takes all lines up to its "end" or, without one, up to the end of the input. Errors, with the number of the line "map", in this order: "wrong number of fields" (something follows the word map); "missing end"; "bad map" (it needs 1 to 200 rows with the same number of heights, 1 to 200, each a number from 0 to 999). A valid map replaces the current one and forgets what undo could bring back.
+
+Single-line commands; R and C are a row and a column from 1 to 200, counted from 1 at the top left:
+
+  raise N R1 C1 R2 C2      N 1 to 999; adds N to all heights in the rectangle
+  lower N R1 C1 R2 C2      N 1 to 999; takes N from all heights in the rectangle
+  level H R1 C1 R2 C2      H 0 to 999; sets all heights in the rectangle to H
+  undo                     takes back the last raise, lower or level that is not yet taken back
+  show                     prints the heights, each row on a line, with single spaces
+  lakes
+  rivers N                 N 1 to 40000
+  drain R C
+  flood H R C              H 0 to 999
+  peaks N                  N 1 to 999
+  walk H R1 C1 R2 C2       H 0 to 999
+  view H R C               H 0 to 999
+
+Errors in this order: "unknown command WORD"; "wrong number of fields"; "bad field FIELD" for the first field from the left, as typed, that is no number or out of its range; "no map"; "R,C is outside the map" for the first such cell; then the errors named below. The two cells of a rectangle are any two opposite corners. raise, lower and level print nothing; "height out of range" if any height would leave 0 to 999. undo prints nothing; "nothing to undo".
+
+Two cells are neighbours if they share a side. Neighbours are always looked at in the order north (row above), east, south, west. The cells at the border of the map are its edge. Cells are printed as "R,C". The "first" of some cells is the first in reading order: rows from the top, each from the left.
+
+Water. Imagine endless rain; water leaves the map over its edge. The level of every cell and the cell it drains to are found like this: At the start all cells of the edge are waiting, each with its own height as its level, and they drain out of the map. Then again and again the waiting cell with the lowest level is taken, among equal ones the first; each neighbour of it that has no level yet drains to the cell just taken, gets the greater one of its own height and the level of the cell just taken as its level, and starts waiting. The flow of a cell is 1 plus the flow of all cells that drain to it. A cell is under water if its level is above its height; a lake is a group of such cells connected through neighbours (they always have the same level).
+  - lakes prints for each lake, in the order of their first cells, "lake K at R,C: N cells, level L, volume V, deepest D", with K counted from 1, R,C the first cell, V the sum of level minus height over its cells and D the greatest such difference; or "no lakes".
+  - rivers prints the map with one character for each cell, without spaces: ~ under water, + for any other cell with a flow of at least N, and . for the rest. Then "greatest outflow at R,C: F" for the cell of the edge with the greatest flow, the first among equal ones.
+  - drain prints "flow F: R,C > R,C > out" with the flow of the given cell and then all cells on the way of its water, beginning with the cell itself.
+
+flood lets water in at a cell up to the level H, whatever the rain does: "R,C is not below H" if the height of the cell is not less than H. The flood covers all cells lower than H that can be reached from the cell over neighbours lower than H. It prints "flood: N cells, volume V, ENDING" with V the sum of H minus height, and ENDING "reaches the edge" if one of these cells is on the edge, otherwise "stays inside".
+
+peaks: a peak is a group of cells of equal height, connected through neighbours and as large as possible, with no higher cell among the neighbours of its cells. Its prominence is the least descent needed on a way (from neighbour to neighbour) to any higher cell: its height minus the lowest height on the way, for the best such way. If no cell of the map is higher, its prominence is its height. For every peak with a prominence of at least N it prints "peak at R,C: height H, prominence P, N cells" with the first cell of the group; the greatest prominence comes first, then the greatest height, then the first cell in reading order. If there are none: "no peaks".
+
+walk finds the cheapest way from the first cell to the second. Each step leads to a neighbour whose height differs by at most H, and costs 1, plus the difference if the way goes up. Among equally cheap ways take the one whose first step comes first in the order north, east, south, west, then the same for the second step, and so on. It prints "cost C, N steps, up U, down D: RUNS" with the sums of all climbs and all descents, and RUNS the steps as letters N, E, S, W, equal ones in a row joined with their number, such as "E3 S1 E2". If both cells are the same, the line is "cost 0, 0 steps, up 0, down 0". If there is no way: "no way".
+
+view: somebody stands on the cell with the eyes H above the ground, and looks along the row and the column to the four sides. A cell at distance d has the slope (its height minus the height of the eyes) / d. It is seen if its slope is greater than the slope of every cell between it and the viewer; the cell next to the viewer is always seen. It prints "sees T cells: north A, east B, south C, west D" with T the sum of the four.
+
+Example input:
+
+    map
+    9 8 7 6 5
+    8 2 3 6 4
+    7 3 9 1 3
+    9 8 7 6 5
+    end
+    lakes
+    rivers 3
+    drain 2 2
+    flood 5 2 2
+    peaks 3
+    walk 3 1 5 3 1
+    view 1 2 1
+    level 4 3 3 2 4
+    raise 6 1 1 2 2
+    show
+    undo
+    walk 0 1 1 1 5
+    drain 5 1
+
+Output:
+
+    lake 1 at 2,2: 3 cells, level 6, volume 10, deepest 4
+    lake 2 at 3,4: 1 cells, level 3, volume 2, deepest 2
+    .....
+    .~~+.
+    .~.~+
+    .....
+    greatest outflow at 3,5: 7
+    flow 2: 2,2 > 2,3 > 2,4 > 3,4 > 3,5 > out
+    flood: 3 cells, volume 7, stays inside
+    peak at 1,1: height 9, prominence 9, 1 cells
+    peak at 3,3: height 9, prominence 9, 1 cells
+    peak at 4,1: height 9, prominence 9, 1 cells
+    cost 10, 6 steps, up 4, down 2: W4 S2
+    sees 6 cells: north 1, east 3, south 2, west 0
+    15 14 7 6 5
+    14 8 4 4 4
+    7 3 4 4 3
+    9 8 7 6 5
+    no way
+    line 19: 5,1 is outside the map
+
+tricks:
+Be the referee of a card game for four players. In the order of their seats, going round clockwise, the first and the third player are one side, the second and the fourth the other. The next player is always the one in the next seat; after the fourth comes the first.
+
+A CARD is a suit S, H, D or C and a rank out of A K Q J T 9 8 7 6 5 4 3 2, from high to low, such as SA or D7. A HAND is written as the ranks of its cards in S, H, D and C, in this order, with dots between the suits: "AK.2..T9" is SA SK H2 CT C9. In the input the ranks of a suit may stand in any order but not twice; a hand has 1 to 13 cards. In the output they go from high to low.
+
+Commands:
+
+  players NAME NAME NAME NAME               names consist of letters a-z
+  deal TRUMP NAME HAND HAND HAND HAND       TRUMP is S, H, D, C or N for no trump
+  bid NAME CALL                             CALL is pass or a number from 1 to 13
+  play NAME CARD
+  undo
+  hand NAME
+  table, tricks, scores, solve, hint, finish     no fields
+
+Errors, in this order: "unknown command WORD"; "wrong number of fields"; "bad field FIELD" for the first field from the left with a wrong form; "no players" for all commands but players if there are none yet; "unknown player NAME"; then the errors given with each command, in the order given.
+
+  - players starts a new match with all scores at 0 and drops the current deal, if any. "names must differ". Prints nothing.
+  - deal gives the four hands to the seats in order; NAME will make the first call. "the last deal is not over"; "hands differ in size"; "CARD is dealt twice", for the first card, reading the hands from left to right as typed, that has been seen before. Prints nothing.
+  - bid: a deal begins with an auction, in which the players call in turn, beginning with the NAME of the deal. A number is an offer to take at least so many tricks. "no auction" (there is no deal, or its auction has ended); "it is NAME's turn", with the name of the player whose turn it is; "the bid must be above B" (B is the highest bid so far); "the bid must be at most S" (S is the number of cards in each hand at the start). The auction ends after four or more calls if the last three are passes. If there was no bid at all, "passed out" is printed and the deal is over. Otherwise the player with the highest bid is the declarer, and "NAME needs B tricks, NEXT leads" is printed; the player after the declarer leads to the first trick. Before that bid prints nothing.
+  - play: "no play" (there is no deal, or it is not in its play); "it is NAME's turn"; "NAME does not hold CARD"; "NAME must follow suit". The leader of a trick may play any card; the others, in turn, must play a card of the suit that was led if they hold one, and otherwise may play any card. The highest trump wins the trick or, without a trump in it, the highest card of the suit led. The winner leads to the next trick. When a trick is complete: "trick K: NAME wins with CARD", K counted from 1 in each deal. After the last trick the deal is over and is scored. With B the bid and T the tricks taken by the side of the declarer: if T is at least B, this side gets 10 times B plus T minus B points; otherwise the other side gets 10 times B minus T points (10 for every trick missing). It prints "SIDE took T of B: P points for SIDE", with the side of the declarer first and then the side that gets the points. A SIDE is always written with the name of the earlier seat first: "ann and cat".
+  - undo takes back the last bid (or pass) or the last card of the current deal, also from the play back into the auction, and one more every time it is used. "nothing to undo" if there is no deal, it is over, or nothing has been called yet. Prints nothing.
+  - hand prints "NAME: HAND" with the cards the player still holds; without any cards that is "...". "no deal" if there has been no deal in this match; a deal that is over still counts here and for table and tricks, until the next one.
+  - table: "no deal". Prints these lines: "trump X" or "no trump"; for each seat "  NAME: HAND"; "auction: ann 2, bob pass" with all calls so far, or "auction: empty"; if the auction has ended with a declarer, "tricks: SIDE N, SIDE M" with the tricks taken so far, the side of the first seat first; if the current trick is not complete but has a card, "trick K: ann S4, bob S9"; and at last "NAME to bid", "NAME to play" or "deal over".
+  - tricks: "no deal". Prints each complete trick of the deal as "trick 1: ann S4, bob S9, cat SA, dan S2 - cat", with the winner at the end; or "no tricks".
+  - scores prints "SIDE: P" for both sides, the side of the first seat first, then "N deals played, M made, K passed out": N counts the deals played to the end, M those of them in which the declarer's side took enough tricks.
+
+The last three commands look ahead. They have the errors "no play" as above and "too many cards left" if any player holds more than 4 cards. They assume that all players see all cards and that each always plays so that their own side takes as many of the remaining tricks as possible, the bid being of no importance. The current trick, if not complete, is one of the remaining tricks.
+  - solve prints "SIDE take N more, SIDE take M more", the side of the first seat first.
+  - hint prints "NAME: CARD N, CARD N": for the player whose turn it is every card that may be played, in the order S, H, D, C and from high to low, with the number of remaining tricks that this player's side takes after it.
+  - finish plays the deal to its end. For every card the player in turn takes the card with the greatest number in what hint would print, the first among equal ones. It prints "NAME plays CARD", followed by the lines that play would print, and so on for all cards.
+Remember results for positions that come up again, so that the search stays quick.
+
+Words such as "cells", "tricks", "bytes" and "points" do not change for the number 1, in this and in the other tasks.
+
+Example input:
+
+    players ann bob cat dan
+    deal H ann KA.2.3. Q.K.T.9 .Q5.K.A J.A.2.A
+    deal H ann KA.2.3. Q.K.T.9 .Q5.K.A J.A.A.2
+    bid ann 2
+    bid bob 2
+    bid bob pass
+    bid cat 3
+    bid dan pass
+    bid ann pass
+    bid bob pass
+    hint
+    play dan DA
+    play ann SA
+    play ann D3
+    table
+    solve
+    finish
+    scores
+
+Output:
+
+    line 2: CA is dealt twice
+    line 5: the bid must be above 2
+    cat needs 3 tricks, dan leads
+    dan: SJ 1, HA 2, DA 2, C2 1
+    line 13: ann must follow suit
+    trump H
+      ann: AK.2..
+      bob: Q.K.T.9
+      cat: .Q5.K.A
+      dan: J.A..2
+    auction: ann 2, bob pass, cat 3, dan pass, ann pass, bob pass
+    tricks: ann and cat 0, bob and dan 0
+    trick 1: dan DA, ann D3
+    bob to play
+    ann and cat take 2 more, bob and dan take 2 more
+    bob plays DT
+    cat plays DK
+    trick 1: dan wins with DA
+    dan plays SJ
+    ann plays SA
+    bob plays SQ
+    cat plays HQ
+    trick 2: cat wins with HQ
+    cat plays H5
+    dan plays HA
+    ann plays H2
+    bob plays HK
+    trick 3: dan wins with HA
+    dan plays C2
+    ann plays SK
+    bob plays C9
+    cat plays CA
+    trick 4: cat wins with CA
+    ann and cat took 2 of 3: 10 points for bob and dan
+    ann and cat: 0
+    bob and dan: 10
+    1 deals played, 0 made, 0 passed out

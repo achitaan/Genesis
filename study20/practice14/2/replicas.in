@@ -1,0 +1,73 @@
+node oslo rome lima
+object visits counter
+object motto register
+object tags set
+object note text
+node oslo
+object visits set
+object tree btree
+
+at oslo visits add 5
+at rome visits add 3
+at lima visits add -2
+at oslo motto write slow and steady
+at rome motto write fast
+show
+sync oslo -> rome
+show motto
+at rome motto write fast but careful
+at oslo tags add red
+at oslo tags add blue
+gossip
+show
+
+# concurrent add and remove: the add survives
+cut oslo rome
+cut oslo lima
+at oslo tags remove red
+at rome tags add red
+at rome tags remove blue
+at lima tags remove green
+sync oslo -> lima
+show tags
+status
+gossip
+heal oslo lima
+gossip
+show tags
+
+# concurrent typing
+at oslo note insert 0 hello
+gossip
+cut rome lima
+at oslo note insert 5 world
+at rome note insert 5 there
+at lima note delete 0 1
+at lima note insert 0 J
+show note
+heal oslo rome
+sync oslo <-> rome
+sync rome -> lima
+gossip
+show note
+at lima note insert 99 x
+at lima note delete 14 3
+at lima note delete 1 x
+at lima note delete 0 2
+gossip
+show note
+
+node cairo
+show visits
+sync cairo -> cairo
+sync cairo -- oslo
+sync lima -> cairo
+heal oslo rome
+at cairo visits subtract 1
+at paris visits add 1
+at cairo stock add 1
+at cairo visits
+status
+log cairo
+jump
+show stock

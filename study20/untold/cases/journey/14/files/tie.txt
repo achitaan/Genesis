@@ -1,0 +1,27 @@
+stop A 5 Alpha
+stop B 5 Beta
+stop C 0 Gamma
+stop D 7 Delta
+walk B C 5
+service 9 bus 1 1.00 0.10
+call A - 10:00
+call B 10:20 10:20
+call D 11:00 -
+service 10 bus 1 1.00 0.20
+call A - 10:00
+call D 11:00 -
+service a tram 1 1.00 0.10
+call A - 10:00
+call D 11:00 -
+service Z tram 1 2.00 0.00
+call A - 09:50
+call C 10:15 -
+service Y tram 1 2.00 0.00
+call A - 09:55
+call B 10:10 -
+service W tram 1 2.00 0.05
+call C - 10:15
+call D 10:40 -
+service V tram 1 2.00 0.05
+call B - 10:15
+call D 10:40 -

@@ -1,0 +1,64 @@
+price flour 1.5 kg 1.80
+price milk 1 l 1.10
+price eggs 1 dozen 3.20
+price butter 250 g 2.40
+price sugar 1 kg 1.25
+price apples 1 kg 2.90
+price salt 100 ml 0.50
+recipe pancakes serves 4
+  item 200 g flour
+  item 300 ml milk
+  item 2 pc eggs
+  item 1/2 tsp salt
+  item 1+1/2 tbsp butter
+  item 10 g butter
+  step mix 5 cook : whisk the batter
+  step rest 20 none after mix : rest the batter
+  step fry 15 hob after rest : fry pancakes
+  step tidy 6 cook after mix : wash the bowl
+end
+recipe pie serves 8
+  item 0.5 kg flour
+  item 250 g butter
+  item 1 cup sugar
+  item 900 g apples
+  item 1 pc eggs
+  item 2 tbsp cinnamon
+  step dough 15 cook : make the dough
+  step chill 30 none after dough : chill the dough
+  step apples 20 cook after dough : slice apples
+  step assemble 10 cook after chill,apples : assemble pie
+  step heat 15 oven : preheat
+  step bake 55 oven after assemble,heat : bake the pie
+  step bake 1 oven : again
+  step oops 5 cook no colon here
+  step odd 5 cook before x : huh
+end
+recipe loop serves 1
+  item 1 pc eggs
+  step a 1 cook after b : a
+  step b 1 cook after a : b
+end
+recipe ghost serves 2
+  item 100 g sugar
+  step a 1 cook after zz : a
+  item 3 litres milk
+  item -1 g salt
+  item x g salt
+  item 1 g
+end
+recipe empty serves 2
+end
+cook pancakes
+cook pie
+cook loop
+cook ghost
+cook empty
+shop pancakes:12 pie ghost:2
+shop
+item 1 g salt
+bake it
+price gold 1 g lots
+recipe broken serves 0
+recipe half serves 2
+  cook pie

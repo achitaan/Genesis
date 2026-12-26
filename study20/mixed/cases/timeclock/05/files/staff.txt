@@ -1,0 +1,6 @@
+# id; rate; name
+ann;13.83;Ann van der Meer
+bob;21.28;Bob Stone
+cat;12.23;Cat Lee
+dan;15.08;Dan Stone
+eve;11.12;Eve Stone

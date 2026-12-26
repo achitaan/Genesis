@@ -1,0 +1,37 @@
+race O1 Open 10:00:00
+finish NED91-1 10:13:07
+finish IRL81-6 10:10:47
+finish GBR95-3 10:10:14
+finish NED19-5 10:13:04
+finish NED43-4 10:13:37
+finish D65-2 10:13:18
+race O2 Open 11:30:00
+finish NED91-1 11:43:07
+finish NED43-4 11:43:40
+finish D65-2 11:40:47
+finish IRL81-6 11:40:21
+finish GBR95-3 11:40:20
+finish NED19-5 11:43:07
+race O3 Open 13:00:00
+code NED91-1 DNS
+finish NED43-4 13:13:27
+code D65-2 DNS
+finish GBR95-3 13:12:38
+penalty GBR95-3 100
+finish NED19-5 13:11:01
+finish IRL81-6 13:11:06
+race O4 Open 14:30:00
+code NED43-4 DNE
+finish D65-2 14:42:13
+finish NED19-5 14:40:47
+finish IRL81-6 14:42:53
+finish GBR95-3 14:40:59
+code NED91-1 RET
+race O5 Open 16:00:00
+finish D65-2 16:11:11
+finish NED43-4 16:13:05
+finish IRL81-6 16:11:36
+finish NED19-5 16:10:30
+penalty NED19-5 50
+finish GBR95-3 16:10:51
+code NED91-1 DNC

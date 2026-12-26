@@ -1,0 +1,60 @@
+# building blocks
+pattern int = 0|[1-9]\d*
+show int
+test int 120
+test int 012
+find int a 10, b 007, c-35
+pattern float = <int>\.\d+(e[+-]?\d{1,2})?
+test float 3.14e-10
+test float 3.14e-100
+find float 1.5 and 22.75e3x and .5
+pattern ident = [a-z_]\w*
+pattern keyword = if|else|while
+pattern name = <ident>&!<keyword>
+test name while
+test name whiles
+find name if x1 else _tmp
+
+# automata
+pattern even = (b*ab*a)*b*
+show even
+samples even 8
+pattern even2 = ([ab]*)&!(b*a(b*ab*a)*b*)
+compare even even2
+pattern ends = .*ing
+pattern has = .*in.*
+compare ends has
+compare has ends
+compare int ident
+pattern nothing = a&b
+samples nothing 3
+show nothing
+pattern blocks = (ab|c{2,3}){2}
+samples blocks 20
+test blocks abccc
+pattern comment = /\*!(.*\*/.*)\*/
+find comment x /* one */ y /* two **/ z */
+test comment /* a */ b */
+pattern odd = [^a-y]\s?[\]\-x-z]
+find odd zz A -x]
+find even2 xyz
+pattern opt = (a?){3}
+samples opt 9
+show opt
+test opt
+
+# mistakes
+pattern bad = (ab
+pattern bad = *a
+pattern bad = a{3,1}
+pattern bad = [z-a]
+pattern bad = [abc
+pattern bad = a)
+pattern bad = <missing>x
+pattern bad = a\
+pattern big = .*a.{12}
+pattern 9x = a
+test missing a
+samples int many
+compare int
+delete int

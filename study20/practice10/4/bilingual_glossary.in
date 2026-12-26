@@ -1,0 +1,48 @@
+// English to Spanish, warehouse and accounts
+.languages English Spanish
+invoice; bill = factura (n) #accounts
+credit note = nota de crédito; abono (n) #accounts
+due date = fecha de vencimiento (n) #accounts
+pallet = palé; paleta (n) #warehouse
+forklift; fork-lift truck = carretilla elevadora; montacargas (n) #warehouse
+to ship = enviar; expedir (v) #warehouse
+delivery note = albarán (n) #warehouse
+waybill = albarán (n) #transport
+warehouse = almacén (n) #warehouse
+store = almacén (n)
+overdue = vencido (adj) #accounts
+on behalf of = en nombre de (phr)
+bill = cuenta (n)
+crate = caja (noun) #warehouse
+dock = = muelle
+shelf; ; rack = estante
+receipt = recibo;Recibo (n)
+just some words
+.forbid cuenta for invoice
+.forbid factura for invoice
+.forbid charter for waybill
+.forbid de crédito
+.languages French German
+.lookup Bill
+.lookup fork-lift   truck
+.lookup palet
+.lookup zebra
+.reverse almacén
+.reverse ALBARÁN
+.reverse almacen
+.gloss The forklift moved a pallet from the warehouse to the delivery note desk, on behalf of the store.
+.gloss Nothing relevant here.
+.check Send the invoice and the credit note. || Envíe la factura y el abono.
+.check The invoice is overdue; the invoice has a due date. || La cuenta está vencida; la factura tiene fecha.
+.check One pallet on the forklift. || Un palé en el montacargas.
+.check no separator
+.list #warehouse
+.list warehouse
+.list #legal
+.stats
+.remove waybill
+.remove waybill
+.reverse albarán
+.list
+.translate hello
+.lookup

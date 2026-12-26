@@ -1,0 +1,73 @@
+# factoring
+factor 360
+factor -1001
+factor 2^67-1
+factor 1000003*1000033
+factor 1
+factor 0
+factor 101^2
+prime 97
+prime 2^61-1
+prime 1
+prime 561
+primes 100 130
+primes 10^9 10^9+1000
+primes 0 1
+primes 24 28
+primes 1 10^9
+divisors 28
+divisors 5040
+divisors 0
+phi 1
+phi 10^12
+moebius 30
+moebius 12
+moebius 1
+# modular
+gcd 240 46
+gcd 12 18 30
+gcd -7 0
+inverse 3 11
+inverse 6 9
+order 10 97
+order 2 4
+crt 2 3 3 5 2 7
+crt 1 4 3 6
+crt 1 4 2 6
+crt 1 4 2
+factor 41*43
+sqrtmod 10 13
+sqrtmod 5 41
+sqrtmod 3 7
+sqrtmod 3 9
+log 3 13 17
+log 2 3 7
+log 5 1 1000003
+log 2 1000 1000003
+# representations
+fraction 415 93
+fraction -7 3
+fraction 1 0
+sqrt 23
+sqrt 144
+sqrt 94
+pell 61
+pell 49
+squares 7
+squares 25
+squares 999
+squares 325
+digits 255 16
+digits 0 2
+digits 918082 10
+digits 5 1
+binomial 1000 500 7
+binomial 10 3 13
+binomial 3 5 7
+factor twelve
+factor 10^40
+factor 2^12345
+factor 12 13
+inverse 3
+roots 4
+help

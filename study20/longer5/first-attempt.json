@@ -1,0 +1,154 @@
+[
+ {
+  "program": "longer5_opus1_almanac",
+  "built": false,
+  "seconds": 0.74,
+  "proof": [],
+  "message": "/tmp/w/l5f6/longer5_opus1_almanac.py:50: date/int/none/obj:Rule/str has no supported method day\n"
+ },
+ {
+  "program": "longer5_opus1_ballot",
+  "built": true,
+  "seconds": 15.09,
+  "proof": [
+   49,
+   0,
+   47,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_opus1_poly",
+  "built": true,
+  "seconds": 17.51,
+  "proof": [
+   29,
+   0,
+   41,
+   4
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_opus1_tiles",
+  "built": true,
+  "seconds": 16.55,
+  "proof": [
+   43,
+   1,
+   36,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_opus2_almanac",
+  "built": false,
+  "seconds": 0.53,
+  "proof": [],
+  "message": "/tmp/w/l5f6/longer5_opus2_almanac.py:76: datetime.datetime.combine is not supported yet\n"
+ },
+ {
+  "program": "longer5_opus2_ballot",
+  "built": true,
+  "seconds": 14.24,
+  "proof": [
+   43,
+   1,
+   42,
+   3
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_opus2_poly",
+  "built": false,
+  "seconds": 2.82,
+  "proof": [],
+  "message": "/tmp/w/l5f6/longer5_opus2_poly.py:35: unexpected argument None for Monomial$of\n"
+ },
+ {
+  "program": "longer5_opus2_tiles",
+  "built": false,
+  "seconds": 3.21,
+  "proof": [],
+  "message": "/tmp/w/l5f6/longer5_opus2_tiles.py:0: internal error: the generated C++ does not compile\n/tmp/tmpfhac48gm/program.cpp:87:42: error: could not convert \u2018f129___str__(Ref<O_Tile>)()\u2019 from \u2018Un<Int, Str>\u2019 to \u2018Str\u2019\n"
+ },
+ {
+  "program": "longer5_sonnet1_almanac",
+  "built": false,
+  "seconds": 0.71,
+  "proof": [],
+  "message": "/tmp/w/l5f6/longer5_sonnet1_almanac.py:94: date has no supported method day\n"
+ },
+ {
+  "program": "longer5_sonnet1_ballot",
+  "built": true,
+  "seconds": 11.85,
+  "proof": [
+   45,
+   0,
+   46,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_sonnet1_poly",
+  "built": false,
+  "seconds": 1.65,
+  "proof": [],
+  "message": "/tmp/w/l5f6/longer5_sonnet1_poly.py:144: pow() is only supported on integers\n"
+ },
+ {
+  "program": "longer5_sonnet1_tiles",
+  "built": true,
+  "seconds": 12.06,
+  "proof": [
+   29,
+   0,
+   28,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_sonnet2_almanac",
+  "built": false,
+  "seconds": 0.61,
+  "proof": [],
+  "message": "/tmp/w/l5f6/longer5_sonnet2_almanac.py:95: date/int/str/tuple has no supported method day\n"
+ },
+ {
+  "program": "longer5_sonnet2_ballot",
+  "built": true,
+  "seconds": 12.77,
+  "proof": [
+   49,
+   0,
+   46,
+   3
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_sonnet2_poly",
+  "built": false,
+  "seconds": 2.0,
+  "proof": [],
+  "message": "/tmp/w/l5f6/longer5_sonnet2_poly.py:73: pow() is only supported on integers\n"
+ },
+ {
+  "program": "longer5_sonnet2_tiles",
+  "built": true,
+  "seconds": 13.49,
+  "proof": [
+   33,
+   0,
+   32,
+   2
+  ],
+  "message": ""
+ }
+]

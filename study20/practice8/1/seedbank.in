@@ -1,0 +1,42 @@
+# set up
+help
+list
+add id=S001 name="Black  Krim tomato" kind=vegetable packets=20 harvested=2022-09-01
+add id=s002 name=Basil kind=Herb packets=5 harvested=2023-08-15
+add id=S003 name="Red Fife wheat" kind=grain packets=40 harvested=2021-08-01
+add id=S001 name=Again kind=herb packets=1 harvested=2023-01-01
+add id=S4 name=Short kind=herb packets=1 harvested=2023-01-01
+add id=S004 name="" kind=herb packets=1 harvested=2023-01-01
+add id=S004 name="A name that is far too long for the label" kind=herb packets=1 harvested=2023-01-01
+add id=S004 name=Oak kind=tree packets=1 harvested=2023-01-01
+add id=S004 name=Dill kind=herb packets=lots harvested=2023-01-01
+add id=S004 name=Dill kind=herb packets=0 harvested=2023-01-01
+add id=S004 name=Dill kind=herb packets=3 harvested=yesterday
+add id=S004 name=Dill kind=herb packets=3 harvested=2025-01-01
+add id=S004 name=Dill
+join id=M001 name=Ines
+join id=M002 name=Tomasz limit=30
+join id=M001 name=Copy
+join id=M003 name=Bo colour=red
+lend member=M001 seed=S001 packets=6 days=90
+lend member=M001 seed=S001 packets=1
+lend member=M001 seed=S003 packets=5
+lend member=M002 seed=S002 packets=6
+lend member=M002 seed=S003 packets=25
+lend member=M009 seed=S003 packets=1
+lend member=M002 seed=S009 packets=1
+list sort=stock
+wait days=120
+return member=M001 seed=S001 packets=9
+return member=M001 seed=S001 packets=9
+return member=M002 seed=S003 packets=0
+wait days=1200
+list
+list kind=herb
+list kind=flower
+members
+wait
+wait days=1 days=2
+wait 5
+plant seed=S001
+join id=M004 name="unclosed

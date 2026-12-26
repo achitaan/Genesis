@@ -1,0 +1,47 @@
+rule down when up == 0 severity critical
+rule hot_cpu when avg(cpu, 60) > 80 for 30 severity warning
+rule disk_full when disk > 90 severity critical
+rule disk_growth when rate(disk, 120) * 60 >= 2 and disk > 50 severity info
+rule errors when errors / requests > 0.05 and not (requests < 100) severity warning
+rule idle when max(cpu, 90) < 5 or (count(cpu, 30) >= 2 and sum(cpu, 30) == 0) for 60 severity info
+rule latency when up == 0 or min(latency, 45) > 500 severity warning
+rule bad when cpu >> 1 severity info
+rule bad when median(cpu, 10) > 1 severity info
+rule bad when (cpu > 1 severity info
+rule bad when cpu > 1 severity fatal
+rule bad when avg(cpu, 0) > 1 severity info
+rule bad when cpu $ 1 severity info
+rule down when up == 0 severity info
+silence hot_cpu host=batch* from=0 to=140
+silence nothing host=* from=0 to=1
+silence down host=* from=50 to=10
+inhibit down latency
+inhibit down ghost
+
+sample 0 web1 up=1 cpu=40 disk=60 requests=500 errors=2
+sample 0 batch1 up=1 cpu=95 disk=85
+sample 0 db1 up=1 cpu=0 disk=70 latency=700
+sample 30 web1 up=1 cpu=85 disk=61 requests=600 errors=60
+sample 30 batch1 cpu=99 disk=88
+sample 30 db1 cpu=0 latency=800
+sample 60 web1 cpu=92 requests=50 errors=20
+sample 60 batch1 cpu=97 disk=92
+sample 60 db1 up=0 cpu=0 latency=900
+sample 90 web1 cpu=95 requests=400 errors=4
+sample 90 batch1 cpu=96 disk=93
+sample 90 db1 up=0 cpu=0
+sample 120 web1 cpu=90 disk=66
+sample 120 batch1 cpu=98
+sample 120 db1 up=1 cpu=0 latency=950
+sample 150 batch1 cpu=97 disk=80
+sample 150 web1 cpu=20 up=0
+sample 150 db1 cpu=50 latency=20
+sample 180 web1 cpu=10 up=0 latency=900
+sample 180 batch1 cpu=10
+sample 100 web1 cpu=50
+sample 210 web1 cpu=1 up=1 latency=40
+sample 210 batch1 cpu=12 disk=oops
+sample 210 batch1 cpu
+sample soon web1 cpu=1
+sample 240 batch1 cpu=15
+restart web1

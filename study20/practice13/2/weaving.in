@@ -1,0 +1,68 @@
+# Sample drafts for a small table loom
+shafts 4            # stray line before any draft
+
+draft Two-two twill
+shafts 4
+threading 1-4 x4
+tieup 1 = 1 2
+tieup 2 = 2 3
+tieup 3 = 3 4
+tieup 4 = 4 1
+treadling 1-4 x2
+warp navy x4 white x4
+weft white x4 navy x4
+end
+
+draft Pointed twill
+shafts 4
+threading (1-4 3-2) x2 1
+tieup 1 = 1 2
+tieup 2 = 2 3
+tieup 3 = 3 4
+tieup 4 = 1 4
+treadling 1-4 3-1
+warp red
+weft cream
+maxfloat 2
+end
+
+draft Plain weave with a slip
+shafts 6
+threading (1 2) x4
+tieup 1 = 1
+tieup 2 = 2
+treadling (1 2) x3
+warp green gold grey
+weft green
+end
+
+draft Two loose layers
+shafts 4
+threading 1-4 x2
+tieup 1 = 1
+tieup 2 = 1 2 3
+tieup 3 = 3
+tieup 4 = 1 3 4
+treadling 1-4
+end
+
+draft Wrong loom
+shafts 4
+threading 1-6
+tieup 1 = 1 9
+treadling 1 2 1
+end
+
+draft Typing mistakes
+shafts 99
+threading (1 2 x3
+tieup 1 2
+tieup 2 = 1
+tieup 2 = 2
+treadling x4
+warp red & blue
+selvedge 4
+end
+
+draft Never finished
+shafts 2

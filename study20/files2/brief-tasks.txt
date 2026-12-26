@@ -1,0 +1,16 @@
+Write four programming tasks, with reference solutions and test cases, for a study in which other sessions will solve them in Python 3 (standard library only). Work only in /tmp/tasks24, do not read other folders or project notes, and do not start other agents.
+
+Each task is one command line program of about 250 to 450 lines when solved well. What they have in common, and what this study is about: they take options and positional arguments on the command line, and they read and write files. Between them they should cover the usual range of real small tools: subcommands, flags, options with values, options that may be repeated, sensible defaults, several input files, folders that are walked, output folders that are created, files that are rewritten in place, renamed or deleted, append and state files kept between runs, and common formats such as CSV, JSON, INI-like settings and plain text. Vary them: four different kinds of tool, not four variations, and none of these, which an earlier study used: a sorter of files by rules with undo, summaries of CSV files, a stock book, a tool that updates code samples in documents. Take tools that people would really write for work, not puzzles.
+
+Rules for the tasks:
+- Everything happens below the current folder. All paths given are relative. No network, no clock, no random numbers, no environment variables, no other programs, no file times or permissions. ASCII text.
+- The result of a run is the exit status, stdout and all files afterwards. These must follow from the specification without doubt, including order, number formats and what happens in each error case. Text on stderr is never compared, so for usage errors it is enough to give the exit status.
+- Say in which cases nothing may be written, and what the state is after an error half way.
+- Do not name Python modules or suggest an implementation.
+
+Files to write, for each task with a short lower-case NAME:
+- NAME.txt: the specification, 60 to 110 lines, complete and exact, with one worked example (command, files before, stdout, files after).
+- NAME.py: your reference solution, well structured.
+- cases/NAME/01 to 40: one folder per test case with `args` (the command line, quoted as in a shell), `stdin` if used, and `files/` (the folder the program starts in). Case 01 is the worked example and 02 and 03 are ordinary uses with other options; these three will be given to the solvers. The other 37 cover the whole specification: most of them ordinary use with varied options and larger files, about ten error cases, and edge cases that the specification settles.
+
+Run your reference solution on all cases in fresh copies of `files/`, and check the results against the specification by reading, not only by running. Then read each specification again as somebody who sees only the text and correct everything that could be read in two ways. Finish with one line per task: name, what it is, lines of the reference.

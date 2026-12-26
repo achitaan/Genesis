@@ -1,0 +1,63 @@
+# a hotel booking screen
+show
+form booking "Room booking"
+field guest text required label="Guest name" length=2..30
+field email text pattern="[^@ ]+@[^@ ]+\.[a-z]+"
+field room choice required values=single,double,suite default=double
+field extra_bed check when=room:suite
+field nights int min=1 max=14
+field budget decimal min=0.5
+field arrive date required min=2025-01-01
+field leave date required
+field terms check required label="Accept terms"
+field guest text
+field colour paint
+field size choice
+field speed int length=1..2
+field age int min=old
+field zip text pattern="(["
+field pet text when=cat:yes
+field floor int max=9 default=12
+check "Departure must be after arrival" arrive < leave
+check "Bad comparison" arrive < nights
+check "Bad comparison"
+open booking
+end
+form empty "Nothing"
+end
+open missing
+open booking
+show
+type A
+type "Ada Lovelace of Ockham Park"
+next
+type ada.example.org
+set email ada@example.org
+set extra_bed yes
+set room suite
+next
+type yes
+back
+back
+set nights 20
+set nights few
+set nights 3
+set budget NaN
+set budget 99.50
+set arrive 2024-12-31
+set arrive 2025-02-30
+submit
+show
+set arrive 2025-03-10
+set leave 2025-03-08
+set terms no
+set terms yes
+submit
+clear leave
+set leave 2025-03-13
+clear nights
+set nothing 1
+set room "unclosed
+show
+submit
+submit

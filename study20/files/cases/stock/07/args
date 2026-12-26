@@ -1,0 +1,1 @@
+add A-1 'Gear, "small"' --unit box --min 5 --price 3.5 --tag red --tag metal --tag red

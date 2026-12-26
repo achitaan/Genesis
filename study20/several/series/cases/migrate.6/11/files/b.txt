@@ -1,0 +1,4 @@
+  include	sub/c.txt  
+include ./b.txt
+table b
+  c int key -> c.id note 'x'

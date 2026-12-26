@@ -1,0 +1,4 @@
+2026-03-01 10:00:00 WARN auth: failed for bob
+2026-03-01 10:00:20 INFO auth: ok for bob
+2026-03-01 10:00:30 WARN auth: failed for bob
+2026-03-01 10:05:00 WARN auth: failed for eve

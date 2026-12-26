@@ -1,0 +1,1 @@
+semi.csv --delimiter semicolon --by product --calc mean:units --places 6 --sort mean_units:desc

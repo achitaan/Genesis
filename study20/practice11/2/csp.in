@@ -1,0 +1,76 @@
+problem Magic square
+var a, b, c, d, e, f, g, h, i in 1..9
+different a b c d e f g h i
+require a + b + c == 15
+require d + e + f == 15
+require g + h + i == 15
+require a + d + g == 15
+require b + e + h == 15
+require c + f + i == 15
+require a + e + i == 15
+require c + e + g == 15
+show a b c / d e f / g h i
+solve 2
+count
+
+problem TWO + TWO = FOUR with carries
+var T, F in 1..9
+var W, O, U, R in 0..9
+var c1, c2 in 0..1
+different T W O F U R
+require 2 * O == R + 10 * c1
+require 2 * W + c1 == U + 10 * c2
+require 2 * T + c2 == O + 10 * F
+solve 3
+
+problem Map colouring
+var wa, nt, sa, q, nsw, v in 1..3
+require wa != nt and wa != sa
+require nt != sa and nt != q
+require sa != q and sa != nsw and sa != v
+require q != nsw
+require nsw != v
+count
+require wa == 1 and not nt == 2
+solve
+
+problem Knapsack
+var gold in 0..3
+var silver in 0..5
+var bronze in {0, 2, 4, 8}
+require 5 * gold + 3 * silver + bronze <= 20
+maximize 10 * gold + 5 * silver + 2 * bronze
+minimize abs(gold - silver) + max(gold, bronze)
+
+problem Number theory
+var x, y in 1..40
+require x < y <= 40
+require gcd(x, y) == 6 and (x * y) % 5 == 0
+count
+minimize x + y
+maximize x // (y - 36)
+maximize 100 // (x - x)
+
+problem Pigeons
+var p, q, r in 1..2
+different p, q, r
+solve
+minimize p
+
+problem Mistakes
+solve
+var n in 5..1
+var n in one..two
+var n in 0..10
+var n in 0..3
+var 2x in 0..3
+require n + m == 3
+require n ** 2 == 4
+require n / 2 == 1
+require n + == 2
+require __import__("os")
+require n == 1.5
+different n, n
+solve many
+guess n
+solve

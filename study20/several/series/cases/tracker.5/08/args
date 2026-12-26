@@ -1,0 +1,1 @@
+list "size<15 and severity<none or colour=red" --sort weight

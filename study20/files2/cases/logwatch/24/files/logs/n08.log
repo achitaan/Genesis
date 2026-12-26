@@ -1,0 +1,50 @@
+2026-03-01 10:00:16 WARN auth: login failed for user probe
+2026-03-01 10:01:04 WARN db-main: slow query, 1677 ms
+2026-03-01 10:01:29 WARN db-copy: slow query, 4783 ms
+2026-03-01 10:02:23 WARN auth: login failed for user probe
+2026-03-01 10:03:43 INFO mail: GET /items/7
+2026-03-01 10:04:27 ERROR db-copy: lost "primary" connection
+2026-03-01 10:05:32 INFO web: 
+2026-03-01 10:06:44 WARN auth: login failed for user bob
+2026-03-01 10:07:14 DEBUG web: cache miss
+2026-03-01 10:07:43 DEBUG mail: cache miss
+2026-03-01 10:08:57 DEBUG web: cache miss
+2026-03-01 10:09:04 ERROR mail: upstream timed out, retry 1
+2026-03-01 10:09:36 WARN auth: login failed for user test
+2026-03-01 10:10:26 WARN auth: login failed for user probe
+2026-03-01 10:11:01 INFO mail: GET /items/37
+2026-03-01 10:11:50 DEBUG web: cache miss
+    at module line 471
+2026-03-01 10:13:21 WARN auth: login failed for user probe
+2026-03-01 10:14:18 WARN auth: login failed for user bob
+2026-03-01 10:14:31 INFO mail: GET /items/64
+2026-03-01 10:15:18 INFO web: GET /items/48
+2026-03-01 10:16:35 WARN db-main: slow query, 3754 ms
+2026-03-01 10:16:37 INFO mail: GET /items/19
+2026-03-01 10:17:47 INFO web: 
+2026-03-01 10:18:11 INFO mail: 
+2026-03-01 10:19:27 INFO web: GET /items/22
+2026-03-01 10:19:47 WARN auth: login failed for user ann
+2026-03-01 10:20:58 WARN db-main: slow query, 1513 ms
+2026-03-01 10:21:05 WARN auth: login failed for user ann
+2026-03-01 10:21:53 WARN auth: login failed for user probe
+2026-03-01 10:23:07 WARN db-copy: slow query, 469 ms
+2026-03-01 10:23:35 ERROR web: upstream timed out, retry 3
+    at module line 397
+    at module line 179
+2026-03-01 10:24:46 INFO auth: login ok
+2026-03-01 10:25:43 ERROR mail: upstream timed out, retry 1
+2026-03-01 10:26:22 ERROR db-copy: lost "primary" connection
+2026-03-01 10:26:58 WARN db-main: slow query, 4214 ms
+2026-03-01 10:27:30 INFO mail: 
+2026-03-01 10:28:52 WARN db-main: slow query, 3754 ms
+    at module line 98
+2026-03-01 10:31:07 FATAL db-main: lost "primary" connection
+2026-03-01 10:31:22 INFO web: 
+2026-03-01 10:32:44 WARN db-copy: slow query, 1102 ms
+    at module line 425
+2026-03-01 10:34:04 WARN db-main: slow query, 904 ms
+2026-03-01 10:34:49 INFO web: 
+2026-03-01 10:35:46 WARN db-copy: slow query, 611 ms
+2026-03-01 10:36:21 ERROR mail: upstream timed out, retry 2
+2026-03-01 10:36:58 INFO web: 

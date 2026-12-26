@@ -1,0 +1,4 @@
+table a
+  id enum(x,y) key
+  b enum(x,y) default x
+  c int

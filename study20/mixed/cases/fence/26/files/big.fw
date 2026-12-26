@@ -1,0 +1,75 @@
+# generated
+address net0 = 10.0.3.0-10.0.200.255 172.16.0.0/24
+address net1 = 10.1.0.0/16
+address net2 = 10.2.0.0/16
+address net3 = 10.3.9.0-10.3.200.255 172.16.3.0/24
+address net4 = 10.4.0.0/16
+address net5 = 10.5.0.0/16 !net4
+address net6 = 10.6.1.0-10.6.200.255 172.16.6.0/24
+address net7 = 10.7.0.0/16
+address net8 = 10.8.0.0/16 net3
+address net9 = 10.9.7.0-10.9.200.255 172.16.9.0/24
+address net10 = 10.10.0.0/16
+address net11 = 10.11.0.0/16 net3
+address net12 = 10.12.2.0-10.12.200.255 172.16.12.0/24
+address net13 = 10.13.0.0/16
+service svc0 = tcp/63-750 icmp
+service svc1 = tcp/653-1429 icmp
+service svc2 = tcp/1234-2032 icmp
+service svc3 = tcp/1104-1588 svc0
+service svc4 = tcp/2926-3733 svc0
+service svc5 = tcp/1618-2363 svc0
+service svc6 = tcp/550-1449 tcp/22
+service svc7 = tcp/400-436 udp/53
+policy main default deny {
+  deny net4 -> net6 net12 net10 : svc6 svc4 log
+  deny net9 net3 -> net10 net0 : svc2 svc5 log
+  allow net10 -> net4 net13 net1 : svc7 log
+  allow net12 net1 -> net2 net0 : svc6 svc7 log
+  allow net9 -> net12 net0 net6 : svc4 svc7
+  allow net0 net1 -> net9 : svc3 log
+  deny net2 net11 -> net13 : svc5 svc2
+  deny net7 net13 -> net6 net10 net9 : svc4 log
+  allow net6 net4 -> net4 net8 net5 : svc6 log
+  allow net9 any -> net2 net0 net10 : svc7 svc2 log
+  deny net0 net9 -> net10 : svc5 log
+  deny net9 any -> net2 net5 : svc5 log
+  deny net12 net6 -> net12 : svc2 log
+  allow net3 net5 -> net10 : svc1 svc0 log
+  deny net7 -> net1 : svc3 svc4 log
+  deny net12 -> net0 : svc5
+  deny net12 net13 -> net1 net12 net9 : svc2 svc3 log
+  deny net5 net10 -> net4 net6 : svc0 svc3
+  allow net7 -> net8 net6 net13 : svc0 log
+  deny any net3 -> net13 : svc1 svc6
+  allow any -> net8 net3 net6 : svc0 log
+  allow net8 -> net3 net10 : svc6
+  allow net2 net4 -> net7 net12 net0 : svc3 svc1
+  allow net3 -> net12 net2 : svc7 log
+  allow net3 net4 -> net8 net13 net6 : svc7 log
+  allow net12 -> net0 : svc0
+  deny net13 -> net1 net8 net12 : svc5 svc1 log
+  allow net6 net10 -> net9 net4 : svc4 svc1 log
+  deny net2 -> net0 net11 net12 : svc1 svc4
+  allow net7 net9 -> net12 net8 net6 : svc6
+  deny net12 net11 -> net6 net11 : svc7 svc0
+  allow net11 net9 -> net12 : svc3 svc7
+  allow net5 net8 -> net1 net7 : svc6
+  deny net12 -> net11 net0 net7 : svc3 log
+  allow net9 -> net10 : svc2 svc6
+  deny net0 -> net10 : svc4 svc7 log
+  allow net12 -> net8 net13 net11 : svc1
+  allow net13 net9 -> net13 : svc3
+  allow net9 net11 -> net4 net5 : svc5 svc4 log
+  allow net8 net3 -> net13 net11 : svc6 log
+  allow any net2 -> net1 : svc7 svc5 log
+  allow net4 -> net2 : svc3 svc6 log
+  deny any net3 -> net0 net4 : svc6 svc1
+  deny net5 -> net12 net2 : svc7 svc5
+  deny net7 -> net1 net6 net11 : svc7
+  allow net3 -> net3 net13 : svc2 svc1
+  deny net13 -> net5 : svc6
+  allow net1 -> net13 net4 : svc5 log
+  deny net0 -> net5 net6 : svc7 svc0
+  deny net2 net8 -> net1 net4 : svc6
+}

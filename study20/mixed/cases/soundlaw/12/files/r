@@ -1,0 +1,11 @@
+sounds th aa aai
+sounds kh khw
+class T = t th aa
+class Q = d k aai
+rule split: t h > s
+rule one: th > z
+rule tq: T > Q ! _i
+rule join: d > t / _h
+rule late: th > f
+rule khw: khw > x
+rule kh: kh > q

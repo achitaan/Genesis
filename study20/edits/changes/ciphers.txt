@@ -1,0 +1,113 @@
+Please change the finished program "ciphers" as follows. Everything that is not named here stays exactly as it is, and the words of the old specification keep their meaning.
+
+1. text now also uses the digits 0-9 in its WORDs: each digit is replaced by its English word in capital letters, ZERO, ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE. So "text a No 10" keeps NOONEZERO. All other characters that are not letters are still left out, and "no letters" is only the error if the WORDs have neither letters nor digits.
+
+2. Two new steps for ciphers:
+   - beaufort KEY: goes through the text with the letters of the KEY like vigenere, but makes K - L of every letter L, K being the letter of the KEY. To take it back the same is done again.
+   - use CIPHER: does all steps of this CIPHER, as they are when the new cipher is kept; the new cipher does not change if the CIPHER is replaced later. open takes them back from the last to the first one. A cipher can use an older cipher with its own NAME, which it then replaces. Error, after those for the fields: "no cipher CIPHER". In list a step use counts as one step. In the input a step use is not nested more than 10 deep.
+
+3. lock and open can have two more fields: "lock NAME CIPHER TEXT FIRST LAST" and "open NAME CIPHER TEXT FIRST LAST", both numbers from 1 to 9999; with only one more field the number of fields is wrong. Then only the letters of the TEXT from the position FIRST to the position LAST, both included and counted from 1, go through the cipher, as if they were a text of their own. What comes out stands in their place (with square it can be longer than before), and the letters before and behind it stay as they are. Errors, after "no cipher CIPHER" and "no text TEXT": "FIRST is after LAST" with the two numbers, if FIRST is greater than LAST; "text TEXT has only N letters", if LAST is greater than N.
+
+4. A new command "steps CIPHER" prints a cipher: "cipher CIPHER", then every step with its fields, with one space between them and two spaces before the line, then "end". Numbers are printed without leading zeros. Directly after a step use come the steps of the cipher that it uses, as they are kept in it, in the same way with two more spaces before each line. Error: "no cipher CIPHER".
+
+5. break has a new KIND, beaufort. It tries, for each length from 1 to 20, but not more than the length of the text, one KEY. For it the letters are dealt out to groups as for keys, and each letter of the KEY is the one that explains its group best: that with the highest score, the first one from A to Z if there are several. The score of a letter K is the sum, over all letters L of the group, of how often the letter K - L was counted by learn. Everything else is as for vigenere: the first KEY that gives the text with the highest score is taken, and the line is "beaufort KEY, score S". keys still looks for a KEY for vigenere only.
+
+Example input:
+
+    text plain Meet me at 9 near the 3 old trees, then we meet the men at the tent
+    wheel left EKMFLGDQVZNTOWYHXUSPAIBRCJ Q
+    cipher inner
+      beaufort TEA
+      wheels C left
+    end
+    cipher outer
+      turn 04
+      use inner
+      use none
+      shift 3
+    end
+    cipher outer
+      turn 04
+      use inner
+      shift 3
+    end
+    lock one outer plain
+    print one
+    cipher inner
+      mirror
+    end
+    cipher outer
+      use outer
+      use inner
+    end
+    steps outer
+    lock two outer plain 11 20
+    print plain
+    print two
+    open three outer two 11 20
+    same three plain
+    lock two outer plain 11
+    lock two outer plain 11 10
+    lock two outer plain 11 99
+    lock two other plain 11 10
+    cipher key
+      beaufort LEMON
+    end
+    lock four key plain
+    learn plain
+    break four beaufort back
+    same back plain
+    break four vigenere other
+    text digits 1-2-3!
+    text digits ?!
+    steps nothing
+    list
+Output:
+
+    text plain: 57 letters
+    line 10: no cipher none
+    text one: 57 letters
+       1 NFDMR MMEWM MUMDB DQRML ZUYWH OVVWI FWDWJ KBWCC JODZZ VFVSR
+      51 TCQJK ET
+    cipher outer
+      use outer
+        turn 4
+        use inner
+          beaufort TEA
+          wheels C left
+        shift 3
+      use inner
+        mirror
+    end
+    text two: 57 letters
+       1 MEETM EATNI NENEA RTHET HREEO LDTRE ESTHE NWEME ETTHE MENAT
+      51 THETE NT
+       1 MEETM EATNI EZWIX FRJMD HREEO LDTRE ESTHE NWEME ETTHE MENAT
+      51 THETE NT
+    text three: 57 letters
+    same text
+    line 33: wrong number of fields
+    line 34: 11 is after 10
+    line 35: text plain has only 57 letters
+    line 36: no cipher other
+    text four: 57 letters
+    beaufort LEMON, score 148
+    text back: 57 letters
+    same text
+    vigenere AHPRXVXPKBOTPRFUHBYQ, score 98
+    text other: 57 letters
+    text digits: 11 letters
+    line 46: no letters
+    line 47: no cipher nothing
+    text back: 57 letters
+    text digits: 11 letters
+    text four: 57 letters
+    text one: 57 letters
+    text other: 57 letters
+    text plain: 57 letters
+    text three: 57 letters
+    text two: 57 letters
+    wheel left: EKMFLGDQVZNTOWYHXUSPAIBRCJ Q
+    cipher inner: 1 steps
+    cipher key: 1 steps
+    cipher outer: 2 steps

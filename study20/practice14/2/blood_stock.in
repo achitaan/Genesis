@@ -1,0 +1,66 @@
+# donations
+donate R1 anna O- red
+donate R2 bram O+ red cmv-
+donate R3 cleo A+ red
+donate R4 dirk A- red cmv-
+donate R5 elin B+ red
+donate P1 cleo A+ platelets
+donate P2 anna O- platelets
+donate F1 fred AB+ plasma
+donate F2 elin B+ plasma
+donate R1 gina A+ red
+donate R6 anna A+ red
+donate R7 gina C+ red
+donate R7 gina A+ bone
+donate R7 gina A+ red fresh
+test R1 ok
+test R2 ok
+test R3 ok
+test R4 ok
+test P1 ok
+test P2 ok
+test F1 ok
+test F2 ok
+test R5 reactive
+test R3 ok
+test R9 ok
+donate R8 elin B+ red
+stock
+# patients
+patient noor A+
+patient otto O- cmv-
+patient pia AB+
+patient quin B-
+patient pia O+
+request noor red 2
+request otto red 1
+request otto red 1 urgent
+request quin red 2
+request quin red 2 urgent
+request pia plasma 1
+request quin plasma 1
+request noor platelets 1
+request rosa red 1
+request noor red none
+issue noor
+issue noor
+return P1
+return F1
+day 2
+return R3
+donate R9 cleo A+ red
+issue pia
+day 1
+day 6
+stock
+recall cleo
+recall zed
+request noor red 1
+recall bram
+unit R1
+unit R3
+cancel noor
+cancel quin
+day 45
+transfuse noor
+report

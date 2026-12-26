@@ -1,0 +1,98 @@
+siphon:
+An in-memory table store with a pipeline query language. Each line is one statement. Blank lines and lines whose first non-space character is # are ignored but counted.
+Tokens: names [A-Za-z_][A-Za-z0-9_]*, unbounded integers [0-9]+, texts '[^']*', symbols ( ) , | : = != < <= > >= + - * /. Longest match wins; spaces only separate; other characters are syntax errors. Lowercase words in the forms and EXPR below are reserved, not names.
+  table T (C TYPE, ...)     TYPE: int, text
+  row T (VALUE, ...)     VALUE: integer with optional -, text, null
+  from T | STAGE | ...     zero or more stages
+Lists are never empty. Stages:
+  where EXPR
+  set C = EXPR     replaces C in place or appends it
+  join T on C = D     inner join, C left, D in T; left row order, then T's; nulls never match; T's columns except D are appended
+  group C, ... : AGG, ...     AGG: count as N, sum C as N, max C as N; groups in order of first appearance; null keys are equal
+  sort C [desc], ...     nulls smallest; ties always keep their order
+  keep C, ...     in listed order
+  top INTEGER     first rows
+count counts rows; sum (int only) and max skip nulls, giving null if nothing remains.
+EXPR, loosest first: or; and; not; one optional comparison or postfix "is null"; + -; * /; unary - (repeatable); integer, text, column, (EXPR). Binary operators associate left. Arithmetic takes ints; + also joins two texts. Comparisons take two ints or two texts (ASCII order); "is null" takes either; and, or, not, where take booleans; set rejects booleans. Arithmetic with null gives null, comparison with null false. Division floors; dividing by zero gives null.
+A query prints a header of column names, the rows, then "(N rows)" for every N. Columns are as wide as their widest cell or header, two spaces apart; int columns and headers align right, text left; null prints as -. Trailing spaces are removed. Other statements print nothing.
+Errors print "line N: E" and the statement does nothing else. E is syntax, unknown NAME, duplicate NAME, count or type. The whole line's syntax is checked first, then everything else statically, stage by stage, first problem only:
+- table: T duplicate, then columns.
+- row: T unknown, count, type.
+- EXPR: left operand, right operand, operator type; then the stage's type rule.
+- join: T unknown, C unknown, D unknown, differing types, first clashing appended column duplicate.
+- group: each key unknown, duplicate; each AGG source unknown, type, N duplicate.
+- sort: unknown.
+- keep: each column unknown, duplicate.
+
+gates:
+A simulator for hierarchical logic circuits. Lines are words separated by spaces. Blank lines and lines starting with # are ignored but counted. NAME, LABEL and signals match [a-z][a-z0-9]*. A definition:
+  chip NAME
+  in A ...
+  out X ...
+  KIND LABEL A ... > X ...
+  end
+Inner lines come in any order and may repeat; every "..." list has at least one signal. KIND is not, reg (one input, one output), and, or, xor (two inputs, one output), or an earlier completed chip, with pins in its declaration order. Signals may be used before they are driven. An inner chip's pin and the signal connected to it are one signal.
+Commands, only outside definitions:
+  load NAME     fresh instance: inputs, registers, time 0; no faults
+  set A=B ...     B: 0, 1
+  tick N     1 to 9999 (no leading zero) steps; each loads all registers from their inputs at once
+  fault PATH B     B: 0, 1, off; forces a signal, replacing its earlier fault, or releases it
+  peek PATH     prints PATH=V
+  show     prints "t=T | a=0 b=1 | x=1": inputs, outputs, in declaration order; an empty group prints -
+  stats     prints "not=N and=N or=N xor=N reg=N depth=D" for the flattened circuit; D is the most non-reg gates on a path through no register
+PATH is zero or more inner chip labels, then a signal, joined by dots. Every reader sees a forced value; stored inputs and register bits continue underneath. Signals settle immediately.
+Errors print "line N: E" and the command does nothing. An error inside a definition discards it and skips lines through the next line "end"; an error on "end" itself only discards. If input ends inside a definition without error, print "open NAME". First problem only, in this order:
+- Any line: "syntax" if malformed or not allowed there. A malformed chip line outside a definition skips nothing.
+- chip: "duplicate NAME" if NAME is a chip, gate kind, in, out, chip or end; skipping follows.
+- in: "duplicate A" if already an input or part output. out: "duplicate X" if already an out.
+- part: "unknown KIND"; "duplicate LABEL"; "pins" for wrong counts; per output "duplicate X" if already an input or part output.
+- end: "unknown S" for the first part input, in written order, that nothing drives, then for the first out no part drives; then "loop" if the flattened chip has any cycle through no register.
+- load: "unknown NAME".
+- other commands: "empty" if nothing is loaded; "unknown PATH"; for set, per pair, "unknown A" if not an input, then "duplicate A".
+
+dialer:
+A telephone switchboard with forwarding, groups, hold and transfer. Each line is one command, words separated by spaces; blank lines are ignored. Names match [a-z][a-z0-9]*, except off. Time T starts at 0.
+  line X
+  group G X ...     one or more lines
+  forward X always|busy|noanswer Y|off     Y: line or group
+  call X Y
+  answer X / hang X / hold X / swap X / transfer X
+  wait N     N: [1-9][0-9]*
+  status
+  calls
+A line has at most one active and one held call, and is busy while it has an active one. Holding affects only the holder's side.
+call takes the next ID, from 1, makes X busy, then routes to Y. Routing to a target: if this call was routed to it before, end with loop. A group rings its first non-busy member, ignoring members' forwards, or ends with busy. A line with an always forward routes there; else, if busy, it routes to its busy forward or ends with busy; else it rings.
+A ring reaching age 20 expires during wait (final instant included), by time, then ID. The rung line is released. If a group chose it, the next non-busy member after it rings, else end with noanswer. Otherwise route to its noanswer forward, else end with noanswer. Each new ring has age 0.
+answer: the rung line talks. hang ends the active call: hangup if talking, cancel by a ringing call's caller, reject by the rung line. An ended call leaves both parties, even where held. hold: active becomes held. swap: held becomes active and any active becomes held. transfer: X's active call, then its held call, end with transfer; a new call then talks, its caller X's held partner, its rung line the active partner, each keeping its own side's hold state.
+Events print "T #ID ring L", "T #ID talk CALLER L", "T #ID end REASON".
+status prints "X active=ID held=ID" per line in creation order, - for none. calls prints "#ID CALLER L STATE S" by ID: L is the last rung line or -, STATE ring, talk or the end reason, S seconds since talk began, until the end or now, else 0.
+Errors print "error E" and change nothing. First problem only: "syntax"; then
+- line, group: "duplicate NAME" if already a line or group; each member "unknown X" if not a line, "duplicate X" if repeated.
+- others: "unknown NAME", left to right; X must be a line.
+- call: "busy".
+- answer: "idle" without active call; "state" unless X is being rung.
+- hang: "idle".
+- hold: "idle"; "ringing" if active is ringing; "full" if one is held.
+- swap: "empty" if none held; "ringing".
+- transfer: "idle"; "ringing"; "empty"; "same" if both partners are one line.
+
+reagent:
+A chemistry workbench that balances reactions and plans syntheses in exact fractions. Each line is one command, words separated by spaces; blank lines are ignored.
+SYM is [A-Z][a-z]?, longest match. FORMULA is one or more units without spaces; a unit is SYM or a parenthesised FORMULA, then an optional count [1-9][0-9]*. Substances are equal only if their text is. QTY is digits, digits.digits or digits/digits, positive, denominator nonzero. NAME is [a-z][a-z0-9]*. Quantities print as p, or p/q in lowest terms.
+  atom SYM QTY     sets an atomic mass; prints nothing
+  mass FORMULA     prints "FORMULA M"
+  react NAME F + F ... -> F + F ...     one or more substances per side
+  add FORMULA QTY mol|g     adds to stock (moles = grams / mass); prints nothing
+  run NAME [QTY]
+  make FORMULA QTY     in moles
+  stock
+react finds coefficients conserving every element. If the solution space has dimension two or more, the error is "ambiguous"; otherwise, if no solution is positive throughout, "impossible". It takes the smallest positive integers and prints "NAME: 2 H2 + O2 -> 2 H2O" in written order, omitting coefficient 1.
+run performs the reaction E = QTY times, by default as often as stock allows. The limiting reactant F has the smallest stock / coefficient, earliest written on ties. If that quotient is zero or below E, the error is "short F". Otherwise reactants are removed, products added, and "ran NAME E limit F" printed.
+make obtains the quantity, puts it back in stock, and prints "step I: NAME E" per reaction, in completion order from I = 1, then "made FORMULA QTY". To obtain Q of F:
+1. Withdraw as much as possible from stock, up to Q. If that is Q, done.
+2. If F is already being produced further up the chain, fail with "cycle F".
+3. Try reactions with F on the right, in definition order; if none exists, fail with "short F". E = missing amount / F's coefficient. Obtain each reactant (coefficient times E) in written order, withdrawing it at once. Then the reaction completes, its other products enter stock, and F is handed over.
+4. If a reaction fails, restore stock and steps to just before it and try the next. If all fail, fail with the first one's error. A success is never reconsidered.
+A failed make leaves stock unchanged.
+stock prints "FORMULA N mol G g" per nonzero substance in ASCII order, then "total G g" (0 if empty).
+Errors print "error E" and the command does nothing else. First problem only: "syntax"; "duplicate SYM" (atom) or "duplicate NAME" (react); "unknown NAME" (run); "unknown SYM" for the leftmost undefined element; "duplicate F" for the first substance in a reaction seen earlier on either side; then the errors above.

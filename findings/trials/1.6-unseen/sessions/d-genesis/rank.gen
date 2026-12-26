@@ -1,0 +1,35 @@
+@{
+ l=split(s,"\n")
+ top=nat(trim(l[0]))
+ for line in window(l,1,len(l)) {
+  w=words(line)
+  if len(w)>0 {
+   p=w[0]
+   sc=nat(w[1])
+   sec=nat(w[2])
+   ?att[p]+=1
+   if ?att[p]==1 or sc>?best[p] or (sc==?best[p] and sec<?tm[p]) {
+    ?best[p]=sc
+    ?tm[p]=sec
+   }
+  }
+ }
+ for p in sortedKeys(att) {
+  key=str(2000000-?best[p])+" "+str(1000000+?tm[p])+" "+p
+  ?ord[key]=1
+ }
+ pos=0
+ rank=0
+ prev=""
+ for key in sortedKeys(ord) {
+  f=words(key)
+  p=f[2]
+  cur=f[0]+" "+f[1]
+  pos+=1
+  if cur!=prev {
+   rank=pos
+   prev=cur
+  }
+  if rank<=top {emit(rank,p,?best[p],?tm[p],?att[p])}
+ }
+}

@@ -1,0 +1,1 @@
+count --text c,d --by-text --format csv --stop c,d/x.txt

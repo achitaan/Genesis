@@ -1,0 +1,110 @@
+REGATTA - score a sailing regatta
+
+A sailing club runs handicap races for several divisions of boats. After the weekend somebody types the entries and finish times into text files, and the program works out the results.
+
+  python3 regatta.py [--races] [FILE...]
+
+The files are read in the order given and together form one input; statements in one file may refer to anything in an earlier one. Without a FILE the input is read from stdin. `--races` may stand anywhere and may be repeated without further effect. Every argument that starts with `-` is an option, and any other option than `--races` is a usage error. A usage error, or a file that does not exist or cannot be read, gives exit status 2 and an empty stdout. The program never writes files.
+
+INPUT
+One statement per line, made of words separated by spaces or tabs (also allowed before the first and after the last word). Empty lines and lines whose first word starts with `#` are skipped. A whole number is digits only; leading zeros are allowed. A time is HH:MM:SS, always two digits each, from 00:00:00 to 23:59:59. Upper and lower case differ everywhere. Statements:
+
+  regatta TITLE...               The title: one or more words. Must be the first statement of the
+                                 input and appear only once.
+  discards N...                  One or more whole numbers, each at least 1 and larger than the one
+                                 before. At most once in the input. See SERIES.
+  class NAME DIVISION RATING     A class of boats, the division it sails in and its handicap
+                                 rating, a whole number from 500 to 2000. Class names are unique.
+                                 The first class that names a division creates the division.
+  boat SAIL CLASS HELM...        A boat with its sail number (letters, digits and `-` only, unique
+                                 in the whole input), an existing class and the helm's name, one or
+                                 more words. The boat sails in the division of its class.
+  race NAME DIVISION START       A race of an existing division with its start time. Race names are
+                                 unique in the whole input.
+  finish SAIL TIME [LAPS]        The boat finished at TIME, which is later than the start, after
+                                 LAPS laps, a whole number from 1 to 99; 1 if not given.
+  code SAIL CODE                 The boat has no finish but one of the codes DNC DNS OCS DNF RET
+                                 DSQ DNE RDG.
+  penalty SAIL PERCENT           A penalty, a whole number from 1 to 100.
+
+"Existing" means given in an earlier statement. Names of classes, divisions and races are any single word. `finish`, `code` and `penalty` belong to the last `race` statement before them (other statements may stand between); there must be one, and the boat must exist and sail in the division of that race. A boat has at most one `finish` or `code` in a race, not both. A `penalty` is only allowed after the boat's `finish` in the same race, and once per boat and race. Boats and classes may also be entered after races; everything below counts all boats of the whole input. Words of a TITLE and of a HELM are printed with one space between them.
+
+A statement that is unknown, has too few or too many words or breaks a rule above is faulty. The program then prints only `error: FILE line N` for the first faulty line in reading order (FILE as given on the command line, or `-` for stdin; N counts all lines of that file from 1) and ends with exit status 1. If the input has no statement at all it prints only `error: no regatta`, status 1.
+
+SCORING A RACE
+A race without any `finish` is not counted: it is ignored in all calculations. In each other race:
+- The starters are the boats with a `finish` or with a code other than DNC. A boat of the division that the race does not mention gets DNC.
+- The corrected time of a finisher is E * M * 1000 / (L * R) seconds, rounded to the nearest whole second, halves up. E is the time from start to finish in seconds, L the boat's laps, M the most laps of any finisher in this race, and R the rating of the boat's class.
+- Finishers are placed by corrected time, shortest first: the place is 1 plus the number of finishers with a shorter one, so equal times share a place. Points are equal to the place; boats that share a place each get the average of the places they take up together (two boats at place 2 take up 2 and 3 and get 2.5 points each).
+- The LAST score of a race is the number of starters plus 1. DNS, OCS, DNF, RET, DSQ and DNE get the LAST score. DNC gets the number of boats in the division plus 1.
+- A penalty of P adds LAST * P / 100, rounded to the nearest whole number, halves up, to the finisher's points, but the result is at most LAST. Places and points of others do not change.
+- RDG gets the average of the boat's points in all other counted races of the division, leaving out those where it also has RDG, rounded to the nearest tenth, halves up. If there is no such race it gets the LAST score of this race.
+
+SERIES
+For each division: the number of discards is how many of the numbers N in `discards` are at most the number of counted races (0 without that statement). Each boat drops that many of its scores, the highest first; among equal scores the earlier race is dropped first. A DNE score is never dropped; if too few other scores are left, fewer are dropped. The total is the sum of all scores, the net is the sum of those not dropped. The lowest net is best. Boats with equal net are compared by these rules in turn, until one decides:
+1. The scores not dropped, each boat's sorted from lowest to highest: at the first difference the lower one wins.
+2. All scores, dropped or not, from the last counted race back to the first: at the first difference the lower one wins.
+Boats that are still equal share a rank and are listed by sail number in ASCII order. The rank is 1 plus the number of boats that are better.
+
+OUTPUT
+The title is the first line. Then follow the divisions in the order in which they were created, without those that have no boat. "Races" are listed in input order. A division consists of:
+- an empty line, then `Division NAME: boats B, races C, discards D` (C counted races)
+- only with `--races`: for each race of the division an empty line and then, if it is not counted, `Race NAME not counted`; otherwise `Race NAME start HH:MM:SS starters S` and a table with the headings Place, Sail, Laps, Elapsed, Corrected, Points. It has the finishers by place, equal places by sail number in ASCII order, then the other starters by sail number, with `-` for place, laps and both times. Boats with DNC are not listed. Elapsed and corrected times are H:MM:SS, the hours without leading zeros.
+- an empty line and a table with the headings Rank, Sail, Class, Helm, the name of each race of the division, Total, Net, and one line per boat in rank order.
+Points have exactly one decimal (`7.0`). In the columns Points and of a race, a boat with a code has its points, a space and the code (`5.0 DNF`, `6.0 DNC`), a finisher with a penalty has `PEN` there (`3.0 PEN`). In the series table a dropped score is put in parentheses, `(5.0 DNF)`, and a race that is not counted has `-` for every boat. In every table the cells are left-aligned, each column is as wide as its widest cell including the heading, columns are separated by two spaces, and no line ends with spaces.
+
+EXAMPLE
+The text in files and on stdout is indented by two spaces here.
+File club.txt:
+  # entries
+  regatta Autumn Cup
+  discards 3
+  class Laser Dinghy 1100
+  class Wayfarer Dinghy 1105
+  boat G12 Laser Ann Lee
+  boat G7 Laser Bo Kim
+  boat W3 Wayfarer Cy Dale
+File sunday.txt:
+  race R1 Dinghy 14:00:00
+  finish G12 14:44:00 2
+  finish G7 14:44:00 2
+  finish W3 14:22:06 1
+  race R2 Dinghy 15:00:00
+  finish W3 15:30:00
+  code G7 OCS
+  finish G12 15:33:00
+  penalty G12 20
+  race R3 Dinghy 16:00:00
+  code G12 DNF
+  race R4 Dinghy 16:30:00
+  finish G7 16:50:00
+  code W3 DNE
+Command: python3 regatta.py --races club.txt sunday.txt
+Exit status 0, stdout:
+  Autumn Cup
+
+  Division Dinghy: boats 3, races 3, discards 1
+
+  Race R1 start 14:00:00 starters 3
+  Place  Sail  Laps  Elapsed  Corrected  Points
+  1      G12   2     0:44:00  0:40:00    2.0
+  1      G7    2     0:44:00  0:40:00    2.0
+  1      W3    1     0:22:06  0:40:00    2.0
+
+  Race R2 start 15:00:00 starters 3
+  Place  Sail  Laps  Elapsed  Corrected  Points
+  1      W3    1     0:30:00  0:27:09    1.0
+  2      G12   1     0:33:00  0:30:00    3.0 PEN
+  -      G7    -     -        -          4.0 OCS
+
+  Race R3 not counted
+
+  Race R4 start 16:30:00 starters 2
+  Place  Sail  Laps  Elapsed  Corrected  Points
+  1      G7    1     0:20:00  0:18:11    1.0
+  -      W3    -     -        -          3.0 DNE
+
+  Rank  Sail  Class     Helm     R1     R2         R3  R4         Total  Net
+  1     G7    Laser     Bo Kim   2.0    (4.0 OCS)  -   1.0        7.0    3.0
+  2     W3    Wayfarer  Cy Dale  (2.0)  1.0        -   3.0 DNE    6.0    4.0
+  3     G12   Laser     Ann Lee  2.0    3.0 PEN    -   (4.0 DNC)  9.0    5.0

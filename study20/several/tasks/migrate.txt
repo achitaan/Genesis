@@ -1,0 +1,130 @@
+MIGRATE - database schemas and the SQL that changes them
+
+migrate reads descriptions of database tables, checks them, compares two versions, writes the SQL for SQLite, PostgreSQL or MySQL that leads from one to the other and
+back, and keeps the migrations made so far in a folder.
+
+1. COMMAND LINE
+    python3 migrate/main.py COMMAND [ARGUMENT...] [OPTION...]
+    check  FILE
+    format FILE
+    sql    FILE         [--dialect sqlite|postgres|mysql]
+    diff   OLD NEW      [--format text|sql|json] [--down] [--dialect ...]
+    make   FILE TITLE   [--dir DIR] [--dry-run] [--dialect ...]
+    log                 [--dir DIR]
+COMMAND comes first; options may stand before, between and after the arguments. An option's value is the next argument (`--option=value`, shortened options, an option
+given twice and values that start with `-` do not occur). Defaults: --dialect sqlite, --format text, --dir migrations. TITLE is one or more of a-z, 0-9 and `_`. DIR has
+no `/` at its end.
+
+2. SCHEMA FILES
+White space at both ends of a line is dropped, and tabs count as spaces; then empty lines and lines that start with `#` are ignored. The words of a line are separated
+by one or more spaces. A NAME is a letter a-z followed by any number of a-z, 0-9 and `_`. The lines are:
+    table NAME [was NAME]                begins a table; all other lines belong to the table above them
+    NAME TYPE [MODIFIER...]              a column
+    index NAME, NAME...                  an index over one or more columns, none of them twice
+    unique NAME, NAME...                 the same, as a unique index
+A line that begins with the word table, index or unique is never a column. White space around the commas does not matter. TYPE is int, bigint, bool, text, date,
+timestamp, `varchar(N)` with N from 1 to 9999, or `decimal(P,S)` with P from 1 to 38 and S from 0 to P; no spaces inside, no leading zeros. The modifiers of a column
+stand in any order, each at most once:
+    key              the column is the key of the table; not together with null or unique
+    null             may be empty; without it the column is "not null"
+    unique           the same as a line `unique NAME` with this column at this place
+    default VALUE    a number (`5`, `-1.50`: optional `-`, digits, optionally a point and digits), true, false, or a text in `'` (spaces allowed, `''` for one `'`)
+    -> TABLE.COLUMN  refers to the key of a table, which may also be this one or stand further down
+    was NAME         the former name, for a column or a table (section 4)
+An index is named `ix_TABLE_COLUMN_COLUMN...`, a unique one `uq_TABLE_COLUMN...`, with its columns in the order written. Every command first reads and checks its schema
+files, `diff` OLD before NEW, `make` DIR/schema.txt before FILE. At the first file with problems it prints these, writes nothing, and ends with status 3. A file that
+does not exist gives `FILE:0: cannot read` (but `make` takes a missing DIR/schema.txt for a schema without tables). If a line is none of the above, or stands before the
+first table line without being one, only the first such line is reported, `FILE:LINE: syntax error`; lines are counted from 1 over the whole file. Otherwise all of the
+following problems are printed as `FILE:LINE: TEXT`, sorted by line, and within a line in this order (T is the table, C the column of the line):
+- table line: `duplicate table T` (the name was used further up); `table T has no columns`; `table T needs one key` (it has columns, but not exactly one with `key`);
+  `circular reference T` (following references from T to other tables leads back to T; a reference of a table to itself does not count).
+- column line: `duplicate column T.C` (the name was used further up in this table); `bad default T.C` (int and bigint need a number without point, decimal a number,
+  bool true or false, the others a text, varchar(N) one of at most N characters, `''` counting as one); then the first that is true of `unknown reference X.Y` (no such
+  table or column), `X.Y is not a key` (the column there has no `key`), `type of T.C differs from X.Y` (not exactly the same type).
+- any index: `unknown column T.C`, one line for each such column in the order written; `duplicate index NAME` (an index of this name, in any table, stands further up).
+  A `unique` modifier is an index at its column's line. Names given twice stand for the first one. A schema without tables is allowed.
+
+3. SIMPLE COMMANDS
+- check: prints `ok, T tables, C columns, I indexes` with the three numbers.
+- format: prints the schema in standard form: per table `table NAME`, then its columns, then its indexes in the order of their lines, each of these lines indented by
+  two spaces; one empty line between tables; nothing at all if there are none. Columns are written with single spaces and their modifiers in the order key, null,
+  default, `->`; `was` is left out, and `unique` modifiers become `unique NAME` lines. Column names in index lines are separated by a comma and a space.
+- sql: prints the SQL for all changes from a schema without tables to FILE.
+- log: prints the lines of DIR/journal.txt, or `no migrations` if it does not exist.
+
+4. CHANGES
+Renaming: a table or column of NEW with `was X` is a renamed X of OLD if OLD has X and does not have its new name, NEW does not have X, and nothing further up in NEW
+has already taken X. For columns, OLD and NEW mean the same (or renamed) table there. In all other cases `was` is ignored. Otherwise tables and columns are the same if
+they have the same name. "Kept" tables and columns are the same or renamed ones. Indexes are the same if their kind, table and columns have the same names in OLD and
+NEW, so an index of something renamed is dropped and added. The changes from OLD to NEW, in this order (OLD order and NEW order are the orders in the files):
+    1. drop index     each index of a kept table (OLD order) that NEW does not have
+    2. rename table   NEW order
+    3. add table      those not kept: again and again the first in NEW order that refers to no other table still to be added
+    4. columns        for each kept table in NEW order: rename column (NEW order), drop column (OLD order), add column (NEW order),
+                      alter column (NEW order; a different type, null or default)
+    5. add index      in NEW order each index that OLD does not have, those of added tables included
+    6. drop table     each table of OLD that is not kept (its indexes are not listed), in the reverse of the order in which step 3 would add them to an empty schema
+A kept table whose key column is not the same or renamed one gives `cannot change the key of T`, a kept column whose reference is not the same as before (renamed tables
+and columns are the same) `cannot change the reference of T.C`. Only the first is printed (tables in NEW order, key first, then columns in NEW order), status 4, nothing
+is written. --down shows the way back, the changes from NEW to OLD: OLD and NEW change places in all of the above, and the same things are renamed, now the other way
+round.
+- diff, text: a line per change, or `no changes`. T is the table's new name; an alter line lists what differs, in this order, joined by `; `. In step 1 names are those
+  before the renaming, afterwards those after it.
+    - index ix_people_nick                     + column T.C        - column T.C        + index uq_users_email
+    ~ table people -> users                    ~ column T.OLDNAME -> NEWNAME           - table logs
+    + table teams                              * column T.C: type int -> bigint; null -> not null; default 'a' -> none
+- diff, json: a list of objects `{"action": "alter", "what": "column", "name": "T.C", "detail": "type int -> bigint"}`: action is add, drop, rename or alter; what is
+  table, column or index; name is the word after it in the text form; detail is the new name for rename, what differs for alter, else `""`. Indented by 2 spaces per
+  level, every list element and member on lines of its own, `": "` after keys, `[]` alone if there are no changes.
+- diff, sql: the SQL of section 5, or the line `-- no changes`.
+- make: compares DIR/schema.txt with FILE and prints the changes as text. With --dry-run, or without changes, that is all. Otherwise it writes, making DIR if needed,
+  DIR/NNNN_TITLE.up.sql and DIR/NNNN_TITLE.down.sql, where NNNN is the number of lines in DIR/journal.txt (0 if it is missing) plus 1, with four digits. They begin with
+  a line `-- NNNN_TITLE up (DIALECT)` or `-- NNNN_TITLE down (DIALECT)`, followed by the SQL of the changes or the way back. DIR/schema.txt becomes FILE in standard
+  form, and `NNNN_TITLE DIALECT K`, K being the number of changes, is added to DIR/journal.txt. After the changes it prints `wrote DIR/NNNN_TITLE.up.sql` and the same
+  line for the down file.
+
+5. SQL
+Names are put in `"`, in mysql in a backquote. In capitals as shown, one statement per line except CREATE TABLE:
+    drop index      DROP INDEX "ix_t_a";                       mysql adds ON and the table: DROP INDEX `ix_t_a` ON `t`;
+    rename table    ALTER TABLE "old" RENAME TO "new";                  drop table      DROP TABLE "t";
+    add table       CREATE TABLE "t" (                         a line `  DEFINITION` per column, `,` after all but the last; `);`
+    rename column   ALTER TABLE "t" RENAME COLUMN "old" TO "new";       drop column     ALTER TABLE "t" DROP COLUMN "c";
+    add column      ALTER TABLE "t" ADD COLUMN DEFINITION;     if it is not null and has no default, after a line `-- t.c needs a value in every row`
+    add index       CREATE INDEX "ix_t_a_b" ON "t" ("a", "b");   or CREATE UNIQUE INDEX
+DEFINITION, also used in CREATE TABLE, is `"c" TYPE`, then ` PRIMARY KEY` for the key or ` NOT NULL` for other columns that are not null, then ` DEFAULT VALUE`, then
+` REFERENCES "teams" ("id")`. VALUE is as in the schema file, but true and false are TRUE and FALSE in postgres, 1 and 0 in the others. TYPE is:
+              int      bigint   bool        text  varchar(N)  decimal(P,S)  date  timestamp
+    sqlite    INTEGER  INTEGER  INTEGER     TEXT  TEXT        NUMERIC       TEXT  TEXT
+    postgres  INTEGER  BIGINT   BOOLEAN     TEXT  VARCHAR(N)  NUMERIC(P,S)  DATE  TIMESTAMP
+    mysql     INT      BIGINT   TINYINT(1)  TEXT  VARCHAR(N)  DECIMAL(P,S)  DATE  DATETIME
+Alter column:
+- postgres: a statement for each thing that differs, in the order type, null, default: `ALTER TABLE "t" ALTER COLUMN "c" ` followed by `TYPE BIGINT;`, by
+  `SET NOT NULL;` or `DROP NOT NULL;`, by `SET DEFAULT VALUE;` or `DROP DEFAULT;`.
+- mysql: one statement, ``ALTER TABLE `t` MODIFY COLUMN DEFINITION;`` with the new definition, but with NOT NULL in place of PRIMARY KEY and without REFERENCES.
+- sqlite cannot do it: at the first altered column of a table the table is built anew, and nothing is written for its other altered columns. The lines are CREATE TABLE
+  as above in the new form, but with the name `"new_t"`; `INSERT INTO "new_t" ("a", "b") SELECT "a", "b" FROM "t";` with all columns of the new form; `DROP TABLE "t";`;
+  `ALTER TABLE "new_t" RENAME TO "t";`; and the statements that add those indexes of the table which are in both OLD and NEW, in NEW order.
+
+6. EXIT STATUS
+0: done, also without changes. 2: wrong usage: unknown or missing command, option or argument, a surplus argument, a value of the wrong form; found before any file is
+read; stdout is empty. 3: a schema file has problems. 4: impossible change. Whenever the status is not 0 no file is written or changed and no folder made. Every line of
+output and of written files ends with a newline.
+
+7. EXAMPLE
+migrations/schema.txt and shop.txt are:
+    table people                    table users was people
+      id int key                      id int key
+      name varchar(40)                name varchar(40)
+      index name                      active bool default true
+migrations/journal.txt is `0001_start sqlite 2`. `python3 migrate/main.py make shop.txt users` prints
+    - index ix_people_name
+    ~ table people -> users
+    + column users.active
+    wrote migrations/0002_users.up.sql
+    wrote migrations/0002_users.down.sql
+It writes migrations/schema.txt like shop.txt without `was people`, adds `0002_users sqlite 3` to the journal, and writes 0002_users.up.sql:
+    -- 0002_users up (sqlite)
+    DROP INDEX "ix_people_name";
+    ALTER TABLE "people" RENAME TO "users";
+    ALTER TABLE "users" ADD COLUMN "active" INTEGER NOT NULL DEFAULT 1;
+The down file has, after its first line, the RENAME TO "people", the DROP COLUMN of "active" and the CREATE INDEX of "ix_people_name".

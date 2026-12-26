@@ -1,0 +1,3 @@
+class V = a e i o u
+rule x: V > 0
+rule y: 0 > q / #_#

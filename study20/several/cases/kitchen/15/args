@@ -1,0 +1,1 @@
+shop --format json "Flat Bread:40" --all "5-minute omelette:2"

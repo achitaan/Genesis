@@ -1,0 +1,155 @@
+"""The schema language: reading it and writing it in its standard form."""
+
+import re
+
+from checker import problems
+from errors import BROKEN_SCHEMA, Stop
+from model import Column, Index, Schema, Table, Type
+
+NAME = re.compile(r"[a-z][a-z0-9_]*")
+TOKEN = re.compile(r"\s*('(?:[^']|'')*'|[^\s']+)(?=\s|$)")
+DEFAULT = re.compile(r"'.*'|-?[0-9]+(\.[0-9]+)?|true|false")
+SIZED = re.compile(r"(varchar|decimal)\(([1-9][0-9]{0,3})(?:,(0|[1-9][0-9]?))?\)")
+PLAIN_TYPES = {"int", "bigint", "bool", "text", "date", "timestamp"}
+
+
+class SyntaxProblem(ValueError):
+    pass
+
+
+def _name(text):
+    if not NAME.fullmatch(text):
+        raise SyntaxProblem(text)
+    return text
+
+
+def _type(text):
+    if text in PLAIN_TYPES:
+        return Type(text)
+    match = SIZED.fullmatch(text)
+    if not match:
+        raise SyntaxProblem(text)
+    name, size, scale = match.group(1), int(match.group(2)), match.group(3)
+    if name == "varchar" and scale is None:
+        return Type(name, (size,))
+    if name == "decimal" and scale is not None and int(scale) <= size <= 38:
+        return Type(name, (size, int(scale)))
+    raise SyntaxProblem(text)
+
+
+def _tokens(line):
+    found, position = [], 0
+    while position < len(line):
+        match = TOKEN.match(line, position)
+        if not match:
+            raise SyntaxProblem(line)
+        found.append(match.group(1))
+        position = match.end()
+    return found
+
+
+def _table(tokens, number):
+    if len(tokens) == 2:
+        return Table(_name(tokens[1]), number)
+    if len(tokens) == 4 and tokens[2] == "was":
+        return Table(_name(tokens[1]), number, _name(tokens[3]))
+    raise SyntaxProblem("table")
+
+
+def _index(table, line, number):
+    keyword, _, rest = line.partition(" ")
+    columns = [_name(part.strip()) for part in rest.split(",")]
+    if len(set(columns)) != len(columns):
+        raise SyntaxProblem(line)
+    return Index(table.name, columns, keyword == "unique", number)
+
+
+def _column(table, tokens, number):
+    if len(tokens) < 2:
+        raise SyntaxProblem("column")
+    column = Column(_name(tokens[0]), _type(tokens[1]), number)
+    seen, rest = set(), tokens[2:]
+    while rest:
+        word = rest.pop(0)
+        if word in seen or (word in ("default", "->", "was") and not rest):
+            raise SyntaxProblem(word)
+        seen.add(word)
+        if word == "key":
+            column.key = True
+        elif word == "null":
+            column.null = True
+        elif word == "unique":
+            table.indexes.append(Index(table.name, [column.name], True, number))
+        elif word == "default":
+            column.default = rest.pop(0)
+            if not DEFAULT.fullmatch(column.default):
+                raise SyntaxProblem(word)
+        elif word == "->":
+            other, _, name = rest.pop(0).partition(".")
+            column.reference = _name(other), _name(name)
+        elif word == "was":
+            column.was = _name(rest.pop(0))
+        else:
+            raise SyntaxProblem(word)
+    if column.key and seen & {"null", "unique"}:
+        raise SyntaxProblem("key")
+    return column
+
+
+def _parse(lines, path):
+    schema = Schema()
+    for number, line in enumerate(lines, 1):
+        line = line.strip().replace("\t", " ")
+        if not line or line.startswith("#"):
+            continue
+        try:
+            tokens = _tokens(line)
+            if tokens[0] == "table":
+                schema.tables.append(_table(tokens, number))
+            elif not schema.tables:
+                raise SyntaxProblem(line)
+            elif tokens[0] in ("index", "unique"):
+                table = schema.tables[-1]
+                table.indexes.append(_index(table, line, number))
+            else:
+                table = schema.tables[-1]
+                table.columns.append(_column(table, tokens, number))
+        except SyntaxProblem:
+            raise Stop(BROKEN_SCHEMA, [f"{path}:{number}: syntax error"])
+    return schema
+
+
+def read_schema(path, optional=False):
+    """Read and check a schema; a missing optional file is an empty schema."""
+    try:
+        with open(path, encoding="ascii") as handle:
+            lines = handle.read().split("\n")
+    except OSError:
+        if optional:
+            return Schema()
+        raise Stop(BROKEN_SCHEMA, [f"{path}:0: cannot read"])
+    schema = _parse(lines, path)
+    found = problems(schema)
+    if found:
+        raise Stop(BROKEN_SCHEMA, [f"{path}:{line}: {text}" for line, text in found])
+    return schema
+
+
+def _column_line(column):
+    words = [column.name, str(column.type)]
+    words += ["key"] if column.key else []
+    words += ["null"] if column.null else []
+    words += ["default", column.default] if column.default else []
+    words += ["->", ".".join(column.reference)] if column.reference else []
+    return "  " + " ".join(words)
+
+
+def standard_form(schema):
+    lines = []
+    for table in schema.tables:
+        lines += [""] if lines else []
+        lines.append(f"table {table.name}")
+        lines += [_column_line(column) for column in table.columns]
+        for index in table.indexes:
+            lines.append(f"  {'unique' if index.unique else 'index'} {', '.join(index.columns)}")
+    return lines

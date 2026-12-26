@@ -1,0 +1,10 @@
+title: Crash on save
+status: active
+priority: 1
+owner: ann
+labels: bug, ui
+needs:
+
+2026-03-09 bob: opened
+2026-03-10 ann: status open -> active
+2026-03-11 bob: worked 30m

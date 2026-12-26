@@ -1,0 +1,64 @@
+@{
+ l=split(s,"\n")
+ h=words(l[0])
+ n=nat(h[0],20)
+ rest=max(0,nat(h[1],1000))
+ slots=words("1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20")
+ for f in rows(s,1) {
+  if len(f)<2 {continue}
+  ?dur[f[0]]=nat(f[1],10000)
+  for i,d in f {
+   if i>1 {
+    part=split(d,"+")
+    $deps[f[0]]+=part[0]+" "
+    ?lag[f[0]+" "+part[0]]=max(0,nat(part[1],1000))
+   }
+  }
+ }
+ all=sortedKeys(dur)
+ for p in all {
+  for j in all {
+   if j in good {continue}
+   ?z["miss"]=0
+   for d in words($deps[j]) {if d not in good {?z["miss"]=1}}
+   if ?z["miss"]==0 {$good[j]="y" $order[""]=j+" "+$order[""]}
+  }
+ }
+ for j in words($order[""]) {
+  ?w[j]=?dur[j]+?tail[j]
+  ?z["sum"]+=?dur[j]
+  for d in words($deps[j]) {?tail[d]=max(?tail[d],?w[j])}
+ }
+ todo=sortedKeys(good)
+ for j in todo {
+  for d in words($deps[j]) {$kids[d]+=j+" " ?need[j]+=1}
+ }
+ for step in todo {
+  ?z["r"]=1000000000000
+  ?z["fr"]=1000000000000
+  for j in todo {if ?end[j]==0 and ?need[j]==0 {?z["r"]=min(?z["r"],?ready[j])}}
+  for k,x in slots {if k<n {?z["fr"]=min(?z["fr"],?free[x])}}
+  t=max(?z["r"],?z["fr"])
+  $z["j"]=""
+  $z["w"]=""
+  for j in todo {
+   if ?end[j]>0 or ?need[j]>0 or ?ready[j]>t {continue}
+   if $z["j"]=="" or ?w[j]>?w[$z["j"]] {$z["j"]=j}
+  }
+  for k,x in slots {if k<n and $z["w"]=="" and ?free[x]<=t {$z["w"]=x}}
+  j=$z["j"]
+  e=t+?dur[j]
+  ?end[j]=e
+  ?free[$z["w"]]=e+rest
+  ?z["m"]=max(?z["m"],e)
+  ?z["late"]+=t-?ready[j]
+  ?z["count"]+=1
+  emit(t,e,$z["w"],j)
+  for x in words($kids[j]) {
+   ?need[x]-=1
+   ?ready[x]=max(?ready[x],e+?lag[x+" "+j])
+  }
+ }
+ for j in all {if j not in good {emit("blocked",j)}}
+ emit("makespan",?z["m"],"idle",mul(n,?z["m"])-?z["sum"],"wait",?z["late"]/max(1,?z["count"]))
+}

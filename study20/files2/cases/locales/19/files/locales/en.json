@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "Photo Box",
+    "tagline": "Keep your pictures, safely"
+  },
+  "menu": {
+    "file": {
+      "open": "Open {file}...",
+      "save": "Save",
+      "save_as": "Save \"{file}\" as"
+    },
+    "help": "Help"
+  },
+  "errors": {
+    "disk": "Disk full: {free} of {total} left",
+    "net": "No connection.\nTry again.",
+    "path": "Bad path C:\\{dir}\t(tab)"
+  },
+  "note": "  indented ",
+  "blank": "",
+  "count": {
+    "one": "{n} picture",
+    "many": "{n} pictures"
+  }
+}

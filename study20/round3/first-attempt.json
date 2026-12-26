@@ -1,0 +1,371 @@
+[
+ {
+  "program": "round3_opus1_buildplan",
+  "built": true,
+  "seconds": 4.62,
+  "proof": [
+   12,
+   0,
+   8,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus1_elevator",
+  "built": true,
+  "seconds": 2.51,
+  "proof": [
+   8,
+   0,
+   6,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus1_flatten",
+  "built": true,
+  "seconds": 3.75,
+  "proof": [
+   6,
+   0,
+   3,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus1_league",
+  "built": true,
+  "seconds": 3.84,
+  "proof": [
+   4,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus1_nonogram",
+  "built": true,
+  "seconds": 3.64,
+  "proof": [
+   5,
+   0,
+   4,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus1_outline",
+  "built": true,
+  "seconds": 2.46,
+  "proof": [
+   5,
+   0,
+   1,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus1_recipes",
+  "built": false,
+  "seconds": 0.1,
+  "proof": [],
+  "message": "/tmp/w/r3a/round3_opus1_recipes.py:27: divmod() is only supported on integers\n"
+ },
+ {
+  "program": "round3_opus1_stackvm",
+  "built": true,
+  "seconds": 2.77,
+  "proof": [
+   6,
+   0,
+   17,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus2_buildplan",
+  "built": true,
+  "seconds": 4.21,
+  "proof": [
+   16,
+   0,
+   7,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus2_elevator",
+  "built": true,
+  "seconds": 2.17,
+  "proof": [
+   8,
+   0,
+   6,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus2_flatten",
+  "built": true,
+  "seconds": 3.87,
+  "proof": [
+   6,
+   0,
+   3,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus2_league",
+  "built": true,
+  "seconds": 3.96,
+  "proof": [
+   4,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus2_nonogram",
+  "built": true,
+  "seconds": 3.36,
+  "proof": [
+   4,
+   0,
+   3,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus2_outline",
+  "built": true,
+  "seconds": 2.48,
+  "proof": [
+   5,
+   0,
+   1,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_opus2_recipes",
+  "built": false,
+  "seconds": 0.09,
+  "proof": [],
+  "message": "/tmp/w/r3a/round3_opus2_recipes.py:26: divmod() is only supported on integers\n"
+ },
+ {
+  "program": "round3_opus2_stackvm",
+  "built": true,
+  "seconds": 2.76,
+  "proof": [
+   5,
+   0,
+   17,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet1_buildplan",
+  "built": true,
+  "seconds": 3.92,
+  "proof": [
+   24,
+   0,
+   8,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet1_elevator",
+  "built": true,
+  "seconds": 2.69,
+  "proof": [
+   8,
+   0,
+   7,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet1_flatten",
+  "built": true,
+  "seconds": 3.88,
+  "proof": [
+   2,
+   0,
+   2,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet1_league",
+  "built": true,
+  "seconds": 3.41,
+  "proof": [
+   5,
+   0,
+   3,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet1_nonogram",
+  "built": true,
+  "seconds": 3.26,
+  "proof": [
+   5,
+   0,
+   4,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet1_outline",
+  "built": true,
+  "seconds": 2.52,
+  "proof": [
+   5,
+   0,
+   1,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet1_recipes",
+  "built": true,
+  "seconds": 4.12,
+  "proof": [
+   7,
+   0,
+   8,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet1_stackvm",
+  "built": true,
+  "seconds": 2.54,
+  "proof": [
+   6,
+   0,
+   17,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet2_buildplan",
+  "built": true,
+  "seconds": 4.74,
+  "proof": [
+   24,
+   0,
+   8,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet2_elevator",
+  "built": true,
+  "seconds": 2.19,
+  "proof": [
+   8,
+   0,
+   7,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet2_flatten",
+  "built": false,
+  "seconds": 0.08,
+  "proof": [],
+  "message": "/tmp/w/r3a/round3_sonnet2_flatten.py:51: this input encoding is not supported yet\n"
+ },
+ {
+  "program": "round3_sonnet2_league",
+  "built": true,
+  "seconds": 3.86,
+  "proof": [
+   5,
+   0,
+   2,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet2_nonogram",
+  "built": true,
+  "seconds": 2.95,
+  "proof": [
+   7,
+   0,
+   3,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet2_outline",
+  "built": true,
+  "seconds": 2.34,
+  "proof": [
+   5,
+   0,
+   1,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet2_recipes",
+  "built": true,
+  "seconds": 4.24,
+  "proof": [
+   6,
+   0,
+   8,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "round3_sonnet2_stackvm",
+  "built": true,
+  "seconds": 2.67,
+  "proof": [
+   6,
+   0,
+   17,
+   1
+  ],
+  "message": ""
+ }
+]

@@ -1,0 +1,10 @@
+[quiet]
+level=INFO
+source=mail
+count=2
+within=300
+pause=300
+[db]
+source=db-*
+level=ERROR
+group=source

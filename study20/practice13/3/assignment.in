@@ -1,0 +1,38 @@
+# summer fair volunteers
+solve
+task gate 2
+task grill
+task stage
+task parking 3
+task firstaid
+task gate
+task bouncy 0
+person ana gate=1 grill=4 stage=9
+person ben grill=1 gate=2
+person cho stage=2 grill=3 parking=8
+person dev parking=1 gate=5
+person eli grill=1 stage=1
+person fay gate=3 parking=3 stage=7
+person gil parking=6
+person ana gate=1
+person hal cellar=2
+person ivy gate=lots
+person jo gate
+person kim stage=5000
+person lou gate=4 grill=2 parking=4
+solve
+forbid ben grill
+forbid eli stage
+require gil parking
+require fay stage
+require ana firstaid
+require ben grill
+require zed gate
+forbid gil parking
+require fay gate
+solve
+person max firstaid=10 gate=1
+person ned firstaid=50
+require max gate
+solve
+dance ana

@@ -1,0 +1,39 @@
+@{
+ hd=words(s)
+ def0=hd[0]
+ for [op,who,path,dec] in rows(trim(s),1) {
+  if op=="rule" {
+   $rule[who+" "+path]=dec
+   continue
+  }
+  $cur["dec"]=def0
+  $cur["src"]="default"
+  $cur["pre"]=""
+  if "* /" in rule {
+   $cur["dec"]=$rule["* /"]
+   $cur["src"]="*:/"
+  }
+  k=who+" /"
+  if k in rule {
+   $cur["dec"]=$rule[k]
+   $cur["src"]=who+":/"
+  }
+  for p in split(path,"/") {
+   if p=="" {continue}
+   $cur["pre"]+="/"+p
+   e="* "+$cur["pre"]
+   if e in rule {
+    $cur["dec"]=$rule[e]
+    $cur["src"]="*:"+$cur["pre"]
+   }
+   m=who+" "+$cur["pre"]
+   if m in rule {
+    $cur["dec"]=$rule[m]
+    $cur["src"]=who+":"+$cur["pre"]
+   }
+  }
+  emit($cur["dec"],$cur["src"])
+  ?n[$cur["dec"]]+=1
+ }
+ emit("allowed",?n["allow"],"denied",?n["deny"])
+}

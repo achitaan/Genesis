@@ -1,0 +1,1 @@
+history --person zoe --last 4 --format json

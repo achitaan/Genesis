@@ -1,0 +1,2 @@
+table a note 'x'
+  id int key note ''

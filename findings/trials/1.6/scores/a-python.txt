@@ -1,0 +1,5 @@
+cost 7/7 failed cases []
+plan 20/20 failed cases []
+paired 11/11 failed cases []
+history 5/5 failed cases []
+4/4 programs, 43/43 checks

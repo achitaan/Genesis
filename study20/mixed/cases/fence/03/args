@@ -1,0 +1,1 @@
+show -f csv -o rules.csv -p guests school.fw

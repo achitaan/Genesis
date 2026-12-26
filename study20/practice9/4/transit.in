@@ -1,0 +1,45 @@
+# the valley network
+line Red: Alder -3- Birch -4- Cedar -5- Dock -2- Elm
+line Blue: Fir -4- Birch -6- Grove -3- Hazel
+line Green: Cedar -2- Grove -4- Ivy -5- Juniper -3- Cedar
+walk Elm Hazel 9
+walk Juniper Kiln 4
+line Ferry: Larch -12- Moss
+hubs
+islands
+route Alder Hazel
+route Fir Elm
+route Alder Kiln
+route Alder Moss
+penalty 0
+route Alder Hazel
+penalty 10
+route Alder Hazel
+penalty 3
+reach Alder 12
+reach Larch 5
+critical
+mst
+eccentric
+tour Alder Hazel Kiln Elm
+tour Alder Moss
+close Grove
+route Alder Hazel
+route Grove Elm
+critical
+islands
+reopen Grove
+reopen Grove
+close Atlantis
+line Red: Alder -1- Fir
+line Bad: Alder Birch
+line Odd: Alder -0- Fir
+walk Alder Alder 3
+walk Alder Fir soon
+penalty lots
+route Alder
+route Alder Narnia
+reach Alder soon
+tour Alder
+teleport Alder Moss
+hubs 5

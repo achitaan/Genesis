@@ -1,0 +1,53 @@
+# numbers and vectors
+2 * 3 + 4
+1 2 3 + 10 20 30
+_5 max 2.5 _7
+- 1 2 3
+%4
+10 % 4 5
+3 | iota 7
+# arrays
+x <- 3 4 rho iota 12
+x
+flip x
++/ x
+max/ +/ x
+-/ 1 2 3 4
++\ iota 6
+x[2;1 3]
+x[;4]
+x[3;5]
+2 2 3 rho iota 5
+(iota 4) o.* iota 5
+x , 3 1 rho 0
+# functions
+mean <- {(+/ w) % rho w}
+mean 3 4 8
+fact <- {w <= 1 : 1 ; w * self w - 1}
+fact 20
+gcd <- {w = 0 : a ; w self w | a}
+84 gcd 36
+primes <- {n <- iota w ; (2 = +/ 0 = flip n o.| n) pick n}
+primes 40
+sort <- {w[grade w]}
+sort 5 3 _2 9 0
+gcd/ 12 18 30
+total <- +/
+total 1 2 3
+3 9 in 1 2 3
+iota 0
+# mistakes
+1 2 + 1 2 3
+1 % 0
+y + 1
+(1 + 2
+{self w} 1
+9 ^ 9 ^ 9 ^ 9
+2 $ 3
+x[1]
+1 +
+rho <- 3
+0.1 + 0.2
+2 ^ 0.5
+2 pick x
+{w + 1

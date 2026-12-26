@@ -1,0 +1,3 @@
+table people
+  id int key note 'Number'
+  name varchar(40)

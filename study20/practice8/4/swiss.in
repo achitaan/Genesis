@@ -1,0 +1,47 @@
+round
+player Anand 2750
+player Botez 2300
+player Carlsen 2830
+player Ding 2780
+player Eljanov 2650
+player Firouzja 2760
+player Giri 2740
+player Anand 2000
+player Zed abc
+player Lonely
+round
+round
+player Late 1500
+result 1 1-0
+result 1 0-1
+result 9 draw
+result 2 maybe
+result 2 draw
+result 3 0-1
+standings
+round
+result 1 draw
+result 2 forfeit-black
+result 3 1-0
+crosstable
+withdraw Botez
+withdraw Nobody
+round
+result 1 1-0
+result 2 0-1
+result 3 draw
+round
+result 1 forfeit-white
+result 2 draw
+result 3 1-0
+standings
+crosstable
+withdraw Anand
+withdraw Carlsen
+withdraw Ding
+withdraw Eljanov
+round
+withdraw Firouzja
+withdraw Giri
+round
+dance

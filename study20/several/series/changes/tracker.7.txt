@@ -1,0 +1,55 @@
+Please change the program "tracker" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+Not every project works in the same way: some want a review or a test before an issue is done. Until now the only status between open and closed is
+active. From now on a project decides which steps lie between them.
+
+1. THE STEPS OF A PROJECT
+    steps  S,S...
+- Like every command it also takes --store. It sets the steps of the project, one or more, in the order in which the work goes through them. A step
+  has the form of a label, none is named twice, and open, done and dropped cannot be steps; otherwise it is wrong usage. White space around the
+  parts does not matter. A project whose steps have not been set has the single step active.
+- The statuses of a project are now, in this order: open, its steps, done, dropped. This order replaces the old one wherever statuses are ordered:
+  for the KEY `status` of --sort and for the groups of `board`. Only done and dropped are closed.
+- In project.txt the steps stand in a line `steps: active, review` directly after the line `labels` and before the own fields. If active is the only
+  step, the line is left out and does not occur in the files; so all files written so far remain valid. In the file of an issue the
+  status must be one of the project's statuses, else it does not have the right form.
+- The command prints `steps open -> active -> review -> done` with the new steps between open and done. If the project already has just these steps
+  in this order, it prints `no change` and writes nothing. Refused: `#ID is S` for the first issue, by number, whose status S would no longer
+  be one of the project's statuses. Only project.txt changes.
+
+2. GOING FROM STATUS TO STATUS
+- The ways are now: from open to the first step or to dropped; from a step to the next step (from the last one to done), back to any earlier step or
+  to open, and to dropped; from done and dropped to open. Everything else is refused as before, `#ID cannot go from OLD to NEW`. With the single
+  step active these are the old rules.
+- `status=VALUE` in `set`: a VALUE that does not have the form of a label is wrong usage. If it has the form but is not a status of the project, it
+  is no longer wrong usage, but refused with the reason `unknown status VALUE`, which is checked before step 1 of this change.
+- If a project has two or more steps, an issue must be finished by somebody else than its owner. If the status is set to done and --by is the owner
+  that the issue has at this moment, there is a new last reason of the field: `#ID has to be finished by somebody else than P`. It comes after
+  `#ID waits for ...`.
+
+3. QUERIES
+`status` with a VALUE that does not have the form of a label is wrong usage. A VALUE that has the form but is not a status of the project is no
+longer wrong usage, but gives the reason `unknown status VALUE`. It is checked at the same time as the comparisons of own fields: the first
+comparison from the left that gives a reason, of the one kind or the other, decides.
+
+4. TIME ON OPEN ISSUES
+Up to now `work` is refused for an open issue. This is taken back, there is no reason `#ID is open` any more. Instead, `work` on an open issue also
+begins it: if none of the other reasons forbids it, the status goes to the first step. The event of this change, for example
+`status open -> active`, is recorded just before the event with the work, with the same day and person, and a line `#ID status open -> active` is
+printed before the usual line.
+
+5. EXAMPLE
+`python3 tracker/main.py steps coding,review` with the files issues/project.txt and issues/0001.txt:
+    name: Notes app            title: Crash on save
+    people: ann, bob           status: open
+    labels: bug, ui            priority: 1
+                               owner: ann
+                               labels: bug
+                               needs:
+                               (an empty line)
+                               2026-03-09 bob: opened
+prints `steps open -> coding -> review -> done`, and issues/project.txt gets the fourth line `steps: coding, review`. Nothing else changes. If #1
+were active, it would print `refused: #1 is active` with status 4. After the command `work 1 2h --by ann --on 2026-03-12` prints
+`#1 status open -> coding` and `#1 worked 2h, 2h in all`, and `set 1 status=review status=done --by ann --on 2026-03-13` prints
+`refused: #1 has to be finished by somebody else than ann`.

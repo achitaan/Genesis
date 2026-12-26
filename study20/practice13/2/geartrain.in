@@ -1,0 +1,85 @@
+gear A 20 on motor              # no machine yet
+
+machine Workshop winch
+gear A 19 on motor module 2
+gear B 57 on middle module 2
+gear C 17 on middle module 3
+gear D 60 on drum module 3
+mesh A B
+mesh C D efficiency 96
+drive motor 1450 rpm 2.2 kW
+load drum 100 Nm
+
+machine Pillar drill
+pulley P 90 on motor
+pulley Q 225 on spindle
+pulley R 60 on motor
+pulley S 60 on pump
+belt P Q
+belt R S crossed
+gear Lone 30 on shelf
+drive motor 1420 rpm 0.37 kW
+load spindle 5 Nm
+load pump 0.4 Nm
+
+machine Gate opener
+worm W 2 on motor
+gear G 40 on output
+sprocket S1 15 on output
+sprocket S2 45 on gate
+mesh W G efficiency 65
+chain S1 S2
+drive motor 2800 rpm 0.1 kW
+load gate 80 Nm
+
+machine Four square rig
+gear A 20 on left module 2.2
+gear B 40 on right module 2.2
+gear C 12 on left
+gear D 24 on right
+mesh A B
+mesh C D
+drive left 100 rpm 1 kW
+
+machine Three gears in a ring
+gear A 20 on one
+gear B 25 on two
+gear C 30 on three
+mesh A B
+mesh B C
+mesh C A
+drive one 60 rpm 0.1 kW
+
+machine Worm backwards
+gear G 40 on wheel
+worm W 1 on screw
+mesh G W
+drive wheel 10 rpm 1 kW
+
+machine Fast grinder
+pulley P 300 on motor
+pulley Q 100 on stone
+belt P Q
+drive motor 2900 rpm 1.5 kW
+
+machine No motor
+gear A 20 on one
+
+machine Full of mistakes
+gear A 20.5 on one
+gear B 20 on one module 2
+gear B 30 on two
+gear C 30 on two module 3
+gear D 0 on two
+pulley P 80 on two module 1
+mesh B C
+mesh B Z
+gear E 15 on one
+mesh B E
+belt B C
+mesh E C efficiency 120
+drive attic 100 rpm 1 kW
+drive one fast rpm 1 kW
+sprocket S 9 on two
+mesh S E
+grease everything

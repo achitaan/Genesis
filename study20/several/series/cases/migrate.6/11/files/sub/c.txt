@@ -1,0 +1,3 @@
+include ../a.txt
+table c
+  id int key

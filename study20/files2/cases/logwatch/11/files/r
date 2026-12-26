@@ -1,0 +1,7 @@
+[w]
+contains = hit
+count = 3
+within = 10
+[p]
+contains = hit
+pause = 10

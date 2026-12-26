@@ -1,0 +1,46 @@
+# the city network
+line Red 6 Harbour -3- Old Market -2- Cathedral -4- University -5- Airport Road -7- Airport
+line Blue 8 West Park -3- Cathedral -3- Central -4- East Gate -6- Stadium
+line Green 12 Harbour -5- Central -6- Science Park -4- University
+line Red 5 A -1- B
+line Grey 0 A -1- B
+line Loop 5 Central
+walk Old Market, Central, 9
+walk Stadium, Science Park, 7
+walk Nowhere, Central, 5
+walk Stadium, Central
+zone 1 Harbour, Old Market, Cathedral, Central
+zone 2 West Park, East Gate, University, Science Park
+zone 3 Airport Road, Airport, Stadium
+zone x Central
+route Harbour -> Airport
+route West Park -> Stadium at 08:50
+route harb -> sci at 17:05
+route harb -> sci at 17:05 fewest
+route Airport -> Airport
+route Airport -> Harbour at 23:45
+route Airport -> Harbour at 24:00
+route West Park -> Airport at 05:00
+route C -> Harbour
+route Atlantis -> Harbour
+route Harbour to Airport
+reach Central 10
+reach Cathedral 2
+reach Cathedral ten
+weak
+close Cathedral
+route West Park -> Stadium at 08:50
+route Harbour -> University
+route Harbour -> Cathedral
+suspend Green
+route Harbour -> Science Park
+route Harbour -> Science Park fewest
+weak
+suspend Red
+route Harbour -> Airport
+suspend Pink
+resume Red
+resume Green
+open Cathedral
+teleport Harbour
+reach Stadium 30

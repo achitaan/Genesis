@@ -1,0 +1,12 @@
+regatta Harbour Week
+discards 2
+class Din1 Dinghy 1141
+class Kee1 Keel 980
+boat D98-1 Din1 Ole Holm
+boat NED13-2 Din1 Pia Lee
+boat D78-3 Din1 Ann Ames
+boat IRL93-4 Din1 Hal Wick
+boat IRL4-5 Kee1 Ann Lee
+boat D88-6 Kee1 Gus Reed
+boat NED98-7 Kee1 Ole Holm
+boat IRL30-8 Kee1 Hal Birk

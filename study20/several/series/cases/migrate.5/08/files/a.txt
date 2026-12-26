@@ -1,0 +1,4 @@
+table a
+  id int key
+  x text unique
+  y int

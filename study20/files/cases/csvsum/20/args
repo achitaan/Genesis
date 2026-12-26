@@ -1,0 +1,1 @@
+data/2023 --by region --format csv --out history.csv

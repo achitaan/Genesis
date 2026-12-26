@@ -1,0 +1,125 @@
+GATES - check, tabulate and simulate digital circuits
+
+An electronics course describes its circuits in a small language. The program checks a design, prints truth tables and runs test scripts with a clock. A solution is a folder `gates` with `main.py`, which starts it, and other files beside it.
+
+  python3 gates/main.py check DESIGN [--top MODULE]
+  python3 gates/main.py table DESIGN [--top MODULE] [--format text|csv]
+  python3 gates/main.py run DESIGN SCRIPT [--top MODULE] [--format text|csv|vcd] [--out FILE]
+
+COMMAND LINE
+The command comes first; options and file names follow in any order. An option takes the next argument as its value; if an option is repeated the last one counts. Every argument that starts with `-` is an option, and no value may start with `-`. The default format is text. Exit status 2, with nothing written to stdout or to files, for: no command or an unknown one, an option that the command does not have, a missing or impossible value, a wrong number of files, a DESIGN or SCRIPT that cannot be read, an `--out` FILE that is a folder or lies in a folder that does not exist, a `--top` MODULE that the design does not have, and a `table` for a module that has none (see below). These are found before errors in the design or script, except the last two: an unknown MODULE is reported only if no line of the design is faulty, and a missing table only if the design is also free of loops.
+
+DESIGN FILES
+One statement per line. `#` starts a comment that runs to the end of the line; lines without a statement are skipped. Spaces and tabs may stand between any two symbols, names and numbers, and are needed only where two names or numbers would touch. A name is a letter or `_` followed by letters, digits or `_`; no name is reserved. A number is decimal (`12`), hexadecimal (`0x1F`, either case of digit, small `x`) or binary (`0b101`, small `b`); directly after it no letter, digit or `_` may follow. Statements:
+
+  module NAME                          starts a module; modules do not nest
+  input NAME[:WIDTH] ...               one or more inputs
+  output NAME[:WIDTH] = EXPR           one output and its value
+  wire NAME[:WIDTH] = EXPR             an inner signal and its value
+  reg NAME[:WIDTH] [@START] = EXPR     a register: it holds START (a number, 0 if not given) at
+                                       first and takes the value of EXPR at every clock edge
+  use LABEL = MODULE(INPUT = EXPR, ...)   a part: another module, with a value for each input
+  end                                  ends the module
+
+WIDTH is a number of bits from 1 to 64; 1 if not given. Signals are unsigned numbers of that width. START must fit in the width. Within a module, statements may stand in any order and an EXPR may use every signal of its module, also those of later lines. MODULE must have ended before the line of the `use`; without inputs the brackets are empty: `use u = m()`.
+
+An EXPR is built from these, the most binding first. Every value has a width:
+  NAME                     an input, output, wire or reg of the same module
+  LABEL.NAME               an output of the part LABEL
+  S[I]  S[H:L]             bit I, or bits H down to L, of a signal S (one of the two forms above);
+                           bit 0 is the lowest; H >= L; the width is H-L+1; I, H, L are numbers
+  N  N'WIDTH               a constant; its width is 1 if not given; N must fit in it
+  { EXPR, ... }            the values joined, the first one highest; at most 64 bits together
+  ( EXPR )
+  ~A                       every bit inverted
+  A + B   A - B            modulo 2 to the width
+  A == B  A != B  A < B  A <= B  A > B  A >= B      1 if true, otherwise 0; the width is 1
+  A & B
+  A ^ B
+  A | B
+  C ? A : B                A if C is 1, otherwise B; C has width 1
+Both sides of a two-sided operator, and A and B after `?`, must have the same width, which is also the width of the result except in comparisons. Operators of the same line group from the left, but comparisons cannot follow each other (`a < b < c` is faulty), and `c ? x : d ? y : z` means `c ? x : (d ? y : z)`; between `?` and `:` any EXPR may stand. The value given to an output, wire, reg or part input must have exactly its width.
+
+ERRORS IN A DESIGN
+They give exit status 3, and stdout has only the line `design error in line N` or `design error: loop`; no file is written. All modules are checked, in three stages:
+1. Form. The first line, from the top, that is not a statement as described: unknown or misplaced words, a statement outside a module, a WIDTH out of range, a constant or START that does not fit. If the file ends inside a module, N is the line of its `module`; if the file has no module at all, N is 1.
+2. Rules. The lowest numbered line that breaks one of these: module names are unique; a module has at least one output (N is the line of its `module`); the names of the signals and parts of a module are all different; a `use` names an earlier module and gives each of its inputs exactly once and nothing else; and everything said above about names, bits and widths in an EXPR. Of things with the same name, the later one is faulty and the first one is what others refer to. If a `use` does not name an earlier module, every EXPR with its LABEL is faulty too.
+3. Loops. In the chosen module with its parts, no wire, output or part input may depend on itself, directly or through others. A value depends on every signal named in its EXPR (even if only some bits are used), an output of a part on what its own EXPR names inside the part, and so on. A reg depends on nothing.
+
+The chosen module is the one given with `--top`, otherwise the last one of the file.
+
+CHECK
+Prints these lines about the chosen module, with all its parts, their parts and so on (every `use` counts anew):
+  module NAME
+  inputs N, bits B           the inputs of the chosen module only, and their widths added up
+  outputs N, bits B          likewise
+  registers N, bits B        all regs, also inside parts
+  instances N                all parts at all levels
+  uses NAME N                for each module used as a part: how often, sorted by NAME in ASCII order
+
+TABLE
+Only for a chosen module without any reg, also inside its parts, whose inputs have at most 12 bits together. The columns are the inputs and then the outputs in order of declaration, headed by their names. There is one row for each combination of inputs, counting up from all 0, where the first input is the most significant part of the count and the last input changes fastest. Without inputs there is one row. Values are decimal. In format text every cell is right-aligned to the widest cell of its column including the heading, with one space between columns. In format csv cells are joined with commas.
+
+RUN
+The script has one statement per line, with comments, spaces and numbers as in a design. A SIGNAL is a signal of the chosen module or, after the labels of parts, one inside them: `q`, `u1.q`, `u1.u2.t`; any input, output, wire or reg.
+  watch SIGNAL ...            record these signals; only before all statements other than `watch`;
+                              several `watch` add up; no signal twice
+  set INPUT=N ...             give inputs of the chosen module new values; all inputs are 0 at first
+  step [N]                    run N clock cycles, 1 to 1000000; 1 if not given
+  expect SIGNAL=N ...         compare the present values of signals with N
+Every N after `=` must fit in the width of its signal. If a `set` names an input twice the last value counts. A faulty line gives exit status 4 and only `script error in line N` on stdout, for the first faulty line; then nothing is run and no file is written.
+
+Outputs, wires and part inputs always have the value that follows from the present inputs and registers. A clock cycle first records the values of the watched signals (without any `watch`: the inputs and then the outputs of the chosen module, in order of declaration) and then all registers, at all levels, take their new values at the same moment, computed from the values before. Cycles are counted from 0 through the whole script. The record is printed to stdout or, with `--out`, written to FILE instead (replacing it):
+- text and csv: as for TABLE, with a first column `cycle` and the signals as written in SIGNAL form without spaces; one row per cycle; only the headings if there was no cycle.
+- vcd: the lines of the example below, where column K, counted from 0, has the identifier `sK`. The `$var` lines have width, identifier and signal. Then for each cycle in which a watched signal differs from the cycle before, and for cycle 0, the line `#CYCLE` and a line for each signal that differs (all in cycle 0), in column order: `1s0` for a signal of width 1, otherwise `b101 s0` with the value in binary without leading zeros (`b0 s0`). The last line is `#` and the number of cycles run.
+After the record, stdout has one line for each failed comparison, in the order in which they were made, `line N cycle C: SIGNAL is V, expected W`, with the line in the script, the number of cycles run before, and decimal values; and last `cycles C, checks K, failed F`, where K counts the compared signals. A failed comparison does not stop the run. The exit status of `run` is 1 if any failed; it is 0 in all other cases without an error, also for `check` and `table`. Every line of a file written ends with a newline.
+
+EXAMPLE
+The text in files and on stdout is indented by two spaces here.
+File count.gd:
+  # a counter with two digits
+  module digit
+    input step clear
+    reg q:2 @1 = clear ? 0'2 : step ? q + 1'2 : q
+    output value:2 = q
+    output carry = step & q == 3'2
+  end
+
+  module counter
+    input go
+    use low = digit(step = go, clear = 0)
+    use high = digit(step = low.carry, clear = value[3])
+    output value:4 = {high.value, low.value}
+  end
+File count.gs:
+  watch go value high.q
+  set go=1
+  step 3    # shows 5, 6, 7
+  expect value=8 low.q=1
+  set go=0
+  step
+Command: python3 gates/main.py run count.gd count.gs --format vcd --out count.vcd
+Exit status 1, stdout:
+  line 4 cycle 3: low.q is 0, expected 1
+  cycles 4, checks 2, failed 1
+File count.vcd afterwards:
+  $timescale 1 ns $end
+  $scope module counter $end
+  $var wire 1 s0 go $end
+  $var wire 4 s1 value $end
+  $var wire 2 s2 high.q $end
+  $upscope $end
+  $enddefinitions $end
+  #0
+  1s0
+  b101 s1
+  b1 s2
+  #1
+  b110 s1
+  #2
+  b111 s1
+  #3
+  0s0
+  b1000 s1
+  b10 s2
+  #4

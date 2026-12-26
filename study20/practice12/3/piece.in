@@ -1,0 +1,54 @@
+# start with two lines
+load "the quick brown fox\njumps over the dog"
+print
+insert 4 "very "
+append "\nthe end."
+delete 0 4
+replace -4 3 "fin"
+print
+pieces
+mark fox 16
+mark dog -13
+stats
+move 16 4 0
+print 1 1
+stats
+find "the"
+subst "the" "a"
+print
+undo
+undo 2
+redo
+print
+where 25
+begin
+insert 0 "# "
+append "\t(draft)"
+commit
+print
+undo
+begin
+delete 0 10
+rollback
+redo
+stats
+subst "zebra" "x"
+# errors
+insert 999 "x"
+delete 0 999
+delete x 1
+move 0 2 500
+find ""
+print 3 2
+commit
+begin
+begin
+undo
+rollback
+undo 0
+redo 99
+explode
+insert 1
+load "unterminated
+undo 99
+print

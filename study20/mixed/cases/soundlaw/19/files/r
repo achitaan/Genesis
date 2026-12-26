@@ -1,0 +1,3 @@
+; nothing yet
+rule a: a>b
+stage s1

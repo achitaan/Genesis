@@ -1,0 +1,1 @@
+scan rules.txt logs --name '*.log' --name 'app.log.?' --name 'x*y'

@@ -1,0 +1,1 @@
+may.csv june.csv --by product --calc sum:amount --where 'region!=east' --where 'amount>=3' --format json

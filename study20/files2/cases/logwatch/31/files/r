@@ -1,0 +1,5 @@
+[a]
+level = WARN
+contains = x
+contains = y
+level = INFO

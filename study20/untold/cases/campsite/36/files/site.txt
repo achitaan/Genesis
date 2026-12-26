@@ -1,0 +1,8 @@
+season summer 2027-06-01 2027-08-31   # and autumn?
+category tent 2 5 6.50
+price tent summer 26.00
+pitch tent T1-T3
+extra power 3.50 night
+discount long 10% when nights >= 7 or (season is summer and guests=1)
+tax 1.20
+discount odd 5% when nights > 2 and

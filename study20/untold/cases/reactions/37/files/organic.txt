@@ -1,0 +1,13 @@
+reaction aspirin: C7H6O3 + (CH3CO)2O -> C9H8O4 + CH3COOH
+have C7H6O3 2.05 g
+have (CH3CO)2O 5.4 g
+got C9H8O4 2.11 g
+reaction ester: CH3COOH + C2H5OH -> CH3COOC2H5 + H2O
+want CH3COOC2H5 250 g at 65 %
+reaction ferment: C6H12O6 -> C2H5OH + CO2
+have C6H12O6 4.5 kg
+got C2H5OH 2.0 kg
+reaction octane: C8H18 + O2 -> CO2 + H2O
+have C8H18 0.7 kg
+reaction explosive: C3H5(NO3)3 -> CO2 + H2O + N2 + O2
+have C3H5(NO3)3 100 g

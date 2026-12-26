@@ -1,0 +1,50 @@
+[event]
+name = Harbour Autumn Cup
+discards = 3:1 6:2
+discards = 3:one
+colour = blue
+
+[boats]
+GBR12, Ada North, Harbour, 1100
+GBR7,  Ben Reed, Harbour, 1050
+IRL3,  Cara Quinn, Lough, 1000
+IRL9,  Dan Foley, Lough
+FRA5,  Elise Roy, Baie, 980
+FRA5,  Someone Else, Baie
+NED1,  Finn
+NED2,  Gijs Bakker, Meer, fast
+
+[race 1]
+GBR12 1:06:00
+GBR7  1:03:00     # ties with GBR12 on corrected time
+IRL3  1:01:10
+IRL9  1:02:45
+FRA5  0:57:30
+
+[race 2]
+GBR12 0:55:10
+GBR7  0:51:00
+IRL3  OCS
+IRL9  0:50:20
+FRA5  0:50:01
+FRA5  0:52:00
+USA1  0:50:00
+
+[race 3]
+GBR12 dnf
+GBR7  0:71:00
+GBR7  1:10
+GBR7  1:11:00
+IRL3  1:05:00
+IRL9  1:06:00
+FRA5  DNE
+too many words here
+
+[protests]
+ignored line
+
+[race 4]
+IRL3  0:45:00
+IRL9  0:44:10
+GBR12 0:50:00
+FRA5  DSQ

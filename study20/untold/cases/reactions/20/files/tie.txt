@@ -1,0 +1,8 @@
+reaction tie: N2 + H2 -> NH3
+have H2 3 mol
+have N2 1 mol
+got NH3 2.5 mol
+reaction only-second: N2 + H2 -> NH3
+have H2 0.75 mol
+have H2 750 mmol
+got NH3 1 mol

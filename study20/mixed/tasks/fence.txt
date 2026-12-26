@@ -1,0 +1,129 @@
+fence - check and test firewall policies
+
+I look after the network of a school. Our firewall rules live in text files that several people
+edit. Before I load a change I want to know that the files are right, what the rules do to given
+packets, and which rules and definitions never have any effect.
+
+    python3 fence/main.py check [-p NAME] FILE
+    python3 fence/main.py show  [-p NAME] [-f FORMAT] [-o OUT] FILE
+    python3 fence/main.py test  [-p NAME] [-f FORMAT] [-o OUT] FILE PACKETS
+    python3 fence/main.py audit [-p NAME] [-f FORMAT] [-o OUT] FILE
+
+Options stand between the command and the files, in any order; if one is repeated, the last one
+counts. -p names the policy to look at (default main). FORMAT is text (default), csv or json. With
+-o the report goes to the file OUT, which is replaced, and nothing is printed on stdout.
+
+POLICY FILES
+# starts a comment to the end of the line; blank lines are ignored. The parts of a line are
+separated by one or more blanks (so "->", ":", "=", "{" and "}" stand alone). A NAME is a letter
+followed by any number of letters, digits, - and _ ; upper and lower case differ. The words any,
+tcp, udp, icmp and log are not NAMEs. Outside of a policy a line has one of these forms:
+    include PATH              reads another file at this point; PATH is relative to the folder of
+                              the file with this line. A file already read is not read again.
+    address NAME = ITEM...    one or more items
+    service NAME = ITEM...
+    policy NAME default ACTION {      starts a policy, which ends with the line "}" in the same
+                              file; ACTION is allow or deny
+Inside of a policy:
+    ACTION ITEM... -> ITEM... : ITEM... [log]       a rule: from, to and services, each one or more
+                              items; a last part log on the line is the option, never an item
+    use NAME                  the rules of another policy stand here
+
+An address item is one of: any; an address (10.1.0.7); a block (10.1.0.0/16, /0 to /32, where the
+address must be the first one of the block); a range (10.1.0.5-10.1.0.9, first not above last); the
+NAME of an address definition. A service item is one of: any; tcp or udp, all ports; tcp/80;
+udp/1000-2000 (ports 0 to 65535, first not above last); icmp; the NAME of a service definition.
+Numbers are decimal without unnecessary leading zeros. A ! directly before any item takes it away:
+a list means everything in its items without ! except everything in its items with !, whatever
+their order. Names can be used before the line that defines them, also in other files. Addresses,
+services and policies are three separate groups of names.
+
+THE RULES of a policy are its rule lines in order, with the rules of the used policy in place of
+each use line, and so on (the default of a used policy does not matter). They are numbered from 1.
+A rule reached twice occurs twice. The first rule that contains the source, the target and the
+service of a packet decides; if there is none, the default of the policy decides. The PLACE of a
+line is written PATH:LINE, lines counted from 1. PATH is the path from the current folder without
+. and .. parts (fw/../a.fw is a.fw). Two paths that are the same in this form are the same file.
+
+ERRORS IN POLICY FILES are looked for in four stages. If a stage finds errors, all errors of this
+stage are reported and the later stages are left out. Each is a line "PLACE: MESSAGE", and there is
+at most one per line of a file:
+1. "syntax error": the line has none of the forms allowed where it stands. An item list may contain
+   any parts here, but "->" must occur exactly once in a rule and ":" exactly once, after it. Also
+   the policy line of a policy that is not closed before the end of its file. Outside of a policy,
+   a line that starts with the word policy opens one even if it is wrong.
+   If there is no syntax error: "bad item ITEM" for the first part of the item lists (written with
+   its ! if it has one) that is neither one of the items above nor a NAME; or, for an include
+   line, "cannot read PATH", with PATH in the form that is used in PLACE.
+2. "duplicate name NAME" for a definition or policy whose name an earlier line of the same group
+   already has, in the order in which lines are read (an included file before the line after its
+   include). Otherwise "unknown name NAME" for the first name in the item lists or after use, given
+   without !, that is not defined.
+3. "circular name NAME" for each address, service and policy line whose name leads back to itself
+   through the names it uses, directly or through others.
+4. "empty set" for each address, service and rule line with an item list that contains nothing.
+Errors are ordered by file, in the order in which the program began to read the files, then by line.
+
+COMMANDS. All commands first check FILE with everything it includes. If there are errors, only the
+error lines are printed. Otherwise, if there is no policy of the name wanted, only "no policy NAME"
+is printed. After that PACKETS is read, and if it is right, the command does its work.
+check prints "ok: F files, A addresses, S services, P policies, R rules": the number of files read
+and of address, service, policy and rule lines in all of them.
+The other commands make a report. In it, a set of addresses is shown as the ranges in it, as long
+as possible, in rising order, joined with single blanks: FIRST-LAST, or only the address if it is a
+single one; the full set is any. A set of services likewise: tcp/N or tcp/N-M for each range of tcp
+ports, or tcp for all of them, then the same for udp, then icmp; the full set is any.
+show   "N. ACTION FROM -> TO : SERVICES [PLACE]" for each rule, with " log" directly after
+       SERVICES if it has the option. Last line: "default ACTION".
+test   PACKETS has one packet per line, "SOURCE TARGET SERVICE" with blanks between: two single
+       addresses and tcp/N, udp/N or icmp. Comments and blank lines as above. If lines are wrong,
+       only "PACKETS:LINE: bad packet" is printed for each, the file as in the command. Report: for
+       each packet "LINE: ACTION SOURCE -> TARGET : SERVICE by PLACE", where PLACE is that of the
+       deciding rule or the word default, and " log" at the end if the deciding rule has log.
+       Last line: "P packets, A allowed, D denied, L logged".
+audit  First, for each rule that decides no packet at all because the rules before it already decide
+       everything it contains: "N. PLACE KIND by N, N". The numbers after by are those of all rules
+       that decide at least one of the packets this rule contains. KIND is redundant if
+       all of them have the same ACTION as this rule, otherwise shadowed. Then, for each address,
+       service and policy line, in the order of errors, "PLACE unused GROUP NAME" (GROUP is
+       address, service or policy) if the policy looked at does not use it, directly or through
+       other names; that policy itself counts as used. Last line: "R rules, F findings", R being
+       the rules of the policy, F the lines before.
+
+csv is a heading line and one line for each line of the text report except the last, the values
+joined with commas and nothing quoted. json has one line for each of the same, without heading, as
+{"KEY":VALUE,"KEY":VALUE} with no blanks around : and , and the keys in the order of the heading:
+    show   number,action,from,to,services,log,place
+    test   line,action,source,target,service,by,log
+    audit  kind,number,place,by,group,name
+In audit, group and name are empty for rules; number is 0 and by is empty for unused. log is yes or
+no in csv, true or false in json; number and line are numbers in json; by in audit is joined with
+single blanks in csv and a list such as [1,2] in json. Everything else is a string in json. Sets
+are written as in the text. File names contain only letters, digits and . _ - /
+
+EXIT STATUS. 2: wrong usage (such as an unknown command, option or FORMAT, an option that the
+command does not have, a wrong number of files), FILE or PACKETS cannot be read, or OUT cannot be
+written; nothing is on stdout. 1: errors in the policy files or in PACKETS, or no such policy; the
+messages are on stdout even with -o, and OUT is neither created nor changed. 3: audit has findings.
+Otherwise 0. OUT is written last; its folder must exist. No other file is ever changed.
+
+EXAMPLE: python3 fence/main.py test main.fw packets.txt
+main.fw:
+    include lib/names.fw
+    policy main default deny {
+      allow office -> web : http
+      deny any -> 10.0.0.0/8 : any log
+    }
+lib/names.fw:
+    address office = 10.1.0.0/16 !10.1.9.0/24
+    address web = 10.0.1.5
+    service http = tcp/80 tcp/443
+packets.txt:
+    10.1.2.3 10.0.1.5 tcp/443
+    10.1.9.3 10.0.1.5 tcp/443
+    10.1.2.3 8.8.8.8 udp/53
+Output (exit status 0, no file changed):
+    1: allow 10.1.2.3 -> 10.0.1.5 : tcp/443 by main.fw:3
+    2: deny 10.1.9.3 -> 10.0.1.5 : tcp/443 by main.fw:4 log
+    3: deny 10.1.2.3 -> 8.8.8.8 : udp/53 by default
+    3 packets, 1 allowed, 2 denied, 1 logged

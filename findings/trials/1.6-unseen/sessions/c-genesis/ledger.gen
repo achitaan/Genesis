@@ -1,0 +1,41 @@
+@{
+ fee=0
+ for [a,b,c,d] in rows(s) {
+  if b=="" {fee=nat(a)}
+  elif a=="open" {
+   if ?acc[b]==1 {?n["exists"]+=1}
+   else {
+    ?acc[b]=1
+    ?lim[b]=nat(c)
+    ?n["accepted"]+=1
+   }
+  }
+  elif a=="deposit" {
+   v=nat(c)
+   if ?acc[b]!=1 {?n["unknown"]+=1}
+   elif v<1 or v>1000000 {?n["amount"]+=1}
+   else {
+    ?bal[b]=satAdd(?bal[b],v)
+    ?n["accepted"]+=1
+   }
+  }
+  else {
+   v=nat(d)
+   if ?acc[b]!=1 or ?acc[c]!=1 {?n["unknown"]+=1}
+   elif b==c {?n["same"]+=1}
+   elif v<1 or v>1000000 {?n["amount"]+=1}
+   else {
+    cost=satAdd(v,fee)
+    if satAdd(?bal[b],?lim[b])<cost {?n["limit"]+=1}
+    else {
+     ?bal[b]=satAdd(?bal[b],0-cost)
+     ?bal[c]=satAdd(?bal[c],v)
+     ?n["fees"]=satAdd(?n["fees"],fee)
+     ?n["accepted"]+=1
+    }
+   }
+  }
+ }
+ emit(tallies(n,"accepted exists unknown same amount limit fees"))
+ for id in sortedKeys(acc) {emit(id,?bal[id],?lim[id])}
+}

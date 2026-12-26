@@ -1,0 +1,22 @@
+table towns
+  id int key
+  name text
+
+table roads
+  id int key
+  start int -> towns.id
+  goal int -> towns.id
+  owner int null -> firms.id
+  length decimal(6,1) default 0
+  index start, goal
+  unique goal
+
+table firms
+  id int key
+  name text
+
+table tolls
+  road int
+  year int
+  price int null
+  key road, year

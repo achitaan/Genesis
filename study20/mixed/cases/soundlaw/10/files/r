@@ -1,0 +1,10 @@
+; insertion
+class V = a e i o u
+class C = p t k s l r n
+rule a: 0 > e / #_sC
+rule b: 0 > t / n_s, l_s
+rule c: 0 > ih / C_#
+rule d: 0 > x / _ ! V_, _V
+rule e: 0 > 0 / _
+rule f: 0 > a / #_#
+rule g: t > 0

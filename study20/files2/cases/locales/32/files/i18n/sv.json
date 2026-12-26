@@ -1,0 +1,71 @@
+{
+  "export": {
+    "text": {
+      "short": ""
+    },
+    "title": "sv ready {n} new new",
+    "error": {
+      "short": ""
+    },
+    "old_export": "sv old"
+  },
+  "basket": {
+    "hint": "sv page your item",
+    "title": "sv ready order price now please",
+    "old_basket": "sv old"
+  },
+  "history": {
+    "text": {
+      "long": ""
+    },
+    "label": "",
+    "hint": "sv now name item order",
+    "error": {
+      "short": "sv name {name} is"
+    },
+    "old_history": "sv old"
+  },
+  "account": {
+    "label": "sv page check price of later",
+    "button": "sv order {n} now your",
+    "hint": "sv list, {date} of please please new \"date\"",
+    "error": {
+      "short": "sv again now ready",
+      "long": "sv page {name} item list item"
+    },
+    "old_account": "sv old"
+  },
+  "filter": {
+    "text": {
+      "short": "sv ready price new",
+      "long": "sv date your file"
+    },
+    "button": "sv is {date} again",
+    "old_filter": "sv old"
+  },
+  "checkout": {
+    "button": "sv your {n} now of date check the",
+    "error": {
+      "long": "sv the new later date your now"
+    },
+    "old_checkout": "sv old"
+  },
+  "gallery": {
+    "hint": "sv check your order later",
+    "text": {
+      "short": "sv list \"ready\"",
+      "long": "sv file price"
+    },
+    "button": "sv open the",
+    "old_gallery": "sv old"
+  },
+  "dialog": {
+    "error": {
+      "long": "sv price {name} list list your the"
+    },
+    "text": {
+      "short": "sv new, later \"again\""
+    },
+    "old_dialog": "sv old"
+  }
+}

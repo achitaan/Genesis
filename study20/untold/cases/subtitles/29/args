@@ -1,0 +1,1 @@
+join --output new/j.vtt good.srt folder.srt none.vtt

@@ -1,0 +1,110 @@
+filer - sort files into folders by rules, with a journal and undo
+
+Write the command line program "filer". It moves, copies and deletes files as a rules file says and can undo its runs.
+
+=== COMMAND LINE ===
+  filer [--rules FILE] [--journal FILE] run SOURCE... --into TARGET [options]      (plan has the same form)
+  filer [--rules FILE] [--journal FILE] undo [--steps N | --all]
+The rules file is by default filer.ini (undo does not look at it), the journal filer.log. Options of run and plan:
+  --into TARGET       required: the folder that the files go to; it need not exist
+  --recursive         also take files in subfolders of SOURCE, at any depth
+  --only GLOB         take only files whose name matches; repeatable, one match is enough
+  --skip GLOB         leave out files whose name matches; repeatable, one match is enough
+  --on-clash MODE     number, skip or replace; wins over the setting "clash"
+  --drop-duplicates   delete a file instead of moving it if its target has the same contents
+  --quiet             print only the summary line
+--rules and --journal stand before the command. After the command its options and arguments come in any order, but the
+SOURCEs stand together. An option and its value are two arguments; the forms --name=VALUE, shortened names and values
+that begin with "-" are not used. If an option that is not repeatable is given twice, the last one counts. SOURCE and
+TARGET are relative folders such as in or in/2024, without "." or ".." parts and without "/" at the end. The rules file
+and the journal are never in a place where a run would touch them. Names contain no tabs or line breaks. Usage errors:
+no or an unknown command, an unknown option, a missing or superfluous argument or value, a MODE not listed, N not a
+whole number of at least 1, --steps together with --all.
+=== RULES FILE ===
+Spaces around a line are ignored, and so are empty lines and lines that begin with "#" or ";". Every other line is a
+section header "[settings]" or "[rule NAME]" (NAME of letters, digits, "-" and "_", one space before it), or KEY =
+VALUE, belonging to the section above it. The first "=" separates; spaces around KEY and VALUE are ignored; VALUE may
+be empty (which for a FOLDER means TARGET itself); all of it is case-sensitive. There are no comments behind a value
+and no quotes or escapes.
+Keys of [settings] (the section may be missing, and may stand anywhere):
+  clash = number|skip|replace    what to do if the target exists, default number
+  ignore-case = yes|no           whether all GLOBs, also those of the command line, ignore case; default no
+  default = FOLDER               folder for files that fit no rule; without this key they stay where they are
+Keys of a rule:
+  match = GLOB, GLOB, ...        required; spaces around each GLOB are ignored, none may be empty
+  action = move|copy|delete|keep default move; keep leaves the file where it is
+  folder = FOLDER                the folder below TARGET, default empty
+  rename = TEXT                  the new file name, default {name}
+  min-size = N, max-size = N     the file has at least / at most N bytes; digits only, no default
+In a GLOB "*" stands for any number of characters, also none, "?" for exactly one, and every other character for
+itself. A GLOB has to match the whole file name (without folders). The rule for a file is the first one in the file
+whose match and sizes fit. The key "default" acts like a last rule named "default" that matches everything, moves, and
+has only this folder. FOLDER and TEXT may contain these placeholders, for the file in/2024/scan.v2.PDF:
+  {name} scan.v2.PDF    {stem} scan.v2    {ext} .PDF    {type} pdf    {parent} 2024    {rule} the rule's NAME
+  {count} how many files this rule has been used for in this run, this one included, over all SOURCEs, with at
+          least three digits: 001, 002, ... Files count also if they are then skipped or duplicates.
+{ext} begins at the last "." of the name; if there is none, or only one at the very start, {ext} is empty and {stem}
+is the name. {type} is {ext} in lower case without its ".", or "none" if nothing is left. Empty parts of FOLDER, after
+filling in, are dropped: "a//b/" is a/b.
+The rules file is wrong if it cannot be read, a line has none of the forms above, KEY = VALUE stands before the first
+header, a section or a key in a section is given twice, a section, key or value is not one described here, a rule has
+no match, FOLDER or TEXT has a "{" or "}" outside a placeholder, FOLDER begins with "/" or has a part "." or "..", or
+TEXT contains "/" or none of {name}, {stem} and {count}. This is checked for all rules, whatever they are used for.
+=== RUN ===
+Files and folders whose name begins with "." are ignored below a SOURCE. The files are listed before anything is
+changed: the SOURCEs in the order given, within each the files sorted by their path below SOURCE, compared character
+by character by ASCII code, "/" being a character like others. Left out are files below TARGET, files that --only or
+--skip exclude, and files already listed for an earlier SOURCE. A path is written as SOURCE/path. Then the files are
+dealt with one by one, each seeing the results of the ones before. In the lines below PATH is the file and DEST its
+target, TARGET/folder/new name:
+  - no rule, or action keep: nothing is printed; the file counts as left.
+  - action delete: "delete PATH"; the file is deleted.
+  - DEST is a folder, or a folder on the way to DEST exists as a file: "stop PATH: DEST"; the run ends here, and this
+    file and the later ones stay as they are and are not counted.
+  - no file DEST: "move PATH -> DEST" or "copy PATH -> DEST". Missing folders are made.
+  If the file DEST exists, the first of these that applies:
+  - --drop-duplicates, action move, and both files have the same contents: "duplicate PATH = DEST"; PATH is deleted.
+  - mode skip: "skip PATH: DEST"; nothing is changed.
+  - mode number: "-1" is put before the {ext} part of the new name, or "-2", "-3", ... , the first for which nothing
+    exists; then as if that were DEST, with "->".
+  - mode replace: DEST is overwritten: "move PATH => DEST" or "copy PATH => DEST".
+At the end, also after "stop", comes the summary: "moved 3, copied 0, deleted 1, duplicates 0, skipped 0, left 0".
+Folders that become empty stay. plan prints exactly what run would print, with the same exit status, but writes nothing.
+=== JOURNAL ===
+run appends one line for each change, in order, with four fields separated by tabs: the number of the run, the kind
+(move, copy, delete or duplicate), PATH, and DEST ("-" for delete). The number is one more than that in the last line
+of the journal, or 1 if there is no journal. A run that changed nothing writes nothing. Changes before a "stop" are
+written. Folders for the journal are made if missing.
+undo takes back the last N runs in the journal (default 1; all if there are fewer; --all: all), the last change first.
+For each change it prints one line:
+  - delete: "lost PATH"; nothing can be done.
+  - copy: DEST is deleted, whatever it contains now: "removed DEST".
+  - move: DEST is moved back to PATH, duplicate: DEST is copied to PATH; missing folders are made: "restored PATH".
+  - instead "failed PATH", and nothing is changed for this one, if there is no file DEST, or, for move and duplicate,
+    if PATH exists or a folder on the way to it exists as a file.
+Files that were overwritten do not come back. Then the lines of these runs are removed from the journal, also those
+that were lost or failed; a journal without lines is deleted. At the end: "runs 1, undone 2, lost 1, failed 0".
+=== EXIT STATUS ===
+2 for usage errors. 1, before anything is changed, if the rules file is wrong, a SOURCE is not a folder, TARGET is a
+file, or undo finds no journal. In all these cases stdout is empty. 1 also after "stop" and if a line of undo says
+"failed". Otherwise 0. Messages about errors go to stderr.
+=== EXAMPLE: filer run inbox --into sorted ===
+Files before: filer.ini        and, each with one line:
+[settings]                     inbox/draft.tmp                    x
+default = other                inbox/inv7.pdf                     seven
+[rule invoices]                inbox/logo.png                     logo
+match = inv*.pdf, bill*.pdf    inbox/readme                       hello
+folder = money/{parent}        sorted/pictures/png/logo.png       older logo
+rename = {count}-{name}
+[rule pictures]                Files after, but for filer.ini and filer.log:
+match = *.png, *.jpg           sorted/money/inbox/001-inv7.pdf    seven
+folder = pictures/{type}       sorted/other/readme                hello
+[rule rubbish]                 sorted/pictures/png/logo-1.png     logo
+match = *.tmp                  sorted/pictures/png/logo.png       older logo
+action = delete
+Stdout, and the new filer.log, which has one tab where <T> stands:
+delete inbox/draft.tmp                                          1<T>delete<T>inbox/draft.tmp<T>-
+move inbox/inv7.pdf -> sorted/money/inbox/001-inv7.pdf          1<T>move<T>inbox/inv7.pdf<T>sorted/money/inbox/001-inv7.pdf
+move inbox/logo.png -> sorted/pictures/png/logo-1.png           1<T>move<T>inbox/logo.png<T>sorted/pictures/png/logo-1.png
+move inbox/readme -> sorted/other/readme                        1<T>move<T>inbox/readme<T>sorted/other/readme
+moved 3, copied 0, deleted 1, duplicates 0, skipped 0, left 0

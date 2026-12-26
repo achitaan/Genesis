@@ -1,0 +1,5 @@
+include parts/b.txt
+table a note 'First'
+  id int key
+  b bigint null -> b.id
+include ./parts/../parts/d.txt

@@ -1,0 +1,80 @@
+layer base
+  name = shop
+  workers = 4
+  [server]
+  host = localhost
+  port = 8080
+  url = http://${server.host}:${server.port}/${name}
+  tls.enabled = false
+  [log]
+  level = info
+  sinks = ["stdout"]
+  format = "${name} says ${$user}"
+  [db]
+  dsn = postgres://${db.user:-app}@${db.host}/main
+  pool = ${workers}
+  retries = [1, 2
+  = 5
+  options = {"a": 1}
+  nested = [[1]]
+end
+layer prod when env=prod
+  [server]
+  host = shop.example
+  port = "443"
+  lock tls
+  tls.enabled = true
+  [log]
+  sinks += syslog
+  sinks += ["file", "mail"]
+  level ?= debug
+  [db]
+  host = db1
+  timeout ?= 2.5
+  !password
+  what is this
+end
+layer local
+  workers = null
+  [server]
+  tls.enabled = false
+  tls.cert.file = x.pem
+  !tls
+  port.number = 1
+  [log]
+  !level
+end
+
+get server.url
+get db.dsn
+get log.format
+trace server.host
+fact env=prod
+fact env
+show server
+show cache
+get db.dsn
+get db.pool
+trace server.tls.enabled
+trace log.sinks
+diff base prod
+diff base moon
+check
+export env
+export ini
+export yaml
+layer loops
+  a = ${b}
+  b = x${c.d}
+  c.d = ${a}
+end
+layer loops
+get a
+check
+layer fix
+  !c
+  b = "it's ${workers}"
+  !a
+end
+export json
+layer open

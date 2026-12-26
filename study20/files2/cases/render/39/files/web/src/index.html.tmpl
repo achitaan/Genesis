@@ -1,0 +1,14 @@
+<html>
+% include _head.html
+<body class={{ theme | default "light" | quote }}>
+<ul>
+% for page in pages
+  <li><a href="{{ page | lower }}.html">{{ page }}</a></li>
+% end
+</ul>
+% if analytics
+<script src="{{ analytics }}"></script>
+% end
+<p>{{ pages | join " - " | upper }}</p>
+</body>
+</html>

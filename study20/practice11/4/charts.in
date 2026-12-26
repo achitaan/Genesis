@@ -1,0 +1,48 @@
+# sales figures
+data sales
+region, units, price, month, note
+North, 120, 9.50, 1, "launch, soft"
+South, 85, 10.25, 2,
+East, 240, 8.75, 3, promo
+West, 60, 11.00, 4,
+Central, , 9.99, 5, delayed
+"North East", 175, 9.20, 6, promo
+Islands, 15, 14.50, 7, new
+Overseas, 1250, 7.10, 8, bulk
+end
+title Sales overview
+table sales
+table sales sort=units desc=yes style=markdown
+table sales sort=note style=plain
+bar sales region units width=50
+title Distribution
+hist sales price bins=5
+hist sales units
+scatter sales units price width=40 height=10
+spark sales price
+summary sales
+# error paths
+table missing
+bar sales region note
+bar sales region colour
+hist sales price bins=0
+table sales style=fancy
+table sales colour=red
+pie sales region units
+spark sales
+data bad
+a,b
+1
+end
+data empty
+a,b
+end
+summary empty
+data 'oops
+table "sales
+data twice
+x,x
+end
+data open
+a,b
+1,2

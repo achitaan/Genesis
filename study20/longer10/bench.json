@@ -1,0 +1,66 @@
+{
+ "longer10_opus1_twist": {
+  "python": 0.5398,
+  "native": 0.567
+ },
+ "longer10_opus2_twist": {
+  "python": 0.5189,
+  "native": 0.4329
+ },
+ "longer10_sonnet1_twist": {
+  "python": 0.6234,
+  "native": 0.4171
+ },
+ "longer10_sonnet2_twist": {
+  "python": 0.542,
+  "native": 0.3947
+ },
+ "longer10_opus1_land": {
+  "python": 0.451,
+  "native": 0.1045
+ },
+ "longer10_opus2_land": {
+  "python": 0.3127,
+  "native": 0.064
+ },
+ "longer10_sonnet1_land": {
+  "python": 3.052,
+  "native": 0.6642
+ },
+ "longer10_sonnet2_land": {
+  "python": 8.8214,
+  "native": 1.7529
+ },
+ "longer10_opus1_editor": {
+  "python": 0.5375,
+  "native": 0.1029
+ },
+ "longer10_opus2_editor": {
+  "python": 0.4196,
+  "native": 0.3522
+ },
+ "longer10_sonnet1_editor": {
+  "python": 0.515,
+  "native": 0.3991
+ },
+ "longer10_sonnet2_editor": {
+  "python": 0.4591,
+  "native": 0.3932
+ },
+ "longer10_opus1_hotel": {
+  "python": 1.8117,
+  "native": 0.2267
+ },
+ "longer10_opus2_hotel": {
+  "python": 1.267,
+  "native": 0.2566
+ },
+ "longer10_sonnet1_hotel": {
+  "python": 6.3678,
+  "native": 1.2575
+ },
+ "longer10_sonnet2_hotel": {
+  "python": 2.8408,
+  "native": 0.5217
+ }
+}

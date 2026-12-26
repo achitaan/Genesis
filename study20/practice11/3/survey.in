@@ -1,0 +1,45 @@
+q region choice North|South|West
+q commute choice Bus|Bike|Car|Walk
+q satisfaction scale 1 5
+q minutes number
+q minutes number
+q broken scale 5 1
+q colour rainbow
+freq region
+freq commute
+freq satisfaction
+freq shoe
+stats minutes
+stats minutes by commute
+stats satisfaction by region
+stats region
+cross region commute
+cross commute satisfaction
+cross region region
+pivot region
+---
+id,region,commute,satisfaction,minutes
+1,North,Bus,3,35
+2,North,Bike,4,20
+3,South,Car,2,50
+4,south,Car,3,45
+5,West,Walk,5,10
+6,West,Bike,5,15
+7,North,Bus,2,40
+8,South,Bus,1,65
+9,North,Car,4,25
+10,West,Walk,4,12.5
+11,East,Bus,3,30
+12,North,,4,22
+13,South,Bike,7,18
+14,West,Car,x,abc
+15,North,Walk,3,
+16,South,Car,2,55
+16,South,Car,2,55
+,North,Bus,3,30
+17,North,Train,4,inf
+18,West,Bike,4,17,extra
+19,South,Bus,2
+20,North,Bike,5,19
+21,West,Car,3,33
+22,South,Walk,4,8

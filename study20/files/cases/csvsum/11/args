@@ -1,0 +1,1 @@
+bad2.csv bad.csv --skip-bad --by product --calc count --calc sum:units --where 'region=north' --rejects r.txt --out out.txt

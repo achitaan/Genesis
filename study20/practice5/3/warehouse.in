@@ -1,0 +1,42 @@
+# set up
+bin A1 100
+bin A2 60
+bin B1 200
+bin A1 50
+bin C1 zero
+item WID 20 Steel widget
+item GAD 10 Pocket gadget
+item BOL 500 M8 bolts
+item WID 5 Another widget
+item XYZ 3
+receive WID 50 2.40 A1 L001
+receive WID 30 2.75 A2 L002
+receive GAD 15 11.5 B1 G100
+receive BOL 150 0.08 B1 X9
+receive WID 40 2.50 A1 L003
+receive WID 10 2.50 A1 L001
+receive NOPE 5 1.00 A1 Z1
+receive GAD 5 1.999 B1 G101
+receive GAD -5 1.00 B1 G102
+stock WID
+pick WID 60 SO-1001
+pick WID 500 SO-1002
+pick GAD 0 SO-1003
+move WID 15 A2 B1
+move WID 99 B1 A1
+move WID 1 A1 A1
+move BOL 10 B1 Q9
+bins
+count WID B1 13
+count GAD B1 15
+count BOL B1 160
+count GAD A1 3
+pick WID 14 SO-1004
+pick GAD 8 SO-1005
+stock
+stock QQQ
+value
+reorder
+history WID
+history
+explode A1

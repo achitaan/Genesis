@@ -1,0 +1,106 @@
+{
+  "gallery": {
+    "label": "de now {date} new later again item open",
+    "error": {
+      "short": "de order list new page",
+      "long": "de later, list file date \"the\""
+    },
+    "hint": "de check your order later",
+    "button": "de open the",
+    "title": "",
+    "old_gallery": "de old"
+  },
+  "history": {
+    "title": "de later {date} page new item name",
+    "hint": "de now name item order",
+    "error": {
+      "short": "de name {name} is"
+    },
+    "button": "de page {name} order open",
+    "label": "de price please later",
+    "text": {
+      "short": "de order your the price",
+      "long": "de price is"
+    }
+  },
+  "checkout": {
+    "title": "de check please name your",
+    "hint": "",
+    "button": "de your {n} now of date check the",
+    "label": "de file later",
+    "text": {
+      "short": "de open now",
+      "long": "de order {name} new price new open"
+    },
+    "error": {
+      "short": "de page price your of name",
+      "long": "de the new later date your now"
+    }
+  },
+  "dialog": {
+    "error": {
+      "short": "de ready name price",
+      "long": "de price {name} list list your the"
+    },
+    "text": {
+      "short": "de new, later \"again\"",
+      "long": "de again file new check"
+    },
+    "hint": "de the again date price of is",
+    "label": "de again {date} date your now now your"
+  },
+  "basket": {
+    "label": "de again, {name} please",
+    "hint": "de page your item",
+    "button": "de is date the open",
+    "error": {
+      "short": "de open {n} is now",
+      "long": "de ready {x} date is item"
+    },
+    "text": {
+      "long": "de order page"
+    },
+    "title": "de ready order price now please",
+    "old_basket": "de old"
+  },
+  "export": {
+    "hint": "de name later",
+    "button": "de check {name} the your",
+    "text": {
+      "short": "de name file now ready your order",
+      "long": "de later, ready later your now your"
+    },
+    "title": "de ready {n} new new",
+    "label": "de open later now again",
+    "old_export": "de old"
+  },
+  "account": {
+    "button": "",
+    "text": {
+      "short": "de new {date} order price ready ready price",
+      "long": "de item please"
+    },
+    "hint": "de list, {date} of please please new \"date\"",
+    "error": {
+      "short": "de again now ready",
+      "long": "de page {name} item list item"
+    },
+    "label": "de page check price of later",
+    "old_account": "de old"
+  },
+  "filter": {
+    "button": "de is {date} again",
+    "label": "de list file",
+    "hint": "de later, is name ready new",
+    "title": "de now new open your",
+    "error": {
+      "short": "de now open open the",
+      "long": "de of, item"
+    },
+    "text": {
+      "short": "de ready price new",
+      "long": "de date your file"
+    },
+    "old_filter": "de old"
+  }
+}

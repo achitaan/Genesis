@@ -1,0 +1,4 @@
+table articles
+  id int key
+include orders.txt
+  name text

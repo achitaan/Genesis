@@ -1,0 +1,54 @@
+# an island with two hills
+cell 10
+interval 5
+level 12.5
+level high
+interval -2
+12 13
+grid
+0 0  0  0  0  0  0 0
+0 4  7  8  5  3  2 0
+0 6 14 18  9  6  4 0
+0 7 16 21 11 13  6 0
+0 5 11 12  8 17  7 0
+0 3  6  7  6  9  5 0
+0 0  0  0  0  0  0 0
+
+# a saddle and a pit
+clear
+cell 2.5
+level 5
+level 99
+grid
+9 8 7 1
+8 2 6 2
+7 7 1 8
+1 2 9 9
+1 2 3
+1 x 3 4
+
+# gaps in the survey
+clear
+interval 10
+grid
+5 15 25 35
+- 12 22 -
+5 11 -  31
+3 9 14 28
+
+grid
+7 7
+7 7
+
+interval 0.01
+grid
+1 2
+3 4
+
+grid
+1 2 3
+
+grid
+- -
+- -
+orbit 3

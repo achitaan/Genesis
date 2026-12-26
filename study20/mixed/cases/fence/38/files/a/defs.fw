@@ -1,0 +1,7 @@
+include b/main.fw
+include more/svc.fw
+address x = y !10.0.0.1
+address y = 10.0.0.0/29
+policy p1 default deny {
+  deny y !x -> any : web
+}

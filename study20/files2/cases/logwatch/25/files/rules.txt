@@ -1,0 +1,6 @@
+[burst]
+count = 3
+within = 200
+not = cache
+pause = 100
+group = source

@@ -1,0 +1,18 @@
+include lib.fw
+address a = b !c x y
+address a = 1.1.1.1 zz
+service a = tcp/1 b
+service lib = tcp
+address lib = 1.1.1.1
+policy main default deny {
+  allow a -> q r : lib
+  allow a -> a : lib w
+  use nothing
+  use a
+  allow lib -> lib : lib
+}
+policy main default deny {
+}
+policy second default deny {
+  allow lib -> a : !nope
+}

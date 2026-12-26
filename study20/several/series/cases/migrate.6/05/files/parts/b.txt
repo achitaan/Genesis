@@ -1,0 +1,7 @@
+include d.txt
+# b
+table b
+  id bigint key
+  a int -> a.id
+  index id, zz
+table c

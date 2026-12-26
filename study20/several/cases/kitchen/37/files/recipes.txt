@@ -1,0 +1,13 @@
+# a
+
+recipe One
+  serves 2
+  use 1 egg
+end
+recipe Two
+  use 2 egg
+  step Break.
+  # no serves
+end
+recipe One
+end

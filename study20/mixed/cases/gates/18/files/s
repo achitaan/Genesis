@@ -1,0 +1,10 @@
+step
+set a=0xFFFFFFFFFFFFFFFF b=1
+step
+set a=0 b=1
+step
+set a=0x123456789abcdef0 b=0xFEDCBA9876543210
+step
+set b=0x123456789ABCDEF0
+expect cmp=0b100101 top=0 sum=2623536934927580640
+step

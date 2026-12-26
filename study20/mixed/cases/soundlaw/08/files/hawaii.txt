@@ -1,0 +1,12 @@
+class C = p t k f s h m n l r v
+class V = a e i o u
+class A = p t k f s h m n l r v
+rule s-h: s > h
+rule loss: h > 0 / V_V
+rule k-glottal: k > 0
+rule t-k: t > k
+rule r-l: r > l
+rule f-h: f > h
+rule v-w: v > w / _V
+rule simplify: CC > A ! m_
+rule codas: C > 0 / _#

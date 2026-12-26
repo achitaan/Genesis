@@ -1,0 +1,46 @@
+# error cases before the draw
+bracket
+draw
+team Otters 1800
+team Hawks 1750
+team Otters 1200
+team Moles abc
+team Moles 9000
+team Lynx 1600
+team Crows 1500
+team Bears 1400
+team Newts 1300
+team Gulls 1100
+withdraw Gulls
+withdraw Gulls
+draw sideways
+draw rating
+team Late 1000
+bracket
+pending
+standings
+result R1M2 3 1
+result R1M2 3 1
+result R1M4 2 2
+result R1M4 -1 2
+result R1M4 0 2
+result R9M9 1 0
+result R2M1 1 0
+path Otters
+path Nobody
+undo R1M2
+undo R2M1
+undo R1M2
+undo R1M2
+result R1M2 1 4
+result R2M1 0 2
+pending
+simulate 7
+pending
+simulate 7
+simulate 7
+bracket
+path Hawks
+standings
+dance
+result R1M1

@@ -1,0 +1,1 @@
+list "status=open or status=active and priority<3 or not not id=4"

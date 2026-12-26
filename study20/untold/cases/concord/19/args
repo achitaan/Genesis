@@ -1,0 +1,1 @@
+pairs @go --text in --group g.txt --min 1 --case

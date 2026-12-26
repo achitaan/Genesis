@@ -1,0 +1,73 @@
+# The team
+staff ana max 40 skills nurse,lead
+staff bob max 32 skills nurse
+staff cem max 40 skills nurse,porter
+staff dia max 48 skills nurse,lead,porter
+staff eva max 16 skills porter
+staff ana max 10 skills porter
+staff fay max lots skills porter
+undo
+redo
+staff eva max 16 skills porter
+
+# The week
+shift m1 mon 08:00-16:00 nurse ana
+shift m2 mon 14:00-22:00 nurse bob
+shift m3 mon 22:00-06:00 nurse cem
+shift t1 tue 08:00-16:00 nurse ana
+shift t2 tue 07:30-12:00 porter eva
+shift t3 tue 14:00-22:00 lead dia
+shift w1 wed 08:00-16:00 nurse bob
+shift w2 wed 12:00-20:00 porter cem
+shift h1 thu 08:00-16:00 nurse dia
+shift f1 fri 08:00-16:00 nurse ana
+shift f2 fri 09:00-17:00 porter
+shift s1 sat 08:00-16:00 nurse dia
+shift s2 sun 20:00-08:00 nurse
+shift s2 sun 10:00-12:00 nurse
+shift s3 sun 10:00-10:00 nurse
+shift s3 sun 10-12 nurse
+shift s3 day 10:00-12:00 nurse
+shift s3 sun 10:00-14:00 nurse zoe
+vacant
+
+# Rules in action
+assign f2 bob
+assign f2 eva
+assign f2 dia
+assign s2 bob
+give t1 bob
+give t1 cem
+give s1 ana
+give s1 ana
+give m1 bob
+give w1 ana
+give h1 ana
+week ana
+undo
+
+# Swaps
+offer m1 for m2 m1
+offer m1 for m2 w9
+offer m1 for m2
+match
+offer m2 for any
+offer w1 for h1
+offer h1 for t2 w2
+offer w2 for w1
+offer t1 for m3
+offer m3 for t1
+offers
+match
+offers
+withdraw t1
+withdraw t1
+week cem
+undo
+undo
+redo
+offer s1
+roster
+hours
+week zoe
+week eva

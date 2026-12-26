@@ -1,0 +1,22 @@
+# movements
+
+issue  A-133 2   shop  order   0
+receive KIT-232 8 van
+receive C9-241 15 -
+receive KIT-232 7 van
+receive A-110 24 -
+receive B-127 13 main
+issue  B-145 6   shop  order   6
+count C9-209 7 main
+receive KIT-256 22 shop
+receive C9-241 3 -
+count KIT-232 1 main
+receive KIT-272 -4 main
+sell C9-044 1 main
+receive C9-093 15 -
+receive KIT-069 22 van
+receive A-107 2.5 main
+count C9-241 14 shelf_2
+receive C9-259 22 -
+receive C9-259 13 main
+issue C9-044

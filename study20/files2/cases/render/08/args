@@ -1,0 +1,1 @@
+tpl ./out/../gen/ --vars conf/base.ini --exclude '*.tmpl' --exclude logo.txt

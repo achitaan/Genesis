@@ -1,0 +1,21 @@
+400 g item a
+2 cup item a
+20 item a
+800 g item b
+3 cup item b
+18 item b
+1200 g item c
+4 cup item c
+16 item c
+1600 g item d
+5 cup item d
+14 item d
+2000 g item e
+6 cup item e
+12 item e
+2400 g item f
+7 cup item f
+10 item f
+2800 g item g
+8 cup item g
+8 item g

@@ -1,0 +1,50 @@
+// sample Mini program
+fn gcd(a: int, b: int) -> int {
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+
+fn sign(n: int) -> str {
+    if n < 0 { return "neg"; }
+    else if n == 0 { return "zero"; }
+    else { return "pos"; }
+}
+
+fn broken(flag: bool) -> int {
+    if flag { return 1; }
+}
+
+fn shout(msg: str) {
+    print(msg + "!");
+    return;
+    print("never");
+}
+
+let x: int = gcd(48, 18);
+let y = sign(-x) + str(x);
+let unused = len(y) * 2;
+shout(y);
+let z: bool = x > 3 && !false || y == "a";
+if z { let x = "shadow"; print(x); }
+
+// errors below
+let w: str = 1 + 2;
+q = 4;
+print(x);
+let bad = gcd(1);
+let v = missing(x) + 1;
+if x { print(nothing); }
+while 1 == true { }
+x = "text" * 2;
+let n = print("hi");
+return 3;
+let x = 5;
+let k: float = 1;
+let = 3;
+let r = (1 + ;
+fn gcd() { }
+@

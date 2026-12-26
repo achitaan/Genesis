@@ -1,0 +1,80 @@
+race O10 Open 16:00:00
+finish GBR84-23 16:47:49 3
+finish D69-17 16:14:55 1
+finish NED11-25 17:04:06 4
+finish GBR69-12 16:55:02 4
+finish NED50-24 16:43:13 3
+finish NED51-1 16:30:11 2
+finish NED63-20 17:04:01 4
+code GBR22-2 DNE
+finish IRL4-18 16:51:50 4
+finish NED90-15 16:30:09 2
+finish NED75-21 16:40:57 3
+finish GBR75-19 17:03:19 4
+penalty GBR75-19 20
+finish NED73-7 17:04:37 4
+finish NED81-5 16:15:26 1
+finish D58-6 16:12:13 1
+finish IRL14-22 16:48:38 4
+finish NED75-4 17:04:58 4
+finish GBR8-14 16:52:26 4
+finish IRL10-9 16:52:52 4
+finish NED29-11 16:14:38 1
+penalty NED29-11 50
+code GBR10-3 DNF
+finish GBR21-8 16:59:36 4
+finish D80-16 17:00:18 4
+code D21-13 OCS
+finish GBR6-10 16:53:49 4
+race O11 Open 10:00:00
+finish NED73-7 11:03:14 4
+finish D58-6 10:57:53 4
+finish GBR8-14 11:02:38 4
+finish D21-13 10:57:37 4
+finish NED63-20 11:01:10 4
+finish IRL10-9 11:03:14 4
+finish GBR84-23 10:52:11 4
+finish NED50-24 10:50:22 4
+finish GBR10-3 11:01:56 4
+finish IRL4-18 10:53:44 4
+finish NED75-4 10:53:13 4
+finish D80-16 10:14:42 1
+penalty D80-16 50
+finish NED29-11 10:52:52 4
+finish NED81-5 10:48:43 4
+finish GBR75-19 10:54:36 4
+finish GBR22-2 10:12:21 1
+finish GBR6-10 10:50:01 4
+finish NED90-15 10:53:54 4
+finish NED51-1 10:50:11 4
+finish GBR21-8 10:52:26 4
+finish GBR69-12 10:52:42 4
+finish NED11-25 10:59:47 4
+finish NED75-21 10:55:12 4
+finish IRL14-22 11:04:16 4
+code D69-17 DSQ
+race O12 Open 11:30:00
+finish NED63-20 12:34:16 4
+finish GBR22-2 12:19:25 4
+finish GBR84-23 12:32:59 4
+code NED73-7 OCS
+finish NED90-15 12:28:19 4
+finish IRL14-22 12:13:40 3
+finish GBR21-8 12:07:58 3
+finish NED29-11 11:59:58 2
+finish IRL10-9 11:58:22 2
+finish IRL4-18 12:01:14 2
+finish D69-17 12:20:48 4
+finish D80-16 12:22:21 4
+finish GBR6-10 12:29:42 4
+finish NED81-5 11:44:54 1
+code GBR75-19 DNC
+finish NED51-1 12:20:06 4
+finish D21-13 12:32:59 4
+finish GBR8-14 12:29:11 4
+finish NED75-4 12:27:58 4
+finish GBR10-3 12:27:01 4
+finish D58-6 12:08:02 3
+finish GBR69-12 11:57:49 2
+finish NED75-21 12:24:41 4
+finish NED50-24 12:18:28 4

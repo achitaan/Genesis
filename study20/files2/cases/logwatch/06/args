@@ -1,0 +1,1 @@
+scan rules.txt logs --from-end --alerts out/a.txt

@@ -1,0 +1,67 @@
+; the main zone
+zone example.com
+$TTL 1h
+@       IN SOA ns1 admin 2024010101 1h 15m 1w 5m
+        IN NS ns1
+        IN NS ns2.example.net.
+        IN MX 10 mail
+        IN MX 20 backup
+        IN TXT "v=spf1 mx; -all"
+ns1     IN A 192.0.2.53
+www     300 IN A 192.0.2.10
+        600 IN A 192.0.2.11
+        IN AAAA 2001:db8::10
+mail    IN A 192.0.2.25
+backup  IN CNAME mail
+blog    IN CNAME www
+shop    IN CNAME stores.example.net.
+loop1   IN CNAME loop2
+loop2   IN CNAME loop1
+lost    IN CNAME nowhere
+cdn     IN CNAME edge.provider.org.
+*.dev   IN A 192.0.2.99
+lab     IN NS ns.lab
+ns.lab  IN A 192.0.2.77
+secret.lab IN TXT "hidden"
+$ORIGIN eu.example.com.
+app     IN A 198.51.100.7
+; mistakes
+www     IN A 192.0.2.300
+www     IN A
+blog.example.com. IN A 192.0.2.1
+other.org. IN A 192.0.2.1
+bad-    IN A 192.0.2.1
+x       IN SRV 1 2 3 host
+x       5y IN A 192.0.2.1
+app     IN A 198.51.100.7
+$INCLUDE other.zone
+end
+zone example.net
+        IN A 192.0.2.4
+@       IN NS ns2
+stores  IN A 203.0.113.5
+ns2     IN AAAA 2001:db8::53
+end
+zone example.com
+query www.example.com A
+query BLOG.example.com AAAA
+query shop.example.com a
+query cdn.example.com A
+query example.com MX
+query example.com TXT
+query www.example.com MX
+query missing.example.com A
+query eu.example.com A
+query one.two.dev.example.com A
+query host.lab.example.com A
+query loop1.example.com A
+query backup.example.com CNAME
+query example.org A
+query www.example.com PTR
+query www..com A
+check
+check example.org
+dump example.net
+restart
+zone half.example
+@ IN NS ns1

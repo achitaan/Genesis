@@ -1,0 +1,5 @@
+table people
+  id int key
+  name varchar(40)
+  born date null
+  nick text null

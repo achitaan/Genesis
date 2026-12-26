@@ -1,0 +1,35 @@
+race F1 Fast 10:00:00
+finish D38-1 10:41:22 3
+finish D89-7 10:34:41 3
+finish D51-8 10:45:19 3
+finish NED95-2 10:44:36 3
+finish GBR32-6 10:43:57 3
+finish D65-4 10:40:36 3
+finish D80-5 10:36:39 3
+race S1 Slow 10:05:00
+finish NED69-14 10:25:54 2
+finish D86-11 10:15:54 1
+finish D16-15 10:30:20 2
+finish IRL10-16 10:17:41 1
+finish D82-12 10:26:03 2
+finish IRL56-10 10:17:58 1
+finish NED51-13 10:28:31 2
+race F2 Fast 11:30:00
+code GBR32-6 DNF
+finish D51-8 12:24:56 4
+finish D65-4 12:19:45 4
+finish NED95-2 11:54:57 2
+code D89-7 DNS
+code D80-5 DNF
+finish NED11-3 11:56:21 2
+finish D38-1 12:21:30 4
+race S2 Slow 11:35:00
+finish D16-15 12:12:39 3
+finish IRL27-9 12:05:03 3
+finish IRL10-16 12:06:42 3
+penalty IRL10-16 100
+code NED51-13 DNS
+finish IRL56-10 12:13:31 3
+code D82-12 RDG
+finish D86-11 11:47:41 1
+finish NED69-14 12:06:58 3

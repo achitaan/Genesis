@@ -1,0 +1,6 @@
+say 1 "says who?" --by tom --on 2026-02-14
+set 1 status=open --by tom --on 2026-02-14
+history id=1 --last 2
+history id=1 --format summary --last 3
+history id=1 --person li-wei --format json
+history --last 0

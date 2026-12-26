@@ -1,0 +1,68 @@
+@{
+ for l in split(s,"\n") {
+  f=words(l)
+  if f[0]=="" {continue}
+  if ?n["init"]==0 {
+   ?n["init"]=1
+   ?n["w"]=nat(f[0])
+   continue
+  }
+  ?d[f[0]]=nat(f[1])
+  $e[f[0]]=l
+ }
+ for x in rows(s) {
+  for j in sortedKeys(d) {
+   if j in ord {continue}
+   wait=0
+   for i,p in words($e[j]) {
+    if i>=2 and not (p in ord) {wait=1}
+   }
+   if wait==0 {
+    ?n["ord"]+=1
+    ?ord[j]=?n["ord"]
+    ?n["tot"]+=?d[j]
+   }
+  }
+ }
+ for j in sortedKeys(ord) by -?ord[j] {
+  ?wt[j]=?d[j]+?mx[j]
+  for i,p in words($e[j]) {
+   if i>=2 {?mx[p]=max(?mx[p],?wt[j])}
+  }
+ }
+ for x in rows(s) {
+  ?n["fr"]=0
+  for w in words("1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20") {
+   if nat(w)<=?n["w"] and ?busy[w]<=?n["t"] {?n["fr"]+=1}
+  }
+  for j in sortedKeys(ord) by -?wt[j] {
+   if ?n["fr"]<=0 or j in end {continue}
+   wait=0
+   for i,p in words($e[j]) {
+    if i>=2 and (not (p in end) or ?end[p]>?n["t"]) {wait=1}
+   }
+   if wait==1 {continue}
+   for w in words("1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20") {
+    if j in end or nat(w)>?n["w"] or ?busy[w]>?n["t"] {continue}
+    ?start[j]=?n["t"]
+    ?end[j]=?n["t"]+?d[j]
+    ?busy[w]=?end[j]
+    ?wk[j]=nat(w)
+    ?n["fr"]-=1
+    ?n["m"]=max(?n["m"],?end[j])
+   }
+  }
+  ?n["next"]=?n["m"]
+  for w in sortedKeys(busy) {
+   if ?busy[w]>?n["t"] {?n["next"]=min(?n["next"],?busy[w])}
+  }
+  ?n["t"]=?n["next"]
+ }
+ for j in sortedKeys(ord) by ?start[j],?wk[j] {
+  emit(?start[j],?end[j],?wk[j],j)
+ }
+ for j in sortedKeys(d) {
+  if not (j in ord) {emit("blocked",j)}
+ }
+ emit("makespan",?n["m"],"idle",mul(?n["w"],?n["m"])-?n["tot"])
+}

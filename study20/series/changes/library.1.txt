@@ -1,0 +1,94 @@
+Please change the finished program "library" as follows. Everything that is not named here stays exactly as it is, and the words of the specification keep their meaning.
+
+Blocked members. The library wants to stop some members from borrowing for a while.
+
+1. The new command "block MEMBER DAYS", DAYS being a number from 1 to 365, blocks a member up to and including the present day plus DAYS. All days count for this, open or closed. The command is also possible when the library is closed. Error: "no member MEMBER". If the member is blocked already, the later one of the old and the new last day holds. It prints "blocked until day DAY" with the last day that holds now, and the same words become an entry in the history of the member.
+   A blocked member waits for nothing. So after this line, for all books by name: if he is in the line of the book, he leaves it, and if a copy is held for him, it is free, in the sense of the old specification; in both cases "BOOK is not reserved any more" is printed, and if the copy is then held for the next one, the line about that follows directly.
+
+2. The new command "unblock MEMBER" ends this at once. It is also possible when the library is closed. It prints nothing, and "unblocked" becomes an entry in the history. Errors: "no member MEMBER", then "MEMBER is not blocked", which is also the error when the last day of the block is over.
+
+3. lend, extend and reserve have a new error, "MEMBER is blocked until day DAY". It comes directly after "no book BOOK", before all other errors of these commands. All other commands are possible for a blocked member.
+
+4. The command day has a third part, after the two that are there already, on every day: for all members by name whose block had its last day on the day before, "day DAY: MEMBER is not blocked any more" is printed.
+
+5. The first line of account has ", blocked until day DAY" at its end if the member is blocked.
+
+6. The new command "blocked" without fields prints a table with the columns "member", "until", "owes": all blocked members by name, with the last day of the block and the debts. member is left-aligned, the others are right-aligned. There is no line with a total. If there are none, it prints only "nobody is blocked".
+
+Example input:
+
+    kind novel 5 1 0.50
+    group adult 3 100 20
+    book emma novel austen 9.99 1 Emma
+    book ulysses novel joyce 15 1 Ulysses
+    member anna adult
+    member bert adult
+    member carl adult
+    weekday 7 closed
+    lend carl emma
+    lend carl ulysses
+    reserve bert emma
+    reserve anna emma
+    reserve bert ulysses
+    blocked
+    day 5
+    return carl emma
+    block bert 4
+    block bert 2
+    blocked
+    account bert
+    lend bert emma
+    reserve bert nothing
+    reserve bert emma
+    unblock carl
+    block dora 5
+    block carl 366
+    day 7
+    block anna 4
+    day 8
+    lend anna ulysses
+    extend anna emma
+    unblock anna
+    extend anna emma
+    day 10
+    unblock anna
+    history anna
+    history bert
+    blocked
+Output:
+
+    copy 1 until day 6
+    copy 1 until day 6
+    place 1
+    place 2
+    place 1
+    nobody is blocked
+    in time
+    copy 1 of emma held for bert until day 9
+    blocked until day 9
+    emma is not reserved any more
+    copy 1 of emma held for anna until day 9
+    ulysses is not reserved any more
+    blocked until day 9
+    member until owes
+    bert       9 0.00
+    bert, adult, owes 0.00, blocked until day 9
+    line 21: bert is blocked until day 9
+    line 22: no book nothing
+    line 23: bert is blocked until day 9
+    line 24: carl is not blocked
+    line 25: no member dora
+    line 26: bad field 366
+    day 7: ulysses of carl is late
+    blocked until day 11
+    emma is not reserved any more
+    line 30: anna is blocked until day 11
+    line 31: anna is blocked until day 11
+    line 33: anna does not have emma
+    day 10: bert is not blocked any more
+    line 35: anna is not blocked
+    day 7: blocked until day 11
+    day 8: unblocked
+    day 5: blocked until day 9
+    day 5: blocked until day 9
+    nobody is blocked

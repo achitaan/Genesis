@@ -1,0 +1,65 @@
+stray text before anything
+.program squares-and-sum
+.equ COUNT, 5
+.data
+table:  .space COUNT
+banner: .asciz "squares; then sum:\n"
+.text
+        outs banner
+        mov r1, 0           ; index
+fill:   add r2, r1, 1
+        mul r3, r2, r2
+        st r3, [r1+table]
+        add r1, r1, 1
+        jlt r1, COUNT, fill
+        call total
+        out r4
+        halt
+total:  mov r4, 0
+        mov r1, COUNT
+loop:   sub r1, r1, 1
+        ld r3, [r1+table]
+        out r3
+        add r4, r4, r3
+        jnz r1, loop
+        ret
+.program stack-and-bits
+.data
+vals:   .word 0x0f, 'A', -2, 'z'-'a'
+.text
+        ld r1, [vals]
+        ld r2, [vals+1]
+        outc r2
+        outc ':'
+        outc 10
+        xor r3, r1, 0xff
+        and r4, r3, 0x3c
+        shl r5, r4, 3
+        push r5
+        push 100
+        pop r6
+        pop r7
+        mod r0, r7, r6
+        div r1, r7, r6
+        mul r2, r6, 1000      ; wraps to 16 bits
+        out r2
+        halt
+.program broken
+start:  mov r9, 1
+        add r1, r2
+        jmp nowhere
+start:  halt
+        push 70000
+        frob r1
+        .word 3
+        ld r1, r2
+        out 1 2
+.program traps
+        mov r1, 10
+        div r2, r1, 0
+        halt
+.program forever
+spin:   add r1, r1, 1
+        jmp spin
+.program underflow
+        ret

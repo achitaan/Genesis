@@ -1,0 +1,20 @@
+2026-02-29 10:00:00 INFO a: no such day
+2024-02-29 10:00:00 INFO a: leap day
+2026-03-01 24:00:00 INFO a: hour
+2026-03-01 23:59:60 INFO a: sec
+2026-03-01 23:59:59 INFO a: ok
+2026-03-01 10:00:00 warn a: small
+2026-03-01 10:00:00 WARNING a: long
+2026-03-01  10:00:00 INFO a: two spaces
+2026-03-01 10:00:00 INFO a b: space in source
+2026-03-01 10:00:00 INFO a:b: colon
+2026-03-01 10:00:00 INFO a:
+2026-03-01 10:00:00 INFO a: 
+ 2026-03-01 10:00:00 INFO a: indented
+0000-01-01 00:00:00 INFO a: year
+0001-01-01 00:00:00 INFO a: first year
+
+2026-03-01 10:00:00 INFO : none
+2026-03-01 10:00:00 INFO a: b: c
+2026-3-01 10:00:00 INFO a: short
+2026-03-01 10:00:00 FATAL a-b/c[1]:  x

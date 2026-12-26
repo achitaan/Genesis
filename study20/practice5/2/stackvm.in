@@ -1,0 +1,80 @@
+; recursive factorial
+program fact
+        call fact
+        print
+        halt
+fact:   dup
+        jz one
+        dup
+        push 1
+        sub
+        call fact
+        mul
+        ret
+one:    pop
+        push 1
+        ret
+end
+list fact
+run fact 10
+trace fact 2
+run fact
+program gcd
+loop:   dup
+        jz done
+        swap
+        over
+        mod
+        jump loop
+done:   pop
+end
+run gcd 84 30
+program misc    ; memory, comparisons, characters
+        store 0
+        load 0
+        push 7
+        lt
+        not
+        print
+        push 72
+        emit
+        push 3
+        push 3
+        eq
+        load 9
+end
+run misc 5
+program spin
+top: jump top
+end
+limit 50
+run spin
+limit many
+program divide
+ div
+end
+run divide 7 0
+run divide 7 x
+program bad
+ push
+end
+program bad2
+ fly 3
+end
+program bad3
+ jump nowhere
+end
+program bad4
+a: halt
+a: ret
+end
+program bad6
+end
+program bad7
+ ret
+end
+run bad7
+run bad
+execute fact
+program open
+ push 1

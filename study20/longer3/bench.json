@@ -1,0 +1,66 @@
+{
+ "longer3_opus1_siphon": {
+  "python": 0.5725,
+  "native": 0.2567
+ },
+ "longer3_opus2_siphon": {
+  "python": 0.6649,
+  "native": 0.2563
+ },
+ "longer3_sonnet1_siphon": {
+  "python": 0.6943,
+  "native": 0.502
+ },
+ "longer3_sonnet2_siphon": {
+  "python": 0.5714,
+  "native": 0.2401
+ },
+ "longer3_opus1_gates": {
+  "python": 0.0603,
+  "native": 0.0156
+ },
+ "longer3_opus2_gates": {
+  "python": 0.0574,
+  "native": 0.0173
+ },
+ "longer3_sonnet1_gates": {
+  "python": 0.0844,
+  "native": 0.0246
+ },
+ "longer3_sonnet2_gates": {
+  "python": 0.0659,
+  "native": 0.0124
+ },
+ "longer3_opus1_dialer": {
+  "python": 0.7464,
+  "native": 0.2426
+ },
+ "longer3_opus2_dialer": {
+  "python": 0.7235,
+  "native": 0.3097
+ },
+ "longer3_sonnet1_dialer": {
+  "python": 0.7137,
+  "native": 0.2401
+ },
+ "longer3_sonnet2_dialer": {
+  "python": 0.7185,
+  "native": 0.2733
+ },
+ "longer3_opus1_reagent": {
+  "python": 0.6741,
+  "native": 0.1154
+ },
+ "longer3_opus2_reagent": {
+  "python": 0.6557,
+  "native": 0.1121
+ },
+ "longer3_sonnet1_reagent": {
+  "python": 0.4156,
+  "native": 0.095
+ },
+ "longer3_sonnet2_reagent": {
+  "python": 0.558,
+  "native": 0.109
+ }
+}

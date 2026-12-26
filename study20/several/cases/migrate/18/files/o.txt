@@ -1,0 +1,7 @@
+table a
+ id int key
+ x int null default 5
+ y text
+ z varchar(5) default 'a'
+ index y
+ unique x, y

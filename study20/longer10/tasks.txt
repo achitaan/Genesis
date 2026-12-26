@@ -1,0 +1,508 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+In all four tasks input lines are numbered from 1, counting every line, and words are separated by one or more spaces. Spaces at the start and the end of a line have no meaning. Blank lines and lines whose first non-space character is # are ignored everywhere, also inside blocks. A "number" is one or more of the digits 0-9 (no sign); leading zeros are allowed and are not printed again, except where a message repeats a field as typed. An error never stops the program: it is printed at its place in the output as "line N: MESSAGE", with N the number of the line at fault, and a command that fails changes nothing. Where several errors apply to one command, only the first one in the stated order is printed. Output lines have no trailing spaces, and there are no blank lines in the output. Words such as "moves", "pieces", "nights" and "lines" do not change for the number 1. The input is plain ASCII without tabs. The examples below are indented by four extra spaces, which belong neither to the input nor to the output.
+
+twist:
+Turn a magic cube and study sequences of moves. The cube has the six faces U (up), R (right), F (front), D (down), L (left) and B (back), with nine stickers each. show prints it as a net of nine lines: three lines with three spaces and a row of U; three lines with a row of L, a row of F, a row of R and a row of B, without spaces; three lines with three spaces and a row of D. To get the cube, fold the net around F, away from the viewer: so the last row of U and the first row of D lie at F, the first row of U and the last row of D lie at B, the first rows of L, F, R and B lie at U, and the right column of B lies at L. On a new cube every sticker has the letter of its face as its colour.
+
+There are 18 moves:
+  U R F D L B     turn the layer of this face by a quarter, clockwise for somebody who looks at the face from outside
+  u r f d l b     the same for two layers together, that of the face and the middle layer next to it
+  M E S           only a middle layer: M lies between L and R and turns the way L does, E between U and D and turns the way D does, S between F and B and turns the way F does
+  x y z           turn the whole cube, x the way R does, y the way U does, z the way F does
+
+A SEQ is one or more items, carried out from left to right. An item is one of these, followed by nothing, by ', by a number, or by a number and ':
+  a move
+  $NAME                a sequence that has a name; NAME is one or more letters a-z
+  ( SEQ )
+  [ SEQ , SEQ ]        [A, B] stands for A B A' B'
+  [ SEQ : SEQ ]        [A: B] stands for A B A'
+A number says how many times the item is carried out; ' turns the whole item around, so that it undoes what it did before: (R U)2' is U' R' U' R'.
+
+Commands, one per line:
+
+  name $NAME = SEQ     gives the sequence a name, in place of an older one; prints nothing
+  turn SEQ             carries the moves out on the cube; prints nothing
+  simplify SEQ
+  order SEQ
+  cycles SEQ
+  solve N              N 1 to 6
+  paint STICKERS
+  new                  puts a new cube in place of the old one; prints nothing
+  undo                 takes back the last turn, paint or new that is not yet taken back; prints nothing
+  show
+  status
+
+At the start there is a new cube. If the first word is none of these: "unknown command WORD". The commands without a SEQ then have the errors "wrong number of fields" and, for solve, "bad field FIELD" if it is no number from 1 to 6. undo has "nothing to undo".
+
+For the commands with a SEQ, the rest of the line is cut into tokens from left to right, each as long as possible: a letter that is a move, $NAME, a number, and the signs ' ( ) [ ] , : =. Spaces between tokens are optional and ignored. Where no token starts (also at a $ without a letter a-z after it): "column C: unexpected character X". Then the tokens are parsed: "column C: unexpected TOKEN" at the first token that cannot continue a valid command, with the token as typed, or "unexpected end of line" if the tokens end too early. C is always the position in the input line of the first character of the token, counted from 1. Then the first of these from the left: "column C: unknown sequence $NAME", or "column C: bad number N" for a number, as typed, that is not from 1 to 999. At last "too long" if the sequence consists of more than 10000 moves when it is written out in full; R3 is three moves, and so is R3'. A $NAME means the sequence that has the name now; giving the name to another sequence later does not change sequences in which it was used.
+
+simplify writes the sequence with fewer moves. Write it out in full as quarter moves, forwards or backwards. A run is a group of moves standing next to each other, as large as possible, whose letters all belong to the same one of the lists U u E d D y, R r M l L x and F f S b B z. In each run the quarters of each letter are added up, backwards ones counting as -1, and only the remainder after dividing by 4 counts (0 to 3); letters with 0 disappear. If a whole run disappears, the runs before and after it may become one run, which is treated in the same way, until nothing changes. Then each run is printed with its letters in the order of the list above, 1 as R, 2 as R2 and 3 as R'. The output is "N moves: R U2 F'", with N the number of moves printed, or "0 moves". Different letters are never put together, even where one move could do the work of two.
+
+order prints "order N": how often the sequence must be carried out, at least once, until every sticker is back at its place for the first time. For the middle stickers of the faces only their place counts, not how they are turned.
+
+cycles shows where the sequence carries the pieces, whatever cube is there now. A sticker place has a name: the face it lies on, then the other faces at which its piece lies, in the order U R F D L B. So the three places of one corner are URF, RUF and FUR, those of an edge UR and RU, and the middle of a face is just U. The places of pieces have the name of the first of their stickers in the same order of faces, and they are listed like this: U R F D L B, UR UF UL UB RF RD RB FD FL DL DB LB, URF URB UFL ULB RFD RDB FDL DLB. A cycle begins with the first place in this list that is not yet in a cycle: take the sticker with this name, write the name of its place, then of the place to which the sequence carries a sticker from there, then where the sequence carries a sticker from that place, and so on, until the sticker is back at the piece place where the cycle began. If it is not at the very sticker place where it began, " > " and its name are added. A cycle is printed in ( ) with single spaces. Cycles that would only consist of one place, without a ">", are not printed. All cycles go on one line with single spaces between them; if there are none, "nothing moves" is printed.
+
+solve looks for the shortest sequence of turns that makes every face of the cube, as it is now, show one colour. A turn is a letter U, R, F, D, L or B alone or with 2 or ', and each turn counts as one. Among the shortest sequences the first one is taken, comparing turn by turn in the order U U2 U' R R2 R' F F2 F' D D2 D' L L2 L' B B2 B'. The output is "already solved", "solution: R U'" or, if it takes more than N turns, "no solution within N turns". The cube itself is not changed.
+
+paint gives the cube other stickers. STICKERS are 54 letters in the order in which show prints them. Errors, in this order: "malformed cube" if it is anything but 54 of the letters U R F D L B; "N stickers of X" for the first X in the order U R F D L B that does not occur nine times; "impossible middles" if no turning of a whole new cube brings its middle stickers to these places. From here on think of the solved cube with these middles. Look at the places of the edges and then of the corners, in the order of the list above; at the first one with something wrong the error is "impossible piece at PLACE" if no piece of the solved cube, turned in any way, could show these colours at this place (note that a mirrored corner is impossible), or "piece at PLACE is also at PLACE", with the earlier place second (each place is compared only with the places before it). At last a cube with the right pieces can still be one that no moves can solve. Then the error is "cannot be solved: " with those of the following that hold, in this order and with ", " between them:
+  - "a corner is twisted": on the solved cube, mark one sticker of each corner and the place where it lies. Now add up for all corners by how many thirds of a turn clockwise the marked sticker lies away from the marked place of the corner place it is at. The sum is not a multiple of 3. (It does not matter which stickers are marked.)
+  - "an edge is flipped": the same with the edges; the number of marked stickers that do not lie at a marked place is odd.
+  - "two pieces are swapped": an odd number of swaps of two pieces is needed to bring all edges and corners to their places.
+If all is well, nothing is printed.
+
+status prints "solved" if every face shows one colour; otherwise "edges E of 12, corners C of 8, faces F of 6" with the number of edges and corners at which every sticker has the colour of the middle sticker of its face, and the number of faces that show one colour.
+
+Example input:
+
+    turn R U
+    show
+    status
+    solve 6
+    name $a = [R, U]
+    order $a
+    cycles $a
+    simplify R L M2 R' U u' U2' D3 L ($a F)'
+    undo
+    undo
+    status
+    turn (R U] 2
+    turn R $b 0
+    turn R & U
+    turn (($a)999)3
+    paint UUUUUUUFULLLFUFRRRBBBLLLFFFRRRBBBLLLFFFRRRBBBDDDDDDDDD
+    turn M2 E2 S2
+    solve 5
+    solve 6
+    cycles x R'
+
+Output:
+
+       UUU
+       UUU
+       FFF
+    FFDRRRUBBLLL
+    LLLFFDRRRUBB
+    LLLFFDRRRUBB
+       DDB
+       DDB
+       DDB
+    edges 5 of 12, corners 2 of 8, faces 0 of 6
+    solution: U' R'
+    order 6
+    (UR UB FR) (URF RFD > RUF) (URB ULB > RUB)
+    11 moves: M2 L U' u' D' L F' U R U' R'
+    line 10: nothing to undo
+    solved
+    line 12: column 10: unexpected ]
+    line 13: column 8: unknown sequence $b
+    line 14: column 8: unexpected character &
+    line 15: too long
+    line 16: cannot be solved: an edge is flipped
+    no solution within 5 turns
+    solution: U2 D2 R2 L2 F2 B2
+    (U B D F) (UF BU DB FD) (UL BL DL FL) (UFL BUL DLB FDL)
+
+land:
+Keep plots of land as exact shapes on a flat map and combine them. X grows to the east and Y to the north. A plot is a part of the plane with straight borders; it may consist of several pieces and have holes, or be empty. All results are exact; numbers in the output are whole numbers such as -3, or fractions in lowest terms such as 7/2 or -1/3. A point is printed as X,Y without spaces.
+
+Commands, one per line:
+
+  plot NAME X Y X Y X Y ...    a plot with the given corners, 3 to 100 of them, in order along its border, either way round
+  join NEW A B                 all that lies in A or in B
+  common NEW A B               all that lies in both
+  minus NEW A B                all that lies in A but not in B
+  cut LEFT RIGHT A X1 Y1 X2 Y2 LEFT is the part of A to the left of the line through the two points, for somebody who looks from the first to the second; RIGHT is the rest
+  hull NEW A                   the smallest convex shape that contains A
+  move NEW A DX DY             A, moved
+  turn NEW A X Y               A, turned by 90 degrees counterclockwise around the point
+  flip NEW A X                 A, mirrored so that points with this X stay where they are
+  drop NAME                    forgets the plot
+  show A
+  area A
+  compare A B
+  at X Y
+  list                         no fields
+
+A name is a letter a-z followed by letters a-z and digits. A coordinate (also DX and DY) is a number, optionally with a - directly before it and optionally with / and another number, not 0, directly behind it, and it must lie from -10000 to 10000. LEFT, RIGHT, NEW and the NAME of plot may be the name of an existing plot, also of A or B; then the result takes the place of the old plot. All plots are kept in the order in which their names first came up; a name that was dropped starts anew. Only show, area, compare, at and list print something.
+
+Errors, in this order: "unknown command WORD"; "wrong number of fields" (for plot also if there are fewer than 3 or more than 100 corners); "bad field FIELD" for the first field from the left, as typed, that is no name or no coordinate where one is needed; "unknown plot NAME" for the first one of A, B or the NAME of drop that does not exist; then
+  - plot: "border meets itself" if two of its sides have a point in common, other than the common corner of two sides that follow each other. Two corners in the same place next to each other, and a side that runs back over the one before, are also errors of this kind. A corner in the middle of a straight line is allowed.
+  - cut: "names must differ" (LEFT and RIGHT); "points must differ"
+  - compare: "plot NAME is empty" for the first one that is empty
+
+Only the area counts in all results: lines and points without area never remain after an operation, neither as a part of a plot nor as a gap in it. So the common part of two plots that only touch is empty, and joining two neighbours leaves no line between them.
+
+show prints the border in a fixed form that depends only on the shape, not on the way in which it was made. The border consists of rings. Walk along the border with the plot on your left hand; where the border goes on in more than one way, take the way that turns most to the left. Each such walk, until it closes, is a ring. The points where the direction changes are its corners. (So two pieces that touch in one point have two rings, and a hole that touches the outer border in one point belongs to the same ring as the outer border, which passes that point twice; two holes that touch in one point are a single ring.) A ring that runs counterclockwise as a whole is a piece, one that runs clockwise is a hole. A ring is written as the list of its corners in the order of the walk; of all corners at which the list could start, take the one that gives the smallest list. Lists are compared corner by corner, first by X, then by Y. show prints "NAME: N pieces, M holes" and then all rings, pieces and holes mixed, with the smallest list first, as "  piece 0,0 4,0 4,4" or "  hole 1,1 1,2 2,1". For an empty plot it prints only "NAME: empty".
+
+area prints "NAME: area 25/2, box 0,0 to 5,7" with the smallest box around the plot, given by its corners at the bottom left and the top right; or "NAME: area 0" for an empty plot.
+
+compare prints the first of these that is true:
+  - "equal"
+  - "A inside B" if no part of A lies outside B, or "B inside A" in the opposite case; here and in the errors the names of the plots are printed
+  - "overlap, area X" with the area of the common part, if it has one
+  - "share a border" if the borders have a stretch of some length in common
+  - "touch" if they have a point in common
+  - "apart"
+
+at prints up to two lines: "inside: NAME, NAME" with all plots that contain the point, but not on their border, and "border: NAME, NAME" with all plots on whose border it lies, both in the order in which plots are kept. A line without names is left out; if both would be missing, "nothing here" is printed.
+
+list prints "NAME: area X" for every plot in the order in which they are kept, or "no plots".
+
+Example input:
+
+    plot a 0 0 4 0 4 4 0 4
+    plot b 2 2 6 2 6 6 2 6
+    join c a b
+    show c
+    plot d 1 1 5/2 1 1 3
+    minus e a d
+    show e
+    area d
+    minus a a b
+    show a
+    compare a b
+    compare e b
+    cut l r c 0 0 6 6
+    show l
+    plot x 0 0 2 2 2 0 0 2
+    common f d b
+    compare d f
+    at 2 2
+    at 1/2 1/2
+    turn d d 0 0
+    hull h e
+    compare h a
+    list
+
+Output:
+
+    c: 1 pieces, 0 holes
+      piece 0,0 4,0 4,2 6,2 6,6 2,6 2,4 0,4
+    e: 1 pieces, 1 holes
+      piece 0,0 4,0 4,4 0,4
+      hole 1,1 1,3 5/2,1
+    d: area 3/2, box 1,1 to 5/2,3
+    a: 1 pieces, 0 holes
+      piece 0,0 4,0 4,2 2,2 2,4 0,4
+    share a border
+    overlap, area 4
+    l: 1 pieces, 0 holes
+      piece 0,0 6,6 2,6 2,4 0,4
+    line 15: border meets itself
+    line 17: plot f is empty
+    inside: c, e
+    border: a, b, l, r
+    inside: a, c, e
+    border: l, r
+    a inside h
+    a: area 12
+    b: area 16
+    c: area 28
+    d: area 3/2
+    e: area 29/2
+    l: area 14
+    r: area 14
+    f: area 0
+    h: area 16
+
+editor:
+Carry out keystrokes on a text, the way an editor for the terminal does. The text consists of one or more lines. It is seen as one run of characters, in which a line end stands between each line and the next (none after the last line). The cursor stands at a place between two characters, or at the start or the end of the text; a line with n characters has n+1 places, columns 1 to n+1. "In front of" a character means the place directly to the left of it, "behind" it the place directly to the right.
+
+A STRING is written between two ", and in it \n means a line end, \\ a backslash and \" a "; a backslash before anything else is an error. All other characters stand for themselves.
+
+Commands, one per line:
+
+  text                     a block up to a line "end": the new text
+  keys KEYS                carries out the keys; prints nothing
+  macro X KEYS             gives the keys the name X, a letter a-z, in place of an older macro; prints nothing
+  replace STRING STRING    replaces every occurrence of the first STRING by the second one; prints "N replaced"
+  undo    redo             no fields; print nothing
+  show    or    show A B   prints all lines of the text, or lines A to B
+  state                    no fields
+
+At the start the text is a single empty line. If the first word is none of these: "unknown command WORD".
+
+The block: each line between text and end begins and ends with a " (two different ones); what stands between the first and the last " of the line is a line of the text, exactly as it is, without any special meaning for \ or ". A block without lines gives a single empty line. A block always takes all lines up to its "end" or, without one, up to the end of the input. Errors: "wrong number of fields" (something follows the word text) and then "missing end", with the number of the line "text"; then "malformed line" with its own number for the first line that is wrong; the text then stays as it was. A new text puts the cursor at its start and forgets all marks and everything that undo and redo could bring back, but keeps registers, macros, and what the keys n and . repeat.
+
+KEYS is one or more of these keys, one after the other, with or without spaces between them. Spaces may also stand between the parts of a key, but not inside a COUNT; after f and t the very next character counts, even if it is a space. A COUNT is optional everywhere, is 1 if it is missing, and has 1 to 3 digits of which the first is not 0. X stands for a letter a-z.
+
+  MOTION                          moves the cursor
+  REG d TARGET                    deletes the target; it goes into the register
+  REG y TARGET                    copies the target into the register
+  REG c TARGET STRING             deletes the target like d, then inserts the STRING there
+  U TARGET    L TARGET            makes the letters of the target upper case, or lower case
+  > TARGET    < TARGET            shifts the lines of the target to the right, or to the left
+  i STRING                        inserts the STRING at the cursor
+  REG COUNT p    REG COUNT P      inserts what is in the register, COUNT times
+  m X                             puts the mark X at the cursor
+  COUNT .                         repeats the last change, COUNT times
+  COUNT @ X                       carries out the macro X, COUNT times
+
+A REG is empty, for the common register, or & X for the register X. A MOTION is one of
+  COUNT h    COUNT l              that many characters to the left or right; a line end is a character too
+  COUNT j    COUNT k              that many lines down or up, to the same column or, if the line is shorter, its last one
+  COUNT w                         that many times to the nearest place right of the cursor where a word begins
+  COUNT b                         that many times to the nearest place left of the cursor where a word begins
+  COUNT e                         that many times to the nearest place right of the cursor where a word ends
+  0    $    ^                     to the first or the last column of the line, or in front of its first character that is no space (the last column if there is none)
+  g    COUNT G                    to the start of the text; to the start of line COUNT, or of the last line if COUNT is missing
+  COUNT f CHARACTER               in front of an occurrence of the character in this line: that many-th one among those that lie right of the cursor, not counting the character directly to the right of the cursor
+  COUNT t CHARACTER               behind an occurrence of the character in this line: that many-th one among those that lie right of the cursor, including the character directly to the right of the cursor
+  COUNT / STRING                  in front of that many-th occurrence of the STRING among those that begin at a place right of the cursor
+  COUNT ? STRING                  the same to the left: occurrences that begin left of the cursor, the nearest one first
+  COUNT n                         like the last / or ? carried out (also as part of a target), with the COUNT given here
+  ` X                             to the mark X
+Words are runs of letters, digits and _ that are as long as possible. Occurrences of a STRING may overlap, reach over line ends, and upper and lower case differ; the STRING of / and ? must not be empty. A TARGET is one of
+  a MOTION                        for j, k, g and G: all lines from the line of the cursor to the line where the motion ends, in either direction; for all others: the characters between the cursor and the place where it ends, which may be none
+  the letter of the key again, with a COUNT before it (d2d, yy, U3U, >>)       that many lines from the line of the cursor on
+  i w    a w                      the word the cursor touches (inside, directly in front or directly behind); with a also all spaces directly behind it
+  i (  a (  i [  a [  i {  a {    what stands between the innermost pair of such brackets around the cursor; with a, including the brackets. To find the pair, go left from the cursor to the first opening bracket that has no partner on the way, and right to the first closing one that has no partner on the way; other kinds of brackets do not matter. The pair may stand on different lines.
+  i "  a "                        the same for the " of the line: the first and the second one from the left are a pair, the third and the fourth, and so on; the cursor must be right of the first and left of the second of a pair
+
+So a target is either a number of characters or a number of whole lines, and a register remembers which of the two it holds. In detail:
+  - d with characters: the cursor goes to where they were. d with lines: they are taken out together with their line ends, and the cursor goes to the start of the line that followed them, or of the last line of the text if none did. If all lines are deleted, a single empty line remains.
+  - y: the cursor goes to the start of the target.
+  - c with lines puts the STRING in place of all their characters, but the line end behind the last one stays. The cursor of c is behind the STRING at the end, and so is that of i.
+  - U and L: the cursor goes to the start of the target.
+  - > and < act on all lines from the one in which the target begins to the one in which it ends: > puts two spaces at the start of each line that is not empty, and < removes up to two spaces from the start of each. The cursor goes to the start of the first of these lines.
+  - p with characters: they are inserted at the cursor, which is behind them at the end; with P it is in front of them. With lines, p puts them below the line of the cursor and P above it, and the cursor goes to the start of the first line inserted.
+  - . carries out the last d, c, U, L, >, <, i, p or P that was carried out without an error (also by a macro or in an earlier line), with everything that was typed for it, at the place where the cursor is now; its target is worked out anew.
+  - A macro may contain @, and uses the macro of that name as it is when it is carried out.
+
+Marks move with the text. When characters are deleted, a mark behind them moves with the text, and one between them goes to where they were. When characters are inserted at a place, marks right of the place move, but one at the place itself stays in front of them. For this, p with lines inserts at the end of the line of the cursor (a line end and the lines), P with lines at the start of the line (the lines and a line end); d with lines deletes from the start of the first one to the start of the line that followed or, if none did, from the end of the line before; c is a deletion followed by an insertion; and U and L move no mark.
+
+Errors of keys, macro and replace: first the whole line is checked. "column C: syntax error" gives the position in the line, counted from 1, of the first character with which the line can no longer become a valid one, whatever follows; if the line just ends too early, it is the length of the line without the spaces at its end, plus 1. In macro and replace, too, spaces between the parts are optional once the first word has ended. Then the keys are carried out, and the first one that fails gives "column C: MESSAGE", with C the position of the first character of the key (its REG or COUNT, if there is one); if it fails inside @ or ., this is the position of that @ or . key in the line. The whole line then changes nothing at all: text, cursor, marks, registers, and what n and . repeat are as before the line. The messages are:
+  - "cannot move" for h, l, j, k, w, b, e, and G if the text has not that much; "not found" for f, t, /, ? and n
+  - "nothing to repeat" for n and .; "no mark X"; "no macro X"; "macro X is running" if a macro is started by itself, directly or through others
+  - "no word here", "no brackets here", "no quotes here" for the targets with i and a; "not enough lines" for a COUNT of lines
+  - "register X is not set", with & in the place of X for the common one
+  - "too many steps" when a line would carry out more than 5000 keys. All keys count when they start, also each one in a macro and each repetition by ., but not . and @ themselves.
+  - "text too long" if the text has more than 200000 characters, line ends included, after a key
+A key with a target fails if its motion fails. The REG of p is looked at before anything else is done.
+
+replace goes through the text from left to right; occurrences do not overlap and what was inserted is not searched again. The first STRING must not be empty (a second " directly after the first is a syntax error). "not found" if there is none, "text too long" as above, both without a column. For the marks, and for the cursor, which here behaves like a mark, each replacement is a deletion followed by an insertion.
+
+undo takes back the last keys or replace line, not yet taken back, that made the text different from what it was before the line. Text, cursor and marks become what they were before that line. redo carries it out again after undo: text, cursor and marks become what they were after that line. A line that makes the text different forgets what redo could do. "nothing to undo", "nothing to redo"; registers are not changed.
+
+undo, redo and state have the error "wrong number of fields", and so has show with other than no or two fields. For show A B then follow "bad field FIELD" for the first field that is no number, and "no such lines" if A is 0, A is greater than B or the text has less than B lines. show prints each line as its number, a space and the line between two ", as in the block.
+
+state prints "cursor L,C of N lines" with line and column of the cursor; then for each register that is set, the common one first, then a to z, "register X: chars STRING" or "register X: lines STRING", with X = & for the common one, and the STRING written as above, with \n between two lines and none at the end; and then for each mark, a to z, "mark X: L,C".
+
+Example input:
+
+    text
+    "def area(w, h):"
+    "  return (w * h)"
+    ""
+    "print area(2, 30)"
+    end
+    keys f( l ma dw j l &x yi( `a &x P
+    state
+    keys 4G c/"(2" "print size" $ hh d2h . .
+    keys 4G ciw"show" w ciw"size" e l d2l $ h d2b
+    show
+    undo
+    keys 2G w Uaw w L$ dd P >k
+    show
+    keys g f( l ci("a) (b"
+    keys b di( 3G .
+    undo
+    undo
+    undo
+    redo
+    state
+    macro s 0i"- " j
+    keys g 3@s
+    keys g 9@s
+    keys 2G dd @s @t
+    keys g dd .
+    replace "- " "* "
+    replace "re\t" ""
+    show 1 3
+    show 2 2
+    undo
+    keys yy 3p kk
+    state
+
+Output:
+
+    cursor 1,10 of 4 lines
+    register &: chars "w, "
+    register x: chars "w * h"
+    mark a: 1,10
+    line 10: column 31: cannot move
+    1 "def area(w * hh):"
+    2 "  return (w * h)"
+    3 ""
+    4 "print siz0)"
+    1 "  def area(w * hh):"
+    2 "    RETURN (w * h)"
+    3 ""
+    4 "print area(2, 30)"
+    line 16: column 15: no brackets here
+    cursor 1,10 of 4 lines
+    register &: chars "w * hh"
+    register x: chars "w * h"
+    mark a: 1,10
+    line 24: column 8: cannot move
+    line 25: column 15: no macro t
+    1 replaced
+    line 28: column 13: syntax error
+    line 29: no such lines
+    2 "print area(2, 30)"
+    line 32: column 13: cannot move
+    cursor 1,1 of 2 lines
+    register &: lines "-   return (w * h)"
+    register x: chars "w * h"
+    mark a: 1,1
+
+hotel:
+Run the desk of a hotel: give rooms to guests, work out prices, and keep things going when rooms are closed. Days are numbered 0 to 400, and night D is the night that begins on day D. It is day 0 at the start. A stay is given by its first night FROM and its number of NIGHTS, so it takes the nights FROM to FROM+NIGHTS-1, and the guest leaves on day FROM+NIGHTS. All amounts of money are whole numbers.
+
+Commands, one per line:
+
+  room ROOM BEDS PRICE FEATURE...           a new room, with any number of features
+  rule NAME EFFECT if CONDITION and CONDITION...
+  drop NAME                                 removes the rule
+  book NAME GUESTS FROM NIGHTS FEATURE...   the features are those the guest wants
+  change NAME FROM NIGHTS                   other nights for a booking
+  pin NAME                                  the hotel will not move this booking to help others
+  cancel NAME
+  leave NAME                                a guest leaves this morning, earlier than booked
+  close ROOM FROM NIGHTS                    the room cannot be used in these nights
+  open ROOM                                 takes back what close did
+  day D                                     goes on to day D
+  bill NAME
+  waiting                                   no fields
+  free FROM NIGHTS
+  plan A B
+  report A B
+
+ROOM is a number from 1 to 9999, BEDS and GUESTS 1 to 9, PRICE 1 to 100000 (for one night), FROM, NIGHTS, D, A and B are 1 to 400. A NAME or FEATURE consists of letters a-z. Rules, bookings and features have separate names, so the same word may be used for all of them. Errors, in this order: "unknown command WORD"; "wrong number of fields" (for rule only if there is no NAME); "bad field FIELD" for the first field from the left, as typed, that has a wrong form or is out of its range (for rule only the NAME is looked at); then the errors given below with each command, in the order given there. "The two errors for nights" are, in this order, "too late for night FROM" if FROM is not later than the current day, and "beyond night 400" if the last night is. room, rule, drop, pin, close, open and day print nothing by themselves, only what is said below.
+
+Rooms and prices.
+  - room: "room ROOM already exists"; "feature F is given twice" for the first repeated one. Then the waiting list is served (see below).
+  - rule: "malformed rule" if what follows the NAME is not in the form given here, numbers in their ranges included; "rule NAME already exists". The EFFECT is one of "plus N", "minus N", "percent N" and "price N" with N from 1 to 100000, and it may be followed by the word final. The part from "if" on may be missing; otherwise it has one or more conditions with "and" between them:
+      nights A B     the night is one of A to B; both 1 to 400, A not greater than B
+      every N K      the number of the night leaves K when divided by N; N 2 to 400, K 0 to N-1
+      stay N         the stay has at least N nights; N 1 to 400
+      from N         the night is the N-th one of the stay or a later one; N 1 to 400
+      guests N       there are at least N guests; N 1 to 9
+      beds N         the room has exactly N beds; N 1 to 9
+      with FEATURE   the room has the feature
+  - drop: "unknown rule NAME".
+The price of a night begins with the PRICE of the room. Then all rules, in the order in which they were given, whose conditions all hold for this night are applied one after the other: plus adds N, minus takes N away, but the result is never less than 0, percent makes the price N hundredths of what it was, rounded down, and price sets it to N. After a rule with final that was applied no later rule is looked at. Prices are always worked out with the rules that exist at the time when something is printed, also for nights in the past.
+
+Finding a room. A room suits a booking if it has at least as many beds as there are guests, and all the features wanted. It is free in a night if in this night there is neither a booking for it nor is it closed. The best room for a booking is the one, among the rooms that suit and are free in all its nights, that comes first in this order: fewest beds; fewest features; smallest gap; smallest number. The gap is the number of nights directly before and directly after the stay, taken together, in which the room is free without a break; nights up to the current day and after night 400 do not count.
+
+  - book: the two errors for nights; "NAME already has a booking" (also if it is on the waiting list; the names of those who have left, cancelled or given up may be used again); "feature F is given twice"; "no such room" if no room at all suits, free or not. Then the booking gets the best room, and "NAME: room ROOM, total T" is printed, with the price of all its nights together. If no room is free, the hotel tries to move one other booking: It goes through all rooms that suit the new booking, ordered by fewest beds, then fewest features, then smallest number. A room can be used if it is not closed in any of the nights wanted and the bookings for it in these nights belong to exactly one NAME, who has not arrived yet and is not pinned, and if there is a best room for that other booking (its present room is not among the rooms to choose from). With the first room that can be used, the other booking is moved to its best room, "NAME moves to room ROOM" is printed, and then the line for the new booking as above. If there is no such room, the new booking goes to the end of the waiting list, and "NAME waits" is printed.
+  - Serving the waiting list: go through it once from the start to the end. Every booking on it for which there is a best room gets that room and leaves the list, and the same line as in book is printed. No other bookings are moved.
+  - change: "unknown booking NAME"; "NAME is waiting"; "NAME has arrived"; the two errors for nights. The new nights are looked for as if the old booking were not there: the booking stays in its room if that is free in all the new nights; otherwise it gets the best room. If there is none, the error is "no room for NAME". It prints the same line as book, and then the waiting list is served.
+  - pin: "unknown booking NAME"; "NAME is waiting"; prints nothing. A pin holds as long as the booking exists.
+  - cancel: "unknown booking NAME"; "NAME has arrived". Also for bookings on the waiting list. It prints "NAME is cancelled", and then the waiting list is served.
+  - leave: "unknown booking NAME"; "NAME has not arrived" (also for one that waits). The stay is shortened, so that the last night is the one before the current day, but the first night always remains, even if the guest arrived only today. It prints "NAME leaves room ROOM and pays T", with T worked out for the shortened stay, and then the waiting list is served.
+  - close: "unknown room ROOM"; the two errors for nights; "room ROOM is closed in night D" for the first such night; "NAME is in room ROOM" if a guest who has arrived has the room in one of these nights. The room is closed, and all bookings for it in these nights lose their room first. Then each of them, in the order of their first nights, gets its best room, if there is one, and "NAME moves to room ROOM" is printed; otherwise it goes to the end of the waiting list, its pin is lost, and "NAME waits" is printed. This also holds for pinned bookings. At last the waiting list is served.
+  - open: "unknown room ROOM"; "room ROOM is not closed" if it is closed in no night after the current day. The room is not closed any more in all nights after the current day. Then the waiting list is served.
+  - day: "it is day T already" with the current day T if D is not greater. The days up to D come one after the other, and on each the following happens. First all guests leave whose last night was the one before; "day D: NAME leaves room ROOM and pays T". Then all bookings on the waiting list with this day as their first night leave the list; "day D: NAME gives up". Then all guests arrive whose first night is this one; "day D: NAME arrives in room ROOM". Those who leave and those who arrive are ordered by the number of their room, those who give up by their place on the list.
+  - bill: "unknown booking NAME"; "NAME is waiting". It prints "NAME: room ROOM, N nights". Then the nights are put together into groups, as large as possible, of nights that follow each other and have the same price and the same rules applied. For each group a line "  A-B: N x P = M (NAME, NAME)" is printed with its first and last night, the number of nights, the price, their product, and the rules applied in their order; without rules the part in brackets is left out, and for a single night only its number stands in place of A-B. At last "  total T".
+  - waiting prints for each booking on the waiting list, in its order, "NAME: G guests, nights A-B" (always with A and B), and ", wants F F" if it wants features, in the order given; or "nobody waits".
+  - free: the two errors for nights; prints "free: ROOM, ROOM" with all rooms that are free in all these nights, by number, or "no room is free".
+  - plan: "bad range" if B is less than A or there are more than 100 nights from A to B. For each room, by number, it prints the number, a space, and a character for each night: . if it is free, # if it is closed, and otherwise the first letter of the name of the guest, as a capital letter if the guest has arrived (or has already left). If there are no rooms: "no rooms".
+  - report: "bad range" if B is less than A. It prints "S of N nights sold (P%), income M" for the nights A to B, with S the number of nights with a booking, all rooms taken together, N the number of nights in which rooms are not closed, all rooms taken together, P the percentage S of N, rounded down (0 if N is 0), and M the sum of the prices of the nights sold. Stays that have ended count as well, with the nights that were left of them. A room counts for all nights, no matter when it was added.
+
+Example input:
+
+    room 12 2 100 sea
+    room 7 2 80
+    room 3 4 150 sea balcony
+    rule summer percent 150 if nights 10 20
+    rule long minus 15 if stay 5 and from 4
+    rule gift price 20 final if every 7 0 and with sea
+    rule group plus 9 if guests 3
+    book ann 2 8 6 sea
+    bill ann
+    book bob 1 9 2
+    book cat 2 9 3 sea
+    book dan 2 12 4
+    book eve 3 10 2
+    book fay 1 9 2 sea
+    waiting
+    book gil 2 1 3
+    book gil 5 5 2
+    book ivy 2 1 2 sea
+    book kim 1 2 2 sea
+    cancel ivy
+    book lou 4 3 2
+    plan 1 20
+    close 12 13 1
+    plan 1 20
+    cancel cat
+    day 10
+    leave bob
+    change dan 13 5
+    bill eve
+    open 12
+    rule cheap percent 50 if night 4
+    plan 1 20
+    report 1 20
+    day 400
+    free 5 2
+
+Output:
+
+    ann: room 12, total 755
+    ann: room 12, 6 nights
+      8-9: 2 x 100 = 200
+      10: 1 x 150 = 150 (summer)
+      11-13: 3 x 135 = 405 (summer, long)
+      total 755
+    bob: room 7, total 200
+    cat: room 3, total 600
+    dan: room 7, total 480
+    eve waits
+    fay waits
+    eve: 3 guests, nights 10-11
+    fay: 1 guests, nights 9-10, wants sea
+    gil: room 7, total 240
+    line 17: gil already has a booking
+    ivy: room 12, total 200
+    kim: room 3, total 300
+    ivy is cancelled
+    kim moves to room 12
+    lou: room 3, total 318
+    3 ..ll....ccc.........
+    7 ggg.....bb.dddd.....
+    12 .kk....aaaaaa.......
+    ann waits
+    fay: room 12, total 250
+    3 ..ll....ccc.........
+    7 ggg.....bb.dddd.....
+    12 .kk.....ff..#.......
+    cat is cancelled
+    eve: room 3, total 468
+    day 1: gil arrives in room 7
+    day 2: kim arrives in room 12
+    day 3: lou arrives in room 3
+    day 4: gil leaves room 7 and pays 240
+    day 4: kim leaves room 12 and pays 200
+    day 5: lou leaves room 3 and pays 318
+    day 8: ann gives up
+    day 9: bob arrives in room 7
+    day 9: fay arrives in room 12
+    day 10: eve arrives in room 3
+    bob leaves room 7 and pays 80
+    dan: room 7, total 570
+    eve: room 3, 2 nights
+      10-11: 2 x 234 = 468 (summer, group)
+      total 468
+    line 31: malformed rule
+    3 ..LL.....EE.........
+    7 GGG.....B...ddddd...
+    12 .KK.....FF..........
+    17 of 60 nights sold (28%), income 2126
+    day 11: fay leaves room 12 and pays 250
+    day 12: eve leaves room 3 and pays 468
+    day 13: dan arrives in room 7
+    day 18: dan leaves room 7 and pays 570
+    line 35: too late for night 5

@@ -1,0 +1,105 @@
+Please change the program "rules" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+Several sources. One source for a fact is not enough: many facts come from more than one.
+
+1. A given fact can have any number of sources now. The text of fact can end with "from NAME, NAME, ...", one or more NAMEs with a comma between two of them; a NAME that stands there twice counts once. These sources are added to those that the fact has already. A fact without "from" at its end no longer takes away the source of a fact that is given already: it changes nothing for such a fact. (A fact that had no source, and is given again with one, has this source then.)
+
+2. Wherever ", from NAME" is printed after a fact (in facts, why and bin), all its sources are printed, by name: ", from atlas, drivers".
+
+3. "revoke NAME" takes the source NAME away from all given facts that have it. Only the facts that have no source left then are gone; the others stay as given facts with their other sources. It prints "N facts gone", with the number of those that are gone (also if it is 0), and then "N facts stay", with the number of those that lost this source but stay; this second line is left out if the number is 0. The error stays the same.
+
+4. The text of forget can now also end with "from NAME, NAME, ...", in the same form as in fact. Then only the given facts are concerned that fit one of the ATOMs and have at least one of these sources: these sources are taken away from them, and the facts that have no source left are gone. It prints the same as revoke: "N facts gone", then "N facts stay" if this number is not 0. A new error comes after all errors about the ATOMs: "no source NAME", for the first NAME from the left which is not a source of any given fact at all.
+   Without "from", forget removes the facts that fit with all their sources, as before, and never prints the second line. In restore, "from" is not possible.
+
+5. A fact goes into the bin with all sources that it had directly before the command that removed it, and restore gives it back with these. A fact that stays does not go into the bin, and the sources that it lost cannot be restored. If a fact in the bin is given by a command fact, it leaves the bin as before, and has only the sources of this command.
+
+6. source NAME prints ", also from NAME, NAME" after the ATOM, if the fact has other sources, with all the others by name.
+   sources prints "NAME: N facts, M alone" for each source, M being the number of the given facts that have only this source.
+
+Example input:
+
+    fact road(aby, bex), road(bex, cole), toll(bex, 5/2) from atlas, drivers, atlas
+    fact road(cole, dale), road(aby, bex) from post
+    fact road(aby, bex), road(ely, aby)
+    rule way(X, Y) if road(X, Y)
+    facts road
+    why way(aby, bex)
+    sources
+    source atlas
+    revoke atlas
+    facts road
+    forget road(aby, X), toll(_, _) from drivers, post
+    bin
+    forget road(X, Y), toll(X) from nobody
+    forget road(X, Y) from post, nobody, somebody
+    forget road(X, Y) from
+    forget road(X, Y) from post, 5
+    restore road(X, Y), toll(X, Y) from post
+    restore road(X, _), toll(bex, X)
+    facts road
+    fact road(ely, aby) from post
+    revoke post
+    fact road(aby, bex) from atlas
+    restore road(cole, dale)
+    bin
+    sources
+    forget road(_, _)
+    bin
+Output:
+
+    3 new facts
+    1 new facts
+    1 new facts
+    rule 1
+    road(aby, bex), given, from atlas, drivers, post
+    road(bex, cole), given, from atlas, drivers
+    road(cole, dale), given, from post
+    road(ely, aby), given
+    4 facts
+    way(aby, bex), by rule 1
+      road(aby, bex), given, from atlas, drivers, post
+    atlas: 3 facts, 0 alone
+    drivers: 3 facts, 0 alone
+    post: 2 facts, 1 alone
+    road(aby, bex), also from drivers, post
+    road(bex, cole), also from drivers
+    toll(bex, 5/2), also from drivers
+    3 facts
+    0 facts gone
+    3 facts stay
+    road(aby, bex), given, from drivers, post
+    road(bex, cole), given, from drivers
+    road(cole, dale), given, from post
+    road(ely, aby), given
+    4 facts
+    2 facts gone
+    road(aby, bex), from drivers, post
+    toll(bex, 5/2), from drivers
+    2 facts
+    line 13: toll has 2 terms
+    line 14: no source nobody
+    line 15: column 23: unexpected end
+    line 16: column 30: unexpected 5
+    line 17: column 32: unexpected from
+    2 facts back
+    road(aby, bex), given, from drivers, post
+    road(bex, cole), given, from drivers
+    road(cole, dale), given, from post
+    road(ely, aby), given
+    4 facts
+    0 new facts
+    2 facts gone
+    1 facts stay
+    0 new facts
+    1 facts back
+    road(ely, aby), from post
+    1 facts
+    atlas: 1 facts, 0 alone
+    drivers: 3 facts, 2 alone
+    post: 1 facts, 1 alone
+    3 facts gone
+    road(aby, bex), from atlas, drivers
+    road(bex, cole), from drivers
+    road(cole, dale), from post
+    road(ely, aby), from post
+    4 facts

@@ -1,0 +1,32 @@
+# movements
+
+count KIT-256 0 shop
+sell B-127 1 main
+receive B-145 21 van
+receive A-110 16 -
+receive B-209 8 main
+issue  A-390 12   main  order   5
+move B-372 14 shelf_2 - to the   shop
+issue  KIT-132 10   van  order   7
+receive A-232 5 Main
+issue KIT-195
+move C9-018 11 main - to the   shop
+receive B-001 -4 main
+receive B-127 25 van
+receive KIT-232 14 -
+receive C9-093 13 van
+receive B-273 16 shelf_2
+receive B-209 8 main
+receive KIT-076 13 van
+move A-144 20 main - to the   shop
+move A-098 11 main - to the   shop
+issue B-108 9999 -
+issue  B-255 12   van  order   21
+receive KIT-272 8 van
+receive A-133 5 Main
+issue KIT-067 9999 -
+receive C9-374 2 van
+receive KIT-400 13 -
+receive B-349 6 van
+issue  KIT-138 14   main  order   28
+receive B-209 6 van

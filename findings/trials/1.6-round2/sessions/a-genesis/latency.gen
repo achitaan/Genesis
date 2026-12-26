@@ -1,0 +1,26 @@
+@{
+ l=split(s,"\n")
+ cap=nat(trim(l[0]))
+ for [r,st:100..599,ms:0..600000] in rows(s,1) {
+  if st<0 or ms<0 {
+   ?bad["n"]+=1
+   continue
+  }
+  ?num[r]+=1
+  ?errs[r]+=flag(st>=500)
+  ?slow[r]+=flag(ms>=cap)
+  ?sum[r]+=ms
+  ?top[r]=max(?top[r],ms)
+ }
+ for [r,st:100..599,ms:0..600000] in rows(s,1) by ms {
+  if st<0 or ms<0 {continue}
+  ?pos[r]+=1
+  c=?num[r]
+  if ?pos[r]==(c+1)/2 {?mid[r]=ms}
+  if ?pos[r]==c-c/20 {?high[r]=ms}
+ }
+ for r in sortedKeys(num) by -?high[r],-?num[r] {
+  emit(r,?num[r],?errs[r],?slow[r],?mid[r],?high[r],?top[r],?sum[r]/max(1,?num[r]))
+ }
+ emit("invalid",?bad["n"])
+}

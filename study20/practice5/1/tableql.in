@@ -1,0 +1,53 @@
+# books and their publishers
+table books title:text year:int pages:int pub:text
+table publishers code:text city:text founded:int
+row books "Deep Water" 1998 310 nor
+row books "Small Gods of Rust" 2015 198 aca
+row books "Field Notes" 2003 - nor
+row books "Dry Land" 2015 402 sun
+row books "Lost Index" 2020 122 -
+row books "Deep Roots" 2011 256 aca
+row publishers nor Oslo 1901
+row publishers aca Leiden 1683
+row publishers sun "New Haven" 1955
+row publishers old Rome 1520
+select * from books
+select title, year from books where year >= 2010 order by year desc, title limit 3
+select title from books where title like 'Deep%' or pages < 150
+select title, pages from books where pages is null
+select title from books where pub is not null and not (year = 2015 or pages > 300)
+select count(*), count(pages) as counted, sum(pages), min(year), max(title), avg(pages) from books
+select pub, count(*) as n, avg(pages) as mean from books group by pub order by mean desc
+select year, pub, count(*) from books group by year, pub order by year
+select books.title, publishers.city from books join publishers on books.pub = publishers.code order by books.title
+select publishers.city, sum(books.pages) as total from books join publishers on books.pub = publishers.code where books.year > 2000 group by publishers.city order by total desc
+select title from books where year = 1800
+select count(*) from books where year = 1800
+select title from books order by title limit 0
+# errors
+table books title:text
+table odd name:float
+table lonely
+row books "Too short" 1999
+row books "Bad year" soon 100 nor
+row books "Unclosed 1999 100 nor
+row films Alien 1979
+select title from films
+select author from books
+select title, count(*) from books
+select sum(title) from books
+select median(pages) from books
+select max(*) from books
+select title from books where year
+select title from books where year = 'x'
+select title from books where pages like '3%'
+select title from books order by year
+select title books
+select title from books limit ten
+select title from books where (year = 2015
+select title from books; drop
+select title from books extra
+select books.title from books join books on books.pub = books.pub
+delete from books
+select title from books limit -1
+select title as t, pub as t from books

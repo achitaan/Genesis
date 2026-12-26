@@ -1,0 +1,4 @@
+zone example.org
+add shop CNAME www   ; the new shop
+remove www A
+add www 10m A 10.0.0.9

@@ -1,0 +1,31 @@
+@{
+ hd=words(s)
+ cap=min(1000000,max(1,nat(hd[0])))
+ rate=min(1000000,max(0,nat(hd[1])))
+ for [tm:0..1000000000,id,cost:0..2000000] in rows(trim(s),1) {
+  ?n["line"]+=1
+  if id in seen {
+   dt=max(0,min(1000000000,tm-?prev[id]))
+   ?tok[id]=min(cap,?tok[id]+rate*dt)
+  } else {
+   $seen[id]="y"
+   ?tok[id]=cap
+  }
+  ?prev[id]=tm
+  if cost<=?tok[id] {
+   ?tok[id]+=0-cost
+   ?acc[id]+=1
+   ?spent[id]+=cost
+  } else {
+   ?rej[id]+=1
+   if cost>cap or rate==0 {
+    emit(?n["line"],id,"need","never")
+   } else {
+    emit(?n["line"],id,"need",(cost-?tok[id]+rate-1)/max(1,rate))
+   }
+  }
+ }
+ for id in sortedKeys(seen) {
+  emit(id,?acc[id],?rej[id],?tok[id],?spent[id])
+ }
+}

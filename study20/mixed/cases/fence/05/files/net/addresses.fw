@@ -1,0 +1,13 @@
+address inside = 10.0.0.0/8 !guests
+address guests = 10.99.0.0/16
+address staff = 10.1.0.0/16 printer
+address printer = 10.3.0.9
+address pupils = 10.2.0.0/16
+address lab = 10.2.7.0-10.2.7.63
+address servers = webserver mailserver dnsserver filestore
+address webserver = 10.0.0.10
+address mailserver = 10.0.0.11
+address dnsserver = 10.0.0.12-10.0.0.13
+address filestore = 10.0.0.20
+address admin = 10.1.0.5 10.1.0.6
+address oldserver = 10.0.0.30

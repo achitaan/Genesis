@@ -1,0 +1,43 @@
+regatta Harbour Week
+discards 5
+class Ope1 Open 1011
+boat NED51-1 Ope1 Nia Wick
+boat NED90-2 Ope1 Nia Vance
+boat NED86-3 Ope1 Ole Reed
+boat IRL49-4 Ope1 Hal Birk
+boat D5-5 Ope1 Kai Young
+boat D53-6 Ope1 Cy Cole
+boat GBR38-7 Ope1 Di Marsh
+boat NED44-8 Ope1 Hal Dunn
+boat GBR54-9 Ope1 Quin Young
+boat D62-10 Ope1 Pia Cole
+boat NED99-11 Ope1 Ann Dale
+boat D69-12 Ope1 Sue Lee
+boat NED57-13 Ope1 Ed Dunn
+boat D76-14 Ope1 Sue Holm
+boat NED17-15 Ope1 Ed Vance
+boat IRL7-16 Ope1 Ole Lee
+boat GBR75-17 Ope1 Di Cole
+boat IRL29-18 Ope1 Gus Wick
+boat GBR67-19 Ope1 Max Reed
+boat GBR39-20 Ope1 Ida Kim
+boat NED25-21 Ope1 Cy Birk
+boat D36-22 Ope1 Bo Lee
+boat NED53-23 Ope1 Tom Kim
+boat GBR69-24 Ope1 Lea Stone
+boat NED82-25 Ope1 Sue Birk
+boat IRL23-26 Ope1 Nia Marsh
+boat NED50-27 Ope1 Quin Young
+boat D13-28 Ope1 Max Cole
+boat IRL15-29 Ope1 Ann Ames
+boat D88-30 Ope1 Di Ames
+boat IRL71-31 Ope1 Tom Wick
+boat GBR97-32 Ope1 Kai Dunn
+boat GBR40-33 Ope1 Flo Young
+boat GBR74-34 Ope1 Sue Holm
+boat D45-35 Ope1 Nia Stone
+boat IRL72-36 Ope1 Cy Young
+boat IRL67-37 Ope1 Ann Roe
+boat IRL97-38 Ope1 Tom Roe
+boat D1-39 Ope1 Ed Ames
+boat D60-40 Ope1 Gus Roe

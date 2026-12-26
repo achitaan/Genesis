@@ -1,0 +1,30 @@
+@{
+ gap=0
+ for [a,b,c] in rows(s) {
+  if b=="" {gap=nat(a)}
+  else {
+   k=a+" "+str(satAdd(1000000,nat(b)))
+   ?mx[k]=max(?mx[k],nat(c))
+   ?cnt[a]+=1
+  }
+ }
+ for k in sortedKeys(mx) {
+  w=words(k)
+  r=w[0]
+  st=satAdd(nat(w[1]),0-1000000)
+  en=?mx[k]
+  if ?blocks[r]>0 and st<=satAdd(?be[r],gap) {
+   if en>?be[r] {
+    ?total[r]=satAdd(?total[r],en,0-?be[r])
+    ?be[r]=en
+   }
+  } else {
+   ?blocks[r]+=1
+   ?bs[r]=st
+   ?be[r]=en
+   ?total[r]=satAdd(?total[r],en,0-st)
+  }
+  ?long[r]=max(?long[r],satAdd(?be[r],0-?bs[r]))
+ }
+ for r in sortedKeys(cnt) {emit(r,?blocks[r],?total[r],?long[r],?cnt[r])}
+}

@@ -1,0 +1,1 @@
+e.csv --by k --calc mean:v --sort mean_v:desc

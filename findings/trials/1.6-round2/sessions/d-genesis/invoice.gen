@@ -1,0 +1,26 @@
+@{
+ l=split(s,"\n")
+ h=words(trim(l[0]))
+ free=nat(h[0])
+ ship=nat(h[1])
+ for [op,c,q:0..1000,cents:0..1000000,tax:0..10000] in rows(s,1) {
+  if op=="coupon" {
+   ?pc[c]=max(?pc[c],q)
+  } else {
+   ?lines[c]+=1
+   ?items[c]+=q
+   ?sub[c]+=q*cents
+   ?tx[c]+=(q*cents*tax+5000)/10000
+  }
+ }
+ for i,c in sortedKeys(lines) {
+  ?dis[c]=satMul(?sub[c]/100,?pc[c])+satMul(?sub[c]%100,?pc[c])/100
+  if ?sub[c]-?dis[c]<free {?shp[c]=ship}
+  ?due[c]=?sub[c]-?dis[c]+?tx[c]+?shp[c]
+  ?rev["r"]+=?due[c]
+ }
+ for i,c in sortedKeys(lines) by -?due[c] {
+  emit(c,?items[c],?sub[c],?dis[c],?tx[c],?shp[c],?due[c])
+ }
+ emit("revenue",?rev["r"])
+}

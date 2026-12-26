@@ -1,0 +1,2 @@
+@scope b
+B one.

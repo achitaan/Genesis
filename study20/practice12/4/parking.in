@@ -1,0 +1,47 @@
+status
+level G compact=1 standard=2 large=1 ev=1
+level U standard=1
+level G standard=4
+level X
+level Y boat=2
+tariff car first=3 hour=2 daycap=15
+tariff motorbike first=1 hour=0.5 daycap=4 grace=15
+tariff van first=5 hour=3.25 daycap=25
+tariff electric first=2.50 hour=1.75 daycap=14 grace=5
+tariff boat first=1 hour=1 daycap=1
+tariff car first=x hour=2 daycap=15
+tariff car first=3
+night 25
+pass VIP-1
+status
+enter 1:08:00 AB-123 car
+enter 1:08:05 MOTO-1 motorbike
+enter 1:08:10 MOTO-2 motorbike
+enter 1:08:15 VAN-9 van
+enter 1:08:20 EV-1 electric
+enter 1:08:30 VIP-1 car
+enter 1:08:35 CD-456 car
+enter 1:08:40 AB-123 car
+enter 1:07:00 ZZ-1 motorbike
+where AB-123
+where NOPE
+status
+leave 1:08:12 MOTO-1
+quote 1:12:00 AB-123
+leave 1:12:01 AB-123
+leave 1:18:00 VIP-1
+lost 1:19:00 MOTO-2
+leave 3:09:00 VAN-9
+quote 1:08:00 EV-1
+enter 6:21:00 NIGHT-1 car
+leave 7:02:30 NIGHT-1
+leave 6:00:00 EV-1
+leave 7:03:00 EV-1
+leave 7:03:00 EV-1
+enter 7:25:00 BAD-1 car
+enter 0:10:00 BAD-2 car
+enter 8:10:00 BAD-3 truck
+night 200
+dance
+status
+ledger

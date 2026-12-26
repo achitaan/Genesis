@@ -1,0 +1,37 @@
+class,place,card,name,club,status,time,behind
+M21,1,162,Ann Holm,OK North,OK,0:27:40,0:00:00
+M21,2,2,Ida Berg,Moor,OK,0:28:20,0:00:40
+M21,3,24,Ola Lie,Pine,OK,0:29:40,0:02:00
+M21,4,919,Ida Strand,OK North,OK,0:30:20,0:02:40
+M21,5,111,Roy Rud,Pine,OK,0:30:40,0:03:00
+M70,1,335,Ann Holm,Fox Hill,OK,0:26:00,0:00:00
+M70,2,226,Tor Aas,Pine,OK,0:26:30,0:00:30
+M70,3,875,Dan Holm,Moor,OK,0:26:40,0:00:40
+M70,4,151,Dan Strand,OK North,OK,0:27:30,0:01:30
+M70,5,912,Ida Rud,Fox Hill,OK,0:28:20,0:02:20
+M70,6,323,Cid Lie,Pine,OK,0:28:30,0:02:30
+M70,7,890,Lea Moe,Pine,OK,0:28:40,0:02:40
+M70,8,305,Bo Ek,Pine,OK,0:28:50,0:02:50
+M70,9,964,Gro Vik,Fox Hill,OK,0:29:00,0:03:00
+M70,,886,Pia Berg,Moor,DNF,,
+W21,1,692,Ann Lund,Moor,OK,0:25:00,0:00:00
+W21,2,947,Roy Lund,Fox Hill,OK,0:25:10,0:00:10
+W21,3,148,Sif Vik,Fox Hill,OK,0:25:40,0:00:40
+W21,4,418,Ida Lie,Moor,OK,0:26:20,0:01:20
+W21,4,377,Kai Holm,Moor,OK,0:26:20,0:01:20
+W21,6,485,Finn Ness,Pine,OK,0:26:50,0:01:50
+W21,7,539,Dan Rud,Pine,OK,0:27:50,0:02:50
+W21,8,418,Kai Lund,OK North,OK,0:28:00,0:03:00
+W21,9,51,Hal Lie,OK North,OK,0:28:20,0:03:20
+W21,10,559,Ola Berg,Moor,OK,0:28:40,0:03:40
+W21,11,135,Nils Lie,OK North,OK,0:29:00,0:04:00
+W21,,875,Ola Lund,Pine,MP,,
+Open,1,504,Finn Ness,Fox Hill,OK,0:25:10,0:00:00
+Open,2,575,Tor Lund,OK North,OK,0:25:30,0:00:20
+Open,3,566,Hal Vik,Moor,OK,0:26:10,0:01:00
+Open,4,269,Roy Berg,Pine,OK,0:27:10,0:02:00
+Open,5,529,Cid Strand,Moor,OK,0:27:50,0:02:40
+Open,6,686,Ida Dahl,Moor,OK,0:29:30,0:04:20
+Open,7,524,Hal Rud,OK North,OK,0:29:50,0:04:40
+Open,8,920,Sif Holm,OK North,OK,0:30:40,0:05:30
+Open,8,911,Sif Vik,Pine,OK,0:30:40,0:05:30

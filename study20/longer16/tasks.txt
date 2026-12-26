@@ -1,0 +1,1011 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+In all four tasks input lines are numbered from 1, counting every line. A line is a command with its fields, separated by one or more spaces; spaces at the start and the end of a line have no meaning. Blank lines and lines whose first non-space character is # are ignored everywhere, also inside blocks. The input is plain ASCII without tabs, and lines are at most 500 characters long.
+
+A "number" is one or more of the digits 0-9 without a sign. Leading zeros are allowed and are not printed again, except where a message repeats a field or token as typed.
+
+An error never stops the program: it is printed at its place in the output as "line N: MESSAGE", with N the number of the line at fault, which is the line of the command if nothing else is said. A command that fails changes nothing and prints nothing else. Where several errors apply to one command, only the first one in the stated order is printed. In all four tasks the order begins like this:
+  1. "unknown command WORD", with WORD being the first word of the line
+  2. "wrong number of fields", if there are more or fewer fields after the command word than its form has
+  3. "bad field FIELD" for the first field from the left, as typed, that has a wrong form or is out of its range
+Then follow the errors named in the tasks, for each command in the order in which they are named there.
+
+A block begins with a certain command and goes on to the next line that has only the word end in it. All lines up to there belong to the block, also if the first line of it is wrong; in that case they are skipped without a message. If there is no such line before the end of the input, all remaining lines belong to the block, and after the errors 2 and 3 of its first line the error is "WORD without end", WORD being the command word, on the first line of the block. The word end outside a block is an unknown command. The line with end is not counted among the lines of a block.
+
+Commands print only what is said here; the others print nothing. Output lines have no trailing spaces, and there are no blank lines in the output. Words such as "lines" and "ticks" do not change for the number 1. "Rounded down" means down to a whole number. "In order" means the order in which things were added, if nothing else is said, and "by name" means in ASCII order of the names. In output, "A, B" stands for a list of one or more things with ", " between them. The examples below are indented by four extra spaces, which belong neither to the input nor to the output.
+
+templates:
+Keep data and templates of texts, and fill the templates with the data. A NAME, also where the form says TEMPLATE or PARAM, is a small letter a-z followed by any small letters, digits and _, but it is not one of the words and, or, not, in.
+
+Every value is of one of these KINDs, which are named like this in messages:
+  - nothing: there is no value
+  - number: a whole number from -999999999999 to 999999999999
+  - text: any characters, also none
+  - list: values one after the other, with the positions 1, 2, 3 and so on
+  - record: values with NAMEs, its keys, in the order in which the keys were added
+Where a text is written in a data block or after set, or comes from the filter split, it becomes a number if it is written exactly as this number would be printed: 7 and -12 are numbers, but 007, +7, -0 and 1000000000000 stay texts.
+
+  data NAME                       begins a block
+  set PATH TEXT                   TEXT is all that follows PATH, one or more words
+  drop PATH
+  print EXPR
+  template NAME PARAM ...         begins a block; zero or more PARAMs
+  render TEMPLATE
+  render TEMPLATE with EXPR, EXPR, ...
+  show TEMPLATE
+
+For print, "wrong number of fields" means that nothing follows; for render, that nothing or exactly one word follows the command word and the TEMPLATE where there should be with and an EXPR, or that the TEMPLATE is missing ("render x" is right, "render x y" has a wrong number of fields, "render x y z" has the bad field y).
+
+data keeps a record under the NAME, instead of an older value. Such values are called global. In the block the lines are read from the first to the last one. Inside a record, as at the beginning, a line is "KEY: TEXT", inside a list it is "- TEXT". KEY is a NAME directly followed by the colon; the spaces after the colon or the - may be missing, and so may the TEXT, which is then empty. If the TEXT is only [ or only {, a list or a record begins here, and the next lines are inside it, up to a line that is only ] for a list, or only } for a record. The first error in the block is printed, on its own line, and nothing is kept: "bad line" for a line that cannot stand at this place; "KEY is there twice" for a KEY that this record has already. If a list or record is not finished at the end of the block, the error is "N parts are open" on the line of the command, with N the number of lists and records not finished. If all is well, it prints "data NAME: N values", N being the number of texts and numbers in the block.
+
+A PATH is a NAME of a global value, followed by any number of parts, each with a point before it: a NAME for a key of a record, or a number from 1 to 9999 for a position in a list, as in shop.staff.2. From left to right every part must be there; the first error is one of these, where P is the PATH before this part (in P and PART numbers have no leading zeros): "no value NAME" for the global one; "P has no parts", if P is a number or a text; "P has no part PART" in all other cases, also for a NAME in a list and a number in a record. drop removes what the PATH leads to; later positions move up. set puts the TEXT in its place, without spaces at the end. For set the last part need not be there: a new NAME is added at the end of a record or as a global value, and the first position after the last one of a list is added to the list.
+
+EXPR is an expression. From the weakest to the strongest its operators are:
+  EXPR | FILTER ARG ...           gives the value to a filter
+  or
+  and
+  not                             stands before its operand
+  = != < <= > >= in               only one of them between two operands: a = b = c is wrong
+  &
+  + -
+  * / %
+  -                               stands before its operand
+Operators of the same line are done from left to right, not and the last - from right to left. "not not a" and "- -a" are allowed. The strongest are the PRIMARY ones: a number up to 999999999999, a text in double quotes such as "a b" (with no quote inside and no other special characters), a NAME, or an EXPR in parentheses, each followed by any number of ".NAME" and "[EXPR]". After the FILTER come exactly as many ARGs as it needs, and each ARG is a PRIMARY.
+A NAME in an EXPR is a variable of the template, if there is one with this name at the moment, else the global value, else nothing. In print, and in the EXPRs of render itself, there are only global values.
+
+An EXPR is first cut into tokens from left to right: words as long as possible that begin with a small letter and go on with small letters, digits and _; numbers as long as possible; texts; the operators above, longer ones first; and the characters ( ) [ ] , and the point. Spaces between tokens are optional. The first of these errors is printed. They come directly after "bad field":
+  - "column C: unexpected character X", where no token begins; "column C: text without end" at a quote; "column C: number too large"; the one that is furthest left, if there are several in this text
+  - "column C: unexpected TOKEN" for the first token, as typed, that cannot continue a valid text, or "column C: unexpected end"; or "column C: unknown filter NAME", if it is further left
+C is the position in the input line, counted from 1; for the end it is the position just after the last character of the text that is not a space, or, if there is none, the position just after the word or the { before the text. No EXPR in the input is nested more than 20 deep, and no line in a template is inside more than 10 others.
+
+How values are calculated. A value is false if it is nothing, 0, an empty text, an empty list or an empty record; all others are true. The operands are calculated from left to right, then this is done:
+  - a or b is a if a is true, else b; a and b is a if a is false, else b; in both cases b is only calculated if it is needed. not a is 1 if a is false, else 0.
+  - = and != compare any two values and give 1 or 0. Values of different KINDs are different, lists are equal if they have equal values at all positions, records if they have the same keys, in any order, with equal values.
+  - < <= > >= compare two numbers, or two texts in ASCII order, and give 1 or 0. The left one must be a number or a text, the right one of the same KIND.
+  - a in b is 1 if b is a list with a value equal to a, or a record with the key a, or a text in which the text a occurs, else 0. b is checked first. For a record and a text, a is a text.
+  - & makes one text of two, + - * calculate with numbers, / is the quotient rounded down, % the remainder that belongs to it (so -7 / 2 is -4, and -7 % 2 is 1).
+  - a.NAME is the value with this key in the record a, or nothing if the key is not there; a[b] is the same with the text b, or, if a is a list, the value at the position b, or nothing if there is no such position. If a is nothing, both are nothing (for a[b] also b is calculated, but it can be of any KIND).
+Where a text is needed, except for < <= > >=, a number counts as the text as which it is printed. If a value is of the wrong KIND, the message is "OPERATOR cannot take KIND" with the operator as above, for the first wrong value from the left; for a.NAME the OPERATOR is written as ".", for a[b] as "[]". Further messages: "division by zero"; "number too large", if a result is outside the range for numbers; "text too long", if a text made by &, a filter or a line of a template has more than 10000 characters.
+
+The filters get the value on their left, called V. Messages are "FILTER cannot take KIND", for the first wrong value in this order: V, the ARGs from left to right, the values in the list V from the first to the last.
+  upper, lower         the text V in capital or small letters
+  size                 how many characters the text V has, or values the list or record V has
+  money                the number V divided by 100, as a text with two digits after the point: -1205 gives -12.05
+  first, last          the first or last value of the list V, or nothing if it is empty
+  sort                 the list V sorted; it can have only numbers and texts: first the numbers by size, then the texts in ASCII order
+  min, max             the first or last value of the sorted list V, or nothing; messages as for sort, but with their own names
+  sum                  the sum of the numbers in the list V, 0 if it is empty
+  keys                 the list of the keys of the record V
+  pad N, right N       the text V with spaces added at its right end (pad) or left end (right) until it has N characters; unchanged if it has as many or more. The message "text too long" comes also if N is more than 10000
+  cut N                the first N characters of the text V, all if it has fewer, none if N is below 0
+  join T               one text of all numbers and texts in the list V, with the text T between them
+  split T              the list of the pieces of the text V between the places where the text T stands, from left to right; all single characters if T is empty
+  by KEY               the list V sorted by the values under this key, in the order of sort; equal ones stay in their order
+  pick KEY             the list of the values under this key; records without the key are left out
+  where KEY W          the list of those records in V whose value under this key is equal to W (without the key it counts as nothing)
+  group KEY            a list with one record for every different value under this key, in the order in which they first occur; it has the keys key, with this value, and items, with the list of the records that have it
+  default W            V, or W if V is nothing; both can be of any KIND
+For by, pick, where and group, V must be a list; the KEY is a text; then all values in V must be records; for by and group the values under the KEY must then be numbers or texts (without the key it counts as nothing).
+
+print prints the value of the EXPR: a number as it is, a text in double quotes, "nothing", a list as "[A, B]" and a record as "{KEY: A, KEY: B}", with the values in them written in the same way.
+
+A template is made of lines. Lines whose first non-space character is % are statements, all others are text lines. In a text line all characters stand for themselves, except that {{ stands for {, }} for }, and {EXPR} for the value of the EXPR, which must be a number or a text (in the message the OPERATOR is "insertion"). The line is read from left to right; an insertion goes from a { that is not followed by another one up to the next }, whatever is between them. Errors: "column C: { without }", if there is none; "column C: } without {" for a single } outside of an insertion; and those for its EXPR.
+The statements, with any number of spaces after the %:
+  % for NAME in EXPR              % for NAME, NAME in EXPR
+  % if EXPR
+  % else
+  % end
+  % let NAME = EXPR
+  % call TEMPLATE                 % call TEMPLATE with EXPR, EXPR, ...
+  % prefix EXPR
+  % join EXPR
+What follows the statement's word is cut into tokens and checked as one text, like an EXPR. (The statement's word itself goes up to the next space.) for, if, prefix and join go on to their "% end", and all lines between belong to them. Lines after an else that belongs to a for or an if are its other part. Errors for statements: "empty statement" for only %; "unknown statement WORD"; "WORD does not fit here" for an end without a beginning, and for an else that is not directly inside a for or an if, or is the second one there; then those for reading what follows. A for, if, prefix or join with an error in what follows still begins, and else and end with such an error still count. For every line with an error its first one is printed, on this line, then for every statement that has no end "WORD is not ended" on its line, from the outermost to the innermost.
+template keeps the template, instead of an older one of this name, and prints "template NAME: N lines", N being the number of lines in the block (without ignored ones), if there was no error. Error before those: "PARAM is there twice" for the first PARAM that is repeated.
+
+render fills the TEMPLATE, with the values of the EXPRs for its PARAMs, and prints the lines that this gives. The variables of a template are its PARAMs and those that let and for set; they are valid in the whole template from then on until it is finished, and no other template can see them. Every line of the template is done like this:
+  - a text line gives one line.
+  - let sets a variable.
+  - for takes a list, or a record; for each value from the first to the last one it sets the first NAME to the value and the second NAME, if given, to its position or key, and does the lines inside. The variables stay as they are after the last time. If there are no values, its else part is done, if there is one.
+  - if does the lines inside if the value is true, else its else part, if there is one.
+  - call does another template, which gives its lines at this place.
+  - prefix puts a text (its value) before every line that the lines inside give.
+  - join makes one line of all lines that the lines inside give, with a text (its value) between them; if they give no line, it gives none.
+When everything is done, spaces at the end of the lines are removed, and empty lines are left out; if no line is left, it prints "nothing to print". Errors for render, after those for reading: "no template TEMPLATE"; "TEMPLATE takes N values", if the number of PARAMs is another one; the messages for calculating its EXPRs; and "stopped at line K: MESSAGE" for the first message while the template is filled, K being the input line of the innermost template line that caused it. In this case none of the lines is printed. The MESSAGEs are those for calculating, with the word of the statement as OPERATOR for the values that for, prefix and join take (their value is calculated and checked before the lines inside), and for call, after its EXPRs are calculated, "no template TEMPLATE", "TEMPLATE takes N values" and then "calls nested too deep", if 40 templates are at work already, the first one included. The message "too many steps" comes at a line that would be the 100001st to be done by this render; every text line, let, for, if, call, prefix and join counts whenever its turn comes, else and end do not count.
+
+show prints the template: "template NAME PARAM PARAM", then its lines, each with two spaces before it for the template itself and two more for every statement it is inside of (else and end stand like the beginning of their statement), and at last "end". Text lines are printed as they are, with only the insertions changed; statements have one space after the % and between their parts. EXPRs are printed in one form: one space on both sides of an operator between two operands, after not, on both sides of | and before every ARG, one space after commas, no other spaces, and parentheses only where they are needed to keep the meaning. Error: "no template TEMPLATE".
+
+Example input:
+
+    data shop
+      name: Green Corner
+      open: 9
+      goods: [
+        - {
+          what: apples
+          price: 250
+          kind: fruit
+        }
+        - {
+          what: leeks
+          price: 90
+          kind: vegetable
+        }
+        - {
+          what: pears
+          price: 310
+          kind: fruit
+        }
+      ]
+      staff: [
+        - Mia
+        - Tom
+      ]
+    end
+    template offers shop limit
+      {shop.name | upper}, open from {shop.open} to {shop.open + 9}
+      % for g, n in shop.goods | by "price"
+        % let mark = "cheap" & "!"
+        {n}. {g.what|pad 8}{ g.price | money | right 6 } {{{g.kind}}}
+        % if g.price < limit and not (g.kind = "fruit")
+          % call note with g.what, mark
+        % else
+          % call note with (g.what), ("-" & "-")
+        % end
+      % end
+      % for g in shop.goods | group "kind"
+        % prefix g.key & ": "
+          % join ", "
+            % for item in g.items
+              {item.what}
+            % end
+          % end
+        % end
+      % end
+      % for name in shop.guests | default (shop.staff | sort)
+        {name}{name = shop.staff[2]}
+      % end
+    end
+    template note what text
+      (note) {what}: {text}
+    end
+    render offers with shop, 100
+    show offers
+    print shop.goods | where "kind" "fruit" | pick "what"
+    set shop.staff.3 Ann
+    set shop.staff.5 Bob
+    set shop.name.short x
+    set shop.guests.1 Eve
+    set shop.goods.1.price a lot
+    drop shop.staff.1
+    print shop.staff
+    render offers with shop, 100
+    render offers with shop
+    print (7 - 2 - 1) * -shop.open / 5
+    print 7 + ; 5
+    print "a" in shop.goods | sizes
+    print shop.open = 9 = 1
+    template wrong
+      {{x} and {y}
+      {a.}
+      % else
+      % for x of y
+      % end
+      % if x
+    end
+    data more
+      a: 1
+      - 2
+    end
+    sing
+Output:
+
+    data shop: 13 values
+    template offers: 22 lines
+    template note: 1 lines
+    GREEN CORNER, open from 9 to 18
+    1. leeks     0.90 {vegetable}
+    (note) leeks: cheap!
+    2. apples    2.50 {fruit}
+    (note) apples: --
+    3. pears     3.10 {fruit}
+    (note) pears: --
+    fruit: apples, pears
+    vegetable: leeks
+    Mia0
+    Tom1
+    template offers shop limit
+      {shop.name | upper}, open from {shop.open} to {shop.open + 9}
+      % for g, n in shop.goods | by "price"
+        % let mark = "cheap" & "!"
+        {n}. {g.what | pad 8}{g.price | money | right 6} {{{g.kind}}}
+        % if g.price < limit and not g.kind = "fruit"
+          % call note with g.what, mark
+        % else
+          % call note with g.what, "-" & "-"
+        % end
+      % end
+      % for g in shop.goods | group "kind"
+        % prefix g.key & ": "
+          % join ", "
+            % for item in g.items
+              {item.what}
+            % end
+          % end
+        % end
+      % end
+      % for name in shop.guests | default (shop.staff | sort)
+        {name}{name = shop.staff[2]}
+      % end
+    end
+    ["apples", "pears"]
+    line 57: shop.staff has no part 5
+    line 58: shop.name has no parts
+    line 59: shop has no part guests
+    ["Tom", "Ann"]
+    line 63: stopped at line 30: money cannot take text
+    line 64: offers takes 2 values
+    -8
+    line 66: column 11: unexpected character ;
+    line 67: column 27: unknown filter sizes
+    line 68: column 21: unexpected =
+    line 70: column 6: } without {
+    line 71: column 6: unexpected end
+    line 72: else does not fit here
+    line 73: column 11: unexpected of
+    line 75: if is not ended
+    line 79: bad line
+    line 81: unknown command sing
+
+jobs:
+Simulate how the processors of a computer are shared by jobs. Time is counted in ticks, beginning with 0. A NAME, also where the form says LOCK, BOX or PROGRAM, is a small letter a-z followed by at most 11 small letters and digits. A JOB is a number from 1 to 99999: jobs are numbered 1, 2, 3 and so on in the order in which they begin to be there. A RANK is a number from 1 to 9, 9 being the highest.
+
+  processors N                N is from 1 to 8
+  policy WORD                 WORD is first, turns or rank
+  slice N                     N is from 1 to 100
+  lend WORD                   WORD is on or off
+  log WORD                    WORD is on or off
+  lock NAME
+  box NAME SIZE CONTENT       SIZE is from 1 to 1000, CONTENT from 0 to 1000
+  program NAME                begins a block
+  start PROGRAM RANK
+  later TIME PROGRAM RANK     TIME is from 0 to 1000000
+  kill JOB
+  freeze JOB
+  thaw JOB
+  run N                       N is from 1 to 100000
+  until JOB N                 N is from 1 to 100000
+  show
+  chart N                     N is from 1 to 60
+  waits
+  things
+  listing PROGRAM
+  report
+
+In the beginning there is one processor, the policy is first, the slice is 3, lend and log are off. In all commands with a PROGRAM the first error after those for fields is "no program PROGRAM"; in all commands with a JOB it is "no job JOB".
+
+lock adds a lock. Error: "lock NAME is there already". box adds a box, in which CONTENT pieces are now and never more than SIZE. Errors: "box NAME is there already"; "box NAME holds only SIZE", if the CONTENT is greater. A lock, a box and a program can have the same NAME.
+
+program adds a program. Errors: "program NAME is there already"; "program has no steps". Every line of the block is one step:
+  work N               N is from 1 to 10000: keeps a processor busy for N ticks
+  sleep N              N is from 1 to 10000
+  lock LOCK
+  unlock LOCK
+  get BOX N            N is from 1 to 1000
+  put BOX N
+  start PROGRAM
+  wait
+  rank RANK
+  repeat N             N is from 1 to 100
+  again
+The steps between a repeat and the again that belongs to it are done N times; this can be nested. For every line of the block with an error the first one is printed on this line: "unknown step WORD", "wrong number of fields", "bad field FIELD", then "no lock LOCK", "no box BOX", "box BOX holds only SIZE" if N is greater, "no program PROGRAM" (a program that is not there yet, such as this one itself, cannot be started), "again without repeat". After these come the lines "repeat without again" for every repeat that has none, on its line, from the first to the last one. A repeat with an error counts as a repeat, but an again with an error does not count. If there is an error, the program is not added.
+
+A job does the steps of one program. It is always in one of these states: ready, running, sleeping, waiting, frozen, ended, failed, killed; with the last three it is over. All ready jobs stand in a queue. A job that becomes ready goes to its end, also a new one. The next job is the first in the queue for the policies first and turns, and for rank the one with the highest rank that counts, among several the first in the queue. The rank that counts is the job's own RANK; but while lend is on, it is the highest one among its own RANK and those of all jobs that wait for a lock that it has, or for a lock that one of these jobs has, and so on.
+
+start begins a new job, which is ready, and prints "job JOB is PROGRAM". later plans this for a TIME. Error: "time TIME is over", if it is less than the present time. kill ends a job at once: it leaves its line, the queue or its processor, whatever its state is, then a box in whose line it stood is looked at as described below, and then what is said below for jobs that are over is done. Its children go on. freeze takes a ready or running job out of the queue or off its processor; it is frozen then. For both the error is "job JOB is STATE", if it is over, for freeze also if it is sleeping, waiting or frozen. thaw makes a frozen job ready again, and it goes on where it was. Error: "job JOB is STATE", if it is not frozen.
+processors sets the number of processors, which are numbered from 1. Jobs on processors that are taken away become ready, in the order of the processors. policy, slice and lend take effect with the next tick.
+
+Every tick is done in this order, where T is the present time:
+  1. Jobs planned for T begin, in the order in which they were given, and are ready.
+  2. Jobs that sleep until T become ready, in the order of their numbers.
+  3. For the policy turns: if the queue is not empty now, every job that has been on its processor for as many ticks as the slice says, or more, becomes ready and leaves its processor, in the order of the processors. (It was there for 0 ticks when it was put there, no matter how often it was there before.)
+     For the policy rank: as long as no processor is free, and the rank that counts of the next job is higher than the lowest one of the jobs on processors, this lowest one (among several, the one on the processor with the highest number) becomes ready and leaves its processor, and the next job is put there.
+     The policy first does nothing here.
+  4. The processors are looked at one after the other, from the first to the last one. If a processor is free, the next job is put there; if the queue is empty, it stays free. Then the job there does its steps. All steps but work take no time. If it comes to a work, or has not finished one, it stays there for this tick. If it is not running any more before that, the next job is put on this processor, and so on. Processors looked at already are not looked at again in this tick.
+  5. The time becomes T + 1. Each job on a processor has done one tick of its work. (If this was the last one, it goes on with its next step in the next tick, so that a job with nothing but "work 3" that gets a processor at 0 ends at 3.)
+
+The steps of a job, all at the time T:
+  - sleep N: it is sleeping until T + N.
+  - lock: if the lock is free, the job has it from now on. If another job has it, the job is waiting, at the end of the line of this lock. If it has the lock itself, it fails.
+  - unlock: the job gives the lock back; if jobs are in its line, the first one has it at once, and becomes ready. If the job does not have the lock, it fails.
+  - get BOX N takes N pieces out of the box, put BOX N puts N pieces in. If not enough pieces or not enough room are there, or if other jobs are waiting for the same thing (to get from this box, or to put into it), the job is waiting, at the end of the line for this; every box has one line to get and one to put. Whenever the content has changed or a job in a line of the box was killed, this is repeated as long as possible: if the first in the line to get finds enough pieces, it gets them and becomes ready; if not, and the first in the line to put finds enough room, it puts them in and becomes ready.
+  - start begins a new job of the PROGRAM, which is ready, with the own RANK that this job has now. The new job is a child of this one.
+  - wait: if all its children are over, nothing happens, else the job is waiting until they are.
+  - rank changes its own RANK.
+  - after the last step the job is ended.
+A job that waited goes on with the step after the one for which it waited. When a job is over, whatever the reason, first its locks are given back as by unlock, in the order in which it got them, then, if its parent is waiting for its children and all of them are over now, the parent becomes ready.
+
+While log is on, the steps of time print these lines, "T: " being at the beginning of each one, at the moment when it happens:
+  "job J is PROGRAM"                     for a planned job that begins
+  "job J on processor P"                 whenever a job is put on a processor
+  "job J starts job K (PROGRAM)"
+  "job J sleeps until U"
+  "job J waits for lock LOCK", "job J waits for box BOX", "job J waits for its jobs"
+  "job J fails: has lock LOCK already", "job J fails: does not have lock LOCK"
+  "job J ends"
+
+run does N ticks. until does ticks until the JOB is over, but at most N, and prints "job JOB STATE at TIME" with the time at which it was over, as in "job 3 ended at 12", or else "job JOB is STATE at TIME" with the present time. Error: "job JOB is STATE", if it is over already.
+
+show prints "time TIME, POLICY", then for every processor "processor P: job J (PROGRAM), N left", with the ticks left of its present work, or "processor P: free", then lines that are only there if they are not empty: "ready: J, J" in the order of the queue; and in the order of their numbers "sleeping: J until TIME, J until TIME", "waiting: J for WHAT, J for WHAT", with "lock LOCK", "box BOX" or "its jobs" for WHAT, and "frozen: J, J".
+
+chart shows the last N ticks, or all if there were fewer. The tick that begins at the time T is called T. It prints "ticks A to B", the first and the last of them, then for every job that was there in at least one of them "J PROGRAM |MARKS|". "J PROGRAM" is filled up with spaces to the length of the longest of these. MARKS has one character for every tick: the number of the processor on which the job was working; or, by its state after the number 4 above, "." for ready, "-" for sleeping, "w" for waiting, "f" for frozen; or a space if the job was not there yet or was over by then. If there is no such job, it prints "no jobs". Error: "no ticks yet" at the time 0.
+
+waits prints for every waiting job, by number, "job J waits for lock LOCK of job K", "job J waits for box BOX to get N", "job J waits for box BOX to put N" or "job J waits for jobs K, L" with those of its children that are not over. Then, if there are any, "in a circle: J, K" with those waiting jobs that wait for themselves: a job waits for the job that has its lock, or for its children that are not over, and for all jobs for which these wait. (A job that waits for a box waits for no job.) If no job is waiting, it prints "no job waits".
+things prints for every lock, in order, "lock LOCK: free" or "lock LOCK: job J", with ", then K, L" behind it if jobs are in its line; then for every box, in order, "box BOX: CONTENT of SIZE", with ", to get: K (N), L (N)" and then ", to put: K (N), L (N)" behind it if jobs are in these lines, N being the pieces each one wants to get or put. If there is neither, it prints "no locks or boxes".
+listing prints "program PROGRAM", then every step with its fields, with two spaces before it and two more for every repeat it is in (again stands like its repeat), then "end", and then "work A, with its jobs B": A is how many ticks of work a job of this program does from its first to its last step, B the same together with all jobs that it starts, directly or through others.
+report prints "time TIME, N jobs, M over"; then for every job, by number, "job J PROGRAM: STATE, from TIME, rank RANK, worked A, ready B, slept C, waited D, frozen E", with " at TIME" after the STATE if it is over, the time at which it began, its own RANK, and the number of its ticks for each of the marks of chart; then for every processor that is there now "processor P: N ticks, Q%", with the ticks in which a job was working on it, and their share in all ticks up to now, rounded down, 0 at the time 0; then for every program, in order, "program PROGRAM: N jobs, M ended, mean time K", with K the time from beginning to end of those in the state ended, on average, rounded down, or "-" if there are none.
+
+Example input:
+
+    processors 2
+    policy turns
+    lock disk
+    lock line
+    box post 5 0
+    program reader
+      repeat 3
+        lock disk
+        work 2
+        unlock disk
+        put post 2
+      again
+    end
+    program writer
+      get post 6
+      get post 3
+      lock tape
+      work 2
+      jump 3
+      repeat 2
+    end
+    program writer
+      repeat 2
+        get post 3
+        sleep 2
+        work 1
+      again
+      unlock line
+    end
+    program left
+      lock disk
+      work 2
+      lock line
+      work 1
+    end
+    program right
+      rank 5
+      lock line
+      work 3
+      lock disk
+      work 1
+    end
+    program boss
+      start left
+      start right
+      work 1
+      wait
+    end
+    listing boss
+    listing reader
+    start reader 3
+    start writer 4
+    later 12 boss 2
+    log on
+    run 8
+    show
+    chart 10
+    things
+    run 14
+    waits
+    things
+    log off
+    kill 4
+    until 3 50
+    policy rank
+    start left 1
+    run 1
+    start left 7
+    start boss 9
+    freeze 6
+    run 2
+    show
+    thaw 6
+    thaw 6
+    lend on
+    run 9
+    show
+    chart 24
+    report
+    kill 1
+    start nobody 1
+    stop
+Output:
+
+    line 15: box post holds only 5
+    line 17: no lock tape
+    line 19: unknown step jump
+    line 20: repeat without again
+    program boss
+      start left
+      start right
+      work 1
+      wait
+    end
+    work 1, with its jobs 8
+    program reader
+      repeat 3
+        lock disk
+        work 2
+        unlock disk
+        put post 2
+      again
+    end
+    work 6, with its jobs 6
+    job 1 is reader
+    job 2 is writer
+    0: job 1 on processor 1
+    0: job 2 on processor 2
+    0: job 2 waits for box post
+    4: job 2 on processor 2
+    4: job 2 sleeps until 6
+    6: job 2 on processor 1
+    6: job 1 on processor 2
+    6: job 1 ends
+    7: job 2 sleeps until 9
+    time 8, turns
+    processor 1: free
+    processor 2: free
+    sleeping: 2 until 9
+    ticks 0 to 7
+    1 reader |111111  |
+    2 writer |wwww--1-|
+    lock disk: free
+    lock line: free
+    box post: 0 of 5
+    9: job 2 on processor 1
+    10: job 2 fails: does not have lock line
+    12: job 3 is boss
+    12: job 3 on processor 1
+    12: job 3 starts job 4 (left)
+    12: job 3 starts job 5 (right)
+    12: job 4 on processor 2
+    13: job 3 waits for its jobs
+    13: job 5 on processor 1
+    14: job 4 waits for lock line
+    16: job 5 waits for lock disk
+    job 3 waits for jobs 4, 5
+    job 4 waits for lock line of job 5
+    job 5 waits for lock disk of job 4
+    in a circle: 4, 5
+    lock disk: job 4, then 5
+    lock line: job 5, then 4
+    box post: 0 of 5
+    job 3 ended at 23
+    job 6 is left
+    job 7 is left
+    job 8 is boss
+    time 27, rank
+    processor 1: job 10 (right), 1 left
+    processor 2: free
+    waiting: 7 for lock disk, 8 for its jobs, 9 for lock disk
+    frozen: 6
+    line 74: job 6 is ready
+    time 36, rank
+    processor 1: free
+    processor 2: free
+    waiting: 6 for lock line, 7 for lock disk, 8 for its jobs, 9 for lock disk, 10 for lock disk
+    ticks 12 to 35
+    3 boss   |1wwwwwwwwww             |
+    4 left   |22wwwwwwww              |
+    5 right  |.111wwwwww1             |
+    6 left   |            1ff2wwwwwwww|
+    7 left   |             .wwwwwwwwww|
+    8 boss   |             1wwwwwwwwww|
+    9 left   |             wwwwwwwwwww|
+    10 right |             211wwwwwwww|
+    time 36, 10 jobs, 5 over
+    job 1 reader: ended at 6, from 0, rank 3, worked 6, ready 0, slept 0, waited 0, frozen 0
+    job 2 writer: failed at 10, from 0, rank 4, worked 2, ready 0, slept 4, waited 4, frozen 0
+    job 3 boss: ended at 23, from 12, rank 2, worked 1, ready 0, slept 0, waited 10, frozen 0
+    job 4 left: killed at 22, from 12, rank 2, worked 2, ready 0, slept 0, waited 8, frozen 0
+    job 5 right: ended at 23, from 12, rank 5, worked 4, ready 1, slept 0, waited 6, frozen 0
+    job 6 left: waiting, from 24, rank 1, worked 2, ready 0, slept 0, waited 8, frozen 2
+    job 7 left: waiting, from 25, rank 7, worked 0, ready 1, slept 0, waited 10, frozen 0
+    job 8 boss: waiting, from 25, rank 9, worked 1, ready 0, slept 0, waited 10, frozen 0
+    job 9 left: waiting, from 25, rank 9, worked 0, ready 0, slept 0, waited 11, frozen 0
+    job 10 right: waiting, from 25, rank 5, worked 3, ready 0, slept 0, waited 8, frozen 0
+    processor 1: 17 ticks, 47%
+    processor 2: 4 ticks, 11%
+    program reader: 1 jobs, 1 ended, mean time 6
+    program writer: 1 jobs, 0 ended, mean time -
+    program left: 4 jobs, 0 ended, mean time -
+    program right: 2 jobs, 1 ended, mean time 11
+    program boss: 2 jobs, 1 ended, mean time 11
+    line 80: job 1 is ended
+    line 81: no program nobody
+    line 82: unknown command stop
+
+ciphers:
+Encrypt and decrypt texts with old ciphers, and break them. A NAME, also where the form says TEXT, CIPHER or WHEEL, is a small letter a-z followed by at most 11 small letters and digits. A LETTER is a capital letter A-Z, a KEY is made of 1 to 20 capital letters. Letters also stand for the numbers 0 (A) to 25 (Z); if a result of calculating with letters is outside of these, 26 is added or subtracted as often as needed.
+
+  text NAME WORD ...            one or more WORDs of any characters
+  wheel NAME ORDER LETTER       ORDER has each of the letters A-Z exactly once
+  cipher NAME                   begins a block
+  lock NAME CIPHER TEXT
+  open NAME CIPHER TEXT
+  print TEXT
+  same TEXT TEXT
+  list
+  count TEXT
+  index TEXT N                  N is from 1 to 20
+  repeats TEXT N                N is from 3 to 10
+  slide TEXT TEXT
+  learn TEXT
+  forget
+  keys TEXT N                   N is from 1 to 20
+  break TEXT KIND NAME          KIND is shift, affine, rails, turn, columns, vigenere or swap
+  words                         begins a block
+  fit KEY ...                   one or more KEYs
+
+Texts, wheels and ciphers are kept separately, so that they can have the same NAME; a new one replaces an older one of its sort with this NAME. A text that is kept consists of the letters A-Z only. In all commands with a TEXT the error "no text TEXT" comes first after those for fields, for the first one that is not there; only in lock and open "no cipher CIPHER" comes before it.
+
+text keeps the letters of its WORDs: small letters become capital ones, everything else is left out. Error: "no letters". Whenever a text is kept (by text, lock, open or break), "text NAME: N letters" is printed.
+
+wheel keeps a wheel, for the step wheels below. cipher keeps a cipher, a list of steps, one for each line of its block. Error: "cipher has no steps". A cipher keeps the wheels as they are now, also if they are replaced later. For every line of the block with an error the first one is printed on this line, and then the cipher is not kept: "unknown step WORD", "wrong number of fields", "bad field FIELD", and those for wheels.
+  shift N                       N is from 0 to 25
+  affine F N                    F is an odd number from 1 to 25, but not 13, N is from 0 to 25
+  mirror
+  swap KEY
+  vigenere KEY
+  auto KEY
+  turn N                        N is from 2 to 20
+  rails N                       N is from 2 to 20
+  columns KEY
+  square KEY
+  wheels LETTERS WHEEL ...      1 to 5 capital letters, then one or more WHEELs
+
+lock takes a TEXT, does all steps of the CIPHER, each one with the result of the one before, and keeps the result under the NAME. open does the steps the other way round, the last one first, each one taking back what is described here:
+  - shift adds N to every letter. affine makes F * LETTER + N of it. mirror makes Z of A, Y of B and so on.
+  - swap: write the letters of the KEY, each one only once, where it first occurs, and after them all other letters from A to Z. This is the table: its first letter replaces A, the second one B and so on.
+  - vigenere adds the letters of the KEY to the letters of the text, the first one to the first, the second one to the second; after the last one the KEY begins again.
+  - auto does the same, but after the KEY it goes on with the letters of the text itself (as it is before this step), from its first letter on.
+  - turn cuts the text into groups of N letters, the last one can be shorter, and turns each group around.
+  - rails writes the text up and down in a zigzag over N rows: the first letter in row 1, the next one in row 2 and so on down to row N, then up again to row 1, and so on; then it reads row after row, each one from left to right.
+  - columns writes the text line by line under the letters of the KEY, as many letters in a line as the KEY has; then it reads column after column from the top, in the order of the letters of the KEY, equal letters from left to right.
+  - square: first J becomes I everywhere. The table of swap for this KEY, without J (a J in the KEY counts as I), is written into a square of 5 by 5, line by line. The text is cut into pairs from left to right; if the two letters of a pair would be the same, or if the last letter is alone, only the first one is used, and the filling letter X, or Q if the letter is X, becomes the second one of the pair, so that the next pair begins with the letter after the first one. If both letters are in the same line of the square, each one is replaced by its right neighbour, after the last one comes the first of the line; if they are in the same column, by the one below, after the lowest comes the highest. Otherwise each one is replaced by the letter in its own line and in the column of the other. To take this back, left and right, and above and below are exchanged. J becomes I and the pairs are made in the same way then; filling letters stay.
+  - wheels: every WHEEL has a position, in the beginning it is the letter given for it in LETTERS, the first one for the first WHEEL. Every letter of the text goes through all WHEELs, from the first to the last one. In a WHEEL with the ORDER o and the position p the letter x becomes o[x + p] - p, where o[0] is the first letter of the ORDER. After each letter the position of the first WHEEL goes up by 1 (from Z to A); if it is then the LETTER with which this wheel was kept, the position of the second WHEEL also goes up by 1, and if that is then its LETTER, the third one, and so on. A WHEEL can be there twice; each one has its own position. Errors: "no wheel WHEEL" for the first one that is not there; "N wheels but M letters", if the numbers are not the same.
+
+print prints the letters in groups of 5 with a space between them, 10 groups in a line; before them the number of the first letter in the line, counted from 1, right-aligned in 4 characters, and a space.
+same prints "same text", or "N of M letters are the same", where N is at how many positions, counted from the beginning, both have the same letter, and M is the length of the shorter one.
+list prints "text NAME: N letters" for all texts, "wheel NAME: ORDER LETTER" for all wheels and "cipher NAME: N steps" for all ciphers, each sort by name, or "nothing here".
+
+count prints a line for every letter that is in the text, those that are there most often first, then from A to Z: the letter, how often it is there, right-aligned in 5 characters, its share in all letters in percent with one digit after the point, rounded down there, right-aligned in 5 characters and with a % after it, and a bar of the character *: 20 for the first line, and for the others their share of 20, rounded up; one space between all these. Then it prints "missing: LETTERS" with the other letters from A to Z, without spaces, if there are any.
+The coincidence of some letters is how likely two of them are the same: the sum of C * (C - 1) for all letters, C being how often this letter is there, divided by L * (L - 1), L being the number of all letters, rounded down to a multiple of 0.0001; it is 0 if L is less than 2.
+index prints for every P from 1 to N the coincidence for a KEY of the length P: the letters of the text are dealt out to P groups, one after the other in turn; it is the mean of the coincidences of the P groups, rounded down again in the same way. The lines have P in 2 characters, right-aligned, a space, and the value with four digits after the point. The last line is "best P" with the P of the greatest value, the smallest P if there are several.
+repeats looks for all groups of N letters that are at more than one place in the text (they can overlap). They are ordered by the number of places, the highest first, then by the first place. It prints the first ten as "GROUP at PLACE, PLACE", with the positions of the first letters, counted from 1, then "K more" if there are more than ten. For the last line it takes the gaps, the differences between each place of a group and the next place of the same group, for all groups, also those not printed, and looks for every number from 2 to 20 how many gaps it divides without a remainder. It prints "K gaps, P divides A, Q divides B, R divides C" with the three numbers that divide most gaps, the best first, and the greater number first if they divide as many. If there are no such groups, it prints only "no repeats".
+slide lays the first TEXT over the second one at every distance D from 0 up to the length of the second one minus 1, so that the letter K of the first is over the letter K + D of the second, and prints "N equal letters at distance D" for the D with the most equal pairs, the smallest one if there are several.
+
+learn learns from a text what the language is like: it counts every letter, and every pair of letters that stand next to each other, and adds this to what was counted before. forget takes all this, and all words, away. The error "nothing learned yet" is the one after "no text TEXT" for keys and break.
+A shift N explains some letters by the score that is the sum over them of how often each one, after the shift is taken back, was counted. The best shift is the one with the highest score, the smallest N if there are several.
+keys looks for a KEY of the length N for vigenere: the letters are dealt out to N groups as for index, and each letter of the KEY is the best shift for its group. It prints "key KEY". Error: "text TEXT is too short", if it has less than N letters.
+break looks for what the text looks like when a cipher with only one step is taken back, and keeps it under the NAME. The score of a text is the sum over all pairs of letters next to each other in it of how often this pair was counted. For all KINDs but swap, it tries these, and takes the one that gives the text with the highest score, the first one if there are several:
+  shift, rails, turn            all N that are allowed, from the smallest to the greatest
+  affine                        all F from the smallest to the greatest, for each one all N in the same way
+  columns                       KEYs of the length 1, then 2, up to 5, made of the first letters of the alphabet, each one once: A, AB, BA, ABC, ACB, BAC and so on, those with the same length in ASCII order
+  vigenere                      for each length from 1 to 20, but not more than the length of the text, the KEY that keys finds
+It prints "KIND VALUES, score S", with the values as in the step ("shift 3, score 92", "affine 5 8, score 70"), then the line for the text kept.
+For swap it begins with a guess: the letters are ordered by how often they are in the text, the highest number first, then from A to Z, and in the same way by how often they were counted by learn; the first letter of the first order stands for the first one of the second order, and so on. Then it goes through all pairs of letters of the encrypted text, AB, AC up to AZ, then BC and so on up to YZ. For each pair it exchanges what the two letters stand for, and leaves it like this if the score of the whole text is now higher, else it takes this back at once. This is repeated from AB on until no exchange was left in one whole round. It prints "swap TABLE, score S", with the TABLE as described for the step swap (the first letter is the one that stands for A).
+
+words adds words to the known ones: every line has one or more of them, each written like a KEY. For every line with a word that is not, it prints "bad word WORD" on this line, for the first one, and then no words are added at all. If all is well, it prints "N words", the number of all different words known now.
+fit looks for all ways in which the KEYs, encrypted with one swap that is not known, can all be known words: the same letter always stands for the same letter, and different letters stand for different ones. It prints the known words for the KEYs, in the order of the KEYs with a space between them, for the first five solutions in ASCII order of these lines, and then "N solutions" with the number of all. Error: "no words", if none are known.
+
+Example input:
+
+    text plain The spy who came in from the cold, went to the market at noon; he met the other man there!
+    wheel left EKMFLGDQVZNTOWYHXUSPAIBRCJ Q
+    wheel slow AJDKSIRUXBLHWTMCQGZNPYFVOE E
+    cipher simple
+      shift 3
+      turn 4
+    end
+    cipher deep
+      square LEMON
+      wheels QA left slow
+      columns ZEBRA
+      affine 5 8
+      rails 3
+    end
+    cipher wrong
+      rails 1
+      affine 13 2
+      wheels AB left
+      wheels A middle
+      flip
+    end
+    lock one simple plain
+    print one
+    open two simple one
+    same two plain
+    same one plain
+    lock three deep plain
+    print three
+    open four deep three
+    print four
+    cipher key
+      vigenere KEY
+    end
+    lock five key plain
+    index five 6
+    repeats five 3
+    count five
+    break five vigenere x
+    learn plain
+    keys five 3
+    break five vigenere back
+    same back plain
+    break one shift six
+    slide plain six
+    cipher other
+      swap KEYWORD
+      auto BE
+      mirror
+    end
+    lock seven other plain
+    print seven
+    break seven swap eight
+    words
+      THE CAT ATE A RAT AND SAT ON
+      the MAT NOT TEN
+    end
+    words
+      THE CAT ATE A RAT AND SAT ON
+      MAT NOT TEN
+    end
+    fit XYZ QYX
+    fit XYZ X
+    fit XXY
+    list
+    lock ten lost plain
+    crack ten
+Output:
+
+    text plain: 68 letters
+    line 16: bad field 1
+    line 17: bad field 13
+    line 18: 1 wheels but 2 letters
+    line 19: no wheel middle
+    line 20: unknown step flip
+    text one: 68 letters
+       1 VHKWK ZBSPD FRIQL HWPRU RFHKH ZGORW WQPHK WHNUD QWDWK QRRWH
+      51 PHRHK WUHKW WQDPH UHK
+    text two: 68 letters
+    same text
+    5 of 68 letters are the same
+    text three: 70 letters
+       1 MAQZH WUVGH HLATI IEPZB PYJOA BOSAH NYTGM MOHFS VJVAN JWYDV
+      51 OGAYF DVYXO ZOCFH SFOXX
+    text four: 70 letters
+       1 THESP YWHOC AMEIN FROMT HECOL DWENT TOTHE MARKE TATNO XONHE
+      51 METXT HEOTH ERMAN THERE
+    text five: 68 letters
+     1 0.0482
+     2 0.0418
+     3 0.0798
+     4 0.0477
+     5 0.0431
+     6 0.0681
+    best 3
+    DLC at 1, 64
+    XFO at 20, 53
+    SRR at 32, 56
+    RRI at 33, 57
+    4 gaps, 3 divides 4, 12 divides 2, 8 divides 2
+    R     8  11.7% ********************
+    M     6   8.8% ***************
+    O     6   8.8% ***************
+    D     5   7.3% *************
+    L     5   7.3% *************
+    C     4   5.8% **********
+    I     4   5.8% **********
+    F     3   4.4% ********
+    K     3   4.4% ********
+    V     3   4.4% ********
+    W     3   4.4% ********
+    X     3   4.4% ********
+    E     2   2.9% *****
+    G     2   2.9% *****
+    P     2   2.9% *****
+    S     2   2.9% *****
+    Y     2   2.9% *****
+    B     1   1.4% ***
+    H     1   1.4% ***
+    Q     1   1.4% ***
+    T     1   1.4% ***
+    U     1   1.4% ***
+    missing: AJNZ
+    line 38: nothing learned yet
+    key KEY
+    vigenere KEY, score 155
+    text back: 68 letters
+    same text
+    shift 3, score 57
+    text six: 68 letters
+    22 equal letters at distance 3
+    text seven: 68 letters
+       1 IVVKA NUCWB GUBRD HEZFA SVBCV UZPXV BATQV SBFKY EBTHA IIQDS
+      51 XCVJV QVQVM ECKZR VMX
+    swap DGJXVZFCHTIPQEMARSKBWYULNO, score 56
+    text eight: 68 letters
+    line 55: bad word the
+    11 words
+    0 solutions
+    AND A
+    ATE A
+    2 solutions
+    0 solutions
+    text back: 68 letters
+    text eight: 68 letters
+    text five: 68 letters
+    text four: 70 letters
+    text one: 68 letters
+    text plain: 68 letters
+    text seven: 68 letters
+    text six: 68 letters
+    text three: 70 letters
+    text two: 68 letters
+    wheel left: EKMFLGDQVZNTOWYHXUSPAIBRCJ Q
+    wheel slow: AJDKSIRUXBLHWTMCQGZNPYFVOE E
+    cipher deep: 5 steps
+    cipher key: 1 steps
+    cipher other: 3 steps
+    cipher simple: 2 steps
+    line 65: no cipher lost
+    line 66: unknown command crack
+
+library:
+Keep the books, members and loans of a library that lends books. A NAME, also where the form says KIND, GROUP, BOOK, MEMBER or AUTHOR, is a small letter a-z followed by at most 11 small letters, digits and -. Days are numbered from 1; the present day is 1 in the beginning. An AMOUNT of money is a number, or a number followed directly by a point and exactly two digits, from 0.00 to 9999.99; it is always printed with two digits after the point.
+
+  kind NAME DAYS TIMES FEE                   DAYS is from 1 to 365, TIMES from 0 to 9, FEE an AMOUNT
+  group NAME MOST PERCENT LIMIT              MOST is from 1 to 99, PERCENT from 0 to 100, LIMIT an AMOUNT
+  book NAME KIND AUTHOR PRICE COUNT WORD ... PRICE is an AMOUNT from 0.01, COUNT from 1 to 99, then one or more WORDs
+  copies BOOK COUNT                          COUNT is from 1 to 99
+  remove BOOK COPY                           COPY is from 1 to 9999
+  member NAME GROUP
+  weekday N WORD                             N is from 1 to 7, WORD is open or closed
+  holiday DAY                                DAY is from 1 to 9999
+  calendar N                                 N is from 1 to 99
+  day DAY
+  lend MEMBER BOOK
+  return MEMBER BOOK
+  extend MEMBER BOOK
+  lost MEMBER BOOK
+  reserve MEMBER BOOK
+  cancel MEMBER BOOK
+  pay MEMBER AMOUNT                          the AMOUNT is from 0.01
+  look BOOK
+  account MEMBER
+  history MEMBER
+  find WORD ...                              one or more WORDs
+  advise MEMBER
+  trail MEMBER MEMBER
+  late
+  shelf
+  popular N                                  N is from 1 to 99
+  authors
+  kinds
+  money
+
+The errors "no kind KIND", "no group GROUP", "no member MEMBER" and "no book BOOK" come first for all commands with such fields that are not named NAME, from left to right, if nothing else is said.
+
+kind says for a kind of books how many DAYS they are lent, how many TIMES a loan can be extended, and the FEE for each day that they are late. group says for a group of members how many books they can have at MOST, what PERCENT of the fees they pay, and up to which LIMIT of debts they can still borrow. If the NAME is there already, both change it, for everything that is calculated from now on, but the last days of loans stay as they are.
+book adds a book of this KIND, with COUNT copies that are on the shelf, and the WORDs, with one space between them, as its title. Error, before "no kind KIND": "book NAME is there already". The copies of each book are numbered 1, 2, 3 and so on in the order in which they are added; numbers of copies that are gone are not used again. copies adds COUNT copies to a book. Each one of them, by number, is then free in the sense said below. remove takes a copy away for ever. Errors: "no copy COPY of BOOK"; "copy COPY is not on the shelf".
+member adds a member, or puts one that is there into another GROUP.
+
+The days 1, 8, 15 and so on have the weekday 1, the days 2, 9, 16 the weekday 2, and so on. weekday closes the library on a weekday, or opens it again. Error: "no weekday would be open", if the last open one would be closed. holiday closes it on one DAY. Error: "day DAY is over", if it is before the present day. In the beginning it is open on all days. These two change nothing in what was fixed before, such as the last day of a loan, but the open days for fees are always counted as they are known at that time.
+calendar prints "open: A, B" with the next N open days, the present one included if it is open; two or more days that follow each other directly are printed as "FIRST-LAST", as in "open: 3-5, 8".
+
+lend, return, extend, lost, reserve, cancel and pay are only possible when the library is open; for them "closed on day DAY" with the present day is the error before "no member MEMBER".
+
+lend gives a copy to a member: the one held for this member, or else the one on the shelf with the lowest number. The last day of the loan is the present day plus the DAYS of the kind, or the first open day after that if it is closed on this day. It prints "copy N until day DAY". Errors: "MEMBER has BOOK already"; "MEMBER owes AMOUNT", if his debts are higher than the LIMIT of his group; "MEMBER has late books", if a book of his is late, that is, its last day is before the present day; "MEMBER has N books", if he has as many as his group allows, or more; "no copy of BOOK is free". For return, extend and lost the error is "MEMBER does not have BOOK", if he has not.
+return ends a loan. The fee for a loan is the number of open days after its last day, up to the present day, which is included, times the FEE of the kind, of this the PERCENT of the group, rounded down to whole hundredths, but not more than the PRICE. It is added to his debts. It prints "in time", or "late by N days, fee AMOUNT" with N the number of these open days, if it is not 0. Then the copy is free.
+extend gives a loan a new last day, calculated like that of a loan beginning today, and prints "until day DAY". Errors: "BOOK is late"; "N members wait for BOOK", if N is not 0; "extended N times already", if the kind does not allow more; "day DAY is not later", with the new last day, if it is not later than the present one of the loan.
+lost ends a loan without a copy coming back; the copy is gone. The PRICE is added to the debts of the member, whatever his group is, there is no other fee, and it prints "fee AMOUNT".
+reserve puts a member at the end of the line of those who wait for a book, and prints "place N" with his place in it. Errors: "MEMBER has BOOK already"; "MEMBER has reserved BOOK already", if he is in the line or a copy is held for him; "a copy of BOOK is free", if one is on the shelf.
+When a copy is free and nobody waits for the book, it is on the shelf. Else it is held for the first one in the line, who leaves the line, up to and including the third open day after the present one, and it prints "copy N of BOOK held for MEMBER until day DAY".
+cancel takes back what was reserved: the member leaves the line, or, if a copy is held for him, it is free. Error: "MEMBER has not reserved BOOK".
+pay takes money from a member and prints "MEMBER owes AMOUNT" with what is left. Error: "MEMBER owes only AMOUNT", if it is more than his debts.
+
+day goes on to this DAY. Error: "day DAY is over", if it is not later than the present day. On every day up to there, open or closed, this happens, with "day DAY: " before every line that is printed, DAY being that day:
+  1. For all books by name, for each one all copies by number: if a copy is held only up to the day before, "MEMBER did not come for BOOK" is printed, and the copy is free (the line about a copy held for the next one gets the same beginning).
+  2. "BOOK of MEMBER is late" for every loan that had its last day on the day before, by the name of the member, then of the book.
+
+look prints "BOOK: TITLE, by AUTHOR, KIND, PRICE", then for every copy, by number, "copy N: on the shelf", "copy N: lent to MEMBER until day DAY", with ", late" after it if it is late, or "copy N: held for MEMBER until day DAY"; then "waiting: MEMBER, MEMBER" in the order of the line, if it is not empty, and "lent N times", the number of all loans up to now.
+account prints "MEMBER, GROUP, owes AMOUNT", then for every loan, by its last day, then by name of the book, "BOOK copy N until day DAY", with ", extended N times" after it if N is not 0, and then ", late by N days, fee AMOUNT" if it is late, calculated as if it were returned today, also if it is closed today; then for all books by name "BOOK is held until day DAY" or "BOOK is reserved, place N", if it is so for this member.
+history prints what a member did, in order, each line beginning with "day DAY: ", or "no history": "lent BOOK until day DAY", "returned BOOK", "extended BOOK until day DAY", "lost BOOK", "paid AMOUNT", and "fee AMOUNT for BOOK" directly after a return or loss, if the fee is not 0.
+find looks for books. A WORD fits a book if it is the same as a word of its title or as its AUTHOR; a WORD with * at its end fits if one of these begins with what is before the *. Capital and small letters are the same for this. For every book, by name, that all WORDs fit, it prints "BOOK: TITLE, by AUTHOR, N of M on the shelf", M being the number of its copies; if there is none, "nothing found".
+advise looks for books that the MEMBER never borrowed. Such a book gets for every other member who has borrowed it as many points as there are books which both have borrowed at any time. It prints "BOOK: POINTS" for the three books with most points, the highest first, then by name; books with 0 points are left out; if no book is left, it prints "no advice".
+trail looks for a chain of members in which each one has borrowed a book, at any time, that the next one also has borrowed. It prints "MEMBER > BOOK > MEMBER > BOOK > MEMBER", from the first MEMBER to the second one, with as few members as possible. It is found like this: a list of members begins with the first one; going through the list, for each one there, for all his books by name, all members by name who have borrowed this book and are not in the list yet are put at its end, with the chain that leads there. If both MEMBERs are the same, it prints only the one name; if there is no chain, "no trail".
+
+The next five print tables. Every table has a first line with the titles of its columns, and each column is as wide as its longest entry, titles included, with one space between the columns. Columns with names are left-aligned, all others right-aligned; money is printed as AMOUNT, but it can also be higher than 9999.99.
+late has the columns "member", "book", "due", "days", "fee": all loans that are late, with the last day, and days and fee as in account, by last day, then by name of the member, then of the book. The last line is "total" in the first column, with the sums of days and fee, and nothing in book and due. If there are none, it prints only "nothing late".
+shelf has the columns "book", "copies", "shelf", "lent", "held", "waiting": for all books by name the numbers of all copies, those on the shelf, lent and held, and of the members waiting in the line; the last line is "total" with the sums. If there are no books, shelf, authors and kinds print only "no books".
+authors has the columns "author", "books", "copies", "loans", "mean": for all authors of books, by name, how many books and copies there are, how often they were lent, and how many days the loans took that have ended (by return or lost), from the day of lending to the day of the end, on average, with one digit after the point, rounded down there, or "-" if there are none. kinds is the same with "kind" instead of "author", for all kinds of which there are books.
+money has the columns "group", "members", "fees", "paid", "owed": for all groups by name the number of its present members, and the sums of all fees they ever had (also those for lost books), all they paid, and their debts; the last line is "total" with the sums. If there are no members, it prints only "no members".
+popular prints "PLACE. BOOK, N loans" for the books that were lent most often, the highest number first, then by name; books with the same number have the same PLACE, one more than the number of books that were lent more often. All books with a PLACE up to N are printed, except those never lent. If no book was ever lent, it prints "no loans".
+
+Example input:
+
+    kind novel 14 1 0.20
+    kind film 3 0 1.50
+    group adult 3 100 5
+    group child 2 50 0
+    book emma novel austen 12.50 2 Emma
+    book whale novel melville 20 1 Moby Dick or The Whale
+    book north film hitchcock 9.99 1 North by Northwest
+    book sense novel austen 11 1 Sense and Sensibility
+    member anna adult
+    member bert child
+    member carl adult
+    weekday 7 closed
+    weekday 6 closed
+    holiday 8
+    lend anna emma
+    lend anna north
+    lend bert emma
+    lend carl emma
+    reserve carl emma
+    reserve anna emma
+    reserve bert north
+    reserve bert whale
+    calendar 10
+    day 5
+    extend anna emma
+    extend bert emma
+    return anna north
+    lend anna whale
+    day 12
+    account bert
+    look north
+    return bert emma
+    pay bert 9
+    lend carl emma
+    lend bert sense
+    day 16
+    late
+    day 17
+    late
+    account anna
+    return anna emma
+    pay anna 1.00
+    extend anna whale
+    lost anna whale
+    lend anna sense
+    pay anna 18
+    lend carl sense
+    look emma
+    shelf
+    popular 2
+    authors
+    kinds
+    money
+    find the
+    find au* s*
+    advise anna
+    trail anna carl
+    trail bert bert
+    history anna
+    remove whale 1
+    remove emma 2
+    copies whale 1
+    day 3
+    book emma film x 1 1 Emma
+    lend dora emma
+    lend anna 5emma
+    return carl emma
+    return carl emma
+    borrow anna emma
+Output:
+
+    copy 1 until day 15
+    copy 1 until day 4
+    copy 2 until day 15
+    line 18: no copy of emma is free
+    place 1
+    line 20: anna has emma already
+    place 1
+    line 22: a copy of whale is free
+    open: 1-5, 9-12, 15
+    day 5: north of anna is late
+    line 25: 1 members wait for emma
+    line 26: 1 members wait for emma
+    late by 1 days, fee 1.50
+    copy 1 of north held for bert until day 11
+    copy 1 until day 19
+    day 12: bert did not come for north
+    bert, child, owes 0.00
+    emma copy 2 until day 15
+    north: North by Northwest, by hitchcock, film, 9.99
+    copy 1: on the shelf
+    lent 1 times
+    in time
+    copy 2 of emma held for carl until day 17
+    line 33: bert owes only 0.00
+    copy 2 until day 26
+    copy 1 until day 26
+    day 16: emma of anna is late
+    member book due days  fee
+    anna   emma  15    1 0.20
+    total              1 0.20
+    member book due days  fee
+    anna   emma  15    2 0.40
+    total              2 0.40
+    anna, adult, owes 1.50
+    emma copy 1 until day 15, late by 2 days, fee 0.40
+    whale copy 1 until day 19
+    late by 2 days, fee 0.40
+    anna owes 0.90
+    until day 31
+    fee 20.00
+    line 45: anna owes 20.90
+    anna owes 2.90
+    line 47: no copy of sense is free
+    emma: Emma, by austen, novel, 12.50
+    copy 1: on the shelf
+    copy 2: lent to carl until day 26
+    lent 3 times
+    book  copies shelf lent held waiting
+    emma       2     1    1    0       0
+    north      1     1    0    0       0
+    sense      1     0    1    0       0
+    whale      0     0    0    0       0
+    total      4     2    2    0       0
+    1. emma, 3 loans
+    2. north, 1 loans
+    2. sense, 1 loans
+    2. whale, 1 loans
+    author    books copies loans mean
+    austen        2      3     4 13.5
+    hitchcock     1      1     1  4.0
+    melville      1      0     1 12.0
+    kind  books copies loans mean
+    film      1      1     1  4.0
+    novel     3      3     5 13.0
+    group members  fees  paid owed
+    adult       2 21.90 19.00 2.90
+    child       1  0.00  0.00 0.00
+    total       3 21.90 19.00 2.90
+    whale: Moby Dick or The Whale, by melville, 0 of 0 on the shelf
+    sense: Sense and Sensibility, by austen, 0 of 1 on the shelf
+    sense: 1
+    anna > emma > carl
+    bert
+    day 1: lent emma until day 15
+    day 1: lent north until day 4
+    day 5: returned north
+    day 5: fee 1.50 for north
+    day 5: lent whale until day 19
+    day 17: returned emma
+    day 17: fee 0.40 for emma
+    day 17: paid 1.00
+    day 17: extended whale until day 31
+    day 17: lost whale
+    day 17: fee 20.00 for whale
+    day 17: paid 18.00
+    line 60: no copy 1 of whale
+    line 61: copy 2 is not on the shelf
+    line 63: day 3 is over
+    line 64: book emma is there already
+    line 65: no member dora
+    line 66: bad field 5emma
+    in time
+    line 68: carl does not have emma
+    line 69: unknown command borrow

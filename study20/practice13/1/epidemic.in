@@ -1,0 +1,44 @@
+# A village with one school
+seed 42
+disease risk=0.16 latent=2 sick=5 deadly=0.05
+place Mill home
+place Farm home
+place Manor home contact=0.7
+place Cottage home
+place School school
+place Bakery shop
+place Forge work
+place Moon crater
+place Mill home
+place Inn shop contact=3
+
+person Anna 38 Mill Bakery Forge
+person Bert 41 Mill Forge
+people kid 4 9 Mill School
+people farmkid 5 11 Farm School
+people farmer 3 45 Farm Bakery
+people guest 6 70 Manor Bakery
+people smith 4 30 Cottage Forge Bakery
+person Teacher 52 Cottage School
+person Anna 20 Farm
+person Ghost 200 Farm
+person Nomad 30 Forge
+person Lost 30 Atlantis
+
+infect kid1
+infect kid1
+infect Nobody
+on 3 vaccinate guest1
+on 3 vaccinate guest2
+on 6 close School
+on 6 isolate on
+on 8 close Mill
+on 9 dance Bakery
+run 10
+on 4 open School
+on 18 open School
+on 20 isolate off
+run 25
+run forever
+disease risk=2
+disease colour=red

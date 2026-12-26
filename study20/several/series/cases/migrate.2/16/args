@@ -1,0 +1,1 @@
+diff v1.txt v2.txt --format json

@@ -1,0 +1,46 @@
+dnl This line disappears.
+define(`greet', `Hello, $1! You are guest $2 of $#.')dnl
+greet(Ada, 3)
+greet(`Smith, John', eval(2 + 3 * 4))
+define(`repeat', `ifelse($1, 0, , `$2`'repeat(eval($1 - 1), `$2')')')dnl
+[repeat(5, `=-')]
+define(`join', `ifelse($#, 1, `$1', `$1+join(shift($@))')')dnl
+join(a, b, `c', d)
+define(`factorial', `ifelse(eval($1 <= 1), 1, 1, `eval($1 * factorial(eval($1 - 1)))')')dnl
+10! = factorial(10)
+Quoted `greet(x)' and nested ``greet'' stay; define alone too.
+# comments keep greet(x) as it is
+define(`counter', 0)dnl
+define(`next', `define(`counter', incr(counter))counter')dnl
+Items: next, next, next (now counter)
+eval(7 / 2) eval(-7 / 2) eval(-7 % 3) eval(2 ** 3 ** 2) eval(!0 && 3 > 2 || 0)
+Hex eval(255, 16), binary eval(5, 2, 8), len(`four'), index(`banana', `nan')
+substr(`macro processor', 6, 4) substr(`tail', 2) translit(`hello world', `a-z', `A-Z') translit(`remove vowels', `aeiou')
+ifdef(`greet', `defined', `undefined') ifdef(`nothing', `defined', `undefined')
+ifelse(x, y, first, z, z, second, third)
+pushdef(`mode', `outer')pushdef(`mode', `inner')mode popdef(`mode')mode popdef(`mode')mode
+divert(2)This line comes last.
+divert(1)This line comes second to last.
+divert(-1)
+This text is thrown away.
+define(`hidden', `but this definition survives')
+divert`'dnl
+Now hidden.
+divert(3)early
+divert(0)undivert(3)dnl
+define(`args', ``$0' got $# [$*]')dnl
+args() args(one, (two, three), four) args
+changequote([, ])dnl
+define([note], [<$1>])dnl
+note([it's quoted]) note(`plain')
+changequote(`, ')dnl
+Mistakes follow.
+eval(1 / 0) eval(2 +) eval(`(3') eval(3 $ 4)
+incr(ten) define(`9lives', x) popdef(`mode') len()
+len(a, b, c)
+undefine(`missing')
+errprint(`custom message')dnl
+define(`loop', `loop again')dnl
+define(`twice', `$1 $1')dnl
+twice(twice(`really'))
+greet(never closed

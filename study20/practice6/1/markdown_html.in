@@ -1,0 +1,57 @@
+Garden *Club* Handbook
+======================
+
+Welcome to the **Elm Street** garden club.  
+We meet every _second_ Sunday; see [the calendar](https://example.org/cal?a=1&b=2 "Dates").
+Files named seed_list_2024 stay plain, and 2 < 3 & 5 > 4.
+
+## Tools ##
+
+- Spade
+- Rake with a `--wide` head
+  - spare tines
+  - ~~old handle~~ new handle
+- [x] Buy gloves
+- [ ] Mend the ``hose ` reel``
+
+3. Dig
+4. Plant
+
+   Water it well.
+5) Wait
+
+> Gardens are *not* made by
+> singing "Oh, how beautiful".
+>
+> > Nested **quote**
+> - and a list
+
+```python
+def water(bed):
+    return bed < 3 and "<dry>"
+```
+
+| Plant | Rows | Notes |
+|:------|-----:|:-----:|
+| Beans | 4 | climb \| twine |
+| Peas | 12 |
+| Kale | 3 | *hardy* | extra |
+
+***
+
+Tools
+-----
+
+See [the rules][Rules], [Rules][], ![logo](img/logo.png "Our logo") and <https://example.org>.
+A [missing one][nowhere] and a [bad link](javascript:alert) are reported.
+Escaped \*stars\* and \[brackets\].
+
+[rules]: /rules.html "House rules"
+[RULES]: /other.html
+
+### !!!
+
+Final paragraph with ***both*** and **unclosed bold.
+
+~~~
+never closed <tag>

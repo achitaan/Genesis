@@ -1,0 +1,39 @@
+@{
+ for [op,item,qty:1..1000,cents:0..1000000] in rows(s) {
+  ?seen[item]=1
+  if op=="buy" {
+   $lots[item]+=str(qty)+":"+str(cents)+" "
+   ?held[item]+=qty
+   ?value[item]+=qty*cents
+   continue
+  }
+  if ?held[item]<qty {?rej[item]+=1 continue}
+  ?m["need"]=qty
+  ?m["cost"]=0
+  $m["rest"]=""
+  for w in words($lots[item]) {
+   if ?m["need"]<=0 {
+    $m["rest"]+=w+" "
+   } else {
+    p=split(w,":")
+    q=nat(p[0])
+    c=nat(p[1])
+    take=max(0,min(q,?m["need"]))
+    ?m["need"]-=take
+    ?m["cost"]+=mul(take,max(0,c))
+    if q>take {$m["rest"]+=str(q-take)+":"+p[1]+" "}
+   }
+  }
+  $lots[item]=$m["rest"]
+  ?held[item]-=qty
+  ?value[item]-=?m["cost"]
+  ?profit[item]+=qty*cents
+  ?profit[item]-=?m["cost"]
+ }
+ for item in sortedKeys(seen) {
+  emit(item,?held[item],?value[item],?profit[item],?rej[item])
+  ?tot["v"]+=?value[item]
+  ?tot["p"]+=?profit[item]
+ }
+ emit("total",?tot["v"],?tot["p"])
+}

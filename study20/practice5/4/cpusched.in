@@ -1,0 +1,46 @@
+# nothing to schedule yet
+policy fcfs
+proc A 0 3 7
+proc B 2 1 4
+proc C 4 4 1
+proc D 5 2 4
+list
+policy fcfs
+policy sjf
+policy srtf
+policy priority
+policy rr 2
+compare 3
+switchcost 1
+policy rr 2
+compare 2
+switchcost 0
+clear
+list
+# jobs with I/O
+proc web 0 2 2 4 2 4 1
+proc db 1 1 3 6 3
+proc batch 0 5 12
+proc late 30 0 2
+policy fcfs
+policy priority
+policy rr 4
+remove batch
+policy srtf
+compare 4
+# errors
+proc web 0 1 3
+proc x 0 1
+proc x 0 1 3 4
+proc x -1 1 3
+proc x 0 high 3
+proc x 0 1 0
+proc - 0 1 3
+policy lottery
+policy rr
+policy rr 0
+policy fcfs 3
+remove ghost
+switchcost fast
+compare
+pause

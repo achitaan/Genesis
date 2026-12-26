@@ -1,0 +1,2 @@
+rule a: p > b / #_a#
+rule b: p > b / a#_

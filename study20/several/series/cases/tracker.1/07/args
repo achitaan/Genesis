@@ -1,0 +1,1 @@
+list --sort due,title "not due=2026-02-16 and status!=done"

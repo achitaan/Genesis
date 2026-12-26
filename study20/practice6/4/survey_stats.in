@@ -1,0 +1,37 @@
+group diet
+group plot
+group before
+fit after ~ before
+fit after ~ before + age
+fit after ~ before + before
+fit after ~
+fit diet ~ age
+hist after 5
+hist income
+hist after none
+hist constant
+test before after
+test before weight
+test constant constant
+cross diet smoker
+cross diet plot
+median age
+
+name, age, diet, smoker, before, after, income, plot, constant
+Ana, 34, fish, no, 71.2, 69.0, "31,000", A, 5
+Ben, 45, meat, yes, 88.5, 88.9, 42000, A, 5
+Cem, 29, plant, no, 64.0, 61.2, 28500, A, 5
+Dora, 52, fish, no, 77.3, 74.1, 51000, A, 5
+Eli, 61, meat, yes, 92.8, 93.5, 47000, A, 5
+Fay, 38, plant, no, 69.9, 66.0, 39000, A, 5
+Gus, 47, meat, no, 85.1, 84.0, 240000, A, 5
+Hana, 23, plant, no, 58.4, 57.1, 21000, A, 5
+Ian, 55, fish, yes, 80.6, 78.8, n/a, A, 5
+"Jo, Jr.", 41, meat, yes, 90.2, 91.7, 36500, A, 5
+Kim, unknown, plant, yes, 66.7, 65.0, 30500, A, 5
+Lea, 36, fish, no, 74.4, , 33000, A, 5
+Max, 58, meat, yes, 95.3
+Ned, 49, meat, yes, 87.0, 86.1, 44500, A, 5
+Ola, 27, plant, no, 61.5, 58.9, 25500, A, 5
+Pia, 33, , no, 70.8, 68.3, 29000, A, 5
+Quin, 44, fish, no, 76.0, 73.5, 40000, A, 5

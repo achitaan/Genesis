@@ -1,0 +1,54 @@
+declare graveyard max=10
+declare orders attempts=2 dead=graveyard
+declare mail max=3 dead=graveyard
+declare audit ttl=60
+declare audit
+declare bad max=0
+declare worse dead=nowhere
+declare odd colour=red
+bind orders order.*.created
+bind mail order.#
+bind audit #
+bind ghost x
+publish order.eu.created id=o1 order 1001
+publish order.us.created id=o2 prio=5 order 1002
+publish order.eu.created id=o1 order 1001 again
+publish order.eu.shipped parcel 77
+publish order.eu.shipped parcel 78
+publish user.login mira
+publish order.created prio=x broken
+publish order.created
+consume orders w1 2
+consume orders w2
+ack w2 1
+ack w1 1
+nack w1 2
+consume orders w2
+advance 30
+consume orders w1
+nack w1 3
+consume orders w1
+peek graveyard
+consume mail m1 10
+disconnect m1
+peek mail
+begin
+publish order.ap.created id=o3 order 2001
+publish order.ap.created id=o4 order 2002
+begin
+abort
+commit
+begin
+publish order.eu.created id=o5 order 3001
+publish billing.run monthly
+commit
+advance 45
+consume audit a1 5
+nack a1 9 drop
+consume graveyard g 20
+ack g 99
+stats
+advance soon
+purge mail
+begin
+publish order.eu.created lost forever

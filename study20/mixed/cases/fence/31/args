@@ -1,0 +1,1 @@
+test -f json main.fw packets.txt

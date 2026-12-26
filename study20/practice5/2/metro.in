@@ -1,0 +1,45 @@
+lines
+# a small town with four lines
+line Red: Airport 6 Fairground 3 Central 2 Museum 4 Harbour
+line Blue: Northgate 5 University 3 Central 3 Market 6 Southbank
+line Green: Harbour 2 Market 4 Hospital 7 Northgate
+line Tram: Quarry 5 Millpond
+line Red: A 1 B
+line Broken: A 1 B 2
+line Loop: A 1 B 2 A
+line Slow: A x B
+line Zero: A 0 B
+line NoColon A 1 B
+lines
+change Central 2
+change Harbour 6
+change Atlantis 3
+change Market soon
+change Market
+stations
+route Airport -> Southbank
+route Airport -> Market
+route Fairground -> Hospital
+route Fairground -> Hospital fewest changes
+route Museum -> University
+route University -> Hospital
+route University -> Hospital fewest changes
+route Harbour -> Central
+route Airport -> Quarry
+route Airport -> Airport
+route Airport -> Narnia
+route Airport
+close Central
+close Central
+route Airport -> Southbank
+route Airport -> Central
+route Museum -> University
+reach Museum within 15
+reopen Central
+reopen Central
+reopen Nowhere
+reach Museum within 15
+reach Museum within ages
+reach Quarry within 2
+stations
+fly Airport

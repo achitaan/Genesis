@@ -1,0 +1,53 @@
+@width 40
+// service settings
+{
+  name: 'gateway',  /* the public name */
+  ports: [80, 443, 8080,],
+  limits: {rate: 1.5e3, burst: 20, enabled: true, note: null},
+  "unicode": "caf\u00e9 \t tab",
+  empty: {}, none: [],
+}
+---
+@width 80
+@sort
+{zeta: 1, alpha: [[1, 2], [3, 4]], mid-point: {y: -2.5, x: 0}}
+---
+@width 20
+@indent 4
+["alpha", "beta", ["gamma", "delta"], {k: "a rather long value here"}]
+---
+@colour blue
+@width 3000
+[
+  // first
+  1,
+  2
+  // nothing more
+]
+// trailer
+---
+'a lone string with "quotes" and \'more\''
+---
+{a: 1 b: 2}
+---
+{a: 1, a: 2}
+---
+[1, 2
+---
+{"k": 'unterminated}
+---
+[01]
+---
+{x: "bad \q escape"}
+---
+{5: true}
+---
+true false
+---
+# hash
+---
+
+---
+{key value}
+---
+[,]

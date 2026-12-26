@@ -1,0 +1,46 @@
+show
+# a clean link
+send stopwait HELLOWORLD
+send gobackn HELLOWORLD
+# lose the second data packet
+lose data 2
+send stopwait HELLOWORLD
+send gobackn the quick fox jumps
+send selective the quick fox jumps
+# lose acknowledgements too
+lose ack 1 3
+show
+send gobackn the quick fox
+send selective the quick fox
+trace off
+compare the quick brown fox jumps over the lazy dog
+set window 6
+compare the quick brown fox jumps over the lazy dog
+set chunk 9
+set delay 1
+set timeout 4
+compare the quick brown fox jumps over the lazy dog
+# nothing gets through
+lose none
+lose data 1 2 3 4 5 6 7 8 9
+trace on
+send stopwait doomed
+trace off
+compare doomed
+lose none
+compare fine again
+# mistakes
+set window 0
+set window
+set colour 3
+set delay 2
+set timeout two
+lose packets 3
+lose data
+lose ack 1 x
+trace maybe
+send morse HELLO
+send gobackn
+compare
+receive HELLO
+show

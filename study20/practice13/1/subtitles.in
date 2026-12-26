@@ -1,0 +1,64 @@
+# Prepare the festival print
+strip sounds
+strip tags
+shift -2.5
+shift +0.75 from 5
+scale 25 23.976
+drop 7
+drop 99
+wrap 30
+gap 80
+limit 17
+wrap wide
+fade out
+shift soon
+---
+1
+00:00:01,000 --> 00:00:02,000
+[wind howling]
+
+2
+00:00:04,000 --> 00:00:06,500
+<i>Nobody has lived in the lighthouse
+since the winter of the great storm.</i>
+
+3
+00:00:06,400 --> 00:00:08,900
+- Who lit the lamp, then?
+- [sighs] I was hoping you would know.
+
+4
+00:00:09,000 --> 00:00:08,000
+This cue runs backwards.
+
+5
+00:00:10,000 --> 00:00:10,900
+Look out, the stairs are completely rotten!
+
+six
+00:00:11,000 --> 00:00:12,000
+Unnumbered.
+
+7
+00:00:12,000 --> 00:00:13,000
+A line the director cut.
+
+8
+00:00:14,000 -> 00:00:15,000
+Broken arrow.
+
+9
+00:00:16,000 --> 00:00:18,000
+
+10
+00:01:75,000 --> 00:01:76,000
+Impossible seconds.
+
+3
+00:00:19,250 --> 00:00:22,000
+Give me your hand.
+
+12
+00:00:21,900 --> 00:00:25,000
+[thunder]
+Slowly now.

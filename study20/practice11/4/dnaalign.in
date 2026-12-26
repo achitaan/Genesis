@@ -1,0 +1,44 @@
+; sample sequences
+ACGT
+>alpha
+ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG
+TTGACGGATCCTATAAAAGGC
+>beta
+atggccattgtaatgggacgctgaaagggtgcccgatag
+ggatccaaa
+>gamma
+CCCGGATCCATGGCCATTGTAATG
+>empty
+>broken
+ACGTXZ
+>alpha
+@stats alpha
+@stats beta
+@stats empty
+@stats delta
+@global alpha beta
+@local alpha gamma
+@score 1 -2 -3 -1
+@global beta gamma
+@local beta gamma
+@score 1 1 2 0
+@score 1 2
+@score a b c d
+@motif GGATCC
+@motif TATAWAWR alpha
+@motif RRY gamma
+@motif QQ
+@motif
+@orfs alpha 4
+@orfs beta
+@orfs beta many
+@revcomp gamma
+@shared 6
+>delta
+TTTTTTTT
+@shared 6
+@shared 0
+@local gamma delta
+@global delta delta
+@fold alpha
+@

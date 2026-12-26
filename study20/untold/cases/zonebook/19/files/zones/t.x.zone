@@ -1,0 +1,6 @@
+$TTL 1w2d3h4m5s
+@ SOA(ns
+  @
+; comment ) inside
+  007 1 2 ; more ( ) "
+  3 4)ns IN.x.

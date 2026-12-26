@@ -1,0 +1,34 @@
+class,place,card,name,club,status,time,behind
+M21,1,961,Eva Berg,Pine,OK,0:25:30,0:00:00
+M21,1,703,Gro Lund,Pine,OK,0:25:30,0:00:00
+M21,3,315,Finn Ek,Moor,OK,0:25:50,0:00:20
+M21,3,666,Jon Ness,Pine,OK,0:25:50,0:00:20
+M21,5,501,Cid Aas,Pine,OK,0:28:20,0:02:50
+M21,6,644,Roy Berg,Fox Hill,OK,0:29:00,0:03:30
+M21,7,998,Finn Lie,Pine,OK,0:30:10,0:04:40
+Open,1,498,Mia Strand,Moor,OK,0:25:10,0:00:00
+Open,2,80,Gro Vik,Moor,OK,0:25:50,0:00:40
+Open,3,264,Hal Holm,Pine,OK,0:26:20,0:01:10
+Open,4,884,Ola Ness,OK North,OK,0:26:30,0:01:20
+Open,5,254,Kai Vik,OK North,OK,0:27:00,0:01:50
+Open,6,187,Tor Dahl,Pine,OK,0:27:10,0:02:00
+Open,7,110,Ola Lie,OK North,OK,0:27:40,0:02:30
+Open,8,173,Finn Rud,Fox Hill,OK,0:28:00,0:02:50
+Open,9,412,Mia Lund,Pine,OK,0:28:50,0:03:40
+Open,10,471,Gro Moe,Fox Hill,OK,0:29:10,0:04:00
+Open,11,151,Una Strand,Moor,OK,0:29:50,0:04:40
+Open,12,325,Bo Moe,OK North,OK,0:31:00,0:05:50
+M70,1,240,Jon Dahl,Pine,OK,0:25:30,0:00:00
+M70,2,447,Una Lund,OK North,OK,0:25:40,0:00:10
+M70,3,478,Cid Lund,Moor,OK,0:26:00,0:00:30
+M70,4,659,Kai Moe,Fox Hill,OK,0:26:10,0:00:40
+M70,5,953,Lea Moe,Moor,OK,0:28:40,0:03:10
+M70,,698,Jon Holm,Moor,NT,,
+M70,,391,Pia Lie,Moor,NT,,
+M70,,804,Roy Strand,Fox Hill,MP,,
+W21,1,622,Finn Holm,OK North,OK,0:26:00,0:00:00
+W21,1,41,Ida Strand,Moor,OK,0:26:00,0:00:00
+W21,3,55,Mia Lund,Fox Hill,OK,0:29:50,0:03:50
+W21,4,500,Ann Rud,Fox Hill,OK,0:31:20,0:05:20
+W21,,353,Kai Strand,Fox Hill,OVER,,
+W21,,900,Una Aas,Pine,DNS,,

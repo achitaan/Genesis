@@ -1,0 +1,6 @@
+have Cl2 35.45 g
+got NaCl 50 g
+mass Cl 35.5
+mass U 238.03
+reaction u: UO3 + H2 -> UO2 + H2O
+want UO2 100 g

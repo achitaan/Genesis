@@ -1,0 +1,7 @@
+class V = a e i o u
+class P = p t k
+class B = b d g
+rule swap: PV > @P
+rule two: PVP > BVB
+rule back: PP > PB / a_
+rule cross: PB > PB

@@ -1,0 +1,69 @@
+# nothing to run yet
+run fcfs
+compare
+# classic textbook set
+proc A 0 3 8
+proc B 1 1 4
+proc C 2 4 9
+proc D 3 2 5
+run fcfs
+run sjf
+run srtf
+run priority
+run priority aging=2
+run rr
+run rr quantum=1
+run mlfq
+compare
+# context switch cost
+switch 1
+run rr quantum=4
+run srtf
+switch 0
+# kills: ready, running and before arrival
+kill C 5
+kill A 2
+run fcfs
+drop C
+drop C
+drop A
+proc late 30 5 3
+kill late 10
+run rr quantum=2
+clear
+# mix of interactive and batch work on two processors
+cpus 2
+proc edit 0 1 1 4 1 4 1 4 1
+proc shell 2 2 2 6 2
+proc batch 0 9 14
+proc crunch 1 9 10
+proc idle 40 5 2
+run fcfs
+run mlfq
+run mlfq levels=2 quantum=1
+run priority aging=5
+compare
+cpus 3
+switch 1
+run rr
+# bad input
+proc edit 0 1 5
+proc x 0 1
+proc x 0 1 3 4
+proc x 0 1 0
+proc x zero 1 3
+proc x -1 1 3
+proc x 0 100 3
+proc a:b 0 1 3
+kill nobody 3
+kill edit soon
+run lottery
+run rr quantum=0
+run rr quantum
+run rr speed=3
+run
+cpus 9
+switch many
+dance
+clear
+run fcfs

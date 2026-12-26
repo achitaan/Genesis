@@ -1,0 +1,4 @@
+watch sum cmp
+set a=5 b=3 a=7
+step 2
+expect sum=8 sum=10 sum=10

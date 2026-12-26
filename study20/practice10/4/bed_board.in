@@ -1,0 +1,50 @@
+# morning shift
+ward Ash 3 isolation=1 sex=single
+ward Birch 2
+ward Ash 4
+ward Cedar 0
+ward Cedar 2 sex=none
+at 07:00
+admit P1 "Mary Okafor" F ward=Ash
+admit P2 "John Pratt" M ward=Ash
+admit P3 "Lena Fischer" F ward=Ash infectious
+admit P4 "Omar Haddad" M
+admit P5 "Sue Lin" F
+admit P6 "Raj Patel" M priority=3
+admit P7 "Ana Sousa" F priority=1 infectious
+admit P1 "Mary Okafor" F
+admit P8 "Bad Entry" X
+admit P8 "Tom Hale" M ward=Elm
+admit P8 "Tom Hale" M urgent
+admit P8 "Unclosed M
+waiting
+board
+at 06:00
+at 25:00
+at 08:30
+discharge P3
+clean Ash 1
+board Ash
+discharge P6
+discharge P1
+transfer P4 Ash
+close Ash 2 "broken rail"
+clean Ash 2
+close Ash 2 "broken rail"
+close Birch 1 "deep clean"
+at 09:15
+clean Ash 1
+clean Ash 9
+open Ash 2
+clean Ash 2
+transfer P2 Birch
+transfer P99 Birch
+history P2
+history P7
+discharge P3
+dance
+discharge P2
+admit P3 "Lena Fischer" F priority=3
+history P3
+waiting
+board

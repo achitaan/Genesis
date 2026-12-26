@@ -1,0 +1,46 @@
+# a few cities (standard time offsets)
+city LON +00:00 London
+city PAR +01:00 Paris
+city IST +03:00 Istanbul
+city DEL +05:30 Delhi
+city NYC -05:00 "New York"
+city REK +00:00 Reykjavik
+city XX +01:00 Short
+city BAD 0100 NoSign
+city PAR +02:00 Again
+
+leg BA10 LON PAR 08:00 10:20 89.50
+leg BA11 LON PAR 17:00 19:15 59
+leg AF20 PAR IST 11:30 16:00 140.00
+leg AF21 PAR IST 21:00 01:30+1 95.00
+leg TK30 IST DEL 19:00 03:45+1 310.00
+leg TK31 IST DEL 02:30 11:00 220.00
+leg BA40 LON DEL 21:00 11:30+1 640.00 days=135
+leg BA41 LON IST 07:00 13:00 260.00
+leg VS50 LON NYC 10:00 13:00 420.00
+leg DL51 NYC LON 19:00 07:00+1 380.00
+leg FI60 LON REK 09:00 12:10 70.00 days=6
+leg FI61 REK NYC 17:00 18:40 110.00 days=67
+leg ZZ99 LON LON 09:00 10:00 1
+leg ZZ98 PAR LON 09:00 07:00 10
+leg ZZ97 PAR LON 09:00 10:00 ten
+leg ZZ96 PAR MAD 09:00 10:00 10
+leg BA10 PAR LON 09:00 10:00 10
+leg ZZ95 PAR LON 25:00 10:00 10
+leg "ZZ94 PAR
+
+trip LON DEL 2025-03-03
+trip LON DEL 2025-03-03 by=cheapest
+trip LON DEL 2025-03-03 by=fewest
+trip LON DEL 2025-03-04 by=fewest max=1
+trip LON DEL 2025-03-03 after=12:00 avoid=IST
+trip LON DEL 2025-03-04 max=0
+trip LON NYC 2025-03-08 by=cheapest
+trip LON NYC 2025-03-08
+trip NYC PAR 2025-03-03 by=cheapest
+trip DEL LON 2025-03-03
+trip LON LON 2025-03-03
+trip LON MAD 2025-03-03
+trip LON DEL 03/03/2025
+trip LON DEL 2025-03-03 by=prettiest
+fly LON PAR

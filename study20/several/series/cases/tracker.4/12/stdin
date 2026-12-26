@@ -1,0 +1,5 @@
+set 1,4 severity= seen= --by mia --on 2026-02-22
+set 3 size=0 customer=none labels-=docs --by mia --on 2026-02-22
+show 3
+list "id=3 or id=4" --format json
+field customer day

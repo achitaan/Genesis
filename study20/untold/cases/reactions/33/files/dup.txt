@@ -1,0 +1,11 @@
+reaction u: UO2 + UO2 -> Qq
+reaction t: H2 + O2 + H2 -> H2O
+reaction u2: 3 H2 + Xy -> Ww
+reaction s: 2 CO + CO -> CO2
+reaction same-name: CO + O2 -> CO2
+got C 5 g
+have C 1 g
+reaction same-name: CO + O2 -> CO2
+have CO 2.8010 g
+want CO2 1 g
+have C 1 g

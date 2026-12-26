@@ -1,0 +1,6 @@
+zone example.org
+add a A 1.1.1.1
+remove a A
+zone club.example
+remove mail A 192.0.2.10
+add mail 1800 A 192.0.2.10

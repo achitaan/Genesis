@@ -1,0 +1,1 @@
+list "label=bug and label!=api" --sort status,priority:desc,owner

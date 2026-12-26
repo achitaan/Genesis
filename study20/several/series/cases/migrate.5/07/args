@@ -1,0 +1,1 @@
+make m2.txt parts --dir db --dry-run --accept --dialect mysql

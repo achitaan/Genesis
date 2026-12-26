@@ -1,0 +1,1 @@
+tpl out/live --vars conf/base.ini --vars conf/local.ini --profile production --set workers=32

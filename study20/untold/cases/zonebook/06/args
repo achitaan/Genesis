@@ -1,0 +1,1 @@
+show --format json club.example --type TXT --type CNAME --type A

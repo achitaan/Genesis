@@ -1,0 +1,52 @@
+.\" Sample document
+.ll 50
+.pl 26
+.he 'Lighthouse Notes''Page %'
+.fo ''- % -''
+.ce 2
+KEEPING THE LIGHT
+by a retired keeper
+.sh 1 The Station
+The station stands on a narrow shelf of rock. It was built in three summers, because nothing
+could be landed there in winter! Visitors usually remember the staircase, which has one hundred
+and ninety steps.
+
+.hy
+Every generation of keepers has complained about the arrangement of the storage rooms. An
+extraordinarily determined carpenter once attempted a reorganisation; the improvement
+was measurable, but temporary.
+.hy
+.sh 2 Daily work
+.bl Trim the wick and polish the lens before sunset, without exception.
+.bl Record the weather.
+.in +6
+.ti 2
+Note: this paragraph is indented, and its first line hangs out to the left of the others.
+.in
+.sh 2 Signals
+.nf
+fog      two blasts   every 60 s
+ice      one blast    every 30 s
+.fi
+.ad r
+This text is set flush right, for no particular reason at all.
+.ad c
+And this is centred, line after line, until told otherwise.
+.ad b
+   An indented source line starts a new paragraph.
+.ne 9
+.sh 1 Supplies
+A_word_that_is_much_too_long_to_fit_on_any_single_line_of_this_page sticks out.
+.sp 2
+Supplies came by boat.
+.bp
+.toc
+.\" Mistakes
+.xx
+.in 90
+.ll wide
+.ad q
+.sh 3
+.sh 4 Too deep
+.sh 9 Way too deep
+.he 'only one

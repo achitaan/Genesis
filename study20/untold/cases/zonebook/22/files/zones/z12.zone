@@ -1,0 +1,5 @@
+$TTL 1
+@ SOA a a 1 1 1 1 1
+ NS ns.far.
+.a TXT 1
+zz TXT end

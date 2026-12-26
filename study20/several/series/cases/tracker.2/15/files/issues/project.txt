@@ -1,0 +1,3 @@
+name: Web Shop 2
+people: mia, tom, li-wei, zoe
+labels: ui, bug, api, docs, slow-query

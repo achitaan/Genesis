@@ -1,0 +1,5 @@
+zone example.org
+remove ns1 A
+add x MX 1 y
+zone club.example
+add t TXT 1

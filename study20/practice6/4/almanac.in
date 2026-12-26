@@ -1,0 +1,57 @@
+# full conversions
+2024-02-29
+1-1-1
+day:730120
+hebrew:5784-13-14
+islamic:1445-9-1
+622-7-19
+622-7-18
+# single conversions
+julian:1582-10-5 -> gregorian
+1582-10-15 -> julian
+1917-11-7 -> julian
+julian:1900-2-29 -> gregorian
+1900-2-29 -> julian
+iso:2020-53-5 -> gregorian
+iso:2021-53-1 -> gregorian
+2024-10-3 -> hebrew
+2000-1-1 -> maya
+2012-12-21 -> maya
+hebrew:5785-13-1 -> gregorian
+islamic:1445-12-30 -> gregorian
+islamic:1446-12-30 -> gregorian
+2024-1-1 -> aztec
+maya:12-19-6 -> gregorian
+# arithmetic
+2024-1-31 + 1 months
+2024-2-29 + 1 years
+2024-2-29 - 4 years
+2024-12-25 + 10 days
+2024-1-1 - 3 weeks
+9999-12-31 + 1 days
+9999-12-31 + 1 months
+2024-1-1 + 2 moons
+2024-1-1 + two days
+1969-7-20 to 2024-7-19
+2024-3-31 to 2024-2-29
+2024-5-5 to 2024-5-5
+# other requests
+cal 2024-2
+cal 2021-8
+cal 2021-13
+cal 1-1
+easter 2023 2026
+easter 1954
+every thu nth 4 2024
+every mon nth -1 2023
+every sun nth 5 2023
+every sun nth 6 2023
+every day nth 1 2023
+repeat 2024-1-31 1m 5
+repeat 2024-1-1 2w 4
+repeat 2024-1-1 xw 4
+repeat 2024-1-1 1w 0
+2024-13-1
+2024-1
+12/25/2024
+what day is it

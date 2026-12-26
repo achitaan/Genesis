@@ -1,0 +1,5 @@
+course A 31 32
+course B 5
+class Z A
+class Y B
+class X B

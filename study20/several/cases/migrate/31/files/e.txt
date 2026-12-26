@@ -1,0 +1,17 @@
+table t4
+  id int key
+  t int -> t3.id
+table t1
+  id int key
+  t int -> t5.id
+table t3
+  id int key
+  t int -> t1.id
+  u int -> t2.id
+table t2
+  id int key
+  s int -> t2.id
+table t5
+  id int key
+table keep
+  id int key

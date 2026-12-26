@@ -1,0 +1,17 @@
+# members and what they do
+table members note 'All of them'
+  id int key
+  name varchar(60)
+
+table groups
+  code varchar(8) key
+  title text
+
+table joined note 'Who is in which group'
+  member int -> members.id
+  since date note 'First day'
+  grp varchar(8) -> groups.code
+  role varchar(10) null default 'guest'
+  unique grp, since
+  key grp, member
+  index role

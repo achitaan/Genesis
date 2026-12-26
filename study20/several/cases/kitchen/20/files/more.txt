@@ -1,0 +1,46 @@
+recipe Pie
+  serves 4
+  use 300 g dough
+  with 1 Apple Sauce
+  with 2 cream
+  use 2 apple
+end
+recipe Cream
+  serves 2
+  use 200 ml cream
+  use 10 g sugar
+  with 1/2 Vanilla
+end
+recipe Vanilla
+  serves 1
+  use 1 vanilla
+  with 1 CREAM
+end
+recipe Tart
+  serves 2
+  with 1 Pastry
+  use 200 g apple
+  use 100 ml apple
+end
+recipe Pastry
+  serves 3
+  use 1 tbsp sugar
+  use 90 g butter
+end
+recipe Trifle
+  serves 5
+  with 1 Vanilla
+  use 1 apple
+end
+recipe Loop
+  serves 1
+  with 1 loop
+end
+recipe zebra cake
+ serves 2
+ use 1 egg
+end
+recipe Alpha
+ serves 2
+ use 1 egg
+end

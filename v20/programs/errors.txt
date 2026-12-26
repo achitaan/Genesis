@@ -1,0 +1,888 @@
+### n0
+# a.pop(b) | [1,2], 9
+
+def f(a, b): return a.pop(b)
+try: print(f([1,2], 9))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n2
+# a.popleft() | deque([1][:0]), 0
+from collections import deque
+def f(a, b): return a.popleft()
+try: print(f(deque([1][:0]), 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n3
+# a.pop() | deque([1][:0]), 0
+from collections import deque
+def f(a, b): return a.pop()
+try: print(f(deque([1][:0]), 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n4
+# a.remove(b) | [1, 2], 3
+
+def f(a, b): return a.remove(b)
+try: print(f([1, 2], 3))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n5
+# a.remove(b) | deque([1]), 3
+from collections import deque
+def f(a, b): return a.remove(b)
+try: print(f(deque([1]), 3))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n6
+# a.remove(b) | {1}, 3
+
+def f(a, b): return a.remove(b)
+try: print(f({1}, 3))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n7
+# a.index(b) | [1, 2], 3
+
+def f(a, b): return a.index(b)
+try: print(f([1, 2], 3))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n8
+# a.index(b) | (1, 2), 3
+
+def f(a, b): return a.index(b)
+try: print(f((1, 2), 3))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n9
+# a.index(b) | 'abc', 'x'
+
+def f(a, b): return a.index(b)
+try: print(f('abc', 'x'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n10
+# a.rindex(b) | 'abc', 'x'
+
+def f(a, b): return a.rindex(b)
+try: print(f('abc', 'x'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n11
+# a.pop(b) | {1: 2}, 5
+
+def f(a, b): return a.pop(b)
+try: print(f({1: 2}, 5))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n12
+# a.pop() | set([1][:0]), 0
+
+def f(a, b): return a.pop()
+try: print(f(set([1][:0]), 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n13
+# a.popitem() | dict([(1, 2)][:0]), 0
+
+def f(a, b): return a.popitem()
+try: print(f(dict([(1, 2)][:0]), 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n14
+# a[b] | [1, 2], 5
+
+def f(a, b): return a[b]
+try: print(f([1, 2], 5))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n15
+# a[b] | (1, 2), 5
+
+def f(a, b): return a[b]
+try: print(f((1, 2), 5))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n16
+# a[b] | 'ab', 5
+
+def f(a, b): return a[b]
+try: print(f('ab', 5))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n17
+# a[b] | {1: 2}, 'x'
+
+def f(a, b): return a[b]
+try: print(f({1: 2}, 'x'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n18
+# a[b] | range(3), 8
+
+def f(a, b): return a[b]
+try: print(f(range(3), 8))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n19
+# a[b] | deque([1]), 8
+from collections import deque
+def f(a, b): return a[b]
+try: print(f(deque([1]), 8))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n20
+# int(a) | '4x', 0
+
+def f(a, b): return int(a)
+try: print(f('4x', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n21
+# int(a) | '', 0
+
+def f(a, b): return int(a)
+try: print(f('', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n22
+# int(a, b) | '9z', 8
+
+def f(a, b): return int(a, b)
+try: print(f('9z', 8))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n23
+# int(a) | float('nan'), 0
+
+def f(a, b): return int(a)
+try: print(f(float('nan'), 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n24
+# int(a) | float('inf'), 0
+
+def f(a, b): return int(a)
+try: print(f(float('inf'), 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n25
+# float(a) | 'q1', 0
+
+def f(a, b): return float(a)
+try: print(f('q1', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n26
+# a // b | 1, 0
+
+def f(a, b): return a // b
+try: print(f(1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n27
+# a / b | 1, 0
+
+def f(a, b): return a / b
+try: print(f(1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n28
+# a % b | 1, 0
+
+def f(a, b): return a % b
+try: print(f(1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n29
+# divmod(a, b) | 1, 0
+
+def f(a, b): return divmod(a, b)
+try: print(f(1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n30
+# a // b | 1.5, 0
+
+def f(a, b): return a // b
+try: print(f(1.5, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n31
+# a / b | 1.5, 0
+
+def f(a, b): return a / b
+try: print(f(1.5, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n32
+# a % b | 1.5, 0
+
+def f(a, b): return a % b
+try: print(f(1.5, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n33
+# divmod(a, b) | 1.5, 0
+
+def f(a, b): return divmod(a, b)
+try: print(f(1.5, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n34
+# a ** b | 0, -1
+
+def f(a, b): return a ** b
+try: print(f(0, -1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n35
+# a ** b | 0.0, -1
+
+def f(a, b): return a ** b
+try: print(f(0.0, -1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n36
+# a ** b | 10.0, 400
+
+def f(a, b): return a ** b
+try: print(f(10.0, 400))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n37
+# a << b | 1, -1
+
+def f(a, b): return a << b
+try: print(f(1, -1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n38
+# a >> b | 1, -1
+
+def f(a, b): return a >> b
+try: print(f(1, -1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n39
+# chr(a) | 1114112, 0
+
+def f(a, b): return chr(a)
+try: print(f(1114112, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n40
+# chr(a) | -1, 0
+
+def f(a, b): return chr(a)
+try: print(f(-1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n41
+# ord(a) | 'ab', 0
+
+def f(a, b): return ord(a)
+try: print(f('ab', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n42
+# math.sqrt(a) | -1, 0
+import math
+def f(a, b): return math.sqrt(a)
+try: print(f(-1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n43
+# math.log(a) | 0, 0
+import math
+def f(a, b): return math.log(a)
+try: print(f(0, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n44
+# math.log(a) | -2.0, 0
+import math
+def f(a, b): return math.log(a)
+try: print(f(-2.0, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n45
+# math.log2(a) | 0, 0
+import math
+def f(a, b): return math.log2(a)
+try: print(f(0, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n46
+# math.log10(a) | 0, 0
+import math
+def f(a, b): return math.log10(a)
+try: print(f(0, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n47
+# math.isqrt(a) | -1, 0
+import math
+def f(a, b): return math.isqrt(a)
+try: print(f(-1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n48
+# math.factorial(a) | -1, 0
+import math
+def f(a, b): return math.factorial(a)
+try: print(f(-1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n49
+# math.comb(a, b) | -1, 2
+import math
+def f(a, b): return math.comb(a, b)
+try: print(f(-1, 2))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n50
+# math.comb(a, b) | 2, -1
+import math
+def f(a, b): return math.comb(a, b)
+try: print(f(2, -1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n51
+# math.perm(a, b) | -2, 1
+import math
+def f(a, b): return math.perm(a, b)
+try: print(f(-2, 1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n52
+# math.exp(a) | 1000, 0
+import math
+def f(a, b): return math.exp(a)
+try: print(f(1000, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n53
+# math.acos(a) | 2, 0
+import math
+def f(a, b): return math.acos(a)
+try: print(f(2, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n54
+# math.pow(a, b) | -1.0, 0.5
+import math
+def f(a, b): return math.pow(a, b)
+try: print(f(-1.0, 0.5))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n55
+# math.fmod(a, b) | 1.0, 0.0
+import math
+def f(a, b): return math.fmod(a, b)
+try: print(f(1.0, 0.0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n56
+# math.gcd(a, b) | 0, 0
+import math
+def f(a, b): return math.gcd(a, b)
+try: print(f(0, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n57
+# max(a) | [1][:0], 0
+
+def f(a, b): return max(a)
+try: print(f([1][:0], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n58
+# min(a) | [1][:0], 0
+
+def f(a, b): return min(a)
+try: print(f([1][:0], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n59
+# range(a, 5, b) | 1, 0
+
+def f(a, b): return range(a, 5, b)
+try: print(f(1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n60
+# a[::b] | [1, 2], 0
+
+def f(a, b): return a[::b]
+try: print(f([1, 2], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n61
+# a.split(b) | 'abc', ''
+
+def f(a, b): return a.split(b)
+try: print(f('abc', ''))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n62
+# a.partition(b) | 'abc', ''
+
+def f(a, b): return a.partition(b)
+try: print(f('abc', ''))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n63
+# a.replace(b, 'x') | 'abc', ''
+
+def f(a, b): return a.replace(b, 'x')
+try: print(f('abc', ''))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n64
+# a.center(5, b) | 'abc', 'xy'
+
+def f(a, b): return a.center(5, b)
+try: print(f('abc', 'xy'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n65
+# a.zfill(b) | 'abc', 9
+
+def f(a, b): return a.zfill(b)
+try: print(f('abc', 9))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n66
+# bytes.fromhex(a) | 'zz', 0
+
+def f(a, b): return bytes.fromhex(a)
+try: print(f('zz', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n67
+# int.from_bytes(a) | b'12', 0
+
+def f(a, b): return int.from_bytes(a)
+try: print(f(b'12', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n68
+# pow(a, -1, b) | 2, 4
+
+def f(a, b): return pow(a, -1, b)
+try: print(f(2, 4))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n69
+# pow(a, 2, b) | 2, 0
+
+def f(a, b): return pow(a, 2, b)
+try: print(f(2, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n70
+# f'{a:{b}}' | 3, 's'
+
+def f(a, b): return f'{a:{b}}'
+try: print(f(3, 's'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n71
+# f'{a:{b}}' | 'x', 'd'
+
+def f(a, b): return f'{a:{b}}'
+try: print(f('x', 'd'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n72
+# f'{a:{b}}' | 3, '.2'
+
+def f(a, b): return f'{a:{b}}'
+try: print(f(3, '.2'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n73
+# f'{a:{b}}' | 3.5, 'd'
+
+def f(a, b): return f'{a:{b}}'
+try: print(f(3.5, 'd'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n74
+# f'{a:{b}}' | 3, 'q'
+
+def f(a, b): return f'{a:{b}}'
+try: print(f(3, 'q'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n75
+# f'{a:{b}}' | 'x', '=5'
+
+def f(a, b): return f'{a:{b}}'
+try: print(f('x', '=5'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n77
+# f'{a:{b}}' | 3.5, 'x'
+
+def f(a, b): return f'{a:{b}}'
+try: print(f(3.5, 'x'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n78
+# f'{a:{b}}' | [1], '5'
+
+def f(a, b): return f'{a:{b}}'
+try: print(f([1], '5'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n79
+# f'{a:{b}}' | None, '5'
+
+def f(a, b): return f'{a:{b}}'
+try: print(f(None, '5'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n80
+# f'{a:{b}}' | 3, ',s'
+
+def f(a, b): return f'{a:{b}}'
+try: print(f(3, ',s'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n81
+# json.loads(a) | '{"a": 1', 0
+import json
+def f(a, b): return json.loads(a)
+try: print(f('{"a": 1', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n82
+# json.loads(a) | '', 0
+import json
+def f(a, b): return json.loads(a)
+try: print(f('', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n83
+# json.loads(a) | '[1,]', 0
+import json
+def f(a, b): return json.loads(a)
+try: print(f('[1,]', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n84
+# json.loads(a) | '{a: 1}', 0
+import json
+def f(a, b): return json.loads(a)
+try: print(f('{a: 1}', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n85
+# json.loads(a) | '[1] x', 0
+import json
+def f(a, b): return json.loads(a)
+try: print(f('[1] x', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n86
+# json.loads(a) | '"abc', 0
+import json
+def f(a, b): return json.loads(a)
+try: print(f('"abc', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n87
+# json.loads(a) | 'nul', 0
+import json
+def f(a, b): return json.loads(a)
+try: print(f('nul', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n88
+# Decimal(a) | 'x', 0
+from decimal import Decimal
+def f(a, b): return Decimal(a)
+try: print(f('x', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n89
+# Decimal(a) / Decimal(b) | 1, 0
+from decimal import Decimal
+def f(a, b): return Decimal(a) / Decimal(b)
+try: print(f(1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n90
+# Decimal(a) % Decimal(b) | 1, 0
+from decimal import Decimal
+def f(a, b): return Decimal(a) % Decimal(b)
+try: print(f(1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n91
+# Fraction(a, b) | 1, 0
+from fractions import Fraction
+def f(a, b): return Fraction(a, b)
+try: print(f(1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n92
+# Fraction(a) | 'x', 0
+from fractions import Fraction
+def f(a, b): return Fraction(a)
+try: print(f('x', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n93
+# date(2020, a, b) | 13, 1
+from datetime import date
+def f(a, b): return date(2020, a, b)
+try: print(f(13, 1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n94
+# date(2020, a, b) | 2, 30
+from datetime import date
+def f(a, b): return date(2020, a, b)
+try: print(f(2, 30))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n95
+# date(a, b, 1) | 0, 1
+from datetime import date
+def f(a, b): return date(a, b, 1)
+try: print(f(0, 1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n96
+# date(a, b, 1) | 10000, 1
+from datetime import date
+def f(a, b): return date(a, b, 1)
+try: print(f(10000, 1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n97
+# date.fromisoformat(a) | '2020-13-01', 0
+from datetime import date
+def f(a, b): return date.fromisoformat(a)
+try: print(f('2020-13-01', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n98
+# date.fromisoformat(a) | '2020-02-30', 0
+from datetime import date
+def f(a, b): return date.fromisoformat(a)
+try: print(f('2020-02-30', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n99
+# date.fromisoformat(a) | 'hello', 0
+from datetime import date
+def f(a, b): return date.fromisoformat(a)
+try: print(f('hello', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n100
+# datetime(2020, 1, 1, a, b) | 25, 1
+from datetime import datetime
+def f(a, b): return datetime(2020, 1, 1, a, b)
+try: print(f(25, 1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n101
+# datetime(2020, 1, 1, a, b) | 2, 61
+from datetime import datetime
+def f(a, b): return datetime(2020, 1, 1, a, b)
+try: print(f(2, 61))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n102
+# datetime.strptime(a, '%Y-%m-%d') | '2020/01/01', 0
+from datetime import datetime
+def f(a, b): return datetime.strptime(a, '%Y-%m-%d')
+try: print(f('2020/01/01', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n103
+# datetime.strptime(a, '%Y-%m-%d') | '2020-01-01x', 0
+from datetime import datetime
+def f(a, b): return datetime.strptime(a, '%Y-%m-%d')
+try: print(f('2020-01-01x', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n104
+# datetime.strptime(a, '%Y-%m-%d') | '2020-02-30', 0
+from datetime import datetime
+def f(a, b): return datetime.strptime(a, '%Y-%m-%d')
+try: print(f('2020-02-30', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n105
+# date(2020, 1, 1) + timedelta(days=a) | 99999999, 0
+from datetime import date, timedelta
+def f(a, b): return date(2020, 1, 1) + timedelta(days=a)
+try: print(f(99999999, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n106
+# timedelta(days=a) | 9999999999, 0
+from datetime import timedelta
+def f(a, b): return timedelta(days=a)
+try: print(f(9999999999, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n107
+# E[a] | 'Z', 0
+from enum import Enum
+class E(Enum):
+    A = 1
+def f(a, b): return E[a]
+try: print(f('Z', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n108
+# E(a) | 9, 0
+from enum import Enum
+class E(Enum):
+    A = 1
+def f(a, b): return E(a)
+try: print(f(9, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n109
+# next(iter(a)) | [1][:0], 0
+
+def f(a, b): return next(iter(a))
+try: print(f([1][:0], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n110
+# statistics.mean(a) | [1][:0], 0
+import statistics
+def f(a, b): return statistics.mean(a)
+try: print(f([1][:0], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n111
+# statistics.median(a) | [1][:0], 0
+import statistics
+def f(a, b): return statistics.median(a)
+try: print(f([1][:0], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n112
+# statistics.mode(a) | [1][:0], 0
+import statistics
+def f(a, b): return statistics.mode(a)
+try: print(f([1][:0], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n113
+# statistics.stdev(a) | [1], 0
+import statistics
+def f(a, b): return statistics.stdev(a)
+try: print(f([1], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n114
+# statistics.variance(a) | [1], 0
+import statistics
+def f(a, b): return statistics.variance(a)
+try: print(f([1], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n116
+# int(a) | '1_', 0
+
+def f(a, b): return int(a)
+try: print(f('1_', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n117
+# int(a) | '٣x', 0
+
+def f(a, b): return int(a)
+try: print(f('٣x', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n118
+# float(a) | '', 0
+
+def f(a, b): return float(a)
+try: print(f('', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n119
+# list(zip(a, [1], strict=True)) | [1, 2], 0
+
+def f(a, b): return list(zip(a, [1], strict=True))
+try: print(f([1, 2], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n120
+# list(zip(a, [1, 2], strict=True)) | [1], 0
+
+def f(a, b): return list(zip(a, [1, 2], strict=True))
+try: print(f([1], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n121
+# '{} {}'.format(a) | 1, 0
+
+def f(a, b): return '{} {}'.format(a)
+try: print(f(1, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n126
+# sum(a) | ['a', 'b'], 0
+
+def f(a, b): return sum(a)
+try: print(f(['a', 'b'], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n127
+# sorted(a) | [3, 'a'], 0
+
+def f(a, b): return sorted(a)
+try: print(f([3, 'a'], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n149
+# {a: 1} | [1], 0
+
+def f(a, b): return {a: 1}
+try: print(f([1], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n150
+# {a} | {1: 2}, 0
+
+def f(a, b): return {a}
+try: print(f({1: 2}, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n151
+# {a: 1} | {1}, 0
+
+def f(a, b): return {a: 1}
+try: print(f({1}, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n170
+# max(a, b) | 1, 'x'
+
+def f(a, b): return max(a, b)
+try: print(f(1, 'x'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n171
+# operator.itemgetter(a)(b) | 1, [1]
+import operator
+def f(a, b): return operator.itemgetter(a)(b)
+try: print(f(1, [1]))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n172
+# heapq.heappop(a) | [1][:0], 0
+import heapq
+def f(a, b): return heapq.heappop(a)
+try: print(f([1][:0], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n173
+# functools.reduce(lambda x, y: x + y, a) | [1][:0], 0
+import functools
+def f(a, b): return functools.reduce(lambda x, y: x + y, a)
+try: print(f([1][:0], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n174
+# re.compile(a) | '(', 0
+import re
+def f(a, b): return re.compile(a)
+try: print(f('(', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n175
+# re.compile(a) | '[a', 0
+import re
+def f(a, b): return re.compile(a)
+try: print(f('[a', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n176
+# re.compile(a) | '*a', 0
+import re
+def f(a, b): return re.compile(a)
+try: print(f('*a', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n177
+# re.compile(a) | 'a**', 0
+import re
+def f(a, b): return re.compile(a)
+try: print(f('a**', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n178
+# re.compile(a) | 'a)', 0
+import re
+def f(a, b): return re.compile(a)
+try: print(f('a)', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n179
+# re.compile(a) | 'a{3,1}', 0
+import re
+def f(a, b): return re.compile(a)
+try: print(f('a{3,1}', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n180
+# bisect.bisect(a, b) | [1, 2], 'x'
+import bisect
+def f(a, b): return bisect.bisect(a, b)
+try: print(f([1, 2], 'x'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n184
+# unpack2(a) | 'abc', 0
+
+def unpack2(v):
+    x, y = v
+    return x
+def f(a, b): return unpack2(a)
+try: print(f('abc', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n185
+# unpackr(a) | [1][:0], 0
+
+def unpackr(v):
+    x, *y = v
+    return x
+def f(a, b): return unpackr(a)
+try: print(f([1][:0], 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n199
+# unbound(a) | 0, 0
+
+def unbound(v):
+    if v: z = 1
+    return z
+def f(a, b): return unbound(a)
+try: print(f(0, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n201
+# assert_(a) | 0, 0
+
+def assert_(v):
+    assert v, 'no ' + str(v)
+    return 1
+def f(a, b): return assert_(a)
+try: print(f(0, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n202
+# next(gen(a)) | 0, 0
+
+def gen(v):
+    if v: yield 1
+def f(a, b): return next(gen(a))
+try: print(f(0, 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n205
+# textwrap.wrap(a, b) | 'abc', 0
+import textwrap
+def f(a, b): return textwrap.wrap(a, b)
+try: print(f('abc', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n206
+# str.maketrans(a, b) | 'ab', 'a'
+
+def f(a, b): return str.maketrans(a, b)
+try: print(f('ab', 'a'))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n211
+# shlex.split(a) | '"abc', 0
+import shlex
+def f(a, b): return shlex.split(a)
+try: print(f('"abc', 0))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n212
+# a.to_bytes(b, 'big') | 300, 1
+
+def f(a, b): return a.to_bytes(b, 'big')
+try: print(f(300, 1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))
+### n213
+# a.to_bytes(b, 'big') | -3, 1
+
+def f(a, b): return a.to_bytes(b, 'big')
+try: print(f(-3, 1))
+except Exception as e: print(type(e).__name__, '|', e, '|', repr(e))

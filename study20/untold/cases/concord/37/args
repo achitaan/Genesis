@@ -1,0 +1,1 @@
+count --text in --group fam.txt --group bad.txt

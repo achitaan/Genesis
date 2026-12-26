@@ -1,0 +1,8 @@
+title: Zoom buttons
+status: open
+priority: 3
+owner: zoe
+labels: bug, ui
+needs: 9
+
+2026-02-11 li-wei: opened

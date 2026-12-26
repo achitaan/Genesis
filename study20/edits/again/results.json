@@ -1,0 +1,162 @@
+{
+ "session_seconds": {
+  "native": {
+   "opus1": 603.2,
+   "opus2": 510.8,
+   "sonnet1": 406.1,
+   "sonnet2": 439.5
+  },
+  "plain": {
+   "opus1": 330.3,
+   "opus2": 614.1,
+   "sonnet1": 357.9,
+   "sonnet2": 347.2
+  }
+ },
+ "native_builds": {
+  "opus1.belts.0": {
+   "seconds": 18,
+   "built": true
+  },
+  "opus1.ciphers.0": {
+   "seconds": 10,
+   "built": true
+  },
+  "opus1.grades.0": {
+   "seconds": 10,
+   "built": true
+  },
+  "opus1.jobs.0": {
+   "seconds": 17,
+   "built": true
+  },
+  "opus1.library.0": {
+   "seconds": 12,
+   "built": true
+  },
+  "opus1.matrices.0": {
+   "seconds": 11,
+   "built": true
+  },
+  "opus1.matrices.1": {
+   "seconds": 10,
+   "built": true
+  },
+  "opus1.rules.0": {
+   "seconds": 14,
+   "built": true
+  },
+  "opus1.rules.1": {
+   "seconds": 14,
+   "built": true
+  },
+  "opus1.templates.0": {
+   "seconds": 30,
+   "built": true
+  },
+  "opus2.belts.0": {
+   "seconds": 9,
+   "built": true
+  },
+  "opus2.ciphers.0": {
+   "seconds": 10,
+   "built": true
+  },
+  "opus2.grades.0": {
+   "seconds": 9,
+   "built": true
+  },
+  "opus2.jobs.0": {
+   "seconds": 9,
+   "built": true
+  },
+  "opus2.library.0": {
+   "seconds": 11,
+   "built": true
+  },
+  "opus2.matrices.0": {
+   "seconds": 11,
+   "built": true
+  },
+  "opus2.rules.0": {
+   "seconds": 9,
+   "built": true
+  },
+  "opus2.templates.0": {
+   "seconds": 18,
+   "built": true
+  },
+  "opus2.templates.1": {
+   "seconds": 15,
+   "built": true
+  },
+  "sonnet1.belts.0": {
+   "seconds": 7,
+   "built": true
+  },
+  "sonnet1.ciphers.0": {
+   "seconds": 13,
+   "built": true
+  },
+  "sonnet1.grades.0": {
+   "seconds": 12,
+   "built": true
+  },
+  "sonnet1.jobs.0": {
+   "seconds": 7,
+   "built": true
+  },
+  "sonnet1.library.0": {
+   "seconds": 12,
+   "built": true
+  },
+  "sonnet1.matrices.0": {
+   "seconds": 11,
+   "built": true
+  },
+  "sonnet1.matrices.1": {
+   "seconds": 11,
+   "built": true
+  },
+  "sonnet1.rules.0": {
+   "seconds": 15,
+   "built": true
+  },
+  "sonnet1.templates.0": {
+   "seconds": 13,
+   "built": true
+  },
+  "sonnet2.belts.0": {
+   "seconds": 14,
+   "built": true
+  },
+  "sonnet2.ciphers.0": {
+   "seconds": 13,
+   "built": true
+  },
+  "sonnet2.grades.0": {
+   "seconds": 12,
+   "built": true
+  },
+  "sonnet2.jobs.0": {
+   "seconds": 15,
+   "built": true
+  },
+  "sonnet2.library.0": {
+   "seconds": 13,
+   "built": true
+  },
+  "sonnet2.matrices.0": {
+   "seconds": 10,
+   "built": true
+  },
+  "sonnet2.rules.0": {
+   "seconds": 12,
+   "built": true
+  },
+  "sonnet2.templates.0": {
+   "seconds": 48,
+   "built": true
+  }
+ }
+}

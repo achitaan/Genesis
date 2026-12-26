@@ -1,0 +1,38 @@
+@{
+ l=split(s,"\n")
+ h=trim(l[0])
+ a=words(l[1])
+ d=indexRows(l,2,2)
+ #n
+ for id in a {
+  p="B "+id
+  q="C "+id
+  if ?d[p]!=1 || ?d[q]!=1 {
+   ?n["u"]+=1
+  } else {
+   f=words($d[p])
+   g=words($d[q])
+   x=f[2]
+   y=g[2]
+   if x=="error" || y=="error" {
+    ?n["f"]+=1
+   } else if x=="partial" || y=="partial" {
+    ?n["t"]+=1
+   } else if x=="missing" || y=="missing" {
+    ?n["m"]+=1
+   } else {
+    ?n["p"]+=1
+    b=nat(f[3],1000000)
+    c=nat(g[3],1000000)
+    if b==c {
+     ?n["s"]+=1
+    } else if (h=="higher" && c>b) || (h=="lower" && c<b) {
+     ?n["i"]+=1
+    } else {
+     ?n["r"]+=1
+    }
+   }
+  }
+ }
+ emit(len(a),tallies(n,"p u f t m i r s"))
+}

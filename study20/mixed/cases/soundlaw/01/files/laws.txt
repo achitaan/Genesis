@@ -1,0 +1,8 @@
+sounds th
+class V = a e i o u
+class P = p t k
+class F = f th h
+rule grimm: P > F ! s_
+stage Germanic
+rule voice: th > d / V_V     ; between vowels
+rule final: V > 0 / V(P)_#, r_#

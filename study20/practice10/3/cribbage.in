@@ -1,0 +1,68 @@
+# counting single hands
+score 5C 5D 5S JH 5H
+score 4C 5C 6C 7C KD
+score 4C 5C 6C 7C KD crib
+score 2H 4H 6H 8H TH crib
+score 7C 7D 8S 8H 9C
+score AC 3D 7S QH KH
+score 9C 9D
+score 9C 9D 9S 9C 6H
+board
+game Ann Ann
+game Ann Bob 20
+game Ann Bob 61
+play 5C
+deal Ann 5H 6H 7D 8C KS 2C
+deal Bob 9S TS JD
+deal Bob 5H TS JD JC 4D 4H
+deal Bob 9S TS JD JC 4D 4H
+hint Ann
+hint Bob
+hint Cat
+discard Ann KS KS
+discard Ann KS QS
+discard Ann KS 2C
+discard Ann 5H 6H
+cut 3C
+discard Bob 4D 4H
+cut 5H
+cut JS
+board
+# pegging: Bob leads because Ann dealt
+play 9S 6H
+play 8C
+play TS 5H
+show
+play JD
+play 8C
+play JC 7D
+show
+board
+# second round, Bob deals
+deal Ann 7H 8H 8D 9H 2S 2D
+deal Bob 3C 3D 3H 5S QC QD
+hint Bob
+discard Bob QC QD
+discard Ann 2S 2D
+cut 3S
+play 7H 3C
+play 8H 3D 9H
+play 3H 8D
+play 5S
+show
+board
+# third round, Ann deals and somebody wins
+deal Ann 4C 5C 6C 6D JH TH
+deal Bob 5D 5H 5S JC AC AD
+discard Ann JH TH
+discard Bob AC AD
+cut 4S
+play 5D 5C 5H 6C 5S
+play 4C JC 6D
+show
+board
+show
+play 4C
+shuffle
+cut
+play

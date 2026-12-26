@@ -1,0 +1,17 @@
+mass A 1
+mass Z 10
+reaction half: A -> A2
+have A 0.0005 g
+want A2 0.0001 mol
+reaction small: Z -> Z2
+want Z2 0.00003 mol
+reaction trace: Z + A -> ZA
+have Z 0.00004 mol
+have A 1 mol
+got ZA 0.00002002 mol
+reaction trace2: Z + A -> ZA
+have Z 1 mol
+have A 1 mol
+got ZA 0.0005 mol
+got ZA 0.0005 mol
+got ZA 0.12250 mol

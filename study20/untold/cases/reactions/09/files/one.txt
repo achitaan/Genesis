@@ -1,0 +1,3 @@
+mass Na 23
+reaction r: Na + Cl2 -> NaCl
+have Na 23 g

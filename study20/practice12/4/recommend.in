@@ -1,0 +1,59 @@
+popular
+evaluate
+# films
+rate ana alien 5
+rate ana brazil 3
+rate ana casino 1
+rate ana dune 4
+rate ben alien 4
+rate ben brazil 3
+rate ben dune 5
+rate ben eraser 2
+rate ben fargo 4
+rate cal alien 1
+rate cal brazil 4
+rate cal casino 5
+rate cal eraser 4
+rate dee alien 5
+rate dee casino 2
+rate dee fargo 5
+rate dee gattaca 4
+rate eli gattaca 2
+rate ana alien 4.5
+tag eraser cult horror
+tag fargo crime
+tag gattaca scifi
+show ana
+similar ana
+alike alien
+recommend ana
+recommend ana 5 tag=scifi
+explain ana fargo
+explain ana dune
+popular 4
+evaluate
+metric pearson
+neighbours 2
+similar ana
+recommend ana
+evaluate
+metric jaccard
+similar ana
+recommend cal
+recommend eli
+similar eli
+explain eli alien
+forget eli gattaca
+show eli
+# errors
+rate fay alien 9
+rate fay alien good
+forget ana zardoz
+alike zardoz
+metric manhattan
+neighbours 0
+recommend ana lots
+tag alien
+similar nobody
+show
+predict ana

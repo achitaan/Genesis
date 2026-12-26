@@ -1,0 +1,1 @@
+t o --set v=2 --prune --keep 'a/*' --keep 'data-?'

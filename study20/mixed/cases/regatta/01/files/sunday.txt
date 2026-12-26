@@ -1,0 +1,14 @@
+race R1 Dinghy 14:00:00
+finish G12 14:44:00 2
+finish G7 14:44:00 2
+finish W3 14:22:06 1
+race R2 Dinghy 15:00:00
+finish W3 15:30:00
+code G7 OCS
+finish G12 15:33:00
+penalty G12 20
+race R3 Dinghy 16:00:00
+code G12 DNF
+race R4 Dinghy 16:30:00
+finish G7 16:50:00
+code W3 DNE

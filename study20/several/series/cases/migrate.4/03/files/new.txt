@@ -1,0 +1,4 @@
+table users was people note 'Who may log in'
+  id int key
+  name text note 'It''s shown'
+  age int null note 'In years'

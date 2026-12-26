@@ -1,0 +1,6 @@
+cost 7/7 failed cases []
+Genesis rejected solve line 29: unknown sel
+plan build failed: Command '[PosixPath('/home/claude/Genesis/genesis'), 'build', PosixPath('/tmp/tr6-c-genesis/c/genesis/plan.gen'), '-o', PosixPath('/tmp/tmp4r4_q4fb/app')]' returned non-zero exit status 1.
+paired 11/11 failed cases []
+history 5/5 failed cases []
+3/4 programs, 23/43 checks

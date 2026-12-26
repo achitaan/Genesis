@@ -1,0 +1,72 @@
+; Read a count and that many numbers; print them sorted, then the average.
+.equ LIMIT, 8
+.equ NEWLINE, '\n'
+
+start:  in   r0            ; how many
+        cmpi r0, LIMIT+1
+        jlt  fits
+        li   r1, toomany
+        call print
+        halt
+fits:   li   r2, 0         ; index
+        li   r5, 0         ; sum
+read:   cmp  r2, r0
+        jz   sort
+        in   r3
+        add  r5, r3
+        mov  r4, r2
+        st   r3, [r4+table]
+        addi r2, 1
+        jmp  read
+sort:   push r5
+        li   r1, 1         ; bubble sort: r1 = 1 after a swap
+again:  cmpi r1, 0
+        jz   show
+        li   r1, 0
+        li   r2, table
+scan:   mov  r3, r2
+        addi r3, 1-table
+        cmp  r3, r0
+        jz   again
+        ld   r3, [r2]
+        ld   r4, [r2 + 1]
+        cmp  r4, r3
+        jlt  swap
+        jmp  next      ; already in order
+swap:   st   r4, [r2+0]
+        st   r3, [r2+1]
+        li   r1, 1
+next:   addi r2, 1
+        jmp  scan
+show:   li   r2, 0
+loop:   cmp  r2, r0
+        jz   mean
+        ld   r3, [r2+table]
+        out  r3
+        addi r2, 1
+        jmp  loop
+mean:   li   r3, NEWLINE
+        outc r3
+        pop  r5
+        div  r5, r0
+        out  r5
+        li   r1, bye
+        call print
+        halt
+print:  ld   r3, [r1]      ; r1 -> zero-terminated text
+        cmpi r3, 0
+        jz   done
+        outc r3
+        addi r1, 1
+        jmp  print
+done:   ret
+toomany: .string "too many; \"sorry\"\n"
+bye:    .string "ok\n"
+        .word 1, -1, 0x7f, 'A', table
+table:  .space LIMIT
+%%
+5 30 -4 17 0 9
+3 2 1 3
+9 1
+0
+2 x

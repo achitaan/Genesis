@@ -1,0 +1,10 @@
+title: Old browsers
+status: dropped
+priority: 5
+owner: mia
+due: 2026-02-14
+labels:
+needs:
+
+2026-02-12 zoe: opened
+2026-02-13 zoe: status open -> dropped

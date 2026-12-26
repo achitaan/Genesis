@@ -1,0 +1,31 @@
+{
+  "files": {
+    "logs/app.log": {
+      "bytes": 2986,
+      "first": "2026-03-01 10:00:08 ERROR mail: upstream timed out, retry 0",
+      "lines": 61
+    },
+    "logs/b.log": {
+      "bytes": 4132,
+      "first": "2026-03-01 10:00:03 WARN auth: login failed for user bob",
+      "lines": 90
+    }
+  },
+  "rules": {
+    "errors": {
+      "web": {
+        "hits": [],
+        "last": "2026-03-01 11:59:00"
+      }
+    },
+    "slow": {
+      "logs/app.log": {
+        "hits": [
+          "2026-03-01 11:55:00",
+          "2026-03-01 11:58:00"
+        ],
+        "last": null
+      }
+    }
+  }
+}

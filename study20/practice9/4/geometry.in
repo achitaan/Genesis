@@ -1,0 +1,52 @@
+# survey of a few plots
+shape square 0,0 4,0 4,4 0,4 0,0
+shape ell 0,0 6,0 6,2 2,2 2,5 0,5
+shape bow 0,0 2,2 2,0 0,2
+shape tri 1,1 5,1 3,9/2
+shape flat 0,0 1,1 2,2
+area square
+area ell
+area tri
+area bow
+classify square
+classify ell
+classify bow
+classify tri
+classify flat
+contains ell 1,1 3,3 2,4 6,0 -1,0
+contains tri 3,2 3,4.5
+centroid square
+centroid ell
+centroid flat
+hull outer ell tri
+area outer
+clip part ell tri
+clip shared ell square
+area shared
+clip none square bow
+shape far 10,10 11,10 11,11
+clip gone far square
+closest ell tri
+closest far
+shape dot 7,7
+closest dot
+shape d1 0,0 4,4
+shape d2 0,4 4,0
+shape d3 2,2 6,6
+shape d4 5,0 6,0
+intersect d1 d2
+intersect d1 d3
+intersect d2 d4
+intersect d1 square
+lattice ell
+lattice tri
+lattice square
+move square 1/2,-1
+area square
+move tri 0,0 0
+area dot
+shape oops 1,2 three,4
+shape oops 1;2 3,4
+area nothing
+area
+rotate square 90

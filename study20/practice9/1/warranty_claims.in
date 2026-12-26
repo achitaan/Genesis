@@ -1,0 +1,65 @@
+# catalogue
+terms appliance 24 12 misuse,water
+terms tool 12 12 -
+terms toy 6 12 -
+product WM1 "Washing machine" 480.00 appliance
+product DR1 "Cordless drill" 89.50 tool
+product DR1 "Cordless drill" 89.50 tool
+product XX1 "Mystery" 10 gadget
+product XX1 "Mystery" 1.005 tool
+part WM1 pump 45.20 1
+part WM1 drum 160 0
+part WM1 door 12.00 5
+part DR1 battery 9.90 3
+part DR1 battery 9.90 3
+part DR9 battery 9.90 3
+
+help
+help claim
+sell W100 WM1 31/08/2022 "Rosa Diaz"
+sell W101 WM1 29/02/2024 "Omar Haddad"
+sell W102 WM1 10/01/2024 Lena
+sell D200 DR1 15/03/2024 "Ivy Moss"
+sell D200 DR1 15/03/2024 "Ivy Moss"
+sell D201 DR1 31/02/2024 "Ivy Moss"
+sell D201 DR1 01/04/2024 "Ivy Moss
+
+# the usual cases
+claim W100 01/03/2023 pump 1 wear
+claim W100 10/10/2023 pump 2 wear
+claim W100 11/10/2023 pump 2 wear
+claim W102 12/02/2024 pump 1 defect
+restock WM1 pump 1
+claim W100 01/02/2024 pump 1 wear
+claim W100 02/02/2024 pump 1 wear
+claim W100-R 05/09/2024 door 1 wear
+claim W100-R 05/09/2024 door 1 wear
+claim W100-R 15/10/2024 door 1 wear
+restock WM1 pump 4
+
+# exclusions, extension and expensive repairs
+claim W101 01/02/2024 door 1 defect
+claim W101 01/03/2024 door 1 water
+claim W101 02/03/2024 drum 2 defect
+claim W101 03/03/2024 drum 2 defect
+claim W101 04/03/2024 pump 2 defect
+extend W102 12 01/02/2025
+claim W102 09/01/2027 door 1 wear
+extend W102 12 01/02/2027
+claim W102 10/02/2026 door 1 wear
+claim D200 01/06/2024 battery 1 wear
+claim D200 02/06/2024 battery 1 wear
+claim D200 03/06/2024 engine 1 wear
+claim D200 03/06/2024 battery none wear
+claim D999 03/06/2024 battery 1 wear
+claim D200 03/06/2024
+
+history W100
+history W101
+history W102
+history W101-R
+history
+costs
+refund W100
+quit
+costs

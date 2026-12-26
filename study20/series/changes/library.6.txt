@@ -1,0 +1,137 @@
+Please change the program "library" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+Blocks for one kind of books. The blocks have turned out to be too hard, and too much work.
+
+1. A block can be for one KIND of books only: "block MEMBER DAYS KIND". Without KIND it is for all kinds, as before. A member can have several blocks at the same time: one for all kinds, and one for each KIND. Each of them has its own last day. A new block for something for which he has a block already keeps the later one of the two last days, as before; blocks for other things do not matter for this.
+   For a block with a KIND it prints "blocked for KIND until day DAY", and the same words are the entry in the history; for one without it stays "blocked until day DAY". Errors: "no member MEMBER", then "no kind KIND".
+
+2. A block does not touch anything any more that the member has reserved: he stays in the line of a book, a copy that is held for him stays held, and copies can be held for him while he is blocked. The lines "BOOK is not reserved any more" are gone.
+
+3. extend does not look at blocks any more. In lend and reserve the error is "MEMBER is blocked until day DAY", if he has a block for all kinds; if not, "MEMBER is blocked for KIND until day DAY", if he has a block for the kind of this book. It comes at the same place as before.
+
+4. Blocks by themselves. If a loan comes back (return) late by more than 10 open days, or a book is lost (lost), the member is blocked for the kind of the book, exactly as with "block MEMBER 14 KIND", also with the entry in the history. The line "blocked for KIND until day DAY" is printed directly after the first line of return or after the line of lost, before a line about a copy that is held for the next one.
+
+5. "unblock MEMBER" ends all blocks of the member, and "unblocked" is the entry in the history as before; the error is still "MEMBER is not blocked", if he has none. "unblock MEMBER KIND" ends only the block for this KIND, with the entry "unblocked for KIND". Errors: "no member MEMBER", "no kind KIND", then "MEMBER is not blocked for KIND", if he has no block for just this KIND; one for all kinds does not count here.
+
+6. In day the line for the end of a block is "day DAY: MEMBER is not blocked any more" for one for all kinds, and "day DAY: MEMBER is not blocked for KIND any more" for the others. For each member, by name, the one for all kinds comes first, then the others by name of the kind. These lines are printed for each block that ends, also if the member has other blocks.
+
+7. The first line of account has at its end ", blocked until day DAY" for the block for all kinds, then ", blocked for KIND until day DAY" for all others by name of the kind, one after the other.
+
+8. The table of blocked has the columns "member", "kind", "until", "owes", the first two left-aligned. It has one line for every block, by name of the member, then in the order of point 7. In the line of a block for all kinds, kind is "-".
+
+undo takes back everything of this, too: a return that is taken back also takes back its block.
+
+Example input:
+
+    kind novel 5 1 0.50/3
+    kind film 2 0 1
+    kind map 4 2 0.10
+    group adult 3 100 20
+    book emma novel austen 9.99 1 Emma
+    book mort novel pratchett 9 1 Mort
+    book north film hitchcock 6 2 North by Northwest
+    member anna adult
+    member bert adult
+    member carl adult
+    lend anna emma
+    lend bert north
+    reserve bert emma
+    block bert 3
+    block bert 1 novel
+    block bert 2
+    block bert 4 map
+    block bert 2 opera
+    blocked
+    account bert
+    lend bert mort
+    day 3
+    lend bert mort
+    unblock bert novel
+    lend anna mort
+    extend anna emma
+    day 5
+    lend bert mort
+    unblock bert map
+    unblock bert
+    day 20
+    return anna emma
+    reserve anna emma
+    lend anna north
+    lost anna north
+    undo
+    lost anna north
+    blocked
+    history anna
+    block anna 1 novel
+    block anna 3
+    block anna 5 map
+    unblock anna film
+    reserve anna emma
+    day 24
+    account anna
+    unblock anna
+    blocked
+    return bert north
+    history bert
+Output:
+
+    copy 1 until day 6
+    copy 1 until day 3
+    place 1
+    blocked until day 4
+    blocked for novel until day 2
+    blocked until day 4
+    blocked for map until day 5
+    line 18: no kind opera
+    member kind  until owes
+    bert   -         4 0.00
+    bert   map       5 0.00
+    bert   novel     2 0.00
+    bert, adult, owes 0.00, blocked until day 4, blocked for map until day 5, blocked for novel until day 2
+    north copy 1 until day 3
+    emma is reserved, place 1
+    line 21: bert is blocked until day 4
+    day 3: bert is not blocked for novel any more
+    line 23: bert is blocked until day 4
+    line 24: bert is not blocked for novel
+    copy 1 until day 8
+    line 26: 1 members wait for emma
+    day 4: north of bert is late
+    day 5: bert is not blocked any more
+    line 28: bert has late books
+    line 30: bert is not blocked
+    day 7: emma of anna is late
+    day 9: mort of anna is late
+    late by 14 days, fee 2.33+1/3
+    blocked for novel until day 34
+    copy 1 of emma held for bert until day 23
+    line 33: anna is blocked for novel until day 34
+    line 34: anna has late books
+    line 35: anna does not have north
+    undone: return anna emma
+    line 37: anna does not have north
+    nobody is blocked
+    day 1: lent emma until day 6
+    day 3: lent mort until day 8
+    blocked for novel until day 21
+    blocked until day 23
+    blocked for map until day 25
+    line 43: anna is not blocked for film
+    line 44: anna is blocked until day 23
+    day 22: anna is not blocked for novel any more
+    day 24: anna is not blocked any more
+    anna, adult, owes 0.00, blocked for map until day 25
+    emma copy 1 until day 6, late by 18 days, fee 3.00
+    mort copy 1 until day 8, late by 16 days, fee 2.66+2/3
+    nobody is blocked
+    late by 21 days, fee 6.00
+    blocked for film until day 38
+    day 1: lent north until day 3
+    day 1: blocked until day 4
+    day 1: blocked for novel until day 2
+    day 1: blocked until day 4
+    day 1: blocked for map until day 5
+    day 5: unblocked for map
+    day 24: returned north
+    day 24: fee 6.00 for north
+    day 24: blocked for film until day 38

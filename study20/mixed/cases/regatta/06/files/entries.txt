@@ -1,0 +1,22 @@
+regatta Harbour Week
+discards 3 5 7
+class Fas1 Fast 1196
+class Slo1 Slow 1033
+class Slo2 Slow 936
+class Slo3 Slow 1133
+boat D38-1 Fas1 Tom Reed
+boat NED95-2 Fas1 Max Holm
+boat NED11-3 Fas1 Bo Ames
+boat D65-4 Fas1 Hal Ames
+boat D80-5 Fas1 Nia Young
+boat GBR32-6 Fas1 Tom Kim
+boat D89-7 Fas1 Gus Vance
+boat D51-8 Fas1 Ed Dunn
+boat IRL27-9 Slo1 Cy Wick
+boat IRL56-10 Slo1 Ed Vance
+boat D86-11 Slo3 Ida Cole
+boat D82-12 Slo2 Rex Holm
+boat NED51-13 Slo3 Hal Ames
+boat NED69-14 Slo1 Lea Vance
+boat D16-15 Slo1 Pia Cole
+boat IRL10-16 Slo1 Quin Dunn

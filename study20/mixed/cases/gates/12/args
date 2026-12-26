@@ -1,0 +1,1 @@
+run lfsr.gd t --out out/w.vcd --format vcd

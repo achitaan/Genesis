@@ -1,0 +1,39 @@
+#width 60
+//A messy program
+fn   area(w,h){return (w*h);}
+
+
+fn main ( ) {
+let x=1+2*3; let y = (1+2)*3;
+   let z = a-(b-c)-(d*e);  //keep these
+  let names = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"];
+
+  // a record
+
+
+  let point = {x:1, y : -2 , label:"origin", tags:[],};
+  let config = { host: "localhost", port: 8080, nested: {deep: [1,2,3], other: "value"}, handler };
+  if((x>3)&&!(y<2||z==0)){ print("big"); } else if (x == 3) {
+     print( "three" ) ;
+  }
+  else { }
+  while (true) { //forever
+    x = x - 1;
+
+    if (x <= 0) { return; }
+  }
+  end = 3;
+  for item in range(0, len(names), 2) { print(item, names[item]); }
+}
+fn long_parameter_list(first_argument, second_argument, third_argument) { }
+let total = first_value * second_value + third_value * fourth_value - fifth_value;
+let ok = is_ready(connection) && has_permission(user, "write") || user.role == "administrator";
+let add = fn(a, b) => a + b;
+let apply = fn(f) { return f(1)(2)[0].field; };
+let five = (fn(x) => x + 1)(4);
+items.filter(fn(item) => item.price > 100).map(fn(item) => item.name).sort();
+register("callback", fn(event) { log(event); return !event.cancelled; }, {priority: 10});
+matrix[row + 1][column * 2] = -(-value) + -(a + b);
+let long_text = "a string that is much too long to ever fit on one line of output";
+let folded = (((1)));
+// last words

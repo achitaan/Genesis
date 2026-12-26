@@ -1,0 +1,2 @@
+have C 1 g
+reaction q

@@ -1,0 +1,50 @@
+# worksheet 3
+mass H2O NaCl C6H12O6
+mass Ca(OH)2 CuSO4·5H2O
+mass K4[Fe(CN)6]*3H2O
+mass SO4^2-
+mass Xx2
+element D 2.014
+mass D2O
+element uranium 238
+mass Fe2(SO4
+mass (NH4]2
+mass H0
+mass h2o
+
+# balancing
+balance H2 + O2 -> H2O
+limit H2=10g O2=64g
+balance Fe + O2 -> Fe2O3
+limit Fe=2mol O2=2mol
+balance C3H8 + O2 = CO2 + H2O
+limit C3H8=44.1g O2=100g
+balance KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2
+balance MnO4^- + Fe^2+ + H^+ -> Mn^2+ + Fe^3+ + H2O
+limit MnO4^-=1mol
+balance Cu + HNO3 -> Cu(NO3)2 + NO + H2O
+balance H2 -> O2
+balance H2 + O2 -> H2O + H2O2
+balance NaOH + HCl -> NaCl
+balance H2 + -> H2O
+balance H2 O2
+limit H2=1g
+balance N2 + H2 -> NH3
+limit N2=28g
+limit N2=28g H2=6 
+limit N2=28g NH3=1mol
+limit N2=-3g H2=1g
+limit N2=28g H2=10g
+
+# analysis
+empirical C=40.0 H=6.7 O=53.3 molar=180.16
+empirical Fe=69.94 O=30.06
+empirical Na=32.4 S=22.6 O=45.0
+empirical C=50 H=10
+empirical C=85.6 H=14.4 molar=5
+empirical Qq=100
+dilute M1=12 V1=? M2=1.5 V2=250
+dilute M1=2 V1=50 M2=? V2=400
+dilute M1=2 V1=50 M2=? V2=?
+dilute M1=abc V1=1 M2=1 V2=?
+titrate HCl

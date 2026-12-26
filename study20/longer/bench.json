@@ -1,0 +1,66 @@
+{
+ "longer_opus1_wick": {
+  "python": 0.4369,
+  "native": 0.2088
+ },
+ "longer_opus2_wick": {
+  "python": 0.4436,
+  "native": 0.2455
+ },
+ "longer_sonnet1_wick": {
+  "python": 0.8831,
+  "native": 0.3938
+ },
+ "longer_sonnet2_wick": {
+  "python": 0.6749,
+  "native": 0.3404
+ },
+ "longer_opus1_vault": {
+  "python": 0.0796,
+  "native": 0.0248
+ },
+ "longer_opus2_vault": {
+  "python": 0.0845,
+  "native": 0.0248
+ },
+ "longer_sonnet1_vault": {
+  "python": 0.0759,
+  "native": 0.0276
+ },
+ "longer_sonnet2_vault": {
+  "python": 0.0763,
+  "native": 0.0279
+ },
+ "longer_opus1_harbor": {
+  "python": 2.4921,
+  "native": 0.4987
+ },
+ "longer_opus2_harbor": {
+  "python": 1.2109,
+  "native": 0.248
+ },
+ "longer_sonnet1_harbor": {
+  "python": 0.7819,
+  "native": 0.1433
+ },
+ "longer_sonnet2_harbor": {
+  "python": 0.9983,
+  "native": 0.1334
+ },
+ "longer_opus1_folio": {
+  "python": 0.3345,
+  "native": 0.1776
+ },
+ "longer_opus2_folio": {
+  "python": 0.2703,
+  "native": 0.1509
+ },
+ "longer_sonnet1_folio": {
+  "python": 0.2501,
+  "native": 0.1522
+ },
+ "longer_sonnet2_folio": {
+  "python": 0.2322,
+  "native": 0.1487
+ }
+}

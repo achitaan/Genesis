@@ -1,0 +1,35 @@
+# Kitchen order, sizes in millimetres
+board, birch sheet, 2440, 1220, 58.50, 2
+board, half sheet, 1220, 1220, 31.90, *
+board, shelf board, 2000, 400, 17.25, 3
+board, half sheet, 1000, 1000, 10, 1
+board, giant, 5000, -1, 10, 1
+board, cheap, 100, 100
+board, odd, 100, 100, free, 1
+
+kerf, 4
+trim, 10
+draw, 60
+
+part, side, 720, 560, 4, grain
+part, bottom, 564, 560, 2
+part, shelf, 562, 520, 3
+part, "door, left", 716, 297, 2, grain
+part, "door, right", 716, 297, 2, grain
+part, back, 700, 580, 2
+part, plinth, 1164, 100, 1
+part, rail, 564, 80, 4
+part, drawer, 480, 140, 6
+part, block, 60, 60, 5
+part, worktop, 2600, 620, 1
+part, panel, 1220, 1220, 1
+part, side, 100, 100, 1
+part, knob, 30, 30, many
+part, strip, 300, 20, 2, painted
+part, wedge, 0, 20, 2
+part, brace, 300
+
+draw, 0
+kerf, -3
+glue, 5
+kerf, 3, 4

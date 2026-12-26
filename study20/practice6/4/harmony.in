@@ -1,0 +1,55 @@
+% scales and chords
+scale C# harmonic-minor
+scale Eb
+scale F lydian
+scale A blues
+scale H major
+scale C whole-tone
+chord Bb7#9
+chord F#m7b5
+chord Cdim7
+chord D/F#
+chord Csus4/G
+chord C13
+name E G# B D
+name G C E
+name A C E G
+name C Eb Gb A
+name C C# D
+% intervals
+interval C4 Ab4
+interval F4 B4
+interval E5 C4
+interval C3 C4
+interval G3 G3
+interval C4 X2
+transpose -m3 C E G Am7
+transpose P5 Bb F#m D/F#
+transpose M5 C
+transpose third C
+key C E G A D
+key A C D E F G# A
+key F# A# C# E#
+key
+% functional harmony
+roman Eb-major ii7 V7 Imaj7
+roman A-minor iv V7 i viih7 bII
+roman C-pentatonic VI
+roman C-major iiii
+roman C-major Iv
+analyse G-major Am D7 G Bb Edim
+analyse A-harmonic-minor Bm7b5 E7 Am G#dim7
+analyse C-blues F7
+fret EADGBE C
+fret EADGBE Em
+fret GCEA C
+fret GDAE Bb7
+fret GDAH G
+freq A4 C4 A0 Bb5
+melody 3/4 C4:q E4:q G4:q B4:h. A4:q r:q
+melody 6/8 G3:q. C4:e D4:e E4:e C5:h.
+melody 4/4 C4:h D4:h.
+melody 4/4 C4:x
+melody 4/5 C4:q
+interval C4
+hum C4

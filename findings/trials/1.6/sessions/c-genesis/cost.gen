@@ -1,0 +1,14 @@
+@price(c,m,t)=ceilMulDiv(504576*max(c,125)+83375*max(m,128),t,12800000)
+@{
+ for [c:1..64000,m:1..262144,e:1..86400,b:0..86400,a:1..10] in rows(s) {
+  if c<0 or m<0 or e<0 or b<0 or a<0 {emit("invalid_cost_input")}
+  else {
+   x=price(c,m,e)
+   y=price(c,m,300)
+   z=price(250,1024,e+b+720)
+   w=price(2000,4096,b)
+   t=x+y+y+z+w+1620
+   emit(x,y,y,z,w,1620,t,t*a)
+  }
+ }
+}

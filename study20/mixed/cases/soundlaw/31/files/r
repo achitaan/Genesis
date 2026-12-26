@@ -1,0 +1,5 @@
+class V = a e
+class W = x y z
+rule ok: V > @
+rule bad: V > W
+rule worse: >

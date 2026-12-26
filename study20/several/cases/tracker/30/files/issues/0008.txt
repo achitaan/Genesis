@@ -1,0 +1,9 @@
+title: Release 2.0
+status: open
+priority: 3
+owner: tom
+labels:
+needs: 3, 6, 9
+
+2026-02-02 tom: opened
+2026-02-03 tom: needs none -> 3, 6, 9

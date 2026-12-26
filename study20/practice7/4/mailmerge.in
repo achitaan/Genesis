@@ -1,0 +1,72 @@
+{{library|upper}}
+{{date}}
+
+Dear {{name|title|first}},
+
+{% if overdue > 0 %}
+Our records show that you have {{books|count}} item(s) which are now {{overdue}} days overdue. Please return them to the front desk as soon as you can.
+{% for book in books %}
+  {{index}}. {{book}}
+{% else %}
+  (no titles on file)
+{% end %}
+{% if not waived %}
+The fine so far is {{fine|money:£}}.
+{% else %}
+As a gesture of goodwill there is no fine this time.
+{% end %}
+{% else %}
+Thank you for returning everything on time.
+{% end %}
+{% if interests %}
+You might enjoy our new shelf on {{interests|join:and}}.
+{% end %}
+{% if tier == "gold" %}
+As a gold member you may reserve titles free of charge.
+{% end %}
+
+Yours sincerely,
+{{librarian|default:The Library Team}}
+---DATA---
+kind: defaults
+library: Elmfield public library
+date: 4 March
+waived: no
+tier: basic
+overdue: 0
+
+name: rosa de la cruz
+overdue: 12
+books: The Salt Path; Middlemarch; A Field Guide to Mosses
+fine: 3.6
+interests: gardening; local history; poetry
+
+name: Mr Tobias Finch
+tier: gold
+librarian: Mrs Oduya
+
+name: wen li
+overdue: 3
+books: Dune
+waived: yes
+interests: astronomy
+
+name: Ahmed Karim
+overdue: 40
+books: Persuasion
+books: Emma
+fine: twelve
+this line is broken
+
+name: Greta Holm
+overdue: 2
+books:
+fine: 0.5
+tier: gold
+phone number: 555
+
+overdue: 9
+books: Ulysses
+
+name: Paulo Reis
+overdue: soon

@@ -1,0 +1,16 @@
+# acid in the wells
+reaction well-1: H2SO4 + NaOH -> Na2SO4 + H2O
+have H2SO4 25 mL 0.0482 M
+have NaOH 23.75 mL 0.1 M
+reaction well-2: H2SO4 + NaOH -> Na2SO4 + H2O
+have H2SO4 25 mL 0.0482 M
+have NaOH 24.10 mL 0.1 M
+reaction well-3: CaCO3 + HCl -> CaCl2 + CO2 + H2O
+have CaCO3 125 mg
+have HCl 0.05 L 0.05 M
+got CO2 0.0531 g
+want CaCl2 0.5 g
+reaction edta: Ca^2+ + C10H14N2O8Na2 -> CaC10H12N2O8Na2 + H^+
+have Ca^2+ 10 mL 0.0125 M
+have C10H14N2O8Na2 11.1 mL 0.01 M
+want CaC10H12N2O8Na2 1 g at 33.3 %

@@ -1,0 +1,50 @@
+@{
+ l=split(s,"\n")
+ f=words(l[0])
+ wp=max(0,nat(f[0]))
+ dp=max(0,nat(f[1]))
+ for [h,hg:0..100,a,ag:0..100] in rows(s,1) {
+  if h==a {
+   ?n["void"]+=1
+   continue
+  }
+  x=max(0,hg)
+  y=max(0,ag)
+  ?pl[h]+=1
+  ?pl[a]+=1
+  ?gf[h]+=x
+  ?ga[h]+=y
+  ?gf[a]+=y
+  ?ga[a]+=x
+  if x==y {
+   ?dr[h]+=1
+   ?dr[a]+=1
+   ?pts[h]+=dp
+   ?pts[a]+=dp
+   ?run[h]=0
+   ?run[a]=0
+  } else {
+   w=h
+   z=a
+   if x<y {
+    w=a
+    z=h
+   }
+   ?won[w]+=1
+   ?lost[z]+=1
+   ?pts[w]+=wp
+   ?run[w]+=1
+   ?run[z]=0
+   ?best[w]=max(?best[w],?run[w])
+   ?n["wins"]+=1
+  }
+ }
+ for i,id in sortedKeys(pl) by -?pts[id],?ga[id]-?gf[id],-?gf[id] {
+  emit(i+1,id,?pl[id],?won[id],?dr[id],?lost[id],?gf[id],?ga[id],?gf[id]-?ga[id],?pts[id])
+ }
+ emit("void",?n["void"])
+ if ?n["wins"]==0 {emit("longest","-",0)}
+ for i,id in sortedKeys(best) by -?best[id] {
+  if i==0 {emit("longest",id,?best[id])}
+ }
+}

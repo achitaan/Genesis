@@ -1,0 +1,6 @@
+reaction blast: Fe2O3 + CO -> Fe + CO2
+want Fe 10 kg at 95 %
+reaction lime: CaCO3 -> CaO + CO2
+want CaO 2.5 kg
+reaction lime-again: CaCO3 -> CaO + CO2
+want CO2 100 mmol

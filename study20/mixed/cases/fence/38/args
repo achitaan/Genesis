@@ -1,0 +1,1 @@
+test -f json -p p2 a/b/main.fw a/b/../p

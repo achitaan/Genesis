@@ -1,0 +1,8 @@
+regatta Harbour Week
+discards 5
+class Ope1 Open 1167
+boat D98-1 Ope1 Jo Dale
+boat GBR33-2 Ope1 Jo Wick
+boat IRL41-3 Ope1 Gus Dale
+boat NED95-4 Ope1 Rex Dale
+boat IRL15-5 Ope1 Cy Dale

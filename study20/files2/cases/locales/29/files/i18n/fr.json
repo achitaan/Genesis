@@ -1,0 +1,114 @@
+{
+  "account": {
+    "button": "fr order {n} now your",
+    "hint": "fr list, {date} of please please new \"date\"",
+    "label": "fr page check price of later",
+    "title": "fr your, is order price",
+    "text": {
+      "short": "fr new {date} order price ready ready price",
+      "long": "fr item please"
+    },
+    "error": {
+      "short": "fr again now ready"
+    }
+  },
+  "checkout": {
+    "error": {
+      "short": "fr page price your of name",
+      "long": "fr the new later date your now"
+    },
+    "text": {
+      "short": "fr open now",
+      "long": "fr order {name} new price new open"
+    },
+    "button": "fr your {n} now of date check the",
+    "label": "fr file later",
+    "title": "fr check please name your",
+    "old_checkout": "fr old"
+  },
+  "history": {
+    "label": "fr price please later",
+    "text": {
+      "short": "fr order your the price",
+      "long": "fr price is"
+    },
+    "button": "fr page {name} order open",
+    "error": {
+      "short": "fr name {name} is",
+      "long": "fr the price file price your is"
+    },
+    "hint": "fr now name item order",
+    "title": "fr later {date} page new item name"
+  },
+  "filter": {
+    "text": {
+      "short": "fr ready price new",
+      "long": ""
+    },
+    "error": {
+      "short": "fr now open open the",
+      "long": "fr of, item"
+    },
+    "label": "fr list file",
+    "title": "fr now new open your",
+    "button": "fr is {date} again",
+    "hint": "fr later, is name ready new"
+  },
+  "gallery": {
+    "error": {
+      "short": "fr order list new page",
+      "long": "fr later, list file date \"the\""
+    },
+    "text": {
+      "short": "fr list \"ready\"",
+      "long": "fr file price"
+    },
+    "hint": "fr check your order later",
+    "label": "fr now {date} new later again item open",
+    "button": "fr open the",
+    "title": ""
+  },
+  "dialog": {
+    "hint": "fr the again date price of is",
+    "label": "fr again {date} date your now now your",
+    "error": {
+      "short": "fr ready name price",
+      "long": "fr price {name} list list your the"
+    },
+    "text": {
+      "short": "fr new, later \"again\"",
+      "long": "fr again file new check"
+    },
+    "button": "",
+    "title": "fr now later name item check new"
+  },
+  "export": {
+    "error": {
+      "short": "fr order item new file order of",
+      "long": "fr open name"
+    },
+    "hint": "fr name later",
+    "label": "fr open later now again",
+    "title": "fr ready {n} new new",
+    "button": "fr check {name} the your",
+    "text": {
+      "short": "fr name file now ready your order",
+      "long": "fr later, ready later your now your"
+    }
+  },
+  "basket": {
+    "title": "fr ready order price now please",
+    "label": "fr again, {name} please",
+    "text": {
+      "short": "fr check {n} again please open",
+      "long": "fr order page"
+    },
+    "error": {
+      "short": "fr open {n} is now",
+      "long": ""
+    },
+    "button": "fr is date the open",
+    "hint": "fr page your item",
+    "old_basket": "fr old"
+  }
+}

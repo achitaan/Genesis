@@ -1,0 +1,3 @@
+class V = a e i o u
+class C = p t k
+rule spread repeat: V > o / o_, oC_

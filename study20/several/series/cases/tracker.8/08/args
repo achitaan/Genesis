@@ -1,0 +1,1 @@
+history --last 6 "status=done or status=dropped"

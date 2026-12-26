@@ -1,0 +1,43 @@
+@{
+ for f in rows(s) {
+  if len(f)==1 {
+   $r["def"]=f[0]
+  } elif len(f)==4 {
+   k=f[1]+" "+f[2]
+   $dec[k]=f[3]
+  } elif len(f)==3 {
+   who=f[1]
+   $r["d"]=$r["def"]
+   $r["src"]="default"
+   $r["pre"]=""
+   k="* /"
+   if k in dec {
+    $r["d"]=$dec[k]
+    $r["src"]="*:/"
+   }
+   k=who+" /"
+   if k in dec {
+    $r["d"]=$dec[k]
+    $r["src"]=who+":/"
+   }
+   for x in split(f[2],"/") {
+    if x!="" {
+     $r["pre"]+="/"+x
+     k="* "+$r["pre"]
+     if k in dec {
+      $r["d"]=$dec[k]
+      $r["src"]="*:"+$r["pre"]
+     }
+     k=who+" "+$r["pre"]
+     if k in dec {
+      $r["d"]=$dec[k]
+      $r["src"]=who+":"+$r["pre"]
+     }
+    }
+   }
+   if $r["d"]=="allow" {?c["a"]+=1} else {?c["x"]+=1}
+   emit($r["d"],$r["src"])
+  }
+ }
+ emit("allowed",?c["a"],"denied",?c["x"])
+}

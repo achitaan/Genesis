@@ -1,0 +1,130 @@
+[
+ {
+  "program": "longer16_opus1_ciphers",
+  "build": 1,
+  "built": true,
+  "start": 588,
+  "seconds": 17,
+  "message": "ciphers.py: matches Python on 578 inputs, 620 of 639 lines reached"
+ },
+ {
+  "program": "longer16_opus1_jobs",
+  "build": 1,
+  "built": true,
+  "start": 573,
+  "seconds": 15,
+  "message": "jobs.py: matches Python on 573 inputs, 737 of 747 lines reached"
+ },
+ {
+  "program": "longer16_opus1_library",
+  "build": 1,
+  "built": true,
+  "start": 556,
+  "seconds": 17,
+  "message": "library.py: matches Python on 514 inputs, 665 of 677 lines reached"
+ },
+ {
+  "program": "longer16_opus1_templates",
+  "build": 1,
+  "built": true,
+  "start": 605,
+  "seconds": 19,
+  "message": "templates.py: matches Python on 510 inputs, 846 of 942 lines reached"
+ },
+ {
+  "program": "longer16_opus2_ciphers",
+  "build": 1,
+  "built": true,
+  "start": 600,
+  "seconds": 24,
+  "message": "ciphers.py: matches Python on 603 inputs, 654 of 678 lines reached"
+ },
+ {
+  "program": "longer16_opus2_jobs",
+  "build": 1,
+  "built": true,
+  "start": 584,
+  "seconds": 16,
+  "message": "jobs.py: matches Python on 849 inputs, 753 of 771 lines reached"
+ },
+ {
+  "program": "longer16_opus2_library",
+  "build": 1,
+  "built": true,
+  "start": 564,
+  "seconds": 20,
+  "message": "library.py: matches Python on 667 inputs, 661 of 677 lines reached"
+ },
+ {
+  "program": "longer16_opus2_templates",
+  "build": 1,
+  "built": true,
+  "start": 624,
+  "seconds": 244,
+  "message": "templates.py: matches Python on 354 inputs, 1025 of 1111 lines reached"
+ },
+ {
+  "program": "longer16_sonnet1_ciphers",
+  "build": 1,
+  "built": true,
+  "start": 457,
+  "seconds": 19,
+  "message": "ciphers.py: matches Python on 649 inputs, 622 of 646 lines reached"
+ },
+ {
+  "program": "longer16_sonnet1_jobs",
+  "build": 1,
+  "built": true,
+  "start": 442,
+  "seconds": 15,
+  "message": "jobs.py: matches Python on 671 inputs, 721 of 735 lines reached"
+ },
+ {
+  "program": "longer16_sonnet1_library",
+  "build": 1,
+  "built": true,
+  "start": 476,
+  "seconds": 21,
+  "message": "library.py: matches Python on 446 inputs, 613 of 627 lines reached"
+ },
+ {
+  "program": "longer16_sonnet1_templates",
+  "build": 1,
+  "built": true,
+  "start": 402,
+  "seconds": 40,
+  "message": "templates.py: matches Python on 469 inputs, 925 of 1024 lines reached"
+ },
+ {
+  "program": "longer16_sonnet2_ciphers",
+  "build": 1,
+  "built": true,
+  "start": 428,
+  "seconds": 19,
+  "message": "ciphers.py: matches Python on 688 inputs, 711 of 743 lines reached"
+ },
+ {
+  "program": "longer16_sonnet2_jobs",
+  "build": 1,
+  "built": true,
+  "start": 411,
+  "seconds": 15,
+  "message": "jobs.py: matches Python on 906 inputs, 752 of 767 lines reached"
+ },
+ {
+  "program": "longer16_sonnet2_library",
+  "build": 1,
+  "built": true,
+  "start": 447,
+  "seconds": 20,
+  "message": "library.py: matches Python on 669 inputs, 687 of 702 lines reached"
+ },
+ {
+  "program": "longer16_sonnet2_templates",
+  "build": 1,
+  "built": true,
+  "start": 377,
+  "seconds": 32,
+  "message": "templates.py: matches Python on 795 inputs, 891 of 1006 lines reached"
+ }
+]

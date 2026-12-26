@@ -1,0 +1,694 @@
+### shutil_basic
+import shutil, os
+shutil.copy("a.txt", "b1.txt"); shutil.copy2("a.txt", "d"); shutil.copyfile("a.txt", "b2.txt")
+print(shutil.copy("a.txt", "d/z.txt"), shutil.move("b1.txt", "d/m.txt"), shutil.move("b2.txt", "d"))
+print(sorted(os.listdir("d")))
+### shutil_from
+from shutil import copyfile, move
+move("a.txt", "q.txt"); copyfile("q.txt", "r.txt"); print(open("r.txt").read())
+### shutil_errors
+import shutil
+for f in (lambda: shutil.copyfile("no", "x"), lambda: shutil.copyfile("a.txt", "a.txt"), lambda: shutil.move("no", "x"), lambda: shutil.move("a.txt", "d"), lambda: shutil.move("a.txt","d")):
+    try: print(f())
+    except (OSError, shutil.Error) as e: print(type(e).__name__, e)
+### shutil_tree
+import shutil, os
+shutil.copytree("d", "copy"); shutil.copytree("d", "copy", dirs_exist_ok=True)
+shutil.rmtree("d"); shutil.rmtree("nothere", ignore_errors=True)
+shutil.move("copy", "moved")
+for top, dirs, files in os.walk("moved"):
+    dirs.sort(); print(top, dirs, sorted(files))
+### shutil_fileobj
+import shutil
+with open("a.txt", "rb") as a, open("c.bin", "wb") as b: shutil.copyfileobj(a, b)
+with open("a.txt") as a, open("c.txt", "w") as b: shutil.copyfileobj(a, b)
+### open_errors
+with open("a.txt", encoding="utf-8", errors="surrogateescape", newline="") as f: text = f.read()
+with open("o.txt", "w", encoding="utf-8", errors="surrogateescape", newline="\n") as f: f.write(text.upper())
+with open("a.txt", errors="replace") as f: print(f.readlines())
+with open("a.txt", errors="strict") as f: print(len(f.read()))
+### open_bad
+for how in ("replace", "ignore"):
+    with open("bad.bin", encoding="utf-8", errors=how) as f: print(ascii(f.read()))
+### open_strict_bad
+try:
+    print(open("bad.bin", encoding="utf-8").read())
+except UnicodeDecodeError as e: print("bad text", e)
+### open_strict_value
+try:
+    with open("bad.bin", encoding="utf-8") as f:
+        for line in f: print(line)
+except ValueError as e: print("not text")
+### open_latin
+with open("bad.bin", encoding="latin-1") as f: t = f.read()
+print(ascii(t))
+with open("l.txt", "w", encoding="latin-1") as f: f.write("caf\xe9")
+### open_crlf
+with open("o.csv", "w", newline="\r\n") as f: f.write("a\nb\n")
+with open("crlf.txt") as f: print(repr(f.read()))
+with open("crlf.txt", newline="") as f: print(repr(f.read()), )
+with open("crlf.txt", newline="\n") as f: print(f.readlines())
+### open_mode_var
+def save(name, text, mode="w"):
+    with open(name, mode, encoding="utf-8") as f: f.write(text)
+save("n.txt", "1\n"); save("n.txt", "2\n", "a")
+def put(name, data, append=False):
+    with open(name, "ab" if append else "wb") as f: f.write(data)
+put("n.bin", b"x"); put("n.bin", b"y", True)
+### open_plus
+with open("a.txt", "r+") as f:
+    t = f.read(); f.seek(0); f.write("X" + t[1:]); f.truncate()
+print(open("a.txt").read())
+### open_aplus
+with open("a.txt", "a+") as f:
+    f.write("end\n"); f.seek(0); print(f.read())
+### open_tell
+with open("a.txt", "rb") as f:
+    f.seek(0, 2); print(f.tell()); f.seek(2); print(f.read(3)); f.seek(-1, 2); print(f.read())
+### bin_lines
+with open("a.txt", "rb") as f:
+    for line in f: print(line)
+with open("a.txt", "rb") as f: print(f.readline(), f.readlines())
+### no_with
+f = open("w.txt", "w"); print("hello", 3, file=f); print("x", end="", file=f); f.close()
+out = open("w.txt"); data = out.read(); out.close(); print(data, out.closed)
+### path_funcs
+import os
+print(os.path.split("a/b/c.txt"), os.path.normpath("a//b/../c/./d"), os.path.splitext("x.tar.gz"), os.path.basename("a/"), os.path.dirname("a/b"), os.path.isabs("/x"))
+print(os.path.lexists("a.txt"), os.path.islink("a.txt"), os.path.commonpath(["a/b", "a/c"]), os.path.commonprefix(["ab", "ac"]), os.path.samefile("a.txt", "./a.txt"))
+print(os.path.realpath("d") == os.path.abspath("d"), os.path.realpath("d/../a.txt").endswith("/a.txt"))
+print(os.path.join("a", "/b"), os.path.expanduser("x"), os.path.normcase("A"), os.path.splitdrive("a/b"))
+### links
+import os
+os.symlink("a.txt", "ln"); print(os.path.islink("ln"), os.readlink("ln"), os.path.exists("ln")); os.symlink("none", "dead"); print(os.path.exists("dead"), os.path.lexists("dead"))
+### scandir
+import os
+with os.scandir("d") as it:
+    for e in sorted(it, key=lambda e: e.name): print(e.name, e.path, e.is_dir(), e.is_file(), e.stat().st_size if e.is_file() else 0)
+### scandir2
+import os
+def walk(p):
+    for e in sorted(os.scandir(p), key=lambda x: x.name):
+        if e.is_dir(follow_symlinks=False): yield from walk(e.path)
+        elif not e.is_symlink(): yield e.path
+print(list(walk(".")))
+### walk_opts
+import os
+for top, dirs, files in os.walk("d", topdown=True, followlinks=False):
+    dirs[:] = sorted(x for x in dirs if x != "skip"); print(top, dirs, sorted(files))
+for top, dirs, files in os.walk("d", topdown=False): print(top)
+print(list(os.walk("none")))
+### walk_unused
+import os
+found = [os.path.join(t, n) for t, _, ns in os.walk(".") for n in ns]
+print(sorted(found)); print(next(os.walk("d"))[2])
+### os_misc
+import os
+os.makedirs("x/y/z", mode=0o755, exist_ok=True); os.removedirs("x/y/z"); print(os.path.exists("x"))
+st = os.stat("a.txt"); print(st.st_size); os.chmod("a.txt", 0o644); os.truncate("a.txt", 2); print(os.path.getsize("a.txt"))
+print(os.access("a.txt", os.R_OK), os.environ.get("NOPE", "d"), os.path.exists(os.curdir), os.extsep, os.pardir)
+### os_mtime
+import os
+print(os.path.getmtime("a.txt") > 0, os.stat("a.txt").st_mtime > 0)
+### os_errors
+import os
+for f in (lambda: os.remove("no"), lambda: os.rmdir("d"), lambda: os.mkdir("d"), lambda: os.listdir("no"), lambda: os.rename("no", "x"), lambda: os.makedirs("a.txt/b"), lambda: os.remove("d")):
+    try: f(); print("fine")
+    except FileNotFoundError as e: print("missing", e.filename, e.errno)
+    except OSError as e: print(type(e).__name__, e.strerror, e)
+### path_rw
+from pathlib import Path
+p = Path("out") / "x.txt"; p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text("hi\n", encoding="utf-8", newline="\n"); print(p.read_text(encoding="utf-8", errors="replace"), p.stat().st_size, p.exists())
+with p.open("a", encoding="utf-8", newline="") as f: f.write("more")
+print(p.read_text().splitlines()); p.write_bytes(b"\x00\x01"); print(p.read_bytes())
+### path_walk
+from pathlib import Path
+for p in sorted(Path(".").rglob("*.txt")): print(p, p.name, p.suffix, p.relative_to(".").as_posix(), p.is_symlink())
+for p in sorted(Path("d").iterdir()): print(p, p.is_dir())
+print(sorted(str(p) for p in Path(".").glob("**/*") if p.is_file()))
+### path_walk2
+from pathlib import Path
+for top, dirs, files in Path("d").walk(): dirs.sort(); print(top, dirs, sorted(files))
+### path_misc
+from pathlib import Path
+import shutil, os
+a = Path("a.txt"); b = a.rename("b.txt"); print(b, a.exists()); b.replace(Path("c.txt")); shutil.copy(Path("c.txt"), Path("d")); print(os.fspath(Path("d")), Path("d").resolve().name, Path("c.txt").samefile("c.txt"))
+Path("c.txt").unlink(); Path("zz").unlink(missing_ok=True); Path("t").touch(); print(Path("x/y").parts, Path("a.b").with_suffix(".c"), Path("~/x"), Path("x") / "..")
+print(Path("a/b/../c"), Path.cwd() == Path().resolve(), Path("d/e.txt").parent.name)
+### json_any
+import json
+data = json.loads(open("s.json").read())
+print(data["n"], data["items"][0]["name"], sorted(data), type(data).__name__, isinstance(data["items"], list))
+data["n"] += 1; data["items"].append({"name": "z", "q": 0})
+with open("s.json", "w") as f: json.dump(data, f, indent=2, sort_keys=True); f.write("\n")
+### json_load
+import json
+with open("s.json", encoding="utf-8") as f: d = json.load(f)
+total = 0
+for it in d["items"]: total += it["q"]
+print(total, d.get("zip"), d["n"] * 2)
+### json_error
+import json
+def load(name):
+    try:
+        with open(name) as f: return json.load(f)
+    except FileNotFoundError: return {"items": {}, "n": 0}
+    except json.JSONDecodeError as e: print("bad", e); return None
+print(load("none"), load("a.txt"))
+s = load("s.json"); print(len(s["items"]))
+### json_class
+import json
+class Store:
+    def __init__(self, path):
+        self.path = path; self.items = {}; self.next = 1
+    def load(self):
+        with open(self.path) as f: raw = json.load(f)
+        self.next = raw["n"]
+        for r in raw["items"]: self.items[r["name"]] = r["q"]
+    def save(self):
+        with open(self.path, "w") as f: json.dump({"n": self.next, "items": [{"name": k, "q": v} for k, v in sorted(self.items.items())]}, f, indent=1)
+s = Store("s.json"); s.load(); s.items["new"] = 4; s.next += 1; s.save(); print(s.next, s.items)
+### json_validate
+import json
+raw = json.loads(open("s.json").read())
+if not isinstance(raw, dict) or not isinstance(raw.get("items"), list): raise SystemExit("bad")
+for i, r in enumerate(raw["items"]):
+    if isinstance(r, dict) and isinstance(r.get("q"), int) and not isinstance(r["q"], bool): print(i, r["name"], r["q"] + 1)
+### stdout_buffer
+import sys
+sys.stdout.buffer.write(b"raw\n"); sys.stdout.buffer.write("text\n".encode("utf-8")); sys.stdout.flush(); sys.stdout.buffer.flush()
+### stdin_buffer
+import sys
+data = sys.stdin.buffer.read(); print(len(data), data.decode("utf-8", errors="surrogateescape").splitlines())
+### std_write
+import sys
+def emit(out, text): out.write(text + "\n")
+emit(sys.stdout, "a"); emit(sys.stderr, "b")
+print("c", file=sys.stdout)
+with open("f.txt", "w") as f: emit(f, "in file")
+### out_choice
+import sys
+def report(lines, path=None):
+    out = open(path, "w") if path else sys.stdout
+    try:
+        for x in lines: print(x, file=out)
+    finally:
+        if path: out.close()
+report(["a", "b"]); report(["c"], "rep.txt"); print(open("rep.txt").read())
+### in_choice
+import sys
+def lines(name):
+    if name == "-": return sys.stdin.read().splitlines()
+    with open(name) as f: return f.read().splitlines()
+print(lines("-"), lines("a.txt"))
+### in_stream
+import sys
+def total(f): return sum(len(x) for x in f)
+print(total(sys.stdin))
+with open("a.txt") as f: print(total(f))
+### csv_files
+import csv
+with open("t.csv", newline="", encoding="utf-8") as f: rows = list(csv.DictReader(f))
+print(rows)
+with open("o.csv", "w", newline="") as f:
+    w = csv.DictWriter(f, fieldnames=["a", "b"], lineterminator="\n"); w.writeheader(); w.writerows(rows)
+with open("o2.csv", "w", newline="") as f:
+    w = csv.writer(f); w.writerow(["x", 'q"', 1.5]); w.writerows([[1, 2], [3, None]])
+### csv_reader
+import csv
+with open("t.csv") as f:
+    r = csv.reader(f); head = next(r); print(head, r.line_num)
+    for row in r: print(row)
+### csv_err
+import csv, sys
+with open("t.csv", newline="") as f:
+    r = csv.reader(f, delimiter=",", strict=True)
+    try:
+        for row in r: print(r.line_num, dict(zip(["p", "q"], row)))
+    except csv.Error as e: sys.exit(f"{e}")
+### glob_mod
+import glob
+print(sorted(glob.glob("*.txt")), sorted(glob.glob("**/*.txt", recursive=True)), glob.glob("nope*"))
+from glob import iglob
+print(sorted(iglob("d/*")))
+### fnmatch_mod
+import fnmatch, os
+print(fnmatch.filter(sorted(os.listdir(".")), "*.txt"), fnmatch.fnmatch("a.TXT", "*.txt"))
+### atomic
+import os, tempfile
+def save(path, text):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp, path)
+save("a.txt", "new")
+### atomic2
+import os, tempfile
+fd, tmp = tempfile.mkstemp(dir=".", prefix=".t")
+with os.fdopen(fd, "w") as f: f.write("x")
+os.replace(tmp, "a.txt"); print(open("a.txt").read())
+### tempdir
+import tempfile, os
+with tempfile.TemporaryDirectory() as t:
+    p = os.path.join(t, "x"); open(p, "w").close(); print(os.path.exists(p))
+print(os.path.exists(p))
+### hash_file
+import hashlib
+h = hashlib.sha256()
+with open("a.txt", "rb") as f:
+    for part in iter(lambda: f.read(4), b""): h.update(part)
+print(h.hexdigest()[:10]); print(hashlib.md5(open("a.txt", "rb").read()).hexdigest())
+### filecmp_mod
+import filecmp
+print(filecmp.cmp("a.txt", "a.txt", shallow=False), filecmp.cmp("a.txt", "t.csv", shallow=False))
+### walrus_chunks
+with open("a.txt", "rb") as f:
+    n = 0
+    while chunk := f.read(5): n += len(chunk)
+print(n)
+### file_iter_state
+with open("a.txt") as f:
+    first = f.readline().rstrip("\n"); rest = [x.strip() for x in f]; print(first, rest, f.name, f.mode)
+### enumerate_file
+with open("a.txt", encoding="utf-8") as f:
+    for n, line in enumerate(f, 1): print(n, line.rstrip())
+### writelines
+with open("w.txt", "w") as f: f.writelines(f"{i}\n" for i in range(3)); print(f.write("abc"))
+### exist_x
+try:
+    with open("a.txt", "x") as f: f.write("n")
+except FileExistsError as e: print("there", e)
+### oserror_generic
+def read(name):
+    try:
+        with open(name, encoding="utf-8") as f: return f.read()
+    except OSError as e: return f"cannot read {name}: {e.strerror}"
+    except UnicodeDecodeError: return "bad"
+print(read("no"), read("d"), read("a.txt"), read("bad.bin"))
+### exc_filename
+import sys
+try: open("no/x")
+except OSError as e: print(f"{e.filename}: {e.strerror}", e.errno); sys.exit(1)
+### two_with
+with open("a.txt") as a, open("b.out", "w") as b:
+    for x in a: b.write(x[::-1])
+### zip_files
+with open("a.txt") as a, open("t.csv") as b:
+    for x, y in zip(a, b): print(x.strip(), y.strip())
+### file_attr
+class Log:
+    def __init__(self, path): self.f = open(path, "a", encoding="utf-8")
+    def add(self, *w): print(*w, sep="\t", file=self.f)
+    def close(self): self.f.close()
+l = Log("log.txt"); l.add("a", 1); l.add("b"); l.close()
+### dataclass_path
+from dataclasses import dataclass, field
+from pathlib import Path
+@dataclass
+class Job:
+    src: Path
+    dest: Path
+    done: bool = False
+j = Job(Path("a.txt"), Path("d")); print(j, j.src.stem, j.dest / j.src)
+### path_sortkey
+from pathlib import Path
+fs = [p for p in Path(".").rglob("*") if p.is_file() and not any(x.startswith(".") for x in p.parts)]
+print([str(p) for p in sorted(fs, key=lambda p: (p.suffix, str(p)))])
+### io_textwrapper
+import io, sys
+out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n", write_through=True); print("x", file=out)
+### stringio_csv
+import csv, io
+b = io.StringIO(); w = csv.writer(b, lineterminator="\n"); w.writerow(["a", "b c", "d,e"]); print(b.getvalue(), end="")
+print(list(csv.reader(io.StringIO("x;y\n1;2\n"), delimiter=";")))
+### oserror_class
+class ToolError(Exception):
+    def __init__(self, message, status=1): super().__init__(message); self.status = status
+def need(p):
+    import os
+    if not os.path.isfile(p): raise ToolError(f"{p}: no such file", 3)
+import sys
+try: need("no")
+except ToolError as e: print(e, file=sys.stderr); sys.exit(e.status)
+### dw_extra
+import csv, sys
+def a(rows, f):
+    w = csv.DictWriter(f, fieldnames=["a", "b"], extrasaction="ignore", quoting=csv.QUOTE_MINIMAL); w.writeheader(); w.writerows(rows)
+def b(rows, f, sep):
+    w = csv.writer(f, delimiter=sep, lineterminator="\n"); w.writerows([r["a"], r["c"]] for r in rows)
+rows = [{"a": 1, "b": 2, "c": 3}]
+with open("x.csv", "w", newline="") as f: a(rows, f)
+with open("y.csv", "w", newline="") as f: b(rows, f, ";")
+b(rows, sys.stdout, "\t")
+### dw_raise
+import csv
+with open("x.csv", "w", newline="") as f:
+    w = csv.DictWriter(f, ["a", "b"]); w.writeheader()
+    try: w.writerow({"a": 1, "z": 2})
+    except ValueError as e: print(e)
+    w.writerow({"a": 5})
+### rd_delim
+import csv, argparse
+D = {"comma": ",", "semi": ";"}
+def rows(name, sep):
+    with open(name, encoding="utf-8-sig", newline="") as f: return list(csv.DictReader(f, delimiter=D[sep]))
+print(rows("t.csv", "comma"), rows("t.csv", "semi"))
+### rmtree_link
+import shutil, os
+os.mkdir("w"); os.symlink("../d", "w/ln"); shutil.rmtree("w"); print(os.path.exists("d/e.txt"), os.path.exists("w"))
+### walk_links
+import os
+os.symlink("d", "ln")
+for t, d, f in sorted(os.walk(".")): print(t, sorted(d), sorted(f))
+print(sorted(t for t, _, _ in os.walk(".", followlinks=True)))
+### move_dir
+import shutil, os
+os.mkdir("q"); print(shutil.move("d", "q")); print(sorted(os.listdir("q/d")))
+try: shutil.move("q", "q/d")
+except shutil.Error as e: print(e)
+### copy_same
+import shutil
+try: shutil.copy("a.txt", ".")
+except shutil.SameFileError as e: print(e)
+### unlink_missing
+import os
+def drop(p):
+    try: os.unlink(p)
+    except FileNotFoundError: return False
+    return True
+print(drop("a.txt"), drop("a.txt"))
+### passing
+import os
+print(sorted(["a.txt", "t.csv", "c.ini"], key=os.path.getsize), list(filter(os.path.isfile, sorted(os.listdir(".")))), list(map(os.path.basename, ["x/y", "z"])))
+### env
+import os
+os_name = os.name; print(os_name, os.sep, os.linesep == "\n", os.pathsep, os.devnull)
+### stat_mod
+import os, stat
+m = os.stat("d").st_mode; print(stat.S_ISDIR(m), stat.S_ISREG(m), stat.S_IMODE(os.stat("a.txt").st_mode) & stat.S_IRUSR != 0)
+### errno_mod
+import errno, os
+try: os.rmdir("d")
+except OSError as e: print(e.errno == errno.ENOTEMPTY)
+### text_positions
+with open("a.txt") as f:
+    print(f.readline(), f.read(3), f.read()); f.seek(0); print(f.readline()); print(f.read(100))
+### binary_seek
+with open("n.bin", "wb+") as f:
+    f.write(b"abcdef"); f.seek(2); print(f.read(2)); f.write(b"ZZ"); f.seek(0); print(f.read(), f.tell()); f.seek(1); f.truncate()
+print(open("n.bin", "rb").read())
+### newline_lone_cr
+for nl in (None, "", "\n", "\r", "\r\n"):
+    pass
+with open("crlf.txt", newline="") as f: print([x for x in f])
+with open("crlf.txt", newline="\r") as f: print([x for x in f])
+with open("crlf.txt", newline="\r\n") as f: print([x for x in f])
+### bad_iter
+def lines(p):
+    with open(p, encoding="ascii", errors="backslashreplace") as f: return [x for x in f]
+print(lines("bad.bin"))
+try: print(open("bad.bin", encoding="ascii").read())
+except UnicodeDecodeError as e: print(e)
+### closed
+f = open("a.txt"); f.close()
+try: f.read()
+except ValueError as e: print(e)
+### iopen
+import io
+with io.open("a.txt", "r", -1, "utf-8") as f: print(f.read())
+### append_binary_pos
+with open("a.txt", "ab") as f: f.write(b"x"); print(f.tell())
+### stdin_lines_bytes
+import sys
+print(sys.stdin.buffer.readline()); print([x for x in sys.stdin.buffer])
+### stdin_decode
+import sys
+try: text = sys.stdin.buffer.read().decode("utf-8")
+except UnicodeDecodeError: text = "?"
+print(text.split())
+### wrap_assign
+import sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n")
+sys.stdin = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8", errors="replace")
+print(sys.stdin.read())
+### tty
+import sys
+print(sys.stdin.isatty(), sys.stdout.isatty())
+### named_temp
+import tempfile, os
+with tempfile.NamedTemporaryFile("w", dir=".", prefix="zz", suffix=".tmp", delete=False, encoding="utf-8") as t: t.write("hi")
+os.replace(t.name, "a.txt"); print(open("a.txt").read(), os.path.basename(t.name).startswith("zz"))
+### path_open_mode
+from pathlib import Path
+def put(p: Path, text, mode="w"):
+    with p.open(mode, encoding="utf-8") as f: f.write(text)
+put(Path("k.txt"), "1"); put(Path("k.txt"), "2", "a"); print(Path("k.txt").read_text("utf-8"))
+import os
+print(os.path.basename(Path("d/e.txt")), os.path.join(Path("d"), "x"), os.path.exists(Path("d")))
+### glob_more
+import glob, os
+print(sorted(glob.glob("d/*/*")), sorted(glob.glob("d/**", recursive=True)), glob.glob("a.txt"), glob.glob("[ab]*.t?t"), sorted(glob.glob(os.path.join("d", "*.txt"))))
+### dir_checks
+import os, sys
+for p in ["a.txt", "d", "zz"]:
+    if not os.path.exists(p): print(f"error: {p}: not found", file=sys.stderr)
+    elif os.path.isdir(p): print("dir", p)
+    else: print(p, os.path.getsize(p))
+print("done", file=sys.stderr); sys.exit(2)
+### log_choice
+import sys
+class Log:
+    def __init__(self, quiet): self.out = sys.stderr if quiet else sys.stdout
+    def say(self, *w): print(*w, file=self.out)
+Log(True).say("a", 1); Log(False).say("b")
+### json_index
+import json, os
+class Index:
+    def __init__(self, root):
+        self.path = os.path.join(root, "index.json"); self.items = {}; self.next = 1
+        if os.path.exists(self.path):
+            with open(self.path, encoding="utf-8") as f: raw = json.load(f)
+            self.items = raw["items"]; self.next = raw["next"]
+    def add(self, name, tags):
+        self.items[str(self.next)] = {"name": name, "tags": tags}; self.next += 1
+    def save(self):
+        tmp = self.path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f: json.dump({"items": self.items, "next": self.next}, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, self.path)
+for n in ("a", "b"):
+    i = Index("d"); i.add(n, [n, "t"]); i.save()
+print(open("d/index.json").read())
+for k, v in Index("d").items.items(): print(k, v["name"], ",".join(v["tags"]))
+### big_text
+with open("big.txt", "w") as f:
+    for i in range(5000): f.write(f"line {i}\n")
+n = 0
+with open("big.txt") as f:
+    while True:
+        x = f.readline()
+        if not x: break
+        n += len(x)
+print(n)
+with open("big.txt", "rb") as f: print(sum(len(b) for b in iter(lambda: f.read(100), b"")))
+### render_choice
+def render_empty(_w): return []
+def go(opts, items):
+    if opts:
+        render = render_empty
+    else:
+        def render(words): return [words, items]
+    return [f(render, x) for x in "ab"]
+def f(g, x): return g(x)
+print(go(True, "q"), go(False, "z"))
+### flags
+import re
+def m(p, s, ic):
+    flags = re.DOTALL | (re.IGNORECASE if ic else 0)
+    return re.fullmatch(p, s, flags) is not None
+def n(s, ic, ml):
+    flags = 0
+    if ic: flags |= re.I
+    if ml: flags |= re.M
+    return re.findall(r"^a.", s, flags)
+print(m("a.b", "A\nb", True), m("a.b", "A\nb", False), n("ab\nAb", True, True), n("ab\nAb", False, False), n("ab\nAb", False, True))
+print(re.sub("X", "y", "xX", flags=re.I if len("ab") > 1 else 0))
+### loads_strict
+import json
+print(json.loads('{"a": "x\ty"}', strict=False))
+try: json.loads('{"a": "x\ty"}')
+except ValueError as e: print(e)
+### onerror
+import os, sys
+def fail(e): print("cannot", e.filename, e.strerror)
+for t, d, f in os.walk("zz", onerror=fail): print(t)
+for t, d, f in os.walk("d", onerror=fail): d.sort(); print(t, d, f)
+def die(e): raise e
+try:
+    for t, d, f in os.walk("zz", onerror=die): print(t)
+except OSError as e: print(e)
+### spread
+ENC = {"encoding": "utf-8", "errors": "surrogateescape"}
+def rd(p):
+    with open(p, newline="", **ENC) as f: return f.read()
+print(rd("a.txt"))
+### mode_param
+def wr(p, data, mode):
+    with open(p, mode) as f: f.write(data)
+wr("z.bin", b"ab", "wb"); wr("z.bin", b"c", "ab"); print(open("z.bin", "rb").read())
+### mode_mixed
+def wr(p, data, mode="w"):
+    with open(p, mode) as f: f.write(data)
+wr("z.bin", b"ab", "wb"); wr("z.txt", "c"); print(open("z.bin", "rb").read(), open("z.txt").read())
+### json_places
+import json
+d = json.loads('{"p": {"a": 1, "b": 2}}')
+for k in d["p"]:
+    d["p"][k] = d["p"][k] + 1
+    q = k
+d["p"].pop(q); print(d, sorted(d["p"]))
+for k in list(d["p"]): del d["p"][k]
+print(d)
+### json_pop
+import json
+class Item:
+    def __init__(self, raw): self.places = raw["places"]
+def change(item, place, n):
+    places = item.places
+    before = places.pop(place, 0)
+    if n > 0: places[place] = n
+    return before
+i = Item(json.loads('{"places": {"a": 3, "b": 4}}'))
+print(change(i, "a", 5), change(i, "c", 1), change(i, "b", 0), i.places)
+for p in sorted(i.places): print(p, change(i, p, 0))
+print(i.places)
+### option_names
+import argparse
+def parse(args):
+    p = argparse.ArgumentParser()
+    p.add_argument("--check", action="store_true"); p.add_argument("--list", action="store_true"); p.add_argument("--quiet", action="store_true")
+    p.add_argument("--source", action="append")
+    p.add_argument("--extract"); p.add_argument("--clear", action="store_true")
+    o = p.parse_args(args)
+    t = [("list", "check"), ("check", "quiet"), ("list", "extract"), ("clear", "extract")]
+    for a, b in t:
+        if getattr(o, a) and getattr(o, b): p.error(f"{a} {b}")
+    o.source = o.source or ["x"]
+    return o
+import sys
+o = parse(sys.argv[1:]); print(o.source, o.check)
+### writer_names
+import csv, sys
+w = csv.writer(sys.stdout, lineterminator="\n"); w.writerow([1, "a"])
+print(sorted(["b", "a"], key=lambda w: w), [w for w in "ab"])
+w = csv.writer(sys.stdout, delimiter=";", lineterminator="\n"); w.writerow([2, "b"])
+for w in "xy": print(w)
+### posix_paths
+import posixpath
+import posixpath as pp
+from posixpath import basename, join as j
+def tidy(folder, name):
+    return posixpath.normpath(posixpath.join(posixpath.dirname(folder), name))
+print(tidy("a/b/c.txt", "../d.txt"), pp.splitext("x/y.tar.gz"), basename("q/w"), j("a", "b"))
+print(posixpath.isabs("/a"), posixpath.sep, list(map(posixpath.basename, ["a/b", "c"])), pp.exists("nothing"))
+### many_files
+import os
+from pathlib import Path
+os.makedirs("many")
+opened = [open(f"many/{i}.txt", "w") for i in range(40)]
+for i, f in enumerate(opened): f.write(f"line {i}\n" * i)
+for f in opened: f.close()
+print([os.path.getsize(f"many/{i}.txt") for i in range(40)], len(open("many/7.txt").read()))
+opened[3] = open("many/3.txt", "a"); opened[3].write("again\n"); opened[3].close()
+opened[4] = open("many/4.txt", "a"); opened[4].write("one\n"); opened[4].flush(); print(open("many/4.txt").read()); opened[4].write("two\n"); opened[4].close()
+print([len(Path(f"many/{i}.txt").read_text().splitlines()) for i in range(40)], open("many/3.txt").read())
+### whole_reads
+def raw(data):
+    with open("w.txt", "wb") as f: f.write(data)
+def every(newline=None, encoding="utf-8", errors="strict"):
+    go = lambda: open("w.txt", newline=newline, encoding=encoding, errors=errors)
+    out = []
+    with go() as f: out.append(f.read())
+    with go() as f: out += [f.readline(), f.read(), f.read(), f.readline()]
+    with go() as f: out += f.readlines()
+    with go() as f: out += [x for x in f]
+    with go() as f: out += [f.read(3), f.read()]
+    with go() as f:
+        f.read(); f.seek(0); out.append(f.read())
+        out += list(f)
+    return out
+for data in (b"", b"one", b"one\ntwo\n", b"a\r\nb\rc\n\nd", b"\n\n", "h\u00e9 \u4e2d\nx\n".encode(), b"\r", b"x" * 70000 + b"\n" + b"y" * 5):
+    raw(data)
+    for nl in (None, "", "\n"):
+        r = every(newline=nl)
+        print(r if len(data) < 100 else [len(x) for x in r])
+raw(b"caf\xe9\nx"); print(every(encoding="latin-1"), every(errors="replace"), every(errors="ignore")[0])
+try: every()
+except UnicodeDecodeError as e: print(e)
+raw(b"\xef\xbb\xbfhi\n"); print(every(encoding="utf-8-sig"), every()[0] == "\ufeffhi\n")
+raw(b"plain\n"); print(every(encoding="ascii"))
+f = open("w.txt"); f.close()
+try: f.read()
+except ValueError as e: print(e)
+with open("w.txt", "w") as g:
+    try: g.read()
+    except OSError as e: print(e)
+with open("w.txt", "w+") as h:
+    h.write("abc\ndef\n"); h.seek(0); print(h.read(), h.tell()); h.write("ghi\n"); h.seek(0); print(h.readlines())
+kept = open("w.txt").read().split("\n")
+with open("w.txt", "w") as k: k.write("other")
+print(kept, open("w.txt").read())
+### bytes_and_texts
+import os, sys, tempfile
+def show(f):
+    try: print(f())
+    except (UnicodeError, ValueError, LookupError) as e: print(type(e).__name__, e)
+def main():
+    texts = ["", "plain", "h\u00e9llo", "\u20ac5", "\U0001f600x", "a\x80\xff", "tab\tnew\nline\r\n", "\u00c4\u0100"]
+    for t in texts:
+        for e in ("utf-8", "ascii", "latin-1", "UTF8", "Latin_1"):
+            for how in ("strict", "replace", "ignore"):
+                show(lambda: t.encode(e, how))
+                show(lambda: len(t.encode(e, how).decode(e)))
+    raws = [b"", b"abc", b"\xff", b"a\xc3\xa9", b"\xe2\x82", b"\xe2\x82\xac!", b"\xed\xa0\x80", b"\xf0\x9f\x98\x80", b"\xc0\x80", b"\xf4\x90\x80\x80", bytes(range(256)), bytes(range(128))]
+    for b in raws:
+        for e in ("utf-8", "ascii", "latin-1"):
+            for how in ("strict", "replace", "ignore", "backslashreplace"):
+                show(lambda: ascii(b.decode(e, how)))
+    s = b"one,two,,three,"
+    for x in (b",", b",,", b"o", b"three,", b"zz", b"one,two,,three,!"):
+        print(s.find(x), s.find(x, 4), s.find(x, -3), s.find(x, 2, 9), s.find(x, 0, -2), s.count(x), s.split(x), s.replace(x, b"<>"), x in s, s.startswith(x), s.endswith(x))
+        show(lambda: s.index(x, 5))
+    print(s.find(b""), s.find(b"", 15), s.find(b"", 16), s.count(b""), s.replace(b"", b"-"), s.find(111), s.count(44), 111 in s)
+    print(b"aaaa".count(b"aa"), b"aaaa".split(b"aa"), b"aaa".replace(b"aa", b"b"), b"".split(b"x"), b"".replace(b"a", b"b"))
+    show(lambda: s.split(b""))
+    show(lambda: bytes([1, 255]))
+    n = len(texts) + 249
+    show(lambda: bytes([1, n]))
+    show(lambda: bytes([1, n - 1]))
+    a = bytearray(b"hello world")
+    a.append(33); a += b"xyz"; a[0] = 72
+    print(a, a.find(b"o"), a.count(b"l"), a.split(b" "), bytes(a).decode(), a == b"no", bytes(a[1:4]))
+    b = bytearray(bytes([1, 2]))
+    b.append(3)
+    print(b, bytes(b), bytes(3), bytes(bytearray(b"q")))
+    with tempfile.TemporaryDirectory() as home:
+        p = os.path.join(home, "f")
+        whole = bytes(i * 7 % 256 for i in range(3000))
+        with open(p, "wb") as f:
+            print(f.write(whole), f.write(b""), f.write(bytearray(b"\n\nend")), f.tell())
+        with open(p, "rb") as f:
+            lines = f.readlines()
+            print(len(lines), lines[-1], lines[0], sum(len(x) for x in lines))
+        with open(p, "rb") as f:
+            print(f.read(3), f.readline()[:4], f.tell(), f.read() == whole[f.tell():])
+            f.seek(0)
+            data = f.read()
+            print(data[:3000] == whole, len(data), hash(data) == hash(whole + b"\n\nend"), data != whole)
+        with open(p, "r+b") as f:
+            f.seek(4); f.write(b"ABCD"); f.seek(0); print(f.read(10))
+        with open(p, "ab") as f: f.write("\u00fcber".encode())
+        with open(p, "rb") as f: print(f.read()[-6:].decode("utf-8", "surrogateescape"))
+    sys.stdout.flush()
+    sys.stdout.buffer.write("done \u00e9\n".encode("utf-8"))
+main()

@@ -1,0 +1,57 @@
+# Agency log
+2024-01-05 open T1 rent 900 deposit 1000 tenants Mia:60 Jon:40
+2024-01-05 open T1 rent 900 deposit 1000 tenants Zed
+2024-01-06 open T2 rent 1200.00 deposit 1384.62 tenants Kay
+2024-01-06 open T2 rent 1200.00 deposit 1384.61 tenants Kay Lee Max
+2024-01-07 open T3 rent 500 deposit 400 tenants Ned Ned
+2024-01-07 open T3 rent 500 deposit 400 tenants Ned:0
+2024-01-07 open T3 rent 500 deposit 400 tenants Ned
+2024-01-08 open T4 rent 500 deposit 4oo tenants Ola
+2024-01-08 open T4 rent 650 deposit 700 tenants Ola:1 Pia:1
+2024-01-20 protect T1
+2024-01-20 inventory T1 carpet cost 600 life 8 age 2
+2024-01-20 inventory T1 oven cost 450.50 life 10 age 0
+2024-01-20 inventory T1 sofa cost 300 life 5 age 4
+2024-01-20 inventory T1 sofa cost 300 life 5 age 4
+2024-01-20 inventory T1 lamp cost 30 life 0 age 0
+2024-01-20 inventory T1 lamp cost 30 life two age 0
+2024-01-20 protect T1
+2024-02-20 protect T2
+2024-02-21 list
+2024-02-10 list
+2024-13-01 list
+2024-06-30 show T1
+2024-07-01 claim T1 arrears 50
+2024-08-01 end T3
+2024-08-05 claim T3 arrears 500.00
+2024-08-06 close T3
+2024-12-31 end T1
+2025-01-02 close T1
+2025-01-04 claim T1 carpet 50%
+2025-01-04 claim T1 carpet 10%
+2025-01-04 claim T1 sofa 100%
+2025-01-04 claim T1 oven 150%
+2025-01-04 claim T1 oven half
+2025-01-04 claim T1 curtains 10%
+2025-01-05 claim T1 arrears 120.50
+2025-01-05 claim T1 cleaning 85
+2025-01-06 dispute T1 1 the stain was there before
+2025-01-06 dispute T1 1 again
+2025-01-06 dispute T1 4 we left it spotless
+2025-01-06 dispute T1 9 what is this
+2025-01-10 rule T1 1 80
+2025-01-10 rule T1 3 80
+2025-01-10 rule T1 4 85.01
+2025-01-11 close T1
+2025-01-12 rule T1 4 0
+2025-01-12 show T1
+2025-01-12 close T1
+2025-01-12 claim T1 keys 5
+2025-01-20 claim T9 keys 5
+2025-02-01 end T2
+2025-02-15 close T2
+2025-02-16 claim T2 keys 12
+2025-02-16 close T2
+2025-02-17
+2025-02-17 evict T4
+2025-02-17 list

@@ -1,0 +1,44 @@
+// valley exercise
+ignite 0 0
+wind W 2
+moisture 25
+map
+....pppp....oooo....
+....pppp....oooo..H.
+..ppppp~~....oo.....
+..pppp~~...........H
+....p~~...###.......
+....~~....###..pp...
+...~~..........pppH.
+..~~....oooo....pp..
+.~~.....oooo........
+~~..H.....oo.....H..
+end
+map
+ignite 2 1
+ignite 4 11
+ignite 20 3
+run 3
+show
+break 0 10 6 v
+break 9 1 0 h
+break 8 15 9 h
+drop 2 6
+run 5
+wind Q 1
+wind N 5
+moisture wet
+wind N 3
+ignite 5 16
+ignite 1 18
+ignite 9 4
+run 4
+drop 5 16
+drop 6 16
+wind calm
+show
+spray 1 1
+break 4 0 3 h
+run 0
+run 12
+run 40

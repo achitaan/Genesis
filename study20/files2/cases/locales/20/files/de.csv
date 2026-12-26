@@ -1,0 +1,10 @@
+key,en,de
+menu.file.save_as,"Save ""{file}"" as","""{file}"" sichern, als"
+app.tagline,"Keep your pictures, safely",Sicher
+errors.path,Bad path C:\{dir}	(tab),
+
+errors.net,"No connection.
+Try again.","Kein Netz.
+Nochmal."
+menu.help,Help,Hilfe
+"count.one","{n} picture",{n} Bild

@@ -1,0 +1,1 @@
+q.csv --by name --by note --calc sum:v --calc mean:v --format json

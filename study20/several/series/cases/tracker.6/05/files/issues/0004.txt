@@ -1,0 +1,11 @@
+title: Dark mode
+status: dropped
+priority: 5
+owner: zoe
+labels: ui
+needs:
+
+2026-01-08 zoe: opened
+2026-02-01 tom: says Nobody asked for it
+2026-02-01 tom: status open -> dropped
+2026-03-03 zoe: worked 30m

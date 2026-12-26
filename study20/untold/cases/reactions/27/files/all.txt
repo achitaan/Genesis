@@ -1,0 +1,27 @@
+mass Zz 1.5
+reaction r-1: H2 + N2 -> NH3
+want NH3 1 g at 89 %
+reaction r-2: Li + H2O -> LiOH + H2
+want LiOH 2 g at 88 %
+reaction r-3: B2O3 + Mg -> MgO + B
+want B 3 g at 87 %
+reaction r-4: NaOH + H2SO4 -> Na2SO4 + H2O
+want Na2SO4 4 g at 86 %
+reaction r-5: SiO2 + HF -> SiF4 + H2O
+want SiF4 5 g at 85 %
+reaction r-6: MgCl2 + NaOH -> Mg(OH)2 + NaCl
+want Mg(OH)2 6 g at 84 %
+reaction r-7: Ca3(PO4)2 + SiO2 + C -> P4 + CaSiO3 + CO
+want P4 7 g at 83 %
+reaction r-8: H2S + SO2 -> S8 + H2O
+want S8 8 g at 82 %
+reaction r-9: Ni + CO -> Ni(CO)4
+want Ni(CO)4 9 g at 81 %
+reaction r-10: KBr + Cl2 -> KCl + Br2
+want Br2 10 g at 80 %
+reaction r-11: CaO + H2O -> Ca(OH)2
+want Ca(OH)2 11 g at 79 %
+reaction r-12: Cu + HNO3 -> Cu(NO3)2 + NO + H2O
+want Cu(NO3)2 12 g at 78 %
+reaction r-13: He + Zz -> HeZz
+want HeZz 13 g at 77 %

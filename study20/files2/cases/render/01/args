@@ -1,0 +1,1 @@
+templates build --vars site.ini --profile live --prune

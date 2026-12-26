@@ -1,0 +1,33 @@
+; sample session
+ACGT
+>plasmid circular
+ATGAAAGAATTCGGCGGATCCAAATTTCCCGGGTTTAAACTGCAGGCATGCATG
+CCCGCTAGCTAGGATCCTTACGGAATTCAAGGTCTCAAAAAAAGGGTAA
+>linear
+TTATGGCTAAAGGTGAAGAACTGTTCACTGGTGTTGTCCCGGGAATTCTGGTCTCA
+GAATTAGATGGTGATGTTAATGGGTAAGGATCC
+>broken
+ACGTXACG
+>nothing
+!enzyme BsaI GGTCTC^
+!enzyme AluI AG^CT
+!enzyme KpnI GGTAC^C
+!enzyme Odd GA^NTC
+!enzyme Bad GAATTC
+!enzyme Worse G^ZZ
+!digest plasmid EcoRI
+!digest plasmid EcoRI+BamHI
+!digest linear BsaI+SmaI
+!digest linear KpnI
+!digest plasmid KpnI
+!gel plasmid EcoRI BamHI EcoRI+BamHI AluI
+!gel linear
+!orfs plasmid min=4
+!orfs linear
+!orfs linear max=3
+!stats plasmid
+!stats linear
+!digest ghost EcoRI
+!digest linear NotI
+!digest linear
+!melt linear

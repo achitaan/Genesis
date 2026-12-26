@@ -1,0 +1,47 @@
+# office calendar
+weekend = sat, sun
+holiday "New Year" = 01-01
+holiday "Good Friday" = easter-2
+holiday "Easter Monday" = easter+1
+holiday "Spring Bank" = last mon of may
+holiday "Labour Day" = 1st mon of sep
+holiday "Christmas" = 12-25
+holiday "Boxing Day" = 12-26
+holiday "Leap Party" = 02-29
+holiday "Gala" = 2025-07-04
+holiday "Bad" = 02-30
+holiday "Worse" = 5th mon of may
+list 2025
+observed on
+list 2027
+list 2028
+let start = 2025-04-16
+print start + 3 bd
+print start + 3 d
+print 2025-04-23 - 3 bd
+print start + 2 w + 1 mo
+print 2024-02-29 + 1 y
+print month_end(2025-02-10)
+print next_workday(2025-12-25)
+let close = month_end(start + 2 mo)
+print close - start
+print workdays(start, close)
+print workdays(close, start)
+print easter(2026)
+print age(1990-07-15, start)
+print (3 d + 4 d) - 10 d
+print 2 + 3 - 10
+print 3 d + 1 w
+print start + close
+print start + 5
+print age(2030-01-01, start)
+print finish + 1 d
+print (start + 1 d
+print 2025-02-30
+print start + 999999999 d
+print start @ 2
+weekend = fri, sat
+print start + 2 bd
+weekend = funday
+let = 4
+remind me

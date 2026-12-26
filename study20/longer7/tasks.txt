@@ -1,0 +1,298 @@
+Write FOUR independent command line programs in Python 3, standard library only, one file each. Each reads all of stdin and prints plain text. These are larger projects: structure each program well, the way you would for code that other people will maintain.
+
+knitting:
+Follow written knitting patterns on a simulated needle and chart the result.
+
+Lines: spaces at both ends are ignored. Blank lines and lines starting with # are skipped, but every line counts for line numbers, from 1. The first word is the command; the rest is its arguments. A failing line prints `line N: MESSAGE` and changes nothing at all. Checks run in the order given here; only the first failure is reported. First: `unknown command`, then `bad arguments`, then (for all but piece and define) `no piece` if no piece was started.
+
+Commands (NAME is 1 to 12 lowercase letters; integers are runs of digits):
+- `piece NAME N`: N is 1 to 100, else bad arguments. Starts a new piece, replacing any earlier one, with N stitches cast on in yarn a. The active yarn becomes a; usage starts as N units of a. Prints `cast on NAME: N`.
+- `define NAME PATTERN`: stores a motif (redefining is allowed); prints nothing. The motifs it mentions are copied in as they are now.
+- `row PATTERN`: works one row; prints `row R SIDE: N stitches`, N being the stitches now on the needle.
+- `again K M`: both 1 to 99, else bad arguments. If fewer than K rows R exist: `only R rows`. Works the last K rows, in their original order, M more times, using their patterns as parsed then. All or nothing. Prints only `rows A-B: N stitches` (first and last new row numbers).
+- `chart` and `yarn`: no arguments.
+For define and row, a missing PATTERN (or bad NAME) is bad arguments.
+
+Patterns. Tokens are words (a lowercase letter, then lowercase letters or digits), numbers (digits) and the single characters ( ) [ ] , * @ %. Spaces only separate tokens. Any other character gives `bad character C` (the first one), before any parsing. Grammar:
+
+    pattern = item { "," item }
+    item = unit [ "*" number ]
+    unit = word | "(" pattern ")" | "[" pattern "]" "to" number | "@" word | "%" word
+
+Parsing goes left to right and stops at the first bad token T: `syntax error at T` if it cannot continue a valid pattern (`syntax error at end` if tokens run out); `unknown stitch T`; `unknown motif T` after @; `bad yarn T` after % unless it is a single letter; `bad number T` unless 1 to 99 after *, or 0 to 99 after to.
+
+Before each row, including each row of again: `piece is off the needle` if the needle is empty, then `too many rows` if there are already 100. Rows count from 1; odd rows are RS, even rows WS. Items are worked in order:
+- `*n` works its unit n times. `@name` works the motif. `%c` makes c the active yarn, which lasts into later rows.
+- `[P] to n`: while more than n stitches remain unworked, work P; if a pass takes no stitches, `endless repeat`. Afterwards, if fewer than n remain, `uneven repeat`.
+- A stitch takes stitches from the front of the needle and makes new ones:
+
+    name   takes makes cells units
+    k      1     1     .     1     (cell - on WS)
+    p      1     1     -     1     (cell . on WS)
+    sl     1     1     v     0
+    yo     0     1     o     1
+    k2tog  2     1     /     1
+    ssk    2     1     \     1
+    k3tog  3     1     ^     1
+    kfb    1     2     ww    2
+    c4     4     4     xxxx  5
+    bo     1     0     none  1
+
+Checks per stitch: `not enough stitches for NAME`; for sl, `slipped too long` if that stitch was already slipped in each of the last three rows; `too many stitches` if the row has now made more than 200. New stitches have the active yarn's colour, and units are charged to that yarn; a slipped stitch keeps its own colour. After the row, N unworked stitches give `N left unworked`. Then the work is turned: the next row meets the new stitches in reverse order, last made first.
+
+`chart` prints `NAME: R rows`, then each row, latest first: number right-aligned to 3, space, side, space, cells, space, colours (one yarn letter per stitch made). WS rows are written in working order, RS rows reversed (cells and colours). Cells are centred in the width W of the widest row: (W-w)//2 spaces before, the rest after. Trailing spaces are removed.
+
+`yarn` prints `LETTER UNITS` for each yarn with units above 0, alphabetically.
+
+Example input:
+define eye yo, k2tog
+piece scarf 7
+row k, [@eye] to 2, %b, k*2
+row sl*2, p*5
+row k2tog, k*4
+again 2 1
+row k2tog, [k] to 2, ssk
+chart
+yarn
+Output:
+cast on scarf: 7
+row 1 RS: 7 stitches
+row 2 WS: 7 stitches
+line 5: 1 left unworked
+rows 3-4: 7 stitches
+row 5 RS: 5 stitches
+scarf: 5 rows
+  5 RS  \.../  bbbbb
+  4 WS vv..... bbbbbbb
+  3 RS ../o/o. bbbbbbb
+  2 WS vv..... bbbbbbb
+  1 RS ../o/o. bbaaaaa
+a 12
+b 24
+
+lighting:
+Simulate a theatre lighting desk with tracking cues and timed fades.
+
+Lines: words are separated by spaces. Blank lines and lines whose first word starts with # are skipped, but all lines count for line numbers, from 1. A failing line prints `line N: MESSAGE` and changes nothing. Checks: `unknown command`; `bad syntax` if the words do not fit the form or a value is out of range (except channels, below); then each command's own checks, in order.
+
+Values: channels are 1 to 200. PCT is an integer 0 to 100. TIME is seconds 0 to 999.9, digits with optionally a point and one digit; it prints with one decimal always. CUE is written the same way, from 0.1 to 999.9, and prints without a final `.0`. NAME is 1 to 10 lowercase letters, not `thru`. Integers are runs of digits.
+
+SEL is one or more terms joined by the separate words `+` (add) and `-` (remove), applied left to right. A term is `C`, `C thru C` or a group NAME. After syntax, terms are checked left to right: `bad channel C` (as written) outside 1 to 200, first end first; `bad range A thru B` (values as written) if A > B; `unknown group NAME`. Then `empty selection` if no channel is left.
+
+The desk holds a clock (starting at 0.0), a playback level 0 to 100 for each channel (starting at 0), a programmer, groups, masters, cues and the current cue (none at first). A channel's live level is its programmer level if it has one, else its playback level.
+
+Commands (all silent unless output is described):
+- `group NAME SEL`: stores the channels selected now.
+- `master NAME PCT SEL`: creates or replaces a master over those channels. Masters and groups have separate names.
+- `level NAME PCT`: changes a master's PCT; `unknown master NAME`.
+- `set LEVEL SEL`: LEVEL is PCT, `+PCT` or `-PCT`. Puts levels in the programmer; signed ones are relative to the channel's live level, limited to 0 and 100.
+- `clear`: empties the programmer.
+- `record CUE [fade TIME] [delay TIME] [follow TIME]`: options in any order, each at most once; defaults are fade 3.0, delay 0.0, no follow. `nothing to record` if the programmer is empty. Stores (or wholly replaces) the cue with the programmer's levels, then empties the programmer.
+- `delete CUE`: `unknown cue CUE`. The current cue number is unaffected.
+- `go`: starts the lowest cue above the current one (the lowest of all if there is no current cue); `no next cue`.
+- `back`: starts the highest cue below the current one, but with fade 2.0, delay 0.0 and no follow; `no previous cue` (also when there is no current cue).
+- `goto CUE`: starts that cue; `unknown cue CUE`.
+- `wait TIME`: advances the clock.
+
+Starting a cue prints `T cue CUE` (T is the clock), makes it current, and cancels any fade and any pending follow. Every channel gets a target: the level in the highest-numbered cue, not above this one, that holds the channel, or 0 if none does. Targets and times are fixed now; later record or delete does not alter them. Playback levels stay at their start level (the rounded level at this moment) during the delay, then move in a straight line over the fade time, and stay at the target from delay+fade on. A level part-way is rounded to the nearest integer, halves up.
+
+If the cue has a follow, then that long after delay+fade ends, the next cue is started exactly as by go; if there is none, nothing happens. Follows happen at their exact times during wait, including one due just at its end; one due immediately happens before the next command.
+
+A channel's output is its live level times PCT/100 for every master containing it, calculated exactly and rounded once, halves up.
+
+`show` prints `T cue CUE` (or `T cue none`), then the channels with output above 0 in ascending order, as runs, one per line, indented two spaces: `C @ L`, or `A thru B @ L` for two or more consecutive channels with equal output, as long as possible. If there are none, it prints `  dark`.
+
+`cues` prints for each cue in ascending order `cue CUE fade TIME delay TIME follow TIME: RUNS`, with `-` for no follow. RUNS are the cue's own stored levels, zeros included, in the same run form joined by `, `. With no cues it prints `no cues`.
+
+Example input:
+group wash 1 thru 4 - 3
+set 80 wash
+set 30 9
+record 1 fade 2 follow 1
+set -5 1 + 2
+set 50 2
+record 2.5 fade 4 delay 1
+cues
+master front 50 1 thru 2
+go
+wait 1.1
+show
+wait 4.9
+show
+go
+Output:
+cue 1 fade 2.0 delay 0.0 follow 1.0: 1 thru 2 @ 80, 4 @ 80, 9 @ 30
+cue 2.5 fade 4.0 delay 1.0 follow -: 1 @ 0, 2 @ 50
+0.0 cue 1
+1.1 cue 1
+  1 thru 2 @ 22
+  4 @ 44
+  9 @ 17
+3.0 cue 2.5
+6.0 cue 2.5
+  1 @ 20
+  2 @ 33
+  4 @ 80
+  9 @ 30
+line 15: no next cue
+
+sequence:
+Draw a message sequence chart in text.
+
+Lines: spaces at both ends are ignored. Blank lines and lines starting with # are skipped, but all lines count for line numbers, from 1. Words are separated by spaces. NAME is 1 to 10 letters or digits. TEXT is the rest of the line after the preceding word, outer spaces removed, inner spaces kept; it may be empty only where stated.
+
+Statements, chosen by the first word:
+- `actor NAME [TEXT]`: declares a participant with label TEXT, or NAME if there is none. Columns follow declaration order.
+- `note NAME TEXT` or `note NAME,NAME TEXT` (no spaces around the comma).
+- `on NAME`, `off NAME`: raise or lower the activity count, initially 0.
+- `frame TEXT`, `else TEXT`, `end`: frames can be nested; else belongs to the innermost open frame and may repeat.
+- `gap`.
+- Any other first word: if the second word is `->` or `-->`, the form is `NAME -> NAME [TEXT]`, a message (solid or dashed). Otherwise it is an `unknown statement`.
+
+Errors print as `line N: MESSAGE`; a bad line is ignored. Only a line's first failure is reported, in this order: `unknown statement`; `bad syntax` (missing, extra or malformed words); `duplicate actor NAME`; `unknown actor NAME` (left to right; actors must be declared on an earlier line); `NAME is not active` (off with count 0); `no open frame` (else, end). After the last line, each frame still open gives `line N: frame not closed` with its opening line, outermost first. If there was any error, print only the errors, in that order. Otherwise, without actors, print `empty diagram`.
+
+Layout. Columns count from 0. D is the deepest frame nesting used (0 if none). A box around text of length t is t+4 wide; centred on column x, a box of width w covers columns x-w//2 to x-w//2+w-1. For each actor, L and R are the largest distances its own boxes (its label box and its single-actor notes) reach left and right of its column. The first actor's column is 2D+L. Each later column j is the smallest that satisfies all of:
+- at least column j-1, plus R of j-1, plus L of j, plus 2;
+- for each message with text length t between actor j and an earlier actor i: at least column i + t + 3;
+- for each note over j and an earlier actor i: at least column i + t - 1;
+- for each self-message of actor j-1: at least column j-1 + t + 7.
+
+A note naming one actor twice is a single-actor note; name order does not matter.
+
+E is the largest of: the last actor's column + R; for each self-message of the last actor, its column + 5 + t. A frame at depth d (outermost 1) has its left border at column 2(d-1) and right border at E+2(D-d+1). E is increased, minimally, until for every frame and else title of length t, right border minus left border is at least t+5.
+
+Drawing. First, three rows show all label boxes: `+---+`, `| label |`, `+---+` (dashes as needed), with no lifelines. Then each statement adds rows. Every such row begins as a base row: `|` at every actor column (`#` if its activity count is above 0) and `|` at both borders of every open frame. The statement then overwrites cells:
+- message between different actors, l and r being the left and right columns: if TEXT is not empty, a row with TEXT from column l+2; then a row with columns l+1 to r-1 filled with `-` (dashed: `.`), except that the cell next to the receiver is `>` or `<`, pointing at it.
+- self-message at column x, three rows: columns x+1 to x+4 are `---+`; `   |`, then a space and TEXT from column x+6; `<--+`. When dashed, `.` replaces `-`.
+- note: three rows, a box as for labels. A single-actor note is centred on its column; a note over two covers columns l-2 to r+2, its text left-aligned from column l, padded with spaces.
+- frame: one row, border to border: `+- TITLE -----+` (one dash, space, title, space, then dashes). The frame counts as open from this row on. else: the same in its own frame. end: one row, `+-----+`; the frame is closed afterwards.
+- gap: one base row.
+- actor, on and off: no rows.
+Finally add one base row. Remove trailing spaces.
+
+Example input:
+actor u User
+actor s Server
+actor d DB
+u -> s log in
+on s
+frame known user
+s -> d find
+d --> s row
+else otherwise
+s -> s count
+end
+note u,s done
+off s
+s --> u
+Output:
+  +------+ +--------+    +----+
+  | User | | Server |    | DB |
+  +------+ +--------+    +----+
+      | log in  |           |
+      |-------->|           |
++- known user ------------------+
+|     |         # find      |   |
+|     |         #---------->|   |
+|     |         # row       |   |
+|     |         #<..........|   |
++- otherwise -------------------+
+|     |         #---+       |   |
+|     |         #   | count |   |
+|     |         #<--+       |   |
++-------------------------------+
+    +-------------+         |
+    | done        |         |
+    +-------------+         |
+      |<........|           |
+      |         |           |
+
+escape:
+Find the quickest way out of an escape room building.
+
+Lines: words are separated by spaces. Blank lines and lines whose first word starts with # are skipped, but all lines count for line numbers, from 1. NAME is 1 to 10 lowercase letters. All rooms, items and levers share one set of names. Numbers are runs of digits. A bad line prints `line N: MESSAGE` and is otherwise ignored; only the first failure is reported. First comes `bad record`: unknown first word, wrong number or form of words, or a number out of range. Then the names on the line are checked left to right: a name being defined must be new (`duplicate name X`), a name being used must exist already (`unknown room X`, `unknown item X`, `unknown lever X`; a name of the wrong kind is unknown). Then the extra checks given below, in order.
+
+Records:
+- `room NAME` or `room NAME dark`
+- `item NAME ROOM WEIGHT`: weight 0 to 99; the item lies in the room.
+- `lever NAME ROOM`: levers start up.
+- `craft NAME ITEM ITEM WEIGHT`: defines a new item, which exists only once made from the two parts. Extra check: `same part twice`.
+- `door ROOM ROOM MINUTES`, optionally followed by `key ITEM` or by `lever LEVER up` or `lever LEVER down`: a two-way door; minutes 1 to 99. Extra checks: `door to itself`; `duplicate door` if the two rooms already have one.
+- `start ROOM`; `limit WEIGHT` (0 to 99, initially 10); `lamp ITEM`; `goal ROOM [ITEM ...]`. Each replaces its earlier value. Repeated goal items count once.
+- `describe`, `solve`: act on everything read so far.
+
+Every solve begins afresh: you stand in the start room holding nothing, all key doors are locked, levers up, items in their first places. Possible actions, with the exact text used in plans:
+- `go ROOM`: through a door from the current room; takes the door's minutes. A key door must have been unlocked. A lever door is passable only while its lever is in the stated position.
+- `unlock ROOM`: 1 minute. The door from the current room to ROOM is a key door, still locked, and you hold its key. It stays unlocked for good, from both sides; the key is used up and vanishes.
+- `pull LEVER`: 1 minute. The lever is in the current room; it switches between up and down.
+- `take ITEM`: 1 minute. The item lies in the current room, and the total weight held afterwards is within the limit. In a dark room you must also hold the lamp, or the lamp must lie in that room.
+- `drop ITEM`: 1 minute. The held item then lies in the current room.
+- `craft ITEM`: 2 minutes. You hold both parts; they vanish and you hold the new item instead. The total weight held afterwards must be within the limit.
+
+If no lamp was named, nothing can be taken in dark rooms. The goal is reached as soon as you stand in the goal room holding every goal item.
+
+`solve` first checks `no start`, then `no goal` (printed as line errors). It then finds the plan with the fewest minutes; among those the fewest actions; among those the one whose action texts, compared action by action in ASCII order, come first. You can rely on at most 20000 reachable situations in any solve.
+
+Output when a plan exists: `plan: M minutes, A actions`, then one line per action, `T ACTION`, where T is the time at which the action is finished, right-aligned to 4 characters; then `end: ROOM with ITEMS`, the items held at the end, alphabetically, joined by `, `, or `nothing`. If none exists, print `no way out`, then `reachable: ROOMS`, all rooms you could ever stand in, including the start, alphabetically, joined by `, `.
+
+`describe` prints every room in alphabetical order: its name, followed by ` (dark)` if dark, and then lines indented by two spaces, each kind sorted by name:
+- doors by the other room: `door to ROOM, M min`, followed by `, key ITEM` or `, lever LEVER up` (or `down`) where it applies;
+- items placed there: `item ITEM, weight W`;
+- levers: `lever LEVER`.
+After the rooms come the crafted items by name, not indented: `craft ITEM from PART and PART, weight W`, parts in the order given. With no rooms at all it prints `empty building`.
+
+Example input:
+room hall
+room cellar dark
+room yard
+item torch hall 2
+item rod cellar 3
+item hook cellar 1
+craft pole rod hook 4
+lever crank cellar
+door hall cellar 2
+door hall yard 3 lever crank down
+door yard hall 1
+start hall
+lamp torch
+limit 5
+goal yard pole
+solve
+limit 6
+solve
+describe
+Output:
+line 11: duplicate door
+plan: 14 minutes, 9 actions
+   1 take torch
+   3 go cellar
+   4 drop torch
+   5 pull crank
+   6 take hook
+   7 take rod
+   9 craft pole
+  11 go hall
+  14 go yard
+end: yard with pole
+plan: 13 minutes, 8 actions
+   1 take torch
+   3 go cellar
+   4 pull crank
+   5 take hook
+   6 take rod
+   8 craft pole
+  10 go hall
+  13 go yard
+end: yard with pole, torch
+cellar (dark)
+  door to hall, 2 min
+  item hook, weight 1
+  item rod, weight 3
+  lever crank
+hall
+  door to cellar, 2 min
+  door to yard, 3 min, lever crank down
+  item torch, weight 2
+yard
+  door to hall, 3 min, lever crank down
+craft pole from rod and hook, weight 4

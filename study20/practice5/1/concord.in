@@ -1,0 +1,59 @@
+This line comes before any document.
+@stats
+@top
+@doc tea How to brew tea
+Boil fresh water and warm the pot. Add one spoon of tea leaves
+for each cup, then pour the hot water over the leaves.
+Wait four minutes. Don't squeeze the leaves!
+@doc coffee Pour-over coffee
+Grind the coffee beans just before brewing. Rinse the paper filter with hot water.
+Pour the hot water slowly in circles. The pour-over method takes four minutes.
+
+@doc garden A garden in spring
+The garden wakes in spring. Leaves open, and the soil turns warm.
+Water the beans in the morning, before the sun is hot.
+@doc clock The old clock
+The clock in the hall had stopped at four. Nobody could say why it had stopped,
+or whether it would start again?
+@doc blank An empty document
+@stats
+@top
+@top 3
+?hot water
+?"hot water"
+?"hot water" -tea
+?leaves|clock
+?brew*
+?wa* four
+?"the pot" leaves
+?four -coffee -tea
+?Don't
+?zebra
+?"water hot"
+?the "clock in the hall"
+@kwic water
+@kwic Leaves 12
+@kwic zebra
+@similar tea
+@similar clock
+@similar blank
+# errors: this comment-like line is just text of the current document
+@doc tea A second tea document
+This text has no home.
+@doc lonely
+@doc
+?
+?-tea
+?"open phrase
+?"..." tea
+?***
+?a||b
+@top zero
+@top 0
+@kwic tea 3
+@kwic
+@similar soup
+@publish now
+@doc last The last one
+Late text about hot tea and more tea.
+?tea

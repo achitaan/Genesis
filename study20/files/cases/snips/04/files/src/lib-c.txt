@@ -1,0 +1,16 @@
+# generated tool
+import helpers
+
+# [snip x9]
+if ready(0):
+
+if ready(2):
+value_3 = load(20)
+if ready(4):
+# [/snip x9]
+other()
+    # [snip setup]
+    value_0 = load(6)
+
+    # [/snip setup]
+    other()

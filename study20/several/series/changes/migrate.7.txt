@@ -1,0 +1,54 @@
+Please change the program "migrate" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+While something new is being tried out, `make` is used again and again, and many small migrations pile up that nobody has applied yet. It should be
+possible to take back the last ones, or to make a single one out of them.
+
+1. make KEEPS THE FORMER SCHEMA
+Whenever `make` writes a migration, it now also writes DIR/NNNN_TITLE.before.txt, the schema before this migration in standard form, that is
+DIR/schema.txt as it was read (an empty file if there were no tables). After the two lines `wrote ...` it prints a third one,
+`wrote DIR/NNNN_TITLE.before.txt`. Migrations that were made earlier do not have this file.
+
+2. undo
+    undo   [N]          [--dir DIR]
+- It takes back the last N migrations of DIR/journal.txt; N is a number from 1 to 9999 without leading zeros, and 1 if it is not given. "The files" of
+  a migration are DIR/NNNN_TITLE.up.sql, DIR/NNNN_TITLE.down.sql and DIR/NNNN_TITLE.before.txt, NNNN_TITLE being the first word of its line in the
+  journal.
+- First the journal is read. If it has fewer than N lines (0 if it does not exist), the output is `only K migrations`, K being their number (also
+  `only 1 migrations`), and the status is 4. Then the file NNNN_TITLE.before.txt of the first of these N migrations, the oldest one, is read and
+  checked like every schema file; if it does not exist, there is the usual problem `DIR/NNNN_TITLE.before.txt:0: cannot read` with status 3.
+- Then DIR/schema.txt gets the schema of this file in standard form, the lines of the N migrations are taken out of the journal, and their files are
+  deleted (those that do not exist are passed over). If the journal has no lines left, DIR/journal.txt is deleted too. For each migration a line
+  `undid NNNN_TITLE` is printed, the last one of the journal first.
+
+3. squash
+    squash N TITLE      [--dir DIR] [--dialect sqlite|postgres|mysql]
+- It replaces the last N migrations by a single one with TITLE. N is a number as in `undo`, but at least 2; TITLE has the same form as in `make`.
+- First the journal is read, with the same message `only K migrations` as in `undo`. Then DIR/schema.txt is read and checked (a missing one is a
+  schema without tables, as in `make`), and then the file NNNN_TITLE.before.txt of the oldest of the N migrations, as in `undo`.
+- The changes are those from the schema in this file to DIR/schema.txt. As there is no `was` in these files, a table or a column that was renamed in
+  between is now dropped and added.
+- The lines of the N migrations are taken out of the journal and their files are deleted, as in `undo`. Then the new migration is written just as
+  `make` would write it, with its three files and its line in the journal; its number is one more than the number of lines that are left. Its file
+  .before.txt has the contents of the one that was read, in standard form. DIR/schema.txt is not changed.
+- It prints the changes as text and then the three lines `wrote ...`, as `make` does. Risks are not checked and not mentioned. If there are no
+  changes, only `no changes` is printed and no new migration is written, but the N migrations are taken away all the same (and DIR/journal.txt
+  if it has no lines left).
+
+4. EXAMPLE
+migrations/schema.txt is as below, and migrations/journal.txt has the lines `0001_start sqlite 1`, `0002_ages sqlite 1` and `0003_towns sqlite 1`. The
+folder also has the files 0002_ages.before.txt and 0003_towns.before.txt, and all up and down files:
+    schema.txt:                    0002_ages.before.txt:          0003_towns.before.txt:
+    table people                   table people                   table people
+      id int key                     id int key                     id int key
+      age int null                                                  age int null
+      town text null
+`python3 migrate/main.py squash 2 more` prints
+    + column people.age
+    + column people.town
+    wrote migrations/0002_more.up.sql
+    wrote migrations/0002_more.down.sql
+    wrote migrations/0002_more.before.txt
+The journal then has the lines `0001_start sqlite 1` and `0002_more sqlite 2`, and the six files of 0002_ages and 0003_towns are gone. If
+`python3 migrate/main.py undo 2` had been called instead, it would print `undid 0003_towns` and `undid 0002_ages`, the journal would have its first
+line only, and schema.txt would be the same as 0002_ages.before.txt was. `undo 3` would print `migrations/0001_start.before.txt:0: cannot read`.

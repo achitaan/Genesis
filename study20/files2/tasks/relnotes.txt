@@ -1,0 +1,110 @@
+relnotes.py - collect release notes from small files and write the changelog
+
+USAGE: relnotes.py COMMAND ARGUMENTS [options]
+  add ID TYPE [TEXT] [--scope SCOPE] [--author NAME]...
+  check [--require ID]...
+  preview [--version V] [--date DATE] [--type TYPE]... [--output FILE]
+  release [VERSION] --date DATE [--bump LEVEL] [--allow-empty] [--keep | --archive DIR] [--dry-run]
+All commands also have --config FILE. Arguments come directly after the command, options follow in any order. An
+option's value is the next argument. Options with "..." are repeatable; if another one is given again, the last value
+counts. All files are ASCII text with LF line ends; the last line of an existing file may lack its LF. Folders are
+created as needed. Paths are relative to the current folder. A blank line is one that is empty or has only spaces.
+
+CONFIGURATION
+FILE (default relnotes.json, which may be missing; a file named with --config must exist) is a JSON object. All members
+are optional; other members or values of another kind are errors.
+  folder      text, the folder of the note files (default "changes")
+  changelog   text, the changelog file (default "CHANGELOG.md")
+  version     text, the file that holds the current version (default "VERSION")
+  link        text, an address in which {id} stands for an ID (default: no links)
+  types       a list, not empty, of objects with exactly the three texts name, title and bump; name is one or
+              more letters a-z and occurs once in the list; bump is major, minor or patch
+Default types, in this order (name, title, bump): breaking, "Breaking changes", major; feature, "New features", minor;
+fix, "Fixes", patch; docs, "Documentation", patch.
+
+NOTE FILES
+A note is a file directly in the folder, named ID.TYPE.md or, for further notes with the same ID and type,
+ID.TYPE.N.md, where N is a whole number from 2 without leading zeros. ID is one or more letters, digits, "-" or "_".
+Folders in it, the file README.md and files whose name begins with "." are ignored. A missing folder is an empty one.
+The lines at the top of the file that begin with "@" are headers: "@scope SCOPE", at most once, and "@author NAME", any
+number of times; one space follows the word, and spaces at both ends of the value are removed; it must not be empty.
+The remaining lines are the text: spaces at line ends are removed, then blank lines at the beginning and at the end. A
+note has a problem if one of these applies; only the first is reported:
+  bad name             the file name does not have one of the two forms (TYPE: letters a-z)
+  unknown type TYPE    TYPE is not configured
+  bad header LINE      a header line of any other form (or a second @scope); LINE is the first such line
+                       without spaces at its end
+  no text              the text is empty
+  heading in text      a line of the text begins with "#"
+
+add writes one note: @scope line if given, one @author line for each --author in the given order, then the text cleaned
+as above. Without TEXT the text is all of standard input. The file name is ID.TYPE.md or, if that exists, ID.TYPE.N.md
+with the smallest free N. Output: "added PATH", PATH being folder/filename. Errors: a bad ID, a type that is not
+configured, an empty SCOPE or NAME (after removing spaces at the ends, which are not written), and a text that is
+empty, has a line beginning with "#", or whose first line begins with "@" (after cleaning).
+
+check prints "FILENAME: PROBLEM" for each note with a problem, sorted by file name (character code), then the line
+"missing note for ID" for each --require, in the given order, for whose ID there is no note without problems. If
+nothing was printed it prints "N notes ok" (also "1 notes ok") and the exit status is 0, otherwise 1. preview and
+release print the same problem lines and stop with exit status 1 if any note has a problem.
+
+THE SECTION
+Notes are put in order by ID, then by N (none first). IDs of digits only come before others and are compared as
+numbers, equal numbers by character code; others by character code. Notes of the same type that have the same text and
+the same scope (or both none) become one entry, at the place of the first of them. The section is
+  ## VERSION (DATE)                    without " (DATE)" if there is none
+and for each type that has entries, in configured order: a blank line, "### TITLE", a blank line, and its entries
+without blank lines between them: first those without scope, then by scope (character code), otherwise in the order
+above. An entry is "- ", then "**SCOPE:** " if it has a scope, then the text, then a space and the reference in
+parentheses at the end of its last line. Lines of the text after the first are indented by two more spaces, except
+blank ones, which stay empty. The reference has the IDs of all notes of the entry, in order, each once, divided by a
+comma and a space, and, if there are authors, then ", by " and their names, in order of first appearance, each once,
+written as in: A; A and B; A, B and C. An ID of digits only is shown as #ID, others as ID; with a configured link,
+[#ID](LINK) or [ID](LINK), {id} being replaced by the ID everywhere in it.
+
+preview prints the section, with VERSION replaced by "Unreleased" if --version is missing; V and DATE are used as given
+and not checked. With --type only notes of these types are used (an error if one is not configured). With --output the
+section replaces the content of FILE and nothing is printed. If there are no notes to show, "no notes" is printed
+instead, no file is written, and the exit status is 1.
+
+release makes the section for the new version, with --date, puts it into the changelog, writes the new version to the
+version file and deletes the note files. A version is three numbers without leading zeros divided by dots. The version
+file has the current version (spaces and LFs around it are ignored); a missing file means 0.0.0. VERSION must be higher
+(compared as numbers). Without VERSION the current one is raised: major: X+1.0.0, minor: X.Y+1.0, patch: X.Y.Z+1.
+--bump LEVEL is major, minor, patch or auto (default auto); auto is the highest bump of the types that have notes
+(patch if there are none), but minor instead of major while X is 0.
+  Changelog: the section and a blank line are put before the first line that begins with "## "; if the line
+before that place exists and is not blank, a blank line is also put before the section. Without such a line, blank
+lines at the end of the file are removed and the section is added after one blank line. If the file is missing or has
+only blank lines, the new file is "# Changelog", a blank line and the section. All other text of the changelog stays as
+it is, except that a missing LF at its end is added.
+  --keep leaves the note files where they are. --archive DIR moves them to DIR/VERSION/ under the same names.
+  --allow-empty: if there are no notes, the section is its first line, a blank line and "No notable changes.";
+without this option "no notes" is printed, nothing changes, and the exit status is 1.
+  Output: "OLD -> NEW", then "notes: N" and "entries: N". With --dry-run only the section is printed instead
+and nothing is changed; all errors are found as without it.
+Errors: DATE missing or not a real day in the form YYYY-MM-DD; a bad VERSION or one that is not higher; a bad version
+file; VERSION together with --bump; --keep together with --archive; a changelog that has a line "## VERSION" with
+nothing or a space after it, for the new version; a file to be moved to DIR/VERSION that exists there already.
+
+ERRORS: wrong usage, a bad configuration and the errors named above give exit status 2, nothing on standard output and
+no change of any file. If several things are wrong, the first in this order decides: all errors except the last two of
+release (status 2); problems of notes (1); "no notes" (1); the last two of release (2).
+
+EXAMPLE: relnotes.py release --date 2026-03-01
+Files before (content after the name, "/" for LF):       CHANGELOG.md afterwards:
+  VERSION             1.4.2/                               # Changelog
+  CHANGELOG.md        # Changelog//## 1.4.2//- old/
+  changes/31.fix.md   @author Ann/Crash on start./         ## 1.5.0 (2026-03-01)
+  changes/7.fix.md    @author Bob/Crash on start./
+  changes/db.feature.md   @scope sql/Faster joins./        ### New features
+Standard output:
+  1.4.2 -> 1.5.0                                           - **sql:** Faster joins. (db)
+  notes: 3
+  entries: 2                                               ### Fixes
+Afterwards VERSION has 1.5.0 and the three note
+files are gone.                                            - Crash on start. (#7, #31, by Bob and Ann)
+
+                                                           ## 1.4.2
+
+                                                           - old

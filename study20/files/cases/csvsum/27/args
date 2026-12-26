@@ -1,0 +1,1 @@
+q.csv --by name --calc max:v --where name=nobody --format json

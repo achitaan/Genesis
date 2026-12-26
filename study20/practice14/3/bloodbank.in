@@ -1,0 +1,47 @@
+1 DONATE U01 O- red
+1 DONATE U02 O+ red
+1 DONATE U03 A+ red
+1 DONATE U04 A+ red
+1 DONATE U05 AB+ plasma
+1 DONATE U06 O+ platelets
+1 DONATE U07 B- red
+1 DONATE U01 A- red         # duplicate id
+1 DONATE U08 C+ red         # bad group
+1 DONATE U09 A- marrow
+2 TEST U01 pass
+2 TEST U02 pass
+2 TEST U03 pass
+2 TEST U04 pass
+2 TEST U05 pass
+2 TEST U06 pass
+2 TEST U07 fail
+2 TEST U07 pass
+2 TEST U99 pass
+3 REQUEST R1 A+ red 2 urgent
+3 REQUEST R2 A+ red 2
+3 ISSUE R2
+3 ISSUE R1
+3 REQUEST R3 O- platelets 1
+3 ISSUE R3
+4 REQUEST R4 B+ plasma 1
+4 ISSUE R4
+4 ISSUE R1
+4 RETURN U03
+4 RETURN U05
+6 ISSUE R2
+6 DONATE U10 O- platelets
+6 TEST U10 pass
+6 ISSUE R3
+7 REQUEST R5 AB+ red 3
+7 CANCEL R5
+7 ISSUE R5
+7 REQUEST R6 O- red zero
+7 REQUEST R6 O- red 2 soon
+9 RETURN U04
+9 RETURN U02
+5 DONATE U11 A- red
+10 REQUEST R7 B- red 1 urgent
+10 DONATE U12 B- plasma
+10 TRANSFER U12
+lunch
+60 DONATE U13 AB- red

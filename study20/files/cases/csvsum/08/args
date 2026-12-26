@@ -1,0 +1,1 @@
+holes.csv --by region --calc sum:amount --calc mean:amount --calc count:amount --calc distinct:region --total

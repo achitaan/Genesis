@@ -1,0 +1,30 @@
+regatta Harbour Week
+discards 5
+class Red1 Red 1083
+class Red2 Red 1218
+class Red3 Red 1206
+class Blu1 Blue 1268
+class Blu2 Blue 960
+class Blu3 Blue 1202
+class Gol1 Gold 1158
+boat GBR84-1 Red3 Max Holm
+boat GBR63-2 Red2 Cy Dale
+boat GBR6-3 Red1 Hal Kim
+boat NED78-4 Red3 Quin Stone
+boat D94-5 Red1 Sue Ames
+boat D30-6 Red3 Sue Birk
+boat NED12-7 Red3 Lea Roe
+boat NED89-8 Blu3 Tom Vance
+boat IRL92-9 Blu2 Jo Dunn
+boat D68-10 Blu1 Gus Ames
+boat IRL6-11 Blu3 Pia Cole
+boat NED54-12 Blu1 Quin Stone
+boat D45-13 Blu1 Di Cole
+boat GBR40-14 Blu3 Pia Young
+boat GBR91-15 Gol1 Max Stone
+boat D77-16 Gol1 Tom Reed
+boat D34-17 Gol1 Cy Dale
+boat GBR42-18 Gol1 Jo Cole
+boat NED73-19 Gol1 Hal Wick
+boat NED50-20 Gol1 Ed Wick
+boat D4-21 Gol1 Pia Holm

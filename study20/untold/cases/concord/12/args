@@ -1,0 +1,1 @@
+count 'w*' '???' '*-*' --text in --format csv --top 12

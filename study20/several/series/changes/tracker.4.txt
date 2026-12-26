@@ -1,0 +1,51 @@
+Please change the program "tracker" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+Every project wants to note something else about its issues: a severity, a customer, a version. A project can now have fields of its own.
+
+1. DEFINING A FIELD
+    field  NAME KIND
+Like every command it also takes --store. NAME has the form of a label, but does not end with `-`. The words id, title, status, priority, owner,
+due, label, labels, needs, blocked, created, updated, events, and, or and not are no names of own fields ("reserved words"). A NAME of another form
+or a reserved word is wrong usage. KIND is one of
+- `text`: the values are any text, tidied like a TEXT;
+- `number`: whole numbers from 0 to 999999 without leading zeros;
+- `day`: a DATE;
+- a list of two or more words separated by commas, each of the form of a label and none twice, such as `low,mid,high`: the values are these words,
+  and their order counts. White space around the parts does not matter. Anything else (also a single other word) is wrong usage.
+The command adds the field at the end of the project's fields and prints `added field NAME`. Refused: `field NAME exists`. In project.txt every own
+field has a line after the line `labels`, in the order in which they were added: `field severity: low, mid, high` or `field customer: text`.
+
+2. VALUES
+- An issue has one value or none for each own field. In its file every own field that has a value has a line `NAME: VALUE` after the line `needs`,
+  in the order of project.txt; fields without a value are left out. Other lines, another order or values that do not fit the KIND are not the right
+  form. All files written so far remain valid.
+- set: `NAME=VALUE` also takes the own fields, an empty VALUE meaning no value. A NAME of the form above that is neither a field of `set` nor a
+  reserved word is no longer wrong usage; instead there are two new reasons that are checked before step 1 of this change: `unknown field NAME`,
+  then `NAME cannot be VALUE` if VALUE does not fit the KIND (VALUE without white space at its ends). There are no other reasons in
+  step 3, and the event is as usual, for example `severity none -> high`. `+=` and `-=` are wrong usage for own fields.
+- `new` cannot give values to own fields; a new issue has none.
+
+3. REPORTS
+- show, text and markdown: after `needed by` one more field for each own field, in the order of project.txt, with `none` if it has no value.
+- show and list, json: after `updated` one more key for each own field in the same order; numbers are numbers, no value is `""`. list, csv: after
+  `updated` one more column for each, headed by its name, empty without a value.
+- Queries, the KEYs of --sort and `board` do not know own fields: their names are wrong usage there, as before.
+
+4. EXAMPLE
+`python3 tracker/main.py set 1 severity=high customer="Rose  Ltd" --by ann --on 2026-03-12`. issues/project.txt, and issues/0001.txt before and after:
+    name: Notes app                    title: Crash on save            title: Crash on save
+    people: ann, bob                   status: open                    status: open
+    labels: bug                        priority: 3                     priority: 3
+    field severity: low, mid, high     owner:                          owner:
+    field customer: text               labels: bug                     labels: bug
+                                       needs:                          needs:
+                                       severity: low                   severity: high
+                                       (an empty line)                 customer: Rose Ltd
+                                       2026-03-09 bob: opened          (an empty line)
+                                                                       2026-03-09 bob: opened
+                                                                       2026-03-12 ann: severity low -> high
+                                                                       2026-03-12 ann: customer none -> Rose Ltd
+It prints `#1 severity low -> high` and `#1 customer none -> Rose Ltd`. After it `show 1` has the lines
+`severity: high` and `customer: Rose Ltd` after `needed by: none`. `set 1 size=5 --by ann --on 2026-03-12` would print
+`refused: unknown field size`, and `set 1 severity=huge --by ann --on 2026-03-12` would print `refused: severity cannot be huge`.

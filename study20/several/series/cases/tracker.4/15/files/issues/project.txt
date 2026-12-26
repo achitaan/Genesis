@@ -1,0 +1,7 @@
+name: Web Shop 2
+people: mia, tom, li-wei, zoe
+labels: ui, bug, api, docs, slow-query
+field severity: low, mid, high
+field customer: text
+field size: number
+field seen: day

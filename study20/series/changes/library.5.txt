@@ -1,0 +1,122 @@
+Please change the program "library" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+Exact fees. The new rules of the library have fees such as "0.50 for every 3 days", and fees are not rounded any more.
+
+1. The field FEE of kind can be AMOUNT/N, as in "0.50/3" (no spaces), N being a number from 1 to 99. The fee for one open day is then the AMOUNT divided by N, exactly; days that do not fill N days count as well. AMOUNT alone is the same as AMOUNT/1. If the part before or the part after the / does not have the right form or is out of its range, the whole field is a bad field.
+
+2. The fee for a late loan is the number of open days times the fee for one day, times the PERCENT of the group, divided by 100, exactly and without any rounding, but not more than the PRICE. This is so wherever such a fee is calculated or printed. So the amounts of open items, of debts, of what was waived, and all sums of them are exact, too, and all comparisons (such as with the LIMIT of a group) are made with the exact amounts.
+
+3. How an amount is printed, wherever the program prints one: as before, if it is a whole number of hundredths. Otherwise the whole hundredths are printed as before, followed directly by a + and the part of one hundredth that is left over, as a fraction in lowest terms: an amount of 1 and one third hundredths is "0.01+1/3", 50 and a half hundredths are "0.50+1/2".
+
+4. AMOUNTs in the input have no such fractions, so pay can only pay whole hundredths. Therefore: if after a pay (with or without a BOOK) the member still has debts, but all his debts together are less than one hundredth, the rest is forgiven: his open items are gone, and the rest counts as waived in the table of money. pay then prints "MEMBER owes 0.00". Nothing about the rest is printed, and it does not become an entry in the history. This only happens after a pay, not when a fee is so small from the beginning.
+
+5. The new command "rates" without fields prints a table with the columns "kind", "days", "times", "fee", and then one column for each group by name, with the name of the group as its title: for all kinds by name the DAYS, the TIMES, the fee for one open day, and the fee for one open day for the members of this group, all amounts exactly, in the form of point 3. kind is left-aligned, all others are right-aligned. If there are no kinds, it prints only "no kinds".
+
+Example input:
+
+    rates
+    kind novel 5 1 0.50/3
+    kind film 2 0 1/0
+    kind film 2 0 1.5/3
+    kind film 2 0 1/04
+    kind map 3 2 0.90/1
+    rates
+    group adult 3 100 0.16
+    group child 2 33 5
+    rates
+    book emma novel austen 9.99 1 Emma
+    book omens novel pratchett+gaiman 0.40 1 Good Omens
+    book north film hitchcock 6 1 North by Northwest
+    member anna adult
+    member bert child
+    lend anna emma
+    lend bert north
+    lend anna omens
+    day 7
+    account anna
+    return anna emma
+    lend anna emma
+    late
+    return bert north
+    money
+    day 9
+    return anna omens
+    bill anna
+    pay anna 0.17 emma
+    pay anna 0.16 emma
+    bill anna
+    pay anna 0.41
+    pay anna 0.40
+    bill anna
+    pay bert 0.41
+    undo
+    bill bert
+    waive bert north
+    history bert
+    history anna
+    money
+Output:
+
+    no kinds
+    line 3: bad field 1/0
+    line 4: bad field 1.5/3
+    kind  days times      fee
+    film     2     0     0.25
+    map      3     2     0.90
+    novel    5     1 0.16+2/3
+    kind  days times      fee    adult     child
+    film     2     0     0.25     0.25  0.08+1/4
+    map      3     2     0.90     0.90 0.29+7/10
+    novel    5     1 0.16+2/3 0.16+2/3  0.05+1/2
+    copy 1 until day 6
+    copy 1 until day 3
+    copy 1 until day 6
+    day 4: north of bert is late
+    day 7: emma of anna is late
+    day 7: omens of anna is late
+    anna, adult, owes 0.00
+    emma copy 1 until day 6, late by 1 days, fee 0.16+2/3
+    omens copy 1 until day 6, late by 1 days, fee 0.16+2/3
+    late by 1 days, fee 0.16+2/3
+    line 22: anna owes 0.16+2/3
+    member book  due days      fee
+    bert   north   3    4     0.33
+    anna   omens   6    1 0.16+2/3
+    total               5 0.49+2/3
+    late by 4 days, fee 0.33
+    group members     fees paid     owed
+    adult       1 0.16+2/3 0.00 0.16+2/3
+    child       1     0.33 0.00     0.33
+    total       2 0.49+2/3 0.00 0.49+2/3
+    late by 3 days, fee 0.40
+    day 7: 0.16+2/3 for emma
+    day 9: 0.40 for omens
+    owes 0.56+2/3
+    line 29: anna owes only 0.16+2/3 for emma
+    anna owes 0.40+2/3
+    day 7: 0.16+2/3 for emma, 0.00+2/3 left
+    day 9: 0.40 for omens
+    owes 0.40+2/3
+    line 32: anna owes only 0.40+2/3
+    anna owes 0.00
+    nothing to pay
+    line 35: bert owes only 0.33
+    undone: pay anna 0.40
+    day 7: 0.33 for north
+    owes 0.33
+    0.33 waived
+    day 1: lent north until day 3
+    day 7: returned north
+    day 7: fee 0.33 for north
+    day 9: waived 0.33 for north
+    day 1: lent emma until day 6
+    day 1: lent omens until day 6
+    day 7: returned emma
+    day 7: fee 0.16+2/3 for emma
+    day 9: returned omens
+    day 9: fee 0.40 for omens
+    day 9: paid 0.16 for emma
+    group members     fees paid     owed waived
+    adult       1 0.56+2/3 0.16 0.40+2/3   0.00
+    child       1     0.33 0.00     0.00   0.33
+    total       2 0.89+2/3 0.16 0.40+2/3   0.33

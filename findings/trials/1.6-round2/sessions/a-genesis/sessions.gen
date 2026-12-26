@@ -1,0 +1,24 @@
+@{
+ l=split(s,"\n")
+ cap=nat(trim(l[0]))
+ for [u,at:0..10000000,p] in rows(s,1) by at {
+  if ?num[u]==0 or at-?prev[u]>cap {
+   if ?num[u]==0 {$entry[u]=p}
+   ?sess[u]+=1
+   ?begin[u]=at
+   $cur[u]=p
+  } else {
+   ?sum[u]+=at-?prev[u]
+   d=at-?begin[u]
+   if d>?best[u] {
+    ?best[u]=d
+    $entry[u]=$cur[u]
+   }
+  }
+  ?num[u]+=1
+  ?prev[u]=at
+ }
+ for u in sortedKeys(num) {
+  emit(u,?sess[u],?num[u],?sum[u],?best[u],$entry[u])
+ }
+}

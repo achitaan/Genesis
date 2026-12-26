@@ -1,0 +1,4 @@
+# day one
+race R1 Dinghy 10:00:00
+finish A1 10:20:00
+finish A2 10:00:00

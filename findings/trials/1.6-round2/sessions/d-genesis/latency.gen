@@ -1,0 +1,25 @@
+@{
+ l=split(s,"\n")
+ thr=nat(trim(l[0]))
+ for [r,st:100..599,ms:0..600000] in rows(s,1) {
+  if st<0 or ms<0 {
+   ?bad["x"]+=1
+   continue
+  }
+  ?cnt[r]+=1
+  if st>=500 {?err[r]+=1}
+  if ms>=thr {?slow[r]+=1}
+  ?mx[r]=max(?mx[r],ms)
+  ?tot[r]+=ms
+ }
+ for [r,st:100..599,ms:0..600000] in rows(s,1) by ms {
+  if st<0 or ms<0 {continue}
+  ?pos[r]+=1
+  if ?pos[r]==ceilMulDiv(?cnt[r],50,100) {?mid[r]=ms}
+  if ?pos[r]==ceilMulDiv(?cnt[r],95,100) {?high[r]=ms}
+ }
+ for i,r in sortedKeys(cnt) by -?high[r],-?cnt[r] {
+  emit(r,?cnt[r],?err[r],?slow[r],?mid[r],?high[r],?mx[r],?tot[r]/?cnt[r])
+ }
+ emit("invalid",?bad["x"])
+}

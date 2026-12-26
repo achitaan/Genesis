@@ -1,0 +1,2 @@
+book "Anna Berg" tent 2027-06-05 2027-06-12 3 power
+invoice 1

@@ -1,0 +1,66 @@
+{
+ "longer17_opus1_rules": {
+  "python": 0.4466,
+  "native": 0.1221
+ },
+ "longer17_opus2_rules": {
+  "python": 0.5124,
+  "native": 0.1224
+ },
+ "longer17_sonnet1_rules": {
+  "python": 0.9664,
+  "native": 0.4044
+ },
+ "longer17_sonnet2_rules": {
+  "python": 0.8248,
+  "native": 0.2758
+ },
+ "longer17_opus1_belts": {
+  "python": 1.4211,
+  "native": 0.1608
+ },
+ "longer17_opus2_belts": {
+  "python": 1.1491,
+  "native": 0.1801
+ },
+ "longer17_sonnet1_belts": {
+  "python": 0.1836,
+  "native": 0.1112
+ },
+ "longer17_sonnet2_belts": {
+  "python": 0.205,
+  "native": 0.0424
+ },
+ "longer17_opus1_matrices": {
+  "python": 0.554,
+  "native": 0.0919
+ },
+ "longer17_opus2_matrices": {
+  "python": 0.6117,
+  "native": 0.0628
+ },
+ "longer17_sonnet1_matrices": {
+  "python": 0.3561,
+  "native": 0.0444
+ },
+ "longer17_sonnet2_matrices": {
+  "python": 0.6308,
+  "native": 0.0846
+ },
+ "longer17_opus1_grades": {
+  "python": 0.4452,
+  "native": 0.0378
+ },
+ "longer17_opus2_grades": {
+  "python": 0.4491,
+  "native": 0.0388
+ },
+ "longer17_sonnet1_grades": {
+  "python": 0.5167,
+  "native": 0.0878
+ },
+ "longer17_sonnet2_grades": {
+  "python": 0.5524,
+  "native": 0.0565
+ }
+}

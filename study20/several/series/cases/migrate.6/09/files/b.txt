@@ -1,0 +1,2 @@
+table b
+  id int key

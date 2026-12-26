@@ -1,0 +1,16 @@
+title: Zoom buttons
+status: active
+priority: 3
+owner: zoe
+due: 2026-02-22
+labels: bug, ui
+needs: 9
+severity: low
+customer: Rose, Hill & Co
+
+2026-02-11 li-wei: opened
+2026-02-12 zoe: due none -> 2026-02-22
+2026-02-20 tom: severity none -> low
+2026-02-20 tom: customer none -> Rose, Hill & Co
+2026-03-05 tom: status open -> active
+2026-03-05 tom: worked 20m

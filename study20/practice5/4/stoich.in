@@ -1,0 +1,45 @@
+# molar masses
+mass H2O
+mass C6H12O6
+mass Ca(OH)2
+mass K4[Fe(CN)6]
+mass CuSO4.5H2O
+composition NaCl
+composition (NH4)2SO4
+# balancing
+balance H2 + O2 -> H2O
+balance Fe + O2 -> Fe2O3
+balance C3H8 + O2 -> CO2 + H2O
+balance KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2
+balance Ca3(PO4)2 + SiO2 + C -> CaSiO3 + P4 + CO
+balance Al + H2SO4 -> Al2(SO4)3 + H2
+# quantities
+yield 10 H2 of H2 + O2 -> H2O
+yield 100 CaCO3 of CaCO3 -> CaO + CO2
+limiting H2=5 O2=20 : H2 + O2 -> H2O
+limiting Zn=10 HCl=5 : Zn + HCl -> ZnCl2 + H2
+define Ph 77.106
+mass PhOH
+balance PhOH + Na -> PhONa + H2
+# errors
+mass Xx2
+mass H2(O
+mass H2O)
+mass (H]
+mass H0
+balance () -> ()
+mass 5
+mass h2o
+balance H2 + O2
+balance H2 + -> H2O
+balance H2 -> O2
+balance C + O2 -> CO + CO2
+yield ten H2 of H2 + O2 -> H2O
+yield 5 N2 of H2 + O2 -> H2O
+yield 5 H2
+limiting H2=5 : H2 + O2 -> H2O
+limiting H2=-1 O2=3 : H2 + O2 -> H2O
+limiting H2=5 N2=1 : H2 + O2 -> H2O
+define H 2
+define abc 4
+titrate HCl

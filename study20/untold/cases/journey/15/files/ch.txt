@@ -1,0 +1,23 @@
+stop P 5 Pine   Lane
+stop Q 5 Quay
+stop R 12 Ridge
+walk Q R 3
+service S1 bus 3 0.99 0.01
+call P - 12:00
+call Q 12:10 -
+service S2 bus 3 0.99 0.01
+call Q - 12:14
+call R 12:20 -
+service S3 bus 3 0.99 0.02
+call Q - 12:15
+call R 12:30 12:30
+call P 13:00 -
+service S4 bus 3 0.99 0.02
+call R - 12:13
+call P 12:40 -
+service S5 bus 3 0.99 0.02
+call R - 12:12
+call P 12:30 -
+service S6 bus 4 0.99 0.02
+call R - 00:00
+call P 00:30 -

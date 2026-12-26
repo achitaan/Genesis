@@ -1,0 +1,68 @@
+# Too early
+count
+election "Nobody" seats 0
+
+election "Allotment Committee" seats 3
+candidate ANN "Ann Archer" group north
+candidate BOB "Bob Baker" group north
+candidate CAT "Cat Cooper" group south
+candidate DAN "Dan Dyer" group south
+candidate EVE "Eve Ellis" group north
+candidate FAY "Fay Fisher" group east
+candidate ANN "Ann Again" group east
+limit north 2
+limit west 1
+count
+
+votes 30: ANN > BOB > EVE
+votes 8: ANN > CAT
+votes 11: BOB > EVE > ANN
+votes 14: CAT > DAN
+votes 9: DAN > CAT > FAY
+votes 9: EVE > BOB
+votes 6: FAY > DAN
+votes 2: FAY > FAY > ANN     # repeated
+votes 3: DAN > ZOE > ANN     # unknown
+votes 4: ZOE > ANN
+votes 1:
+votes 0: ANN
+votes many: ANN
+candidate GUS "Gus Grey" group east
+
+count
+support BOB
+support FAY
+support ZOE
+
+withdraw BOB
+withdraw BOB
+result
+support BOB
+limit north 1
+count
+
+# A tie that earlier rounds decide, then one only the list order can decide
+election "School Governors" seats 1
+candidate X "Xena Young" group staff
+candidate Y "Yusuf Zane" group staff
+candidate W "Wim Vos" group parents
+candidate V "Vera Udo" group parents
+votes 5: X
+votes 4: Y > X
+votes 1: V > Y
+votes 6: W
+count
+withdraw W
+withdraw V
+result
+
+# Not enough candidates for the seats
+election "Fete Panel" seats 3
+candidate P "Pam Orr" group all
+candidate Q "Quin Rae" group all
+votes 5: P > Q
+votes 2: Q
+count
+limit all 0
+result
+please stop

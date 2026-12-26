@@ -1,0 +1,131 @@
+== n.opus1.events
+1798205775.8 hand filer
+1798205891.2 hand csvsum
+1798205891.5 wait filer 0.1 1 'filer.py:669: shutil is not defined\n'
+1798205902.2 hand filer
+1798205924.2 wait csvsum 21.4 0 'csvsum.py: matches Python on 1300 inputs, 570 of 579 lines reached\n'
+1798206035.9 hand stock
+1798206036.1 wait filer 0.1 0 'filer.py: matches Python on 322 inputs, 619 of 646 lines reached\n'
+1798206036.2 wait csvsum 0.1 0 'csvsum.py: matches Python on 1300 inputs, 570 of 579 lines reached\n'
+1798206122.0 hand snips
+1798206122.3 wait filer 0.1 0 'filer.py: matches Python on 322 inputs, 619 of 646 lines reached\n'
+1798206122.4 wait csvsum 0.1 0 'csvsum.py: matches Python on 1300 inputs, 570 of 579 lines reached\n'
+1798206122.6 wait stock 0.2 0 'stock.py: matches Python on 1500 inputs, 657 of 673 lines reached\n'
+1798206137.9 wait snips 15.3 0 'snips.py: matches Python on 1500 inputs, 464 of 466 lines reached\n'
+1798206137.9 done
+== n.opus2.events
+1798205757.8 hand snips
+1798205866.3 hand stock
+1798205866.5 wait snips 0.1 1 'snips.py:137: these arguments of open() are not supported yet\n'
+1798205875.1 hand snips
+1798205875.4 wait stock 0.1 3 'the version of 13:37:46: stock.py:79: these arguments of open() are not supported yet\nstock.py: has changed since that build started, so this version is not built\n'
+1798205875.4 hand stock
+1798205884.8 wait snips 9.3 0 'snips.py: matches Python on 870 inputs, 470 of 475 lines reached\n'
+1798205988.3 hand csvsum
+1798205988.6 wait stock 0.1 1 'stock.py:220: json.loads is not supported yet\n'
+1798205988.7 wait snips 0.1 0 'snips.py: matches Python on 870 inputs, 470 of 475 lines reached\n'
+1798206009.2 hand stock
+1798206009.5 wait csvsum 0.1 0 'csvsum.py: matches Python on 1452 inputs, 541 of 548 lines reached\n'
+1798206009.6 wait snips 0.1 0 'snips.py: matches Python on 870 inputs, 470 of 475 lines reached\n'
+1798206136.3 hand filer
+1798206143.9 wait filer 7.4 1 'filer.py:378: shutil is not defined\n'
+1798206144.0 wait csvsum 0.2 0 'csvsum.py: matches Python on 1452 inputs, 541 of 548 lines reached\n'
+1798206144.2 wait stock 0.1 0 'stock.py: matches Python on 1500 inputs, 605 of 611 lines reached\n'
+1798206144.3 wait snips 0.1 0 'snips.py: matches Python on 870 inputs, 470 of 475 lines reached\n'
+1798206159.1 hand filer
+1798206196.9 wait filer 37.6 0 'filer.py: matches Python on 1429 inputs, 582 of 596 lines reached\n'
+1798206197.0 wait csvsum 0.1 0 'csvsum.py: matches Python on 1452 inputs, 541 of 548 lines reached\n'
+1798206197.1 wait stock 0.1 0 'stock.py: matches Python on 1500 inputs, 605 of 611 lines reached\n'
+1798206197.2 wait snips 0.1 0 'snips.py: matches Python on 870 inputs, 470 of 475 lines reached\n'
+1798206197.2 done
+== n.sonnet1.events
+1798205778.8 hand filer
+1798205838.6 hand csvsum
+1798205838.9 wait filer 0.1 1 'filer.py:423: shutil is not defined\n'
+1798205866.3 hand filer
+1798205866.6 wait csvsum 0.2 1 'csvsum.py:274: os.path is not supported yet\n'
+1798205898.1 hand filer
+1798205898.3 wait csvsum 0.1 3 'the version of 13:37:18: csvsum.py:274: os.path is not supported yet\ncsvsum.py: has changed since that build started, so this version is not built\n'
+1798205898.4 hand csvsum
+1798205930.5 wait filer 32.0 0 'the version of 13:37:46: filer.py:531: os.path is not supported yet\nfiler.py: matches Python on 307 inputs, 544 of 611 lines reached\n'
+1798206002.4 hand stock
+1798206002.7 wait filer 0.1 0 'filer.py: matches Python on 307 inputs, 544 of 611 lines reached\n'
+1798206002.8 wait csvsum 0.2 0 'csvsum.py: matches Python on 422 inputs, 451 of 498 lines reached\n'
+1798206061.1 hand snips
+1798206061.3 wait filer 0.1 0 'filer.py: matches Python on 307 inputs, 544 of 611 lines reached\n'
+1798206061.4 wait csvsum 0.1 0 'csvsum.py: matches Python on 422 inputs, 451 of 498 lines reached\n'
+1798206061.5 wait stock 0.2 1 'stock.py:396: json.loads is not supported yet\n'
+1798206074.5 wait snips 13.0 0 'snips.py: matches Python on 1349 inputs, 413 of 446 lines reached\n'
+1798206091.6 hand stock
+1798206091.8 wait filer 0.1 0 'filer.py: matches Python on 307 inputs, 544 of 611 lines reached\n'
+1798206091.9 wait csvsum 0.1 0 'csvsum.py: matches Python on 422 inputs, 451 of 498 lines reached\n'
+1798206101.5 wait stock 9.6 0 'stock.py: matches Python on 1500 inputs, 470 of 607 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+1798206101.6 wait snips 0.1 0 'snips.py: matches Python on 1349 inputs, 413 of 446 lines reached\n'
+1798206101.6 done
+== n.sonnet2.events
+1798205704.8 hand snips
+1798205761.5 hand stock
+1798205761.7 wait snips 0.1 1 'snips.py:130: these arguments of open() are not supported yet\n'
+1798205766.0 hand snips
+1798205766.2 wait stock 0.1 1 'stock.py:170: these arguments of open() are not supported yet\n'
+1798205823.6 hand stock
+1798205823.8 wait snips 0.1 1 'snips.py:162: os.path is not supported yet\n'
+1798205831.4 hand snips
+1798205831.6 wait stock 0.1 1 'stock.py:246: self.next_number may be bool or dict or float or int or list or none or str here, and += is not supported for that. If it only ever holds one of these, then values of different types were mixed on their way to it, for example in f(*values), in a list of different things or in a call through a table; pass that value separately there\n'
+1798205831.7 hand csvsum
+1798205831.9 wait stock 0.1 1 'stock.py:246: self.next_number may be bool or dict or float or int or list or none or str here, and += is not supported for that. If it only ever holds one of these, then values of different types were mixed on their way to it, for example in f(*values), in a list of different things or in a call through a table; pass that value separately there\n'
+1798205836.4 wait snips 4.5 1 'snips.py:170: os.path is not supported yet\n'
+1798205900.5 hand snips
+1798205901.0 wait csvsum 0.3 3 'the version of 13:37:11: csvsum.py:350: os.path is not supported yet\ncsvsum.py: has changed since that build started, so this version is not built\n'
+1798205901.4 wait stock 0.4 3 'the version of 13:37:03: stock.py:246: self.next_number may be bool or dict or float or int or list or none or str here, and += is not supported for that. If it only ever holds one of these, then values of different types were mixed on their way to it, for example in f(*values), in a list of different things or in a call through a table; pass that value separately there\nstock.py: has changed since that build started, so this version is not built\n'
+1798205901.5 hand stock
+1798205902.4 wait csvsum 0.5 3 'the version of 13:37:11: csvsum.py:350: os.path is not supported yet\ncsvsum.py: has changed since that build started, so this version is not built\n'
+1798205922.0 wait snips 19.7 0 'snips.py: matches Python on 310 inputs, 416 of 436 lines reached\n'
+1798205922.1 hand csvsum
+1798205922.5 wait stock 0.3 1 'stock.py:466: the attribute buffer of this value is not supported yet\n'
+1798205922.7 wait snips 0.2 0 'snips.py: matches Python on 310 inputs, 416 of 436 lines reached\n'
+1798205923.2 hand filer
+1798205946.9 wait filer 23.5 0 'filer.py: matches Python on 489 inputs, 509 of 561 lines reached\n'
+1798205947.0 wait csvsum 0.1 1 'csvsum.py:617: sys.stdout is not supported yet\n'
+1798205947.1 wait stock 0.1 1 'stock.py:466: the attribute buffer of this value is not supported yet\n'
+1798205947.2 wait snips 0.1 0 'snips.py: matches Python on 310 inputs, 416 of 436 lines reached\n'
+1798205952.3 hand stock
+1798205952.6 wait filer 0.2 0 'filer.py: matches Python on 489 inputs, 509 of 561 lines reached\n'
+1798205952.8 wait csvsum 0.1 3 'the version of 13:38:42: csvsum.py:617: sys.stdout is not supported yet\ncsvsum.py: has changed since that build started, so this version is not built\n'
+1798205965.4 wait stock 12.6 0 'stock.py: matches Python on 1500 inputs, 395 of 536 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+1798205965.5 wait snips 0.1 0 'snips.py: matches Python on 310 inputs, 416 of 436 lines reached\n'
+1798205965.6 hand csvsum
+1798205965.7 wait filer 0.1 0 'filer.py: matches Python on 489 inputs, 509 of 561 lines reached\n'
+1798205982.3 wait csvsum 16.5 1 'csvsum.py:3: text is always obj:bytes here, so this file function fails\n'
+1798205982.4 wait stock 0.1 0 'stock.py: matches Python on 1500 inputs, 395 of 536 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+1798205982.5 wait snips 0.1 0 'snips.py: matches Python on 310 inputs, 416 of 436 lines reached\n'
+1798205990.8 hand csvsum
+1798205991.0 wait filer 0.1 0 'filer.py: matches Python on 489 inputs, 509 of 561 lines reached\n'
+1798206003.6 wait csvsum 12.6 0 'csvsum.py: matches Python on 1260 inputs, 462 of 521 lines reached\n'
+1798206003.7 wait stock 0.1 0 'stock.py: matches Python on 1500 inputs, 395 of 536 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+1798206003.8 wait snips 0.1 0 'snips.py: matches Python on 310 inputs, 416 of 436 lines reached\n'
+1798206003.8 done
+== p.opus1.events
+1798205896.5 hand filer
+1798205990.1 hand csvsum
+1798206074.2 hand stock
+1798206090.6 hand snips
+1798206090.6 done
+== p.opus2.events
+1798205829.0 hand snips
+1798205898.7 hand stock
+1798206019.2 hand csvsum
+1798206108.9 hand filer
+1798206108.9 done
+== p.sonnet1.events
+1798205779.3 hand filer
+1798205827.9 hand csvsum
+1798205906.4 hand stock
+1798205918.1 hand snips
+1798205918.1 done
+== p.sonnet2.events
+1798205765.0 hand snips
+1798205811.9 hand stock
+1798205853.5 hand csvsum
+1798205904.9 hand filer
+1798205904.9 done

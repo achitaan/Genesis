@@ -1,0 +1,7 @@
+sounds aa
+
+
+class V = a aa ; long
+class W = aa a
+rule swap: V > W ! _#
+rule triple: a > @@@ / #_#

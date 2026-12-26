@@ -1,0 +1,49 @@
+# web shop, version 2
+table suppliers
+  id int key
+  name varchar(60) unique
+  country varchar(2) default 'DE'
+  parent int null -> suppliers.id
+
+table clients was customers note 'Everybody | with an account'
+  id int key
+  mail varchar(120) was email unique
+  name text default 'it''s # new'
+  phone varchar(20) null
+  index name
+
+table orders
+  id bigint key
+  client int was customer -> clients.id
+  placed timestamp
+  state varchar(10) note 'It''s open | sent' default 'a|b'
+  paid bool default true
+  total decimal(10,2) null
+  index client, placed
+  index state
+
+table articles
+  supplier int null -> suppliers.id
+  id int key
+  title varchar(60)
+  price decimal(10,2) null
+  weight decimal(6,3)
+  index supplier, title
+
+table items
+  id bigint key
+  order_id bigint -> orders.id
+  article int -> articles.id
+  amount bigint
+  price decimal(8,2)
+  unique order_id, article
+
+table stock
+  id int key
+  article int unique -> articles.id
+  place int -> places.id
+  number int default -1 note ''''
+
+table places note 'Shelf "A" to "Z"'
+  id int key
+  name text

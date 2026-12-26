@@ -1,0 +1,8 @@
+title: Speed up cart 5
+status: open
+priority: 4
+owner: li-wei
+labels: bug, slow-query, ui
+needs:
+
+2026-03-27 zoe: opened

@@ -1,0 +1,47 @@
+# samples
+text banana banana
+text abra abracadabra abracadabra
+text sea she sells sea shells by the sea shore; the shells she sells are sea shells for sure
+text tabs a\tb\nc\x00\x00\x00\x00d
+text empty
+repeat zeros 300 0
+repeat wave 40 ab-
+repeat bad many xyz
+text broken \xZZ
+# single codecs
+pack banana bwt
+pack banana mtf
+pack banana huff
+pack zeros rle
+pack zeros huff
+pack zeros lz
+pack tabs rle
+pack abra lz
+pack empty bwt+huff
+# chains
+pack sea lz+huff
+pack sea bwt+mtf+huff
+pack wave bwt+rle
+rank sea
+rank wave
+rank empty
+entropy sea
+entropy zeros
+entropy empty
+# decoding by hand
+unpack 0003 bwt
+unpack 00036e6e62616161 bwt
+unpack fd4102585953 rle
+unpack fd410558 rle
+unpack 0161 lz
+unpack 01610a01 lz
+unpack 01610a05 lz
+unpack 0500 huff
+unpack ff huff
+unpack xyz rle
+unpack 0003616263 bwt
+# mistakes
+pack sea zip
+pack nothing rle
+pack sea
+shrink sea

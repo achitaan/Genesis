@@ -1,0 +1,1 @@
+q.csv --by note --calc max:v --where 'v>-0.004' --where name!= --places 3

@@ -1,0 +1,118 @@
+Please change the program "library" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+Reports. The library must report what happened in a span of days.
+
+The new command is "report members DAY DAY" or "report authors DAY DAY"; any other word than members or authors is a bad field. Both DAYs are numbers from 1 to 9999 and can also be in the future. The report is about everything that happened from the first DAY to the second DAY, both included. Error: "day DAY is before day DAY", with the second one first, if the second one is before the first one. What was taken back with undo, and not done again, has not happened.
+
+1. "report members" prints a table with the columns "member", "lent", "returned", "lost", "fees", "paid", "waived", "blocks". For each member:
+   - lent, returned and lost are the numbers of these commands that were done for him in these days;
+   - fees is the sum of all fees he got in these days (from return and lost), paid the sum of what he paid, waived the sum of what was waived, together with the rests of less than one hundredth that were forgiven after a pay;
+   - blocks is how many times he was blocked in these days, by the command block or by themselves, also if this did not make the last day of a block later.
+   There is a line for every member, by name, for whom at least one of these things happened in these days (also a member for whom only a block was made, for example); extend, reserve, cancel, unblock and other things do not count. The last line is "total" with the sums of all columns. If there is no line for a member, it prints only "nothing happened".
+
+2. "report authors" prints a table with the columns "author", "loans", "fees". It is about the loans that began in these days (lend) and the fees that members got in these days (from return and lost), whenever the loans began. For each author, by name, loans is the number of such loans of his books; a loan of a book with several authors counts fully for each one of them. A fee for a book with several authors is divided into equal parts among them, exactly. fees is the sum of these parts, in the form that amounts have now, as in "0.33+1/3". It counts who the authors of a book are at the time of the report, so that an author added with credit also gets a part of older fees.
+   There is a line for every author of a book for which there was such a loan or such a fee. The last line is "total": in loans the number of loans, each loan counted only once, and in fees the sum of all fees. If there is no line for an author, it prints only "nothing happened".
+
+In both tables the first column is left-aligned, all others are right-aligned.
+
+Example input:
+
+    kind novel 5 1 0.50/3
+    kind film 2 0 1
+    group adult 3 100 20
+    group child 2 50 20
+    book emma novel austen 9.99 1 Emma
+    book omens novel pratchett+gaiman 12 2 Good Omens
+    book north film hitchcock 6 2 North by Northwest
+    member anna adult
+    member bert child
+    member carl adult
+    report members 1 1
+    lend anna emma
+    lend anna omens
+    lend bert omens
+    report authors 1 01
+    report authors 2 9
+    day 7
+    return anna emma
+    return bert omens
+    pay anna 0.16
+    block carl 3
+    block carl 1
+    undo
+    lend carl emma
+    unblock carl
+    lend carl emma
+    undo
+    day 19
+    return anna omens
+    waive anna omens
+    day 20
+    lend bert north
+    lost bert north
+    report members 1 20
+    report members 7 7
+    report authors 1 20
+    credit omens kidby
+    report authors 7 19
+    report members 9 5
+    report kinds 5 9
+    report authors 21 9999
+    report members 21 30
+Output:
+
+    nothing happened
+    copy 1 until day 6
+    copy 1 until day 6
+    copy 2 until day 6
+    author    loans fees
+    austen        1 0.00
+    gaiman        2 0.00
+    pratchett     2 0.00
+    total         3 0.00
+    nothing happened
+    day 7: emma of anna is late
+    day 7: omens of anna is late
+    day 7: omens of bert is late
+    late by 1 days, fee 0.16+2/3
+    late by 1 days, fee 0.08+1/3
+    anna owes 0.00
+    blocked until day 10
+    blocked until day 10
+    undone: block carl 1
+    line 24: carl is blocked until day 10
+    copy 1 until day 12
+    undone: lend carl emma
+    late by 13 days, fee 2.16+2/3
+    blocked for novel until day 33
+    2.16+2/3 waived
+    copy 1 until day 22
+    fee 6.00
+    blocked for film until day 34
+    member lent returned lost     fees paid   waived blocks
+    anna      2        2    0 2.33+1/3 0.16 2.17+1/3      1
+    bert      2        1    1 6.08+1/3 0.00     0.00      1
+    carl      0        0    0     0.00 0.00     0.00      1
+    total     4        3    1 8.41+2/3 0.16 2.17+1/3      3
+    member lent returned lost     fees paid   waived blocks
+    anna      0        1    0 0.16+2/3 0.16 0.00+2/3      0
+    bert      0        1    0 0.08+1/3 0.00     0.00      0
+    carl      0        0    0     0.00 0.00     0.00      1
+    total     0        2    0     0.25 0.16 0.00+2/3      1
+    author    loans     fees
+    austen        1 0.16+2/3
+    gaiman        2 1.12+1/2
+    hitchcock     1     6.00
+    pratchett     2 1.12+1/2
+    total         4 8.41+2/3
+    omens is by pratchett, gaiman and kidby
+    author    loans     fees
+    austen        0 0.16+2/3
+    gaiman        0     0.75
+    kidby         0     0.75
+    pratchett     0     0.75
+    total         0 2.41+2/3
+    line 39: day 5 is before day 9
+    line 40: bad field kinds
+    nothing happened
+    nothing happened

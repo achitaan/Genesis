@@ -1,0 +1,27 @@
+; the chess club
+$ORIGIN Club.Example.
+$TTL 2h
+club.example.  SOA ns1 post.club.example. 2024010101 3h 15m 1w 1h
+@     NS   ns1
+      NS   ns.provider.net.
+      MX   10 mail
+      MX   20 mail.backup.example.
+      TXT  "v=spf1 mx, a" "say ""hi"
+ns1   A    192.0.2.1
+mail  A    192.0.2.2
+      30m  A 192.0.2.10
+www   CNAME web
+web   A    192.0.2.3
+*.lan 60 a 10.1.0.1
+      txt  plain "two words" back\slash
+deep.under.here TXT x
+youth NS   ns1.youth
+      NS   ns1
+ns1.youth A 192.0.2.77
+$ORIGIN sub.club.example.
+_x-1  1h30m MX 5 @
+@     A 192.0.2.40
+ext   CNAME www.example.org.
+off   CNAME nothing.example.org.
+far   CNAME www.elsewhere.test.
+wild  CNAME anything.lan.club.example.

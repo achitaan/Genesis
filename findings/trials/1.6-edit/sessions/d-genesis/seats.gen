@@ -1,0 +1,99 @@
+@{
+ l=split(s,"\n")
+ h=words(l[0])
+ cap=nat(h[0],1000)
+ span=nat(h[1],100000)
+ ?z["free"]=cap
+ fuel=words(s)
+ for [t:0..1000000000,op,u,n:1..2000] in rows(s+"\n0 end x",1) {
+  ?z["go"]=1
+  for x in fuel {
+   if ?z["go"]==0 {continue}
+   q=str(?z["qh"])
+   if ?z["qh"]<?z["qt"] and ?dead[q]==1 {?z["qh"]+=1 continue}
+   if ?z["qh"]<?z["qt"] and ?size[$q[q]]<=?z["free"] {
+    v=$q[q]
+    ?z["qh"]+=1
+    ?z["wait"]-=1
+    ?z["free"]-=?size[v]
+    $st[v]="holding"
+    k=str(?z["ht"])
+    ?z["ht"]+=1
+    $hold[k]=v
+    ?end[k]=?z["now"]+span
+    ?mine[v]=?z["ht"]
+    emit(?z["now"],v,"held",?size[v])
+    continue
+   }
+   k=str(?z["hh"])
+   v=$hold[k]
+   if op!="end" and ?z["hh"]<?z["ht"] and ?end[k]<=t {
+    ?z["hh"]+=1
+    if $st[v]=="holding" and ?mine[v]==?z["hh"] {
+     ?z["area"]+=mul(max(0,cap-?z["free"]),max(0,?end[k]-?z["now"]))
+     ?z["now"]=?end[k]
+     $st[v]=""
+     ?z["free"]+=?size[v]
+     emit(?z["now"],v,"expired")
+    }
+    continue
+   }
+   ?z["go"]=0
+  }
+  if op=="end" {continue}
+  ?z["area"]+=mul(max(0,cap-?z["free"]),max(0,t-?z["now"]))
+  ?z["now"]=t
+  was=$st[u]
+  if op=="hold" {
+   if was!="" or n>cap {emit(t,u,"denied") continue}
+   ?size[u]=n
+   if ?z["wait"]==0 and n<=?z["free"] {
+    ?z["free"]-=n
+    $st[u]="holding"
+    k=str(?z["ht"])
+    ?z["ht"]+=1
+    $hold[k]=u
+    ?end[k]=t+span
+    ?mine[u]=?z["ht"]
+    emit(t,u,"held",n)
+   } else {
+    $st[u]="waiting"
+    $q[str(?z["qt"])]=u
+    ?at[u]=?z["qt"]
+    ?z["qt"]+=1
+    ?z["wait"]+=1
+    emit(t,u,"waiting")
+   }
+   continue
+  }
+  if op=="pay" and was=="holding" {$st[u]="paid" emit(t,u,"paid",?size[u]) continue}
+  if op=="cancel" and was!="" {
+   if was=="waiting" {?dead[str(?at[u])]=1 ?z["wait"]-=1} else {?z["free"]+=?size[u]}
+   $st[u]=""
+   emit(t,u,"cancelled")
+   continue
+  }
+  if op=="extend" and was=="holding" {
+   k=str(?z["ht"])
+   ?z["ht"]+=1
+   $hold[k]=u
+   ?end[k]=t+span
+   ?mine[u]=?z["ht"]
+   emit(t,u,"extended")
+   continue
+  }
+  if op=="release" {
+   if was=="holding" or was=="paid" {
+    if n>=1 and n<?size[u] {
+     ?size[u]-=n
+     ?z["free"]+=n
+     emit(t,u,"released",n)
+     continue
+    }
+   }
+  }
+  emit(t,u,"denied")
+ }
+ for u in sortedKeys(st) {if $st[u]!="waiting" and $st[u]!="" {?sum[$st[u]]+=?size[u]}}
+ emit("free",?z["free"],"held",?sum["holding"],"paid",?sum["paid"],"waiting",?z["wait"],"use",mulDiv(?z["area"],100,max(1,mul(max(0,cap),?z["now"]))))
+}

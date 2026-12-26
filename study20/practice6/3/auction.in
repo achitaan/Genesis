@@ -1,0 +1,46 @@
+# evening sale
+lot L1 start=20 reserve=100 closes=20:00:00 Brass ship's telescope
+lot L2 start=300 buy=900 closes=20:05:00 Walnut writing desk
+lot L3 start=5 closes=20:10:00 Box of old postcards
+lot L4 start=1000 reserve=6000 buy=9000 closes=20:30:00 Signed oil painting
+lot L5 start=50 closes=20:15:00 Tin toy train
+lot L1 start=1 closes=21:00:00 Duplicate lot
+lot L6 start=50 buy=40 closes=21:00:00 Silly price
+lot L7 start=ten closes=21:00:00 Bad number
+lot L8 closes=21:00:00 No start
+user ana 2000
+user bo 800
+user cy 20000
+user di 100
+user ed -5
+19:00:00 bid ana L1 60
+19:01:00 bid bo L1 40
+19:02:00 bid bo L1 60
+19:03:00 bid bo L1 61
+19:04:00 watch L1
+19:05:00 bid ana L1 150
+19:06:00 bid cy L4 4000
+19:07:00 bid ana L4 1500
+19:08:00 buy ana L2
+19:09:00 buy bo L2
+19:10:00 bid bo L3 10
+19:11:00 bid di L3 500
+19:12:00 bid cy L5 75
+19:13:00 retract cy L5
+19:14:00 retract cy L5
+19:15:00 bid di L5 55
+19:00:00 bid ana L5 70
+19:59:00 bid bo L1 200
+20:00:30 bid ana L1 250
+20:00:45 retract ana L1
+20:02:00 bid ed L1 500
+20:05:00 bid cy L2 400
+20:06:00 bid zed L3 50
+20:07:00 bid cy L9 50
+20:08:00 sell cy L3
+20:09:30 bid ana L3 30
+20:12:00 buy cy L5
+20:20:00 bid cy L4 7000
+20:21:00 buy ana L4
+20:25:00 watch L4
+25:00:00 watch L1

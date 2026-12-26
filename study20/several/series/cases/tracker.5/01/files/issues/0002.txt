@@ -1,0 +1,9 @@
+title: Wrong colour
+status: active
+priority: 1
+owner: bob
+labels: bug
+needs:
+severity: high
+
+2026-03-09 bob: opened

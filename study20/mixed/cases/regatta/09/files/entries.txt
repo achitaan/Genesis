@@ -1,0 +1,46 @@
+regatta Harbour Week
+discards 4 8
+class Fas1 Fast 1028
+class Fas2 Fast 1147
+class Fas3 Fast 1254
+class Slo1 Slow 851
+boat IRL38-1 Fas2 Flo Cole
+boat NED97-2 Fas2 Ed Kim
+boat D45-3 Fas3 Flo Cole
+boat D59-4 Fas2 Pia Dunn
+boat NED91-5 Fas3 Flo Wick
+boat IRL8-6 Fas2 Kai Cole
+boat GBR46-7 Fas3 Flo Cole
+boat D69-8 Fas3 Quin Wick
+boat D80-9 Fas3 Quin Reed
+boat IRL67-10 Fas3 Di Wick
+boat IRL38-11 Fas2 Ida Wick
+boat GBR71-12 Fas1 Pia Cole
+boat IRL75-13 Fas2 Ann Vance
+boat NED8-14 Fas1 Tom Cole
+boat IRL98-15 Fas1 Nia Holm
+boat NED85-16 Fas3 Bo Kim
+boat GBR46-17 Fas3 Sue Stone
+boat NED84-18 Fas2 Lea Reed
+boat GBR15-19 Fas2 Di Holm
+boat D80-20 Fas1 Kai Kim
+boat GBR37-21 Slo1 Gus Roe
+boat IRL24-22 Slo1 Quin Roe
+boat IRL16-23 Slo1 Pia Cole
+boat GBR77-24 Slo1 Flo Ames
+boat NED74-25 Slo1 Bo Young
+boat IRL97-26 Slo1 Hal Young
+boat IRL47-27 Slo1 Ann Roe
+boat D44-28 Slo1 Di Roe
+boat IRL11-29 Slo1 Ida Kim
+boat GBR88-30 Slo1 Bo Vance
+boat IRL95-31 Slo1 Cy Young
+boat D57-32 Slo1 Pia Young
+boat NED61-33 Slo1 Ann Lee
+boat IRL58-34 Slo1 Flo Dale
+boat GBR90-35 Slo1 Ann Marsh
+boat D77-36 Slo1 Bo Ames
+boat GBR70-37 Slo1 Ole Ames
+boat GBR49-38 Slo1 Bo Dunn
+boat D69-39 Slo1 Sue Young
+boat NED90-40 Slo1 Ann Kim

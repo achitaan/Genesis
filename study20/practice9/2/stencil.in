@@ -1,0 +1,55 @@
+{
+  "shop": "Fern & Thistle",
+  "owner": {"name": "ada lovelace", "email": ""},
+  "items": [
+    {"name": "trowel", "qty": 3, "price": 7.5, "tags": ["tool", "steel"]},
+    {"name": "seeds <mix>", "qty": 12, "price": 1.25, "tags": []},
+    {"name": "barrel", "qty": 1, "price": 1049, "tags": ["water"]}
+  ],
+  "returns": [],
+  "vip": true
+}
+=== header
+{# A comment that should vanish #}
+{{ shop }} / {{ owner.name | title }}
+Contact: {{ owner.email | default:"(none on file)" }}
+VIP: {{ vip }}   Lines: {{ items | length }}
+=== invoice
+{% set total = 0 -%}
+{% for it in items -%}
+{{ loop.index }}. {{ it.name | pad:14 }} {{ it.qty | right:3 }} x {{ it.price | money | right:9 }}
+{%- set cost = it.qty * it.price %} = {{ cost | money | right:9 }}
+{% endfor -%}
+Total: {{ items | sum:"qty" }} units
+First item: {{ items.0.name }} ({{ items.0.tags | join:"/" }})
+=== conditions
+{% for it in items | sort:"price" -%}
+{% if it.price > 100 %}dear{% elif it.price >= 5 and not (it.qty > 5) %}fair{% else %}cheap{% endif %}: {{ it.name | upper }}
+{% endfor -%}
+{% for r in returns %}{{ r }}{% else %}No returns.{% endfor %}
+=== html
+<ul>
+{% for it in items %}  <li class="{% if loop.first %}first{% elif loop.last %}last{% else %}mid{% endif %}">{{ it.name | escape }}</li>
+{% endfor %}</ul>
+=== arithmetic
+{{ (2 + 3) * 4 - 6 / 4 }} {{ -3 + 10 }} {{ "n=" + 4 }} {{ "steel" in items.0.tags }}
+{{ "abc" | reverse }} {% for c in "hi" %}[{{ c }}]{% endfor %}
+=== undefined
+Hello {{ nobody }}
+=== divide
+line one
+{{ 1 / 0 }}
+=== unclosed block
+{% if vip %}
+still open
+=== unclosed brace
+fine
+{{ shop
+=== bad filter
+{{ shop | shout }}
+=== bad tag
+{% repeat 3 %}
+=== bad type
+{% for x in 5 %}{% endfor %}
+=== last
+Thanks for visiting {{ shop | escape }}.

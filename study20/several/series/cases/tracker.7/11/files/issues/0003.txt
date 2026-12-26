@@ -1,0 +1,11 @@
+title: Describe the search API
+status: open
+priority: 4
+owner:
+due: 2026-02-16
+labels: api, docs
+needs: 2, 5
+
+2026-01-08 tom: opened
+2026-01-20 tom: says Wait for the new index
+2026-02-02 mia: due none -> 2026-02-16

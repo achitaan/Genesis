@@ -1,0 +1,66 @@
+Please change the program "migrate" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+Tables that only join two others, or that hold something per day and place, have no column of their own that could be the key. A key can now consist
+of several columns.
+
+1. THE KEY LINE
+    key NAME, NAME...                    the key of the table, over two or more columns, none of them twice
+- It is a line of a table like `index` and may stand anywhere below its table line. White space around the commas does not matter. With only one name,
+  or with a name twice, it is a syntax error. A line that begins with the word key is from now on never a column. (Columns named key do not occur.)
+- A table needs exactly one key: either one column with the modifier `key`, or one key line. In all other cases (none, several, or both) a table that
+  has columns gets the known problem `table T needs one key`.
+- New problems at a key line: first `unknown column T.C`, one line for each column of the key that the table does not have, in the order written; then
+  `key column T.C may be empty`, one line for each column of the key that has the modifier `null`, in the order written. Otherwise the columns of the
+  key may have all modifiers but `key`.
+- A reference still needs a column with the modifier `key`. If it leads to a column of a key line, the problem is `X.Y is not a key` as before.
+  The columns of a key line may themselves refer to other tables.
+
+2. STANDARD FORM AND DESCRIPTION
+- In standard form the line `key a, b`, with the columns in the order written and indented like the others, stands directly after the columns of the
+  table and before its indexes.
+- check: the output stays as it is; a key is not counted as an index.
+- docs, markdown: in the table of columns `Key` is `yes` for each column of a key line. If the table has a key line, `- key: a, b` with its columns
+  stands before the lines of the indexes, in the same list (with the empty line before the list, also if there are no indexes).
+- docs, json: the member `key` of a column is true for each column of a key line. Each table gets a new member `key` between `note` and `columns`:
+  the list of the names of its key columns, of a key line in the order written, for a column with `key` just this one.
+
+3. SQL
+In CREATE TABLE (also in the one with which sqlite builds a table anew) a key line becomes a last line after all columns, with the names in quotes as
+usual: `  PRIMARY KEY ("day", "place")`. So the line of the last column now ends with `,`. The columns of the key get ` NOT NULL` like all others that
+are not null. Nothing else in SQL changes.
+
+4. CHANGES
+As before, the key of a kept table cannot change: `cannot change the key of T` is given if the key columns of the new form are not the same or renamed
+ones in the same order, or if one form has a key line and the other a column with `key`. This holds for --down in the same way. A column of a key
+line can be renamed, and its type and default can be altered.
+
+5. EXAMPLE
+`python3 migrate/main.py diff old.txt new.txt --format sql --dialect postgres` with the files old.txt and new.txt:
+    table places                table places
+      id int key                  id int key
+
+                                table visits
+                                  key day, place
+                                  day date
+                                  place int -> places.id
+                                  number int default 0
+                                  index place
+prints
+    CREATE TABLE "visits" (
+      "day" DATE NOT NULL,
+      "place" INTEGER NOT NULL REFERENCES "places" ("id"),
+      "number" INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY ("day", "place")
+    );
+    CREATE INDEX "ix_visits_place" ON "visits" ("place");
+and `python3 migrate/main.py format new.txt` prints
+    table places
+      id int key
+    (an empty line)
+    table visits
+      day date
+      place int -> places.id
+      number int default 0
+      key day, place
+      index place

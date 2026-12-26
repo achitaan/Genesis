@@ -1,0 +1,20 @@
+sounds ts tl kw hl sh
+class I = i e        ; front
+class A = a o u
+class V = I A
+class T = t k kw p
+class S = ts sh f h
+class N = n m
+class X = T S N l r s
+rule palatal: T > S / _i, _e X ! s_
+rule lateral: tl > hl / V_, _#
+rule assim: n > m / _p, _m
+stage Old
+rule double: TV > @@ / #_n
+rule metathesis: ls > sl
+rule kw: k > kw / _uV
+rule apocope: V > 0 / VX(X)_#
+stage Mid
+rule cluster repeat: X > 0 / _XX, #_X ! _s, #_l
+rule echo: 0 > i / X_l#, s_n
+rule hiatus: 0 > h / V_V ! _I

@@ -1,0 +1,104 @@
+stock - a small stock book
+
+Write the command line program "stock". It keeps the items of a store room in a JSON file, books what comes in and
+goes out in several places, and keeps a log of all changes.
+
+COMMAND LINE
+  stock [--store FILE] [--log FILE] COMMAND ...      (FILEs by default stock.json and stock.log)
+  init [--place PLACE] [--force]
+  add SKU NAME [--unit UNIT] [--min N] [--price PRICE] [--tag TAG]... [--update]
+  remove SKU [--force]
+  receive SKU QTY [--at PLACE] [--note TEXT]         issue and count have the same form
+  move SKU QTY FROM TO [--note TEXT]
+  apply FILE... [--keep-going] [--rejects FILE]
+  list [--tag TAG]... [--at PLACE] [--low] [--sort KEY] [--reverse] [--format text|json]
+  log [--sku SKU] [--kind KIND]... [--last N]
+  export FOLDER
+--store and --log stand before COMMAND. After it its options and arguments may come in any order, but the arguments
+stand together. An option and its value are two arguments; the forms --name=VALUE, shortened names and values that
+begin with "-" are not used, except the FILE "-" of apply. If an option without "..." is given twice, the last one
+counts. SKU is one or more of A-Z, 0-9 and "-", not beginning with "-". PLACE, FROM, TO, UNIT and TAG are one or more
+of a-z, 0-9, "-" and "_", beginning with a letter. QTY and N are whole numbers, digits only; 0 is allowed except for
+the QTY of receive, issue and move. PRICE is digits, optionally followed by "." and one or two digits. KIND is
+receive, issue, move, count or remove. KEY is sku, name, quantity or value. NAME and TEXT are any text without tabs
+and line breaks. Whatever does not fit this, a missing or unknown command, option, argument or value, and --rejects
+without --keep-going are usage errors.
+
+STORE (left, an example) AND LOG
+{                          The store has exactly this form: two more spaces for each level, every member and element
+  "place": "main",         on a line of its own, but [] and {} if empty; the keys in this order; items, places and
+  "next": 4,               tags sorted by ASCII code; in strings \" and \\ for double quote and backslash; a line
+  "items": {               feed at the end.
+    "B-10": {              "place" is the default place, used wherever no place is given. "next" is the number of the
+      "name": "Bolt M10",  next log line. "price" always has two digits after the point and no needless zeros in
+      "unit": "pcs",       front: 007 is "7.00", 0.5 is "0.50". "places" holds only quantities above 0; a place
+      "min": 30,           disappears when it gets to 0. The quantity of an item is the sum over its places. An item
+      "price": "0.25",     is low if its quantity is below its "min". A store that the program finds is always correct
+      "tags": [            and in this form.
+        "metal",
+        "small"            Every change of a quantity adds one line to the log, with seven fields separated by tabs:
+      ],                   number (from "next", which then goes up by 1), kind, SKU, place, difference with sign
+      "places": {          (+5, -3, +0), quantity now in this place, and note (may be empty). Lines are only added at
+        "main": 40,        the end, except by init. The log is made when it is first needed.
+        "van": 6
+      }                    Folders for the store, the log and all other files that are written are made if they are
+    }                      missing.
+  }
+}
+
+COMMANDS (all but init need the store)
+init: makes a store without items, with PLACE (default main) and "next" 1, and deletes the log if there is one. If the
+  store exists this is an error, unless --force is given; then it is replaced. Prints "created FILE", the store's path.
+add: adds an item; UNIT is pcs, N 0 and PRICE 0.00 if not given. A TAG given twice counts once. Prints "added SKU". An
+  error if the SKU exists. With --update the SKU must exist: NAME replaces its name, and only the options given
+  replace their values (the --tag options together replace all tags); places stay. Prints "updated SKU".
+remove: removes an item. If it has any stock this is an error, unless --force is given; then one log line of the kind
+  remove, without a note, is written for each of its places, sorted, down to 0. Prints "removed SKU".
+receive: adds QTY in PLACE. Prints "SKU PLACE: BEFORE -> AFTER", such as "B-10 main: 40 -> 50".
+issue: takes QTY from PLACE; an error if there is less. Prints the same kind of line.
+count: sets the quantity in PLACE to QTY; the difference is logged, also if it is +0. Prints the same kind of line.
+move: takes QTY from FROM and adds it in TO: two log lines of the kind move, both with the note, and two printed lines
+  as above, each time FROM first. An error if FROM has less or FROM and TO are the same.
+After receive, issue, count and move, if the item is low now and was not before, one more line is printed:
+  "low SKU: QUANTITY of MIN", such as "low B-10: 26 of 30".
+apply: carries out movements from text files, the FILEs in the order given; "-" is stdin (at most once). Spaces around a
+  line are ignored, and so are empty lines and lines that begin with "#". The others are words separated by spaces:
+    receive SKU QTY PLACE [NOTE...]     (also issue and count)        move SKU QTY FROM TO [NOTE...]
+  A place may be "-" for the default place; the words of the note are joined with one space each. The effect on store
+  and log is that of the commands above. A line is bad if it does not have this form, with words as described under
+  COMMAND LINE, or if the command would be an error at this point. Without --keep-going a bad line is an error, and
+  nothing at all is changed, not even by the lines before it. With --keep-going bad lines change nothing and the others
+  are carried out; --rejects FILE then writes a new FILE (also if no line is bad) with a line "PATH:LINE: TEXT" for
+  each bad one: PATH as given ("-" for stdin), LINE counting every line of that file from 1, TEXT the line without
+  spaces around it. Prints only "applied 5, rejected 1" and then "low" lines as above, sorted by SKU, for the items
+  that are low after the whole command and were not before it.
+list: shows items with sku, name, quantity, unit and value (quantity times price, two digits after the point). --tag:
+  only items with this tag, if repeated with all of them. --low: only low items. --at: only items that are in PLACE,
+  and quantity and value are for PLACE alone; whether an item is low still depends on its whole quantity. Order: by KEY
+  ascending (default sku; texts by ASCII code, quantity and value as numbers), equal ones by sku; --reverse turns the
+  finished list round. text: "SKU  NAME  QUANTITY UNIT  VALUE" with one or two spaces as shown and no alignment, at
+  the end "items 3, value 25.00" with the number and total value of the items shown. json: a list of objects with the
+  five keys sku, name, quantity, unit, value, laid out like the store; quantity a number, value a string; [] if empty.
+log: prints the lines of the log, unchanged, that fit --sku and --kind (if repeated, one of them), and with --last only
+  the last N of those. Nothing if there is no log.
+export: writes to FOLDER, for each place that holds stock, PLACE.csv with the line "sku,name,quantity,unit" and a line
+  for each item there, sorted by SKU (a field is in double quotes, with its double quotes doubled, only if it contains
+  a comma or a double quote); and, if any item is low, orders.txt with a line "SKU MISSING UNIT" for each low item,
+  sorted by SKU, MISSING being min less quantity. Files directly in FOLDER that end in .csv, and orders.txt, are
+  deleted if they are not written now; all else stays. Prints "deleted FOLDER/NAME" for each file deleted, then "wrote
+  FOLDER/NAME" for each written, each group sorted by NAME. An error if FOLDER is a file.
+
+EXIT STATUS
+0 if all went well, also if --keep-going rejected lines. 2 for usage errors. 1 for all other errors: the store is
+missing, the SKU is not in it, a FILE of apply cannot be read, and those named above. With 1 and 2 stdout is empty and
+no file is written, changed or deleted. Error messages go to stderr.
+
+EXAMPLE, with stock.json as shown above and these lines in stock.log (with tabs)
+1	receive	B-10	main	+46	46	
+2	move	B-10	main	-6	40	for Tom
+3	move	B-10	van	+6	6	for Tom
+$ stock issue B-10 20 --note 'order 118'
+B-10 main: 40 -> 20
+low B-10: 26 of 30
+Then in stock.json "next" is 5 and "main" is 20, all else is as before, and stock.log has this line more:
+4	issue	B-10	main	-20	20	order 118

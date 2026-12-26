@@ -1,0 +1,1 @@
+check films --max-rate 15 --ignore short extra.vtt

@@ -1,0 +1,71 @@
+-- operation without a home
+  create orphan
+up
+undo
+migration 1 accounts
+  create users
+  add users.email text not null default ''
+  add users.age integer
+  index users.email unique
+  create orders
+  add orders.user_id integer references users
+  add orders.total integer not null default 0
+migration 3 cleanup
+  unindex users.email
+  remove orders.total
+  remove users.age
+  create audit
+  add audit.at timestamp
+  drop audit
+migration 2 indexes
+  index orders.total
+  add orders.tax money not null default 0.00
+  add orders.paid boolean default false
+migration 2 duplicate
+plan
+up 1
+schema
+status
+up
+schema users
+undo
+down
+schema
+down 9
+down 2
+schema
+
+-- errors while parsing mark a migration as broken
+migration 9 broken
+  explode users
+  add users
+  add users.x blob
+  add users.x text sometimes
+  add users.Bad text
+  drop users now
+  remove age
+  index users.age fast
+status
+up
+migration zero nothing
+sideways 3
+schema ghosts
+
+-- a failing migration leaves no trace
+migration 5 failing
+  create ignored
+  drop users
+up
+plan
+migration 4 archive
+  remove orders.user_id
+  drop users
+  create users
+  create users
+up
+status
+schema
+migration 3 again
+migration 8 late
+  add users.nick text not null
+  id

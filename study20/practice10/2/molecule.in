@@ -1,0 +1,53 @@
+# masses and composition
+mass H2O
+mass Ca3(PO4)2
+mass CuSO4.5H2O
+element D 2.0141
+mass D2O
+alias Ph C6H5
+alias Me CH3
+composition PhCOOMe
+composition K4[Fe(CN)6]
+composition SO4^2-
+# oxidation states
+oxidation KMnO4
+oxidation Cr2O7^2-
+oxidation H2O2
+oxidation NaH
+oxidation Fe^3+
+oxidation S8
+unsaturation C6H6
+unsaturation C8H10N4O2
+convert C6H12O6 18 g
+convert NaCl 0.25 mol
+empirical C=40.0 H=6.71 O=53.29 mm=180.16
+empirical Fe=69.94 O=30.06
+# balancing
+balance C3H8 + O2 -> CO2 + H2O
+balance Fe + O2 -> Fe2O3
+balance KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2
+balance MnO4^- + Fe^2+ + H^+ -> Mn^2+ + Fe^3+ + H2O
+balance Cu + Ag^+ -> Cu^2+ + Ag
+balance Zn^2+ + e^- -> Zn
+react H2 + O2 -> H2O ; H2=10 O2=64
+react N2 + H2 -> NH3 ; N2=28 H2=10
+# things that go wrong
+mass Xx2
+mass Ca3(PO4
+mass H2O)
+mass 2
+mass h2o
+composition SO4^--
+element C 12
+alias C CH3
+balance H2 + O2 -> CO2
+balance C + O2 -> CO + CO2
+balance H2O -> H2
+balance H2 + O2
+react H2 + O2 -> H2O ; H2=1
+react H2 + O2 -> H2O ; H2=1 N2=4
+convert H2O -3 g
+empirical C=50 H=10
+unsaturation NaCl
+oxidation FeS2
+dissolve NaCl

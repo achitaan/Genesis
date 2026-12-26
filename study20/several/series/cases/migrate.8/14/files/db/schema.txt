@@ -1,0 +1,15 @@
+table kinds
+  code enum(a,b,c) key
+  title enum(one,two)
+  unique title
+
+table items
+  id int key
+  kind enum(a,b,c) null -> kinds.code
+  size enum(tiny,small) null default 'tiny'
+  look enum(red,green)
+  use varchar(5) null
+  way enum(down,left,up) note 'Where to'
+  mark int null
+  state enum(new,old) default 'new' note 'Of the item'
+  index kind

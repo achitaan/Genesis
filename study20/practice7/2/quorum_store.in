@@ -1,0 +1,60 @@
+put a early 1
+cluster a b c d e
+cluster f
+config n=3 r=2 w=2
+config r=4
+config n=9
+config z=1
+put a cart apple
+put b user alice
+get c cart as c1
+put c cart apple+pear ctx=c1
+get a cart
+show cart
+crash b
+put a cart plum ctx=c1
+get a cart
+crash c
+put a user bob
+get a user
+show user
+put b cart x
+restart b
+restart c
+sync
+get e cart as merged
+put e cart merged-cart ctx=merged
+get a cart
+partition a,b | c,d,e
+put a color red
+put d color blue
+get a color
+get d color
+heal
+sync
+get b color as col
+put b color purple ctx=col
+get d color
+del a user
+get b user
+config n=3 r=1 w=1
+partition a
+put a solo yes
+get a solo
+get b solo
+heal
+sync
+get b solo
+config n=3 r=3 w=2
+crash b
+put d cart late ctx=merged
+crash a
+restart b
+get d cart
+restart a
+put a cart y ctx=nothing
+put a user y ctx=merged
+get z cart
+put a key with spaces
+merge a b
+show

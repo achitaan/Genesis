@@ -1,0 +1,18 @@
+Write four programming tasks, with reference solutions and test cases, for a study in which other sessions will solve them in Python 3 (standard library only). Work only in /tmp/tasks25, do not read other folders or project notes, and do not start other agents.
+
+Each task is one command line program of about 450 to 700 lines when solved well, large enough that a good programmer splits it over several files. That is what this study is about: every solution is a folder NAME with a main.py that starts the program (python3 NAME/main.py) and other files or packages beside it, divided by responsibility. So give each task several parts that belong in files of their own, such as a reader for an input language, a data model, rules or calculations, storage, reports in more than one format, and commands. Vary how the parts depend on each other: shared error types and settings, a family of variants behind one interface (several report formats, several strategies, several kinds of record), a table of commands, parts that need each other.
+
+Take four different kinds of program that people would really use, and none of these, which earlier studies used: file sorter, CSV summaries, stock book, code samples in documents, configuration templates, release notes, log alerts, translation files, lending library, job scheduler, ciphers, belts, matrices, school grades, facts and rules.
+
+Rules for the tasks:
+- The program gets its options and positional arguments on the command line, may read stdin, and may read and write files below the current folder. At least two of the four write files. All paths given are relative. No network, no clock, no random numbers, no environment variables, no other programs, no file times or permissions. ASCII text.
+- The result of a run is the exit status, stdout and all files afterwards. These must follow from the specification without doubt, including order, number formats and what happens in each error case. Text on stderr is never compared, so for usage errors it is enough to give the exit status.
+- Say in which cases nothing may be written, and what the state is after an error half way.
+- Do not name Python modules or suggest an implementation or a division into files.
+
+Files to write, for each task with a short lower-case NAME:
+- NAME.txt: the specification, 80 to 130 lines, complete and exact, with one worked example (command, files before, stdout, files after).
+- NAME/main.py and the other files of your reference solution, well structured, in 5 to 10 files.
+- cases/NAME/01 to 40: one folder per test case with `args` (the command line, quoted as in a shell), `stdin` if used, and `files/` (the folder the program starts in; it may be missing if there are none). Case 01 is the worked example and 02 and 03 are ordinary uses with other options; these three will be given to the solvers. The other 37 cover the whole specification: most of them ordinary use with varied options and larger input, about ten error cases, and edge cases that the specification settles.
+
+Run your reference solution on all cases in fresh copies of `files/`, with `python3 -B`, and check the results against the specification by reading, not only by running. Then read each specification again as somebody who sees only the text and correct everything that could be read in two ways. Finish with one line per task: name, what it is, files and lines of the reference.

@@ -1,0 +1,64 @@
+% family
+parent(ann, bob).
+parent(bob, cid).
+parent(bob, dee).
+parent(cid, eve).
+age(ann, 71).
+age(bob, 45).
+age(cid, 19).
+age(dee, 16).
+age(eve, 1).
+rule base: ancestor(X, Y) <- parent(X, Y).
+rule step: ancestor(X, Z) <- parent(X, Y), ancestor(Y, Z).
+rule sib 5: sibling(X, Y) <- parent(P, X), parent(P, Y), X != Y.
+? ancestor(ann, Who)
+? ancestor(eve, Who)
+? sibling(cid, dee)
+why ancestor(ann, eve)
+rule adult 10: adult(X) <- age(X, N), N >= 18, not exempt(X).
+rule minor: minor(X) <- age(X, N), not adult(X).
+rule guard: guardian(P, C) <- adult(P), ancestor(P, C), minor(C).
+? minor(X)
+? guardian(G, dee)
+why guardian(ann, dee)
+why not adult(dee)
+why not guardian(dee, eve)
+why not sibling(ann, bob)
+exempt(cid).     % negation reacts to new facts
+? adult(cid)
+why minor(cid)
+why not adult(cid)
+retract exempt(cid)
+? minor(cid)
+retract parent(bob, cid)
+? ancestor(ann, _)
+? ancestor(ann, eve)
+? ancestor(X, X)
+? parent(_, _)
+why ancestor(ann, eve)
+why not flies(ann)
+% cycles in the data terminate
+link(a, b).
+link(b, c).
+link(c, a).
+rule l1: reach(X, Y) <- link(X, Y).
+rule l2: reach(X, Z) <- reach(X, Y), reach(Y, Z).
+? reach(a, X)
+why reach(a, a)
+% mistakes
+parent(ann, bob).
+parent(X, bob).
+Parent(ann)
+rule adult: adult(X) <- age(X, N).
+rule loose: rich(X, Y) <- owns(X).
+rule early: ok(X) <- not bad(X), age(X, N).
+rule selfish: odd(X) <- age(X, N), not odd(X).
+rule e1: even(X) <- age(X, N), not uneven(X).
+rule e2: uneven(X) <- age(X, N), not even(X).
+rule hop: exempt(X) <- minor(X).
+rule nothing
+retract ancestor(ann, bob)
+retract parent(zed, bob)
+why ancestor(ann, Who)
+why not ancestor(ann, bob)
+? age(bob, forty five)

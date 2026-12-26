@@ -1,0 +1,42 @@
+# reception at the boathouse
+table Head 6 near=stage
+table Oak 6
+table Elm 6
+table Birch 4 near=door
+table Cedar 4 near=bar
+table Oak 8
+table Pine zero
+table Fir 4 colour=green
+party Marsh: Ivy, Oliver, June, Peter
+party Okafor: ada, chidi
+party Lindqvist: Sven, Karin, Nils
+party Haddad: Leila, Omar
+party Novak: Petra
+party Reyes: Marco, Lucia, Sofia
+party Brandt: Otto
+party Chen: Wei, Mei, Ivy
+party Ferrari: Gianni
+party Novak: Petra
+party Empty:
+together Petra & Otto
+together Gianni & Leila Haddad
+apart Oliver & Marco
+apart Sven & Omar
+apart Ada Okafor & Petra
+apart Ivy & Nils
+apart Wei & Wei
+likes Ada & Karin
+likes Peter & Otto
+likes June & Sofia
+likes Leila & Mei
+likes Nils & Zed
+wants Ivy Marsh near=stage
+wants Otto near=bar
+wants Wei near=door
+wants Sven near=garden
+wants Karin window
+rsvp Sofia yes
+rsvp Lucia no
+rsvp Omar maybe
+rsvp Boris no
+hire band

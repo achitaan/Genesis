@@ -1,0 +1,41 @@
+run 1
+tank lounge 120
+tank study 30
+tank lounge 50
+tank tiny 2
+temp lounge 24
+add lounge neon 8
+add lounge cory 5
+add lounge dragon 1
+add attic neon 1
+plant lounge 6
+add study betta 2
+add study guppy 2
+temp study 21
+show study
+remove study betta 1
+remove study betta 5
+temp study 26
+run 5
+show lounge
+add lounge barb 3
+add lounge angel 1
+run 10
+change lounge 30%
+change lounge 99
+feed 2.5
+add study goldfish 3
+run 12
+show study
+clean study
+run 6
+feed lots
+feed 0.5
+change study 50
+change study 50
+remove study goldfish 1
+run 20
+dance study
+add study
+show lounge
+show study

@@ -1,0 +1,46 @@
+report jobs
+report revenue
+customer c1 "Ada Obi"
+customer c2 "Luis Ferreira"
+customer c1 "Someone Else"
+stock tube 5 6.50
+stock chain 2 18.00
+stock brake-pad 10 4.25
+stock tube 1 7.00
+stock tube zero 1.00
+stock tube 1 1.005
+stock tube 1 free
+stock tube 1 -2
+open c1 "flat rear tyre"
+open c2 "full service"
+open c9 "ghost"
+use J1 tube 1
+labour J1 20
+use J2 chain 1
+use J2 brake-pad 4
+use J2 chain 5
+use J2 saddle 1
+labour J2 95
+close J1
+use J1 tube 1
+pay J1 100
+pay J1 5
+pay J1 11.33
+pay J2 5
+close J2
+pay J2 40.00
+open c2 "bent wheel"
+close J3
+use J3 tube 2
+cancel J3
+cancel J3
+close J9
+close Jx
+labour J2
+frobnicate 1
+customer c3 "unterminated
+report jobs
+report stock
+report customers
+report revenue
+report weather

@@ -1,0 +1,13 @@
+reaction leach: Au + O2 + CN^- + H2O -> [Au(CN)2]^- + OH^-
+have Au 2 g
+have O2 1 mol
+have CN^- 500 mL 0.05 M
+got [Au(CN)2]^- 9.5 mmol
+mass Au 196.97
+reaction chlorine: MnO2 + Cl^- + H^+ -> Mn^2+ + Cl2 + H2O
+want Cl2 5 g at 75 %
+reaction copper-ammine: [Cu(H2O)6]^2+ + NH3 -> [Cu(NH3)4(H2O)2]^2+ + H2O
+have [Cu(H2O)6]^2+ 20 mL 0.25 M
+have NH3 3 mL 6 M
+reaction silver-mirror: [Ag(NH3)2]^+ + CH3CHO + OH^- -> Ag + CH3COO^- + NH3 + H2O
+want Ag 250 mg at 60 %

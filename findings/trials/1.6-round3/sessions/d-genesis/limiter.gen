@@ -1,0 +1,36 @@
+@{
+ for f in rows(s) {
+  if len(f)==2 {
+   ?c["cap"]=nat(f[0])
+   ?c["rate"]=nat(f[1])
+  } elif len(f)==3 {
+   now=nat(f[0])
+   cl=f[1]
+   cost=nat(f[2])
+   ?c["n"]+=1
+   if cl in seen {
+    gain=mulDiv(max(0,now-?last[cl]),?c["rate"],1)
+    ?tok[cl]=min(?c["cap"],?tok[cl]+gain)
+   } else {
+    ?seen[cl]=1
+    ?tok[cl]=?c["cap"]
+   }
+   ?last[cl]=now
+   if cost<=?tok[cl] {
+    ?tok[cl]-=cost
+    ?spent[cl]+=cost
+    ?acc[cl]+=1
+   } else {
+    ?rej[cl]+=1
+    if cost>?c["cap"] or ?c["rate"]==0 {
+     emit(?c["n"],cl,"need","never")
+    } else {
+     emit(?c["n"],cl,"need",mulDivUp(max(0,cost-?tok[cl]),1,max(1,?c["rate"])))
+    }
+   }
+  }
+ }
+ for id in sortedKeys(seen) {
+  emit(id,?acc[id],?rej[id],?tok[id],?spent[id])
+ }
+}

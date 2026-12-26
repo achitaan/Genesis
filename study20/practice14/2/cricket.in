@@ -1,0 +1,54 @@
+# A short village match
+innings Hilltop
+match zero
+match 5 Village Cup Final
+match 20
+team Hilltop: Asha, Ben, Carl, Dev, Ella, Finn
+team Riverside: Gita, Hugo, Ivan, Jo, Kai, Lena
+team Seaside: Max, Ned, Olga
+team Tiny: Al, Bo
+score
+innings Seaside
+innings Hilltop
+over Asha: 1 1 1
+over Gita: . 1 4 wd . 2
+score
+over Hugo: 1
+over Gita: 1
+over Gita: 1 1
+over Hugo: Wb nb4 lb1 6 . 3 b2
+over Ivan: . . . . . .
+over Ivan: 1
+over Jo: 1 Wc:Lena
+batter Finn
+batter Asha
+over Jo: 4 4 Wr1:Kai
+batter Gita
+over Jo: .
+over Kai: 7 1
+over Kai: Wc:Ben
+over Kai: Wc
+over Kai: Wb:Jo
+over Kai: b
+innings Riverside
+over Kai: 6 wd3 Ws:Lena . 1 Wc:Kai 2
+card
+over Lena: 1
+result
+innings Hilltop
+innings Riverside
+over Asha: 4 . 1 1 . 6
+over Ben: Wl 2 2 . 1
+score
+over Ben: Wh
+over Carl: 6 6 nb . Wr:Dev 4
+card
+over Carl: 1
+over Carl: 1
+over Dev: 4 1 1 4
+result
+over Dev: 2 2 6
+card
+result
+dance
+innings Riverside

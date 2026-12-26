@@ -1,0 +1,1 @@
+data --by region --by product --calc mean:units --sort region:desc --sort mean_units:asc --top 11 --total

@@ -1,0 +1,60 @@
+@{
+ for [name,eq] in rows(s) {$def[name]="x"}
+ for l in split(s,"\n") {
+  w=words(l)
+  if len(w)>2 {$def[w[0]]=l} elif len(w)==2 {$def[w[0]]=""}
+ }
+ names=sortedKeys(def)
+ for c in names {
+  for i,t in words($def[c]) {
+   if i>1 and i%2==0 and t!=c {
+    k=c+" "+t
+    if k not in seen {$seen[k]="y" ?uses[t]+=1}
+   }
+  }
+ }
+ for pass in names {
+  if ?z["stop"]==1 {continue}
+  ?z["stop"]=1
+  for c in names {
+   if c in done or $def[c]=="" {continue}
+   w=words($def[c])
+   ?z["wait"]=0
+   for i,t in w {if i>1 and i%2==0 and $def[t]!="" and t not in done {?z["wait"]=1}}
+   if ?z["wait"]==1 {continue}
+   ?z["stop"]=0
+   $r["e"]=""
+   ?r["v"]=0
+   for i,t in w {
+    if i<2 or i%2==1 or $r["e"]!="" {continue}
+    v=nat(t,1000000)
+    if v<0 {
+     if $def[t]=="" {$r["e"]="#REF" continue}
+     if $done[t]!="ok" {$r["e"]=$done[t] continue}
+     v=?done[t]
+    }
+    op=w[i-1]
+    a=?r["v"]
+    if op=="=" {?r["v"]=v}
+    if op=="+" {?r["v"]=a+v}
+    if op=="-" {?r["v"]=a-v}
+    if op=="*" {?r["v"]=mul(a,v)}
+    if op=="/" {if v==0 {$r["e"]="#DIV" continue} ?r["v"]=a/v}
+    if op=="%" {if v==0 {$r["e"]="#DIV" continue} ?r["v"]=a%v}
+    if op=="min" {?r["v"]=min(a,v)}
+    if op=="max" {?r["v"]=max(a,v)}
+    if abs(?r["v"])>1000000000000 {$r["e"]="#BIG"}
+   }
+   if $r["e"]=="" {$done[c]="ok" ?done[c]=?r["v"]} else {$done[c]=$r["e"]}
+  }
+ }
+ for c in names {
+  if $def[c]=="" {continue}
+  if $done[c]=="ok" {emit(c,?done[c],?uses[c]) ?z["ok"]+=1}
+  else {
+   ?z["bad"]+=1
+   if c in done {emit(c,$done[c],?uses[c])} else {emit(c,"#CYCLE",?uses[c])}
+  }
+ }
+ emit("ok",?z["ok"],"errors",?z["bad"],"share",mulDiv(?z["ok"],100,max(1,?z["ok"]+?z["bad"])))
+}

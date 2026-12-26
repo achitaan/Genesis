@@ -1,0 +1,51 @@
+# no pattern yet
+search hello
+pattern /(\w+)@(\w+)\.com/
+search write to ann@example.com today
+search nobody here
+findall a@b.com, c@d.com; e@f.org
+pattern /a(b|cd)*?e+/
+search xxabcdbee
+pattern /(\d{4})-(\d\d?)(?:-(\d{1,2}))?/
+full 2024-02-29
+full 2024-2
+full 2024-2-
+pattern /\b(\w)(\w)\w?\2\1\b/i
+findall Level Noon radar civic Abba tests
+pattern /\s*[,;]\s*/
+findall one , two;three ,four
+pattern /^\w+$/m
+findall alpha\nbeta gamma\ndelta
+pattern /a.c/s
+search xa\ncx
+pattern /fo+(ba[^r])?\b/
+findall foobar foobaz food foo
+pattern /(?:[a-z]+|\d+){2,}\S{2,3}/
+full abc123
+full abcdef
+pattern /<.+?>/
+findall <b>bold</b><i>
+pattern /(a*)*b/
+search aaaaaaaab
+limit 2000
+pattern /(a|a)*c/
+search aaaaaaaaaaaaaaaaaaaaaaaaaa
+limit none
+pattern /[]x-]+/
+findall a]x-b-
+pattern /(ab/
+pattern /ab)/
+pattern /*a/
+pattern /a{3,1}/
+pattern /a{999}/
+pattern /[z-a]/
+pattern /[abc/
+pattern /(\2)(x)/
+pattern /(?<x>a)/
+pattern /^*/
+pattern /a/q
+pattern a
+pattern /\q/
+pattern /x*/
+findall axxb
+frobnicate

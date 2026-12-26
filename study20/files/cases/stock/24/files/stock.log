@@ -1,0 +1,65 @@
+1	receive	KIT-287	van	+35	35	from Lee & Co
+2	receive	KIT-287	main	+41	41	
+3	receive	A-098	shelf_2	+43	43	
+4	receive	A-098	main	+30	30	from Lee & Co
+5	receive	B-108	main	+22	22	
+6	receive	B-108	van	+27	27	
+7	receive	B-127	van	+27	27	from Lee & Co
+8	receive	B-127	shop	+25	25	
+9	receive	B-127	main	+26	26	first count
+10	receive	A-107	van	+41	41	
+11	receive	A-107	shelf_2	+20	20	
+12	receive	A-107	main	+53	53	from Lee & Co
+13	receive	B-372	main	+3	3	from Lee & Co
+14	receive	B-372	shelf_2	+17	17	
+15	receive	B-372	shop	+48	48	from Lee & Co
+16	receive	KIT-132	van	+31	31	from Lee & Co
+17	receive	B-145	van	+3	3	
+18	receive	B-145	shop	+31	31	first count
+19	receive	A-232	main	+56	56	first count
+20	receive	A-232	van	+37	37	
+21	receive	A-232	shelf_2	+40	40	from Lee & Co
+22	receive	KIT-195	shelf_2	+22	22	first count
+23	receive	KIT-195	shop	+60	60	from Lee & Co
+24	receive	KIT-226	main	+2	2	
+25	receive	KIT-226	van	+45	45	
+26	receive	KIT-400	van	+49	49	first count
+27	receive	KIT-256	shop	+14	14	
+28	receive	B-255	shelf_2	+54	54	first count
+29	receive	B-255	van	+25	25	from Lee & Co
+30	receive	B-255	main	+34	34	first count
+31	receive	C9-367	shop	+42	42	from Lee & Co
+32	receive	C9-367	van	+2	2	from Lee & Co
+33	receive	KIT-056	shop	+49	49	first count
+34	receive	KIT-056	main	+35	35	from Lee & Co
+35	receive	KIT-056	shelf_2	+3	3	
+36	receive	B-140	main	+27	27	from Lee & Co
+37	receive	KIT-067	main	+47	47	from Lee & Co
+38	receive	C9-259	main	+28	28	
+39	receive	B-273	shelf_2	+34	34	from Lee & Co
+40	receive	C9-374	van	+35	35	from Lee & Co
+41	receive	C9-374	shelf_2	+18	18	from Lee & Co
+42	receive	C9-374	main	+32	32	
+43	receive	KIT-275	main	+45	45	
+44	receive	KIT-275	van	+5	5	from Lee & Co
+45	receive	KIT-275	shelf_2	+30	30	first count
+46	receive	KIT-138	main	+45	45	
+47	receive	KIT-138	van	+3	3	
+48	receive	KIT-138	shelf_2	+10	10	
+49	receive	A-352	van	+34	34	first count
+50	receive	A-352	shop	+2	2	first count
+51	receive	KIT-272	van	+59	59	from Lee & Co
+52	receive	C9-093	van	+9	9	from Lee & Co
+53	receive	A-133	main	+37	37	from Lee & Co
+54	receive	A-133	shelf_2	+23	23	first count
+55	receive	A-133	shop	+8	8	from Lee & Co
+56	receive	B-349	main	+45	45	
+57	receive	B-349	shop	+55	55	
+58	receive	C9-044	shop	+48	48	from Lee & Co
+59	receive	C9-044	main	+50	50	
+60	receive	KIT-069	van	+5	5	first count
+61	receive	C9-241	shelf_2	+37	37	
+62	receive	A-200	shop	+29	29	first count
+63	receive	A-390	main	+52	52	from Lee & Co
+64	receive	A-390	shop	+5	5	from Lee & Co
+65	receive	A-390	van	+39	39	from Lee & Co

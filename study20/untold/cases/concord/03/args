@@ -1,0 +1,1 @@
+mark 'old mill' 'dog*' --text ./in/letter.txt --text in/a.txt --into out/marked --open '<<' --close '>>' --not 'bark*'

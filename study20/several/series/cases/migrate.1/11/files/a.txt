@@ -1,0 +1,2 @@
+table a was b note 'x y'
+  id int key note 'a' null note 'b'

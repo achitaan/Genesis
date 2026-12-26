@@ -1,0 +1,44 @@
+-- a small shop
+table customers 10000 id:10000 city:50 age:80:18..98
+table orders 200000 id:200000 customer:9000 day:365:1..365 status:4
+table items 800000 order_id:200000 product:1000 qty:20:1..20
+table products 1000 id:1000 category:25 price:400:0.5..900
+table regions 50 city:50 region:5
+table broken 10 id:20
+table nothing none id:1
+index customers id
+index orders customer
+index orders id
+index items order_id
+index products id
+index products price
+index products colour
+
+-- one table
+select * from products
+select id from products where price < 3
+select id from products where price < 500 and category = 'toys'
+select id, price from products order by id
+select id from products where price = 5000
+select id from customers where age >= 18 and age <> 40
+
+-- joins
+select o.id from customers c, orders o where c.id = o.customer and c.city = 'Pune'
+select o.id from customers c, orders o where c.id = 17 and o.customer = c.id
+select c.id, o.day from customers c, orders o where c.id = o.customer order by c.id
+select r.region, p.category, i.qty from regions r, customers c, orders o, items i, products p where r.city = c.city and c.id = o.customer and o.id = i.order_id and i.product = p.id and r.region = 'west' and o.day > 350 and 10 <= i.qty
+select a.id, b.id from products a, products b where a.category = b.category and a.price < b.price
+select region from regions, products where price > 890
+
+-- mistakes
+select id from customers, orders
+select x from customers
+select customers.x from customers
+select o.id from customers c
+select id from suppliers
+select id from products, products
+select id products
+select id from products where 3 = 4
+select id from products where price ! 4
+select id from products where price < 4 or id = 2
+drop table products

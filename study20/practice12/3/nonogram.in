@@ -1,0 +1,48 @@
+# single line deductions
+line ?????????? : 8
+line ???#?????? : 3 2
+line ??.??????? : 4
+line ????? : 0
+line #?.?# : 1 1
+# a heart
+puzzle heart
+rows 1 1 / 5 / 5
+rows 3 / 1
+cols 2 / 4 / 4
+cols 4 / 2
+show heart
+hint heart
+solve heart
+verify heart .#.#. ##### ##### .###. ..#..
+verify heart .#.#. ##### ####. .###. ..#..
+# two diagonals: ambiguous until a cell is fixed
+puzzle diag
+rows 1 / 1
+cols 1 / 1
+hint diag
+solve diag
+fill diag 1 1
+solve diag
+blank diag 2 2
+solve diag
+clear diag
+puzzle plus
+rows 1 / 1 / 5 / 1 / 1
+cols 1 / 1 / 5 / 1 / 1
+solve plus
+list
+# errors
+line ?? : 3
+line ?x : 1
+puzzle heart
+puzzle bad
+rows 2
+solve bad
+cols 1
+solve bad
+rows 1 0
+cols x
+fill heart 9 1
+solve ghost
+verify heart ##
+dance

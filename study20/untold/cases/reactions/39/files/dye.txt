@@ -1,0 +1,13 @@
+mass Se 78.971
+mass Ti 47.867
+mass W 183.84
+reaction pigment: FeTiO3 + H2SO4 -> FeSO4 + TiOSO4 + H2O
+have FeTiO3 1.5 kg
+have H2SO4 2 L 18 M
+got TiOSO4 1390 g
+want TiOSO4 2 kg at 91.5 %
+reaction calcine: TiOSO4 + H2O -> TiO2 + H2SO4
+want TiO2 750 g at 98 %
+reaction selenium: H2SeO3 + SO2 + H2O -> Se + H2SO4
+have H2SeO3 12.9 g
+have SO2 0.3 mol

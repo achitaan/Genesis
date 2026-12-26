@@ -1,0 +1,19 @@
+title: Search takes 20 seconds, sometimes "forever"
+status: active
+priority: 2
+owner: li-wei
+due: 2026-02-20
+labels: api, slow-query
+needs: 5
+severity: high
+size: 12
+
+2026-01-07 zoe: opened
+2026-01-12 li-wei: owner none -> li-wei
+2026-01-12 li-wei: status open -> active
+2026-01-15 li-wei: needs none -> 5
+2026-02-01 li-wei: due none -> 2026-02-20
+2026-02-20 tom: severity none -> high
+2026-02-20 tom: size none -> 12
+2026-02-20 li-wei: worked 2h30m
+2026-02-21 tom: worked 45m: Read the plan: slow

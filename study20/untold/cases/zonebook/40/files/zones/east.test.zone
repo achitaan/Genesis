@@ -1,0 +1,51 @@
+$TTL 1h
+@ SOA ns1 hostmaster 41 4h 1h 2w 10m
+  NS ns1
+  NS ns1.west.test.
+  MX 10 mail
+ns1 A 10.3.0.1
+mail A 10.3.0.2
+pc1 A 10.3.1.1
+pc2 A 10.3.1.2
+pc3 A 10.3.1.3
+  TXT "room 10" pc
+pc4 5m A 10.3.1.4
+pc5 A 10.3.1.5
+s5 CNAME pc6.west.test.
+pc6 A 10.3.1.6
+  TXT "room 9" pc
+m6 MX 6 pc5
+  MX 5 mail
+pc7 A 10.3.1.7
+pc8 5m A 10.3.1.8
+pc9 A 10.3.1.9
+  TXT "room 8" pc
+pc10 A 10.3.1.10
+s10 CNAME pc4
+pc11 A 10.3.1.11
+pc12 5m A 10.3.1.12
+  TXT "room 7" pc
+m12 MX 12 pc11
+  MX 5 mail
+pc13 A 10.3.1.13
+pc14 A 10.3.1.14
+pc15 A 10.3.1.15
+  TXT "room 6" pc
+s15 CNAME pc2.west.test.
+pc16 5m A 10.3.1.16
+pc17 A 10.3.1.17
+pc18 A 10.3.1.18
+  TXT "room 5" pc
+m18 MX 18 pc17
+  MX 5 mail
+pc19 A 10.3.1.19
+pc20 5m A 10.3.1.20
+s20 CNAME pc7
+pc21 A 10.3.1.21
+  TXT "room 4" pc
+pc22 A 10.3.1.22
+pc23 A 10.3.1.23
+pc24 5m A 10.3.1.24
+  TXT "room 3" pc
+m24 MX 24 pc23
+  MX 5 mail

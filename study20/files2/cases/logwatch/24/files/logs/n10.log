@@ -1,0 +1,50 @@
+2026-03-01 09:00:49 INFO mail: GET /items/61
+2026-03-01 09:01:58 INFO web: GET /items/95
+2026-03-01 09:03:03 INFO auth: login ok
+2026-03-01 09:04:18 WARN db-main: slow query, 4355 ms
+2026-03-01 09:04:31 DEBUG web: cache miss
+2026-03-01 09:04:55 WARN db-copy: slow query, 3898 ms
+2026-03-01 09:05:23 WARN auth: login failed for user test
+2026-03-01 09:05:44 FATAL db-copy: lost "primary" connection
+2026-03-01 09:06:06 WARN auth: login failed for user bob
+2026-03-01 09:07:05 ERROR web: upstream timed out, retry 3
+2026-03-01 09:08:25 ERROR mail: upstream timed out, retry 0
+2026-03-01 09:09:15 INFO web: 
+2026-03-01 09:09:26 WARN auth: login failed for user probe
+2026-03-01 09:09:49 DEBUG mail: cache miss
+2026-03-01 09:10:08 WARN auth: login failed for user test
+2026-03-01 09:11:14 WARN auth: login failed for user ann
+2026-03-01 09:11:19 FATAL db-main: lost "primary" connection
+2026-03-01 09:11:36 INFO mail: GET /items/42
+2026-03-01 09:11:36 INFO web: 
+2026-03-01 09:12:34 INFO web: 
+2026-03-01 09:13:05 WARN db-copy: slow query, 2114 ms
+2026-03-01 09:14:25 ERROR mail: upstream timed out, retry 3
+2026-03-01 09:14:51 WARN db-main: slow query, 1687 ms
+2026-03-01 09:15:05 INFO auth: login ok
+2026-03-01 09:15:22 ERROR mail: upstream timed out, retry 2
+2026-03-01 09:15:53 WARN db-main: slow query, 1989 ms
+2026-03-01 09:17:11 DEBUG web: cache miss
+2026-03-01 09:17:19 WARN db-main: slow query, 1063 ms
+2026-03-01 09:17:32 WARN db-copy: slow query, 4316 ms
+2026-03-01 09:18:46 ERROR db-main: lost "primary" connection
+2026-03-01 09:20:06 INFO mail: 
+2026-03-01 09:20:50 DEBUG web: cache miss
+2026-03-01 09:21:31 WARN db-main: slow query, 2199 ms
+2026-03-01 09:22:45 INFO web: GET /items/33
+2026-03-01 09:23:43 WARN db-copy: slow query, 2353 ms
+2026-03-01 09:24:16 ERROR db-copy: lost "primary" connection
+2026-03-01 09:25:25 FATAL db-main: lost "primary" connection
+    at module line 292
+2026-03-01 09:26:32 WARN auth: login failed for user bob
+2026-03-01 09:26:34 WARN db-copy: slow query, 421 ms
+2026-03-01 09:26:39 DEBUG mail: cache miss
+2026-03-01 09:27:35 WARN db-main: slow query, 1759 ms
+2026-03-01 09:27:47 WARN db-main: slow query, 3008 ms
+2026-03-01 09:28:43 INFO web: GET /items/14
+2026-03-01 09:29:43 INFO mail: GET /items/67
+2026-03-01 09:31:05 WARN auth: login failed for user ann
+2026-03-01 09:31:42 WARN auth: login failed for user bob
+2026-03-01 09:31:54 ERROR web: upstream timed out, retry 2
+2026-03-01 09:32:48 ERROR mail: upstream timed out, retry 3
+2026-03-01 09:33:17 WARN db-main: slow query, 214 ms

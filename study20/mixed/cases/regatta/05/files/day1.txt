@@ -1,0 +1,45 @@
+race O1 Open 10:00:00
+finish GBR52-10 10:28:28 3
+finish GBR84-8 10:26:30 2
+finish NED82-6 10:28:56 3
+finish IRL25-5 10:33:46 3
+finish GBR56-7 10:38:29 3
+finish D7-1 10:29:25 3
+finish IRL57-3 10:39:46 3
+finish NED37-2 10:34:54 3
+finish IRL51-9 10:29:25 3
+finish NED12-4 10:38:29 3
+race O2 Open 11:30:00
+finish IRL51-9 11:39:38 1
+finish NED82-6 11:58:28 3
+finish GBR84-8 11:42:49 1
+finish NED12-4 12:08:29 3
+finish IRL57-3 12:09:46 3
+penalty IRL57-3 50
+finish GBR52-10 11:59:25 3
+finish IRL25-5 12:03:46 3
+finish D7-1 11:58:56 3
+code NED37-2 DNF
+finish GBR56-7 12:09:46 3
+race O3 Open 13:00:00
+finish IRL25-5 13:34:20 3
+finish GBR84-8 13:39:07 3
+finish GBR56-7 13:12:49 1
+finish IRL57-3 13:26:30 2
+finish GBR52-10 13:28:28 3
+finish IRL51-9 13:09:29 1
+finish NED12-4 13:39:46 3
+finish D7-1 13:28:28 3
+penalty D7-1 50
+finish NED82-6 13:28:28 3
+finish NED37-2 13:34:54 3
+race O4 Open 14:30:00
+finish NED12-4 15:08:29 3
+finish GBR52-10 14:58:28 3
+code GBR84-8 DNF
+finish NED82-6 14:59:25 3
+finish IRL51-9 14:59:25 3
+finish D7-1 14:58:28 3
+finish IRL25-5 15:04:54 3
+finish NED37-2 15:04:20 3
+finish GBR56-7 15:09:07 3

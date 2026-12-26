@@ -1,0 +1,114 @@
+[
+ {
+  "program": "longer2_opus1_chess",
+  "built": false,
+  "seconds": 0.45,
+  "proof": [],
+  "message": "longer2_opus1_chess.py:141: class inheritance and local classes are not supported yet\n"
+ },
+ {
+  "program": "longer2_opus1_exchange",
+  "built": false,
+  "seconds": 0.52,
+  "proof": [],
+  "message": "longer2_opus1_exchange.py:427: self.output is always list here, so .append fails\n"
+ },
+ {
+  "program": "longer2_opus1_firewall",
+  "built": false,
+  "seconds": 0.46,
+  "proof": [],
+  "message": "longer2_opus1_firewall.py:100: class inheritance and local classes are not supported yet\n"
+ },
+ {
+  "program": "longer2_opus1_sheet",
+  "built": false,
+  "seconds": 0.68,
+  "proof": [],
+  "message": "longer2_opus1_sheet.py:62: class inheritance and local classes are not supported yet\n"
+ },
+ {
+  "program": "longer2_opus2_chess",
+  "built": false,
+  "seconds": 0.4,
+  "proof": [],
+  "message": "longer2_opus2_chess.py:457: __str__ on a NamedTuple is not supported yet\n"
+ },
+ {
+  "program": "longer2_opus2_exchange",
+  "built": false,
+  "seconds": 0.29,
+  "proof": [],
+  "message": "longer2_opus2_exchange.py:468: print is not supported as a value yet\n"
+ },
+ {
+  "program": "longer2_opus2_firewall",
+  "built": false,
+  "seconds": 0.46,
+  "proof": [],
+  "message": "longer2_opus2_firewall.py:50: __contains__ on a NamedTuple is not supported yet\n"
+ },
+ {
+  "program": "longer2_opus2_sheet",
+  "built": false,
+  "seconds": 0.72,
+  "proof": [],
+  "message": "longer2_opus2_sheet.py:722: * arguments need a tuple of known length\n"
+ },
+ {
+  "program": "longer2_sonnet1_chess",
+  "built": false,
+  "seconds": 0.42,
+  "proof": [],
+  "message": "longer2_sonnet1_chess.py:191: *args and **kwargs parameters are not supported yet\n"
+ },
+ {
+  "program": "longer2_sonnet1_exchange",
+  "built": false,
+  "seconds": 0.25,
+  "proof": [],
+  "message": "longer2_sonnet1_exchange.py:140: only constant default values are supported\n"
+ },
+ {
+  "program": "longer2_sonnet1_firewall",
+  "built": false,
+  "seconds": 0.45,
+  "proof": [],
+  "message": "longer2_sonnet1_firewall.py:252: setattr() is not supported yet\n"
+ },
+ {
+  "program": "longer2_sonnet1_sheet",
+  "built": false,
+  "seconds": 0.7,
+  "proof": [],
+  "message": "longer2_sonnet1_sheet.py:532: int/obj:Sheet has no supported method cells\n"
+ },
+ {
+  "program": "longer2_sonnet2_chess",
+  "built": false,
+  "seconds": 0.44,
+  "proof": [],
+  "message": "longer2_sonnet2_chess.py:25: this use of namedtuple is not supported yet\n"
+ },
+ {
+  "program": "longer2_sonnet2_exchange",
+  "built": false,
+  "seconds": 0.32,
+  "proof": [],
+  "message": "longer2_sonnet2_exchange.py:159: an iterator cannot be a conditional value yet\n"
+ },
+ {
+  "program": "longer2_sonnet2_firewall",
+  "built": false,
+  "seconds": 0.54,
+  "proof": [],
+  "message": "longer2_sonnet2_firewall.py:341: unpacking a value of several types is not supported yet\n"
+ },
+ {
+  "program": "longer2_sonnet2_sheet",
+  "built": false,
+  "seconds": 0.71,
+  "proof": [],
+  "message": "longer2_sonnet2_sheet.py:264: sum is not supported as a value yet\n"
+ }
+]

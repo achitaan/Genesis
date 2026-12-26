@@ -1,0 +1,13 @@
+season a 2027-01-01 2027-01-31
+season b 2027-02-01 2027-02-28
+category x 1 9 0.33
+category and 2 2 1
+price x a 0.05
+price x b 10.10
+pitch x A9-A11 A1
+extra or 0.25 stay
+extra when 0 guest-night
+discount first 50%  when (((nights=1)))and guests<=2
+discount second 50% when nights = 1 or category is and
+discount third 33% when guests>8 or season is b and ( extra is or or extra is when )
+discount none 0% when nights >= 1

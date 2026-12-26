@@ -1,0 +1,16 @@
+stop ABE 5 Aberford
+stop BRI 4 Bridge End
+stop CAS 7 Castle Street
+stop DUN 3 Dunmere
+stop ELM 2 Elm   Tree Corner
+stop FER 10 Ferry Pier
+stop GRA 5 Grange
+stop HIL 0 Hilltop
+stop ISL 5 Isle of Orr
+stop JUN 6 Junction
+stop KIR 3 Kirkby
+stop LOW 4 Low Moor
+walk CAS JUN 11
+walk DUN FER 6
+walk ELM GRA 25
+walk HIL KIR 40

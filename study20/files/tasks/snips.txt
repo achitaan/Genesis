@@ -1,0 +1,109 @@
+snips - keep the code samples in Markdown files equal to the source
+
+Write the command line program "snips". Parts of source files are marked as snippets, and documents have regions that
+show a snippet. The program rewrites these regions in place, so that they show what the source files contain.
+
+=== COMMAND LINE ===
+  snips [options] DOC...
+  --source DIR      folder with source files; repeatable, default src (only if none is given)
+  --ext ENDING      only source files whose name ends in ENDING; repeatable, one is enough; default all
+  --gap TEXT        the line put between the pieces of a snippet, default ...
+  --check           change nothing, only report what would be done
+  --clear           empty all regions instead of filling them
+  --backup ENDING   before a document is rewritten, save its old text as PATH followed by ENDING (replacing any older one)
+  --extract DIR     also write every snippet to a file of its own in DIR
+  --quiet           print only "failed" lines and the summary
+  --list            print the snippets instead; nothing is written
+Options and DOCs may come in any order, but the DOCs stand together. An option and its value are two arguments; the
+forms --name=VALUE, shortened names and values that begin with "-" are not used. If an option that is not repeatable
+is given twice, the last one counts. ENDING is "." followed by one or more letters, digits, ".", "-" or "_". Paths are
+written without "." or ".." parts and "/" at the end. Usage errors: an unknown option, a missing value, no DOC, a
+wrong ENDING, --list with --check, --clear, --backup, --extract or --quiet, --clear with --extract, --check with
+--backup.
+=== FILES ===
+A DOC is a file, whatever its name, or a folder, which stands for all files below it, at any depth, whose name ends in
+".md". A source DIR stands for all files below it, at any depth, that fit --ext. In both kinds of folder, files and
+folders whose name begins with "." are ignored, and the files are taken in the order of their path below the folder,
+compared character by character by ASCII code, "/" being a character like others. DOCs and DIRs are taken in the order
+given; a file reached twice is taken once, the first time. A path is written as given, for files from a folder as
+FOLDER/path. Lines end with a single line feed; the last line may lack it. There are no tabs. All documents and
+sources are read before anything is written.
+=== SNIPPETS ===
+A snippet begins after a line that contains [snip NAME] and ends before a line that contains [/snip NAME], anywhere in
+the line, for instance in a comment. NAME is one or more letters, digits, "-" and "_", case-sensitive, with exactly
+one space before it; anything else in brackets is ordinary text. A line holds at most one such marker. Snippets may
+overlap or lie within each other. Marker lines never belong to any snippet. A snippet may be empty.
+If the same NAME begins again later in the same file, after its end, that is a further piece of the same snippet; its
+text is the pieces in order with the --gap line between each two of them. The gap line is taken exactly as given and
+counts as a line of the snippet. In the pieces a line that is empty or has only spaces becomes empty; from all other
+lines of all pieces the same number of spaces is removed at the start, namely as many as the least indented one of them
+has. Spaces at the end of these lines stay. Errors, ending the program: [snip NAME] while NAME is open, or when NAME
+was in another file; [/snip NAME] while NAME is not open; a snippet still open at the end of its file.
+=== REGIONS ===
+In a document an opening marker is a line that, without the spaces around it, begins with "<!-- snip " and ends with
+" -->" and has at least one word between; a closing marker is, without the spaces around it, exactly "<!-- /snip -->".
+All other lines are ordinary text. The words, separated by one or more spaces, are the NAME of the snippet and then
+options in any order:
+  lines=A-B     only lines A to B of the snippet, counting from 1; lines=A is the same as lines=A-A
+  lang=WORD     the language for the fence: letters, digits, "+" and "-", at least one; default is the ending of the
+                source file without its "." (see EXTRACT), nothing if there is none
+  plain         no fence
+  title         a title before it
+Everything between the two markers is replaced; the marker lines stay as they are. The new lines are: with title, a
+line From `PATH`: (PATH is the source file, in backquotes) and an empty line; then a line of three backquotes directly
+followed by the language, the lines of the snippet, a line of three backquotes. The fences have four backquotes if one
+of the snippet lines shown contains three in a row. The spaces before the opening marker are put before each new line
+that is not empty. Texts of snippets never contain a line that would be a marker of a document.
+A document fails if one of these is found; it then stays as it is, and the others go on. Reported is only the first
+one, going through the document from the top, and at an opening marker in this order:
+  bad option WORD        the first word after NAME that is not an option as above (A and B are digits), or repeats
+                         one, also with another value
+  unknown snippet NAME
+  bad range A-B          (the value as written) unless 1 <= A <= B <= number of lines of the snippet
+  not closed             another opening marker or the end of the document comes before the closing marker; reported
+                         with the line of the first opening marker
+  not opened             a closing marker without an opening one
+With --clear the regions become empty (no lines between the markers), sources are not read or looked for, and only
+"not closed" and "not opened" are checked.
+=== OUTPUT ===
+For each document in order, unless it has no regions and does not fail:
+  failed PATH:LINE: REASON       LINE counts from 1, REASON is as in the list above
+  same PATH                      no region changes; the file is not written
+  updated PATH (C of R)          C of its R regions change; the file is rewritten, after the backup, if any
+Then the lines of EXTRACT, and at the end always the summary with the number of these documents:
+  updated 1, same 0, failed 0
+=== EXTRACT ===
+--extract DIR writes each snippet, with its text as above, whole and without a fence, to DIR/NAME followed by the
+ending of its source file: from the last "." of the file name, nothing if there is none or only one at the very start.
+Every line gets a line feed; an empty snippet gives an empty file. DIR is made if missing. The file DIR/.snips lists
+the names of these files (without DIR), sorted by ASCII code, one per line; it is always written, also if there are no
+snippets. Files that the old DIR/.snips lists and that are not written now are deleted if they exist; other files stay.
+In the order of the names, both kinds together, it prints "wrote DIR/FILE" if the file is new or its contents change,
+"deleted DIR/FILE" if it was there and is deleted, and nothing for the others. This happens also if documents fail.
+--check prints the same lines, and nothing at all is written or deleted.
+--list prints for each snippet, sorted by NAME: "NAME PATH:LINE lines N used U", with the line of its first marker,
+the number of its lines (gap lines included), and the number of opening markers in all DOCs with this NAME (their
+options and errors do not matter). There is no summary.
+=== EXIT STATUS ===
+2 for usage errors. 1 if a DOC does not exist, a source DIR is not a folder, DIR of --extract is a file, or there is
+an error in the snippets; in these cases and for usage errors stdout is empty and nothing is written. 1 also if a
+document failed, or if with --check anything was reported as updated, wrote or deleted (also when --quiet hides the
+line). Otherwise 0. Error messages go to stderr.
+=== EXAMPLE: snips README.md docs === (docs/intro.md, the only other document, has no regions)
+src/app.py:                      README.md before:              README.md after:
+def main():                      # App                          # App
+    # [snip greet]               <!-- snip greet -->            <!-- snip greet -->
+    name = input()               ```                            ```py
+                                 print(name)                    name = input()
+    print("Hello", name)         ```
+    # [/snip greet]              <!-- /snip -->                 print("Hello", name)
+                                 Call it so:                    ```
+# [snip start]                   <!-- snip start title -->      <!-- /snip -->
+main()                           <!-- /snip -->                 Call it so:
+# [/snip start]                                                 <!-- snip start title -->
+                                                                From `src/app.py`:
+Stdout:
+updated README.md (2 of 2)                                      ```py
+updated 1, same 0, failed 0                                     main()
+                                                                ```
+                                                                <!-- /snip -->

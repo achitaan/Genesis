@@ -1,0 +1,34 @@
+@{
+ l=split(s,"\n")
+ dflt=trim(l[0])
+ for [op,who,path,dec] in rows(s,1) {
+  if op=="rule" {
+   $r[who+" "+path]=dec
+   continue
+  }
+  res=dflt
+  src="default"
+  for q in words("* "+who) {
+   k=q+" /"
+   if k in r {
+    res=$r[k]
+    src=q+":/"
+   }
+  }
+  pre=""
+  for x in split(path,"/") {
+   if x=="" {continue}
+   pre=pre+"/"+x
+   for q in words("* "+who) {
+    k=q+" "+pre
+    if k in r {
+     res=$r[k]
+     src=q+":"+pre
+    }
+   }
+  }
+  emit(res,src)
+  ?n[res]+=1
+ }
+ emit("allowed",?n["allow"],"denied",?n["deny"])
+}

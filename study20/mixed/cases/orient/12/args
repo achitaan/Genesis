@@ -1,0 +1,1 @@
+splits --class M21 --slow 10 --class M21 --slow 30 c.txt e.csv k.txt

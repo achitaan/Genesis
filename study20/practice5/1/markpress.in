@@ -1,0 +1,66 @@
+# Release *notes* & plans
+
+This is the **first `beta`** of the tool.
+See [the guide](https://example.org/a?b=1&c=2) for more.
+- parser
+  - faster *tables*
+  - fewer bugs
+    1. crash on empty input
+    2. wrong <escape>
+- printer
+1. first
+2. second
+
+> Quoted text that runs
+> over two lines.
+
+```python
+if a < b:
+    print("*not emphasis*")
+```
+---
+| Name | Size |
+|------|------|
+| `core` | 12 |
+| broken |
+| docs & help | 7 |
+!end
+!format text
+!width 40
+## Plain text *output*
+A paragraph that is certainly long enough to need wrapping, with a [link](http://example.org) and `code` in it.
+
+- an item that is also long enough that it has to wrap around
+  1. nested one
+  2. nested two
+- short
+> Quotes are wrapped as well, and marked with a bar on the left hand side.
+
+| City | People | Note |
+|---|---|---|
+| Oslo | 709000 | *capital* |
+| Bergen | 291000 | rainy |
+
+---
+```
+  raw   text
+```
+!end
+!format pdf
+!width 5
+!width wide
+!explode
+####### too deep
+##
+- fine
+     - odd indent
+| no | separator |
+| 1 | 2 |
+
+last paragraph
+```
+unclosed fence
+!end
+!end
+!format html
+Final document with no end directive: 1 < 2.

@@ -1,0 +1,20 @@
+class,place,card,name,club,status,time,behind
+M70,1,476,Roy Holm,OK North,OK,0:25:30,0:00:00
+M70,2,955,Pia Dahl,OK North,OK,0:26:20,0:00:50
+M70,3,17,Ann Dahl,OK North,OK,0:29:40,0:04:10
+M70,4,700,Hal Ek,OK North,OK,0:30:00,0:04:30
+M70,5,445,Jon Aas,Pine,OK,0:31:10,0:05:40
+M70,,955,Eva Lund,Moor,OVER,,
+M70,,934,Roy Vik,Moor,DNF,,
+Open,1,11,Dan Rud,Pine,OK,0:26:30,0:00:00
+Open,2,445,Una Lund,Pine,OK,0:28:50,0:02:20
+Open,3,850,Nils Vik,OK North,OK,0:29:00,0:02:30
+Open,4,553,Jon Lund,Moor,OK,0:29:20,0:02:50
+Open,5,805,Cid Ness,OK North,OK,0:30:30,0:04:00
+Open,,42,Sif Strand,OK North,OVER,,
+Open,,955,Hal Lie,Pine,NT,,
+W21,1,948,Lea Lund,Pine,OK,0:27:30,0:00:00
+W21,2,545,Cid Ek,OK North,OK,0:29:30,0:02:00
+M21,1,884,Ola Berg,Pine,OK,0:28:30,0:00:00
+M21,2,595,Sif Rud,Fox Hill,OK,0:29:50,0:01:20
+M21,3,419,Mia Dahl,Moor,OK,0:30:50,0:02:20

@@ -1,0 +1,145 @@
+Please change the finished program "belts" as follows. Everything that is not named here stays exactly as it is, and the words of the old specification keep their meaning.
+
+1. Tunnels. A new command that builds a place:
+     tunnel X Y DIR LENGTH                 LENGTH from 2 to 20
+   It builds two places at once: the entrance at X,Y and the end in the cell that is LENGTH cells farther in the DIR. The cells between them do not matter, they can be empty, taken or filled later. The errors are checked in this order: "no floor"; "X,Y is not on the floor" and "X,Y is taken" for the entrance; then the same two for the end, with its X,Y (which can be 0 or below 0 in the message, as in "-3,2 is not on the floor"). With an error nothing is built.
+   Both places have room for one item and take items like a belt, from every side. The entrance gives its item to the end of the tunnel, wherever that is, which is one move like any other; the end gives it in the DIR of the tunnel. In way and circles the entrance leads only to its end, and the end in the DIR; both can be parts of a circle.
+   show prints the KIND of the item in them, or "(" for an empty entrance and ")" for an empty end. look prints "X,Y: tunnel DIR to X,Y, CONTENT" for the entrance, with the cell of the end, and "X,Y: tunnel end DIR from X,Y, CONTENT" for the end, with the cell of the entrance.
+   remove for one of the two removes both, and the items in both are lost, each one at its own place. halt stops only the one that is named. turn is not possible: "a tunnel cannot turn" for both.
+
+2. store can have one more field at its end, which must be the word last (any other word is a bad field). Such a store gives the item that came last, instead of the first one. If this item has moved in this tick, the store gives nothing at this moment, also if it has others. look prints "store DIR last, N of SIZE" for it, and then the items as before in the order in which they came.
+
+3. Service for machines. A new command:
+     service X Y EVERY TICKS               both from 1 to 999
+   Errors: "no floor", "X,Y is not on the floor", "nothing at X,Y", then "X,Y is no machine". From now on, whenever the machine has finished EVERY more items since this command or since its last rest, it rests: the same happens as if the command halt X Y TICKS were given directly after the tick in which the last of these items was finished. (So the machine can still give and take in this tick.) A newer service command for this machine takes the place of the older one, and the counting begins again; a rest that has begun goes on.
+   If the log is on, "T: machine X,Y rests until TIME" is printed at the end of this tick, after everything else that happens in it, with T the time at which the tick began, and TIME the time at which the machine goes on; for several machines in reading order.
+   In look a machine with service has ", rests after N more" behind everything else but before ", halted until TIME", N being the number of items it still has to finish before its next rest. In report the line of such a machine has ", N rests" at its end, N being how often it has rested so far (a rest that has begun counts). Machines without service are printed as before.
+
+4. stuck now prints the items that are stuck longest first, that is, sorted by M, the highest first, and only those with the same M by number.
+
+Example input:
+
+    recipe toy 2 T A
+    tunnel 1 1 east 3
+    floor 12 4
+    source 1 1 east A 1 12
+    belt 2 1 east 1
+    tunnel 3 1 east 4
+    machine 5 1 north toy
+    turn 5 1 south
+    belt 5 2 south 1
+    store 5 3 east 3 last
+    gate 6 3 east
+    store 7 3 east 1 first
+    bin 7 3
+    machine 8 1 east toy
+    bin 9 1
+    tunnel 3 4 west 3
+    tunnel 7 4 west 3
+    tunnel 4 4 north 3
+    belt 3 4 east 1
+    tunnel 2 4 north 2
+    belt 2 2 south 1
+    belt 2 3 south 1
+    service 8 1 2 5
+    service 9 1 2 5
+    close 6 3
+    way 1 1 A
+    circles
+    show
+    log on
+    run 12
+    log off
+    show
+    look 3 1
+    look 7 1
+    look 8 1
+    stuck 3
+    turn 7 1 east
+    run 20
+    look 8 1
+    remove 7 1
+    look 3 1
+    item 12
+    remove 5 1
+    belt 5 1 south 1
+    source 5 4 north C 1 4
+    turn 5 2 south
+    remove 5 2
+    belt 4 3 east 1
+    source 3 3 east D 1 4
+    run 5
+    look 5 3
+    open 6 3
+    run 1
+    look 5 3
+    look 6 3
+    stuck 2
+    report
+Output:
+
+    line 2: no floor
+    line 12: bad field first
+    line 16: 0,4 is not on the floor
+    line 18: 4,4 is taken
+    line 21: 2,2 is taken
+    line 24: 9,1 is no machine
+    to machine 8,1: 4 moves
+    circle of 2: 3,4 4,4
+    time 0
+    *>(.&.)&o...
+    .)..v.......
+    .v..#=o.....
+    .(>)..(.....
+    0: item 1 (A) made at 1,1
+    1: item 2 (A) made at 1,1
+    2: item 3 (A) made at 1,1
+    3: item 4 (A) made at 1,1
+    4: item 5 (A) made at 1,1
+    4: machine 8,1 starts
+    5: item 6 (A) made at 1,1
+    6: item 7 (T) made of 1 at 8,1
+    6: item 7 (T) into bin 9,1
+    7: machine 8,1 starts
+    8: item 8 (A) made at 1,1
+    9: item 9 (T) made of 2 at 8,1
+    9: item 9 (T) into bin 9,1
+    9: machine 8,1 rests until 15
+    time 12
+    *AA.&.A&o...
+    .)..v.......
+    .v..#=o.....
+    .(>)..(.....
+    3,1: tunnel east to 7,1, item 5 (A)
+    7,1: tunnel end east from 3,1, item 4 (A)
+    8,1: machine east, toy, idle, pieces: 3 (A), rests after 2 more, halted until 15
+    item 3 (A) at 8,1 for 4 ticks
+    item 4 (A) at 7,1 for 4 ticks
+    item 5 (A) at 3,1 for 4 ticks
+    item 6 (A) at 2,1 for 4 ticks
+    item 8 (A) at 1,1 for 3 ticks
+    line 37: a tunnel cannot turn
+    8,1: machine east, toy, idle, pieces: 8 (A), rests after 2 more, halted until 37
+    line 41: nothing at 3,1
+    item 12 (A): made at 1,1 at 19, 2 moves, lost at 3,1 at 32
+    5,3: store east last, 3 of 3: 19 (C), 18 (D), 23 (C)
+    5,3: store east last, 3 of 3: 19 (C), 18 (D), 24 (C)
+    6,3: gate east, open, item 23 (C)
+    item 8 (A) at 8,1 for 8 ticks
+    item 14 (A) at 2,1 for 8 ticks
+    item 16 (A) at 1,1 for 7 ticks
+    item 19 (C) at 5,3 for 5 ticks
+    item 18 (D) at 5,3 for 4 ticks
+    item 20 (D) at 4,3 for 4 ticks
+    item 22 (D) at 3,3 for 3 ticks
+    time 38, 24 items: 7 in bins, 6 used, 2 lost, 9 on the floor
+    A: 11 made, 0 in bins
+    C: 4 made, 1 in bins
+    D: 3 made, 0 in bins
+    T: 6 made, 6 in bins
+    source 1,1: 11 of 12 made, 27 times blocked
+    source 3,3: 3 of 4 made, 3 times blocked
+    source 5,4: 4 of 4 made, 0 times blocked
+    machine 8,1: 6 made, busy 31%, 3 rests
+    bin 9,1: 6 items, mean time 0
+    bin 7,3: 1 items, mean time 4

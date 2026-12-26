@@ -1,0 +1,64 @@
+# arithmetic and shuffling
+1 2 + .
+7 3 mod 10 swap - .s
+clear 1 2 3 rot .s
+over over .s clear
+-17 5 / . -17 5 mod .
+
+# definitions
+: square dup * ;
+: cube dup square * ;
+5 square . 3 cube .
+: fact dup 2 < [ drop 1 ] [ dup 1 - fact * ] ifelse ;
+10 fact .
+: square dup dup drop * ;
+9 square .
+: gcd [ dup 0 = not ] [ swap over mod ] while drop ;
+1071 462 gcd .
+
+# strings
+"hello" " " concat "world" concat dup upper . len .
+"tab\there" . "two\nlines" emit
+42 str "answer: " swap concat emit
+3 4 min 3 4 max < .
+
+# lists and quotations
+1 6 range [ square ] map .
+1 11 range 0 [ + ] fold .
+0 3 range [ str "item " swap concat emit ] each
+10 13 range dup 1 nth . len .
+[ 1 2 + ] dup . call .
+1 21 range [ dup 15 mod 0 = [ drop "fizzbuzz" ] [ dup 5 mod 0 = [ drop "buzz" ] [ dup 3 mod 0 = [ drop "fizz" ] if ] ifelse ] ifelse ] map .
+
+# variables
+100 "balance" set
+"balance" get 25 - "balance" set "balance" get .
+0 "a" set 1 "b" set 10 [ "b" get dup "a" get + "b" set "a" set ] times "a" get .
+true false or true and . 3 3 = "3" 3 = .s clear
+
+# failures roll the line back
+11 22
+drop drop drop
+.s
+1 0 /
+"text" 1 +
+1 [ 2 ] if
+frobnicate
+99 "balance" set "nope" get
+"balance" get .
+[ 1 2
+1 ]
+"never closed
+"bad \q escape"
+: dup drop ;
+: broken 1 2
+: forever forever ;
+forever
+[ true ] [ ] while
+2 [ dup * ] 20 swap times
+"apple" 5 <
+0 3 range 7 nth
+true 1 +
+2 9 [ dup * ] times
+"partial output" emit 5 .  drop drop drop
+.s

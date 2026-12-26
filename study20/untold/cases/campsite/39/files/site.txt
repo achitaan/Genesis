@@ -1,0 +1,43 @@
+# Seasons of the year
+season low 2027-03-20 2027-05-13
+season high 2027-06-26 2027-09-05
+season mid 2027-05-14 2027-06-25
+season low 2027-09-20 2027-10-31
+season mid 2027-09-06 2027-09-15      # closed for the fair until the 19th
+
+category tent 2 6 5.50
+category caravan 2 5 7.00
+category cabin 4 6 12
+category meadow 10 30 4.25      # groups
+price tent low 14
+price tent mid 19.50
+price tent high 27
+price caravan low 21.00
+price caravan mid 28.50
+price caravan high 39.90
+price cabin mid 74
+price cabin high 98.50
+price cabin low 59
+price meadow high 80
+price meadow mid 65
+
+pitch tent T1-T6 S1
+pitch caravan C1-C4 C10
+pitch cabin H1 H2
+pitch meadow M1
+
+extra power 3.80 night
+extra dog 2.50 night
+extra breakfast 8.90 guest-night
+extra sauna 6 guest
+extra firewood 7.50 stay
+
+discount week 7% when nights >= 7
+discount fortnight 12% when nights>=14
+discount early-bird 10% when season is low and (category is cabin or category is caravan) and nights > 2
+discount club 15% when guests >= 12 and category is meadow or extra is breakfast and guests = 6
+tax 1.35
+cancel 60 0%
+cancel 30 20%
+cancel 7 60%
+pitch tent T7-T9 C10-C12

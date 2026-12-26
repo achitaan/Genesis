@@ -1,0 +1,66 @@
+{
+ "longer5_opus1_almanac": {
+  "python": 0.5893,
+  "native": 0.2369
+ },
+ "longer5_opus2_almanac": {
+  "python": 0.6552,
+  "native": 0.2637
+ },
+ "longer5_sonnet1_almanac": {
+  "python": 0.6406,
+  "native": 0.2085
+ },
+ "longer5_sonnet2_almanac": {
+  "python": 0.6132,
+  "native": 0.3567
+ },
+ "longer5_opus1_poly": {
+  "python": 1.0798,
+  "native": 0.1549
+ },
+ "longer5_opus2_poly": {
+  "python": 1.2388,
+  "native": 0.2056
+ },
+ "longer5_sonnet1_poly": {
+  "python": 0.9713,
+  "native": 0.2639
+ },
+ "longer5_sonnet2_poly": {
+  "python": 0.9475,
+  "native": 0.2485
+ },
+ "longer5_opus1_ballot": {
+  "python": 3.6221,
+  "native": 0.6263
+ },
+ "longer5_opus2_ballot": {
+  "python": 3.7566,
+  "native": 0.8648
+ },
+ "longer5_sonnet1_ballot": {
+  "python": 1.367,
+  "native": 0.3305
+ },
+ "longer5_sonnet2_ballot": {
+  "python": 0.8459,
+  "native": 0.3095
+ },
+ "longer5_opus1_tiles": {
+  "python": 1.0456,
+  "native": 0.1253
+ },
+ "longer5_opus2_tiles": {
+  "python": 1.179,
+  "native": 0.1907
+ },
+ "longer5_sonnet1_tiles": {
+  "python": 0.5597,
+  "native": 0.1098
+ },
+ "longer5_sonnet2_tiles": {
+  "python": 0.6048,
+  "native": 0.0873
+ }
+}

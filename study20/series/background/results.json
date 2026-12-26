@@ -1,0 +1,1039 @@
+{
+ "seconds_per_change": {
+  "n.opus1.library.1": 24,
+  "n.opus1.library.2": 36,
+  "n.opus1.library.3": 27,
+  "n.opus1.library.4": 23,
+  "n.opus1.library.5": 33,
+  "n.opus1.library.6": 25,
+  "n.opus1.library.7": 26,
+  "n.opus1.library.8": 43,
+  "n.opus1.rules.1": 23,
+  "n.opus1.rules.2": 24,
+  "n.opus1.rules.3": 44,
+  "n.opus1.rules.4": 18,
+  "n.opus1.rules.5": 20,
+  "n.opus1.rules.6": 25,
+  "n.opus1.rules.7": 28,
+  "n.opus1.rules.8": 40,
+  "n.opus2.library.1": 24,
+  "n.opus2.library.2": 20,
+  "n.opus2.library.3": 26,
+  "n.opus2.library.4": 31,
+  "n.opus2.library.5": 26,
+  "n.opus2.library.6": 28,
+  "n.opus2.library.7": 20,
+  "n.opus2.library.8": 41,
+  "n.opus2.rules.1": 26,
+  "n.opus2.rules.2": 51,
+  "n.opus2.rules.3": 36,
+  "n.opus2.rules.4": 26,
+  "n.opus2.rules.5": 21,
+  "n.opus2.rules.6": 20,
+  "n.opus2.rules.7": 22,
+  "n.opus2.rules.8": 31,
+  "n.sonnet1.library.1": 18,
+  "n.sonnet1.library.2": 18,
+  "n.sonnet1.library.3": 23,
+  "n.sonnet1.library.4": 27,
+  "n.sonnet1.library.5": 28,
+  "n.sonnet1.library.6": 22,
+  "n.sonnet1.library.7": 26,
+  "n.sonnet1.library.8": 39,
+  "n.sonnet1.rules.1": 21,
+  "n.sonnet1.rules.2": 18,
+  "n.sonnet1.rules.3": 55,
+  "n.sonnet1.rules.4": 21,
+  "n.sonnet1.rules.5": 25,
+  "n.sonnet1.rules.6": 20,
+  "n.sonnet1.rules.7": 23,
+  "n.sonnet1.rules.8": 35,
+  "n.sonnet2.library.1": 16,
+  "n.sonnet2.library.2": 15,
+  "n.sonnet2.library.3": 22,
+  "n.sonnet2.library.4": 27,
+  "n.sonnet2.library.5": 28,
+  "n.sonnet2.library.6": 22,
+  "n.sonnet2.library.7": 24,
+  "n.sonnet2.library.8": 55,
+  "n.sonnet2.rules.1": 23,
+  "n.sonnet2.rules.2": 18,
+  "n.sonnet2.rules.3": 45,
+  "n.sonnet2.rules.4": 22,
+  "n.sonnet2.rules.5": 28,
+  "n.sonnet2.rules.6": 25,
+  "n.sonnet2.rules.7": 24,
+  "n.sonnet2.rules.8": 37,
+  "p.opus1.library.1": 50,
+  "p.opus1.library.2": 28,
+  "p.opus1.library.3": 121,
+  "p.opus1.library.4": 76,
+  "p.opus1.library.5": 47,
+  "p.opus1.library.6": 87,
+  "p.opus1.library.7": 56,
+  "p.opus1.library.8": 80,
+  "p.opus1.rules.1": 50,
+  "p.opus1.rules.2": 44,
+  "p.opus1.rules.3": 72,
+  "p.opus1.rules.4": 49,
+  "p.opus1.rules.5": 44,
+  "p.opus1.rules.6": 51,
+  "p.opus1.rules.7": 76,
+  "p.opus1.rules.8": 67,
+  "p.opus2.library.1": 15,
+  "p.opus2.library.2": 17,
+  "p.opus2.library.3": 24,
+  "p.opus2.library.4": 143,
+  "p.opus2.library.5": 29,
+  "p.opus2.library.6": 32,
+  "p.opus2.library.7": 31,
+  "p.opus2.library.8": 71,
+  "p.opus2.rules.1": 26,
+  "p.opus2.rules.2": 20,
+  "p.opus2.rules.3": 49,
+  "p.opus2.rules.4": 18,
+  "p.opus2.rules.5": 20,
+  "p.opus2.rules.6": 16,
+  "p.opus2.rules.7": 18,
+  "p.opus2.rules.8": 106,
+  "p.sonnet1.library.1": 17,
+  "p.sonnet1.library.2": 19,
+  "p.sonnet1.library.3": 24,
+  "p.sonnet1.library.4": 34,
+  "p.sonnet1.library.5": 32,
+  "p.sonnet1.library.6": 37,
+  "p.sonnet1.library.7": 43,
+  "p.sonnet1.library.8": 77,
+  "p.sonnet1.rules.1": 21,
+  "p.sonnet1.rules.2": 17,
+  "p.sonnet1.rules.3": 42,
+  "p.sonnet1.rules.4": 20,
+  "p.sonnet1.rules.5": 22,
+  "p.sonnet1.rules.6": 20,
+  "p.sonnet1.rules.7": 25,
+  "p.sonnet1.rules.8": 27,
+  "p.sonnet2.library.1": 21,
+  "p.sonnet2.library.2": 19,
+  "p.sonnet2.library.3": 23,
+  "p.sonnet2.library.4": 24,
+  "p.sonnet2.library.5": 28,
+  "p.sonnet2.library.6": 41,
+  "p.sonnet2.library.7": 25,
+  "p.sonnet2.library.8": 60,
+  "p.sonnet2.rules.1": 24,
+  "p.sonnet2.rules.2": 22,
+  "p.sonnet2.rules.3": 47,
+  "p.sonnet2.rules.4": 32,
+  "p.sonnet2.rules.5": 32,
+  "p.sonnet2.rules.6": 25,
+  "p.sonnet2.rules.7": 31,
+  "p.sonnet2.rules.8": 47
+ },
+ "seconds_waiting": {
+  "opus1.library": [
+   [
+    1,
+    false,
+    0.1
+   ],
+   [
+    2,
+    false,
+    0.1
+   ],
+   [
+    3,
+    false,
+    0.1
+   ],
+   [
+    4,
+    false,
+    0.1
+   ],
+   [
+    5,
+    false,
+    0.2
+   ],
+   [
+    6,
+    false,
+    0.2
+   ],
+   [
+    7,
+    false,
+    0.9
+   ],
+   [
+    8,
+    false,
+    0.3
+   ],
+   [
+    8,
+    true,
+    25.7
+   ]
+  ],
+  "opus1.rules": [
+   [
+    1,
+    false,
+    0.2
+   ],
+   [
+    2,
+    false,
+    0.1
+   ],
+   [
+    3,
+    false,
+    0.1
+   ],
+   [
+    4,
+    false,
+    0.1
+   ],
+   [
+    5,
+    false,
+    1.4
+   ],
+   [
+    6,
+    false,
+    0.7
+   ],
+   [
+    7,
+    false,
+    0.1
+   ],
+   [
+    8,
+    false,
+    0.2
+   ],
+   [
+    8,
+    true,
+    12.7
+   ]
+  ],
+  "opus2.library": [
+   [
+    1,
+    false,
+    0.1
+   ],
+   [
+    2,
+    false,
+    0.1
+   ],
+   [
+    3,
+    false,
+    0.1
+   ],
+   [
+    4,
+    false,
+    0.1
+   ],
+   [
+    5,
+    false,
+    0.2
+   ],
+   [
+    6,
+    false,
+    0.1
+   ],
+   [
+    7,
+    false,
+    2.8
+   ],
+   [
+    8,
+    false,
+    0.1
+   ],
+   [
+    8,
+    true,
+    14.3
+   ]
+  ],
+  "opus2.rules": [
+   [
+    1,
+    false,
+    0.1
+   ],
+   [
+    2,
+    false,
+    0.1
+   ],
+   [
+    3,
+    false,
+    0.2
+   ],
+   [
+    4,
+    false,
+    0.2
+   ],
+   [
+    5,
+    false,
+    0.1
+   ],
+   [
+    6,
+    false,
+    0.3
+   ],
+   [
+    7,
+    false,
+    1.3
+   ],
+   [
+    8,
+    false,
+    0.2
+   ],
+   [
+    8,
+    true,
+    25.6
+   ]
+  ],
+  "sonnet1.library": [
+   [
+    1,
+    false,
+    0.1
+   ],
+   [
+    2,
+    false,
+    0.2
+   ],
+   [
+    3,
+    false,
+    0.1
+   ],
+   [
+    4,
+    false,
+    0.2
+   ],
+   [
+    5,
+    false,
+    0.4
+   ],
+   [
+    6,
+    false,
+    0.1
+   ],
+   [
+    7,
+    false,
+    0.2
+   ],
+   [
+    8,
+    false,
+    0.2
+   ],
+   [
+    8,
+    true,
+    17.6
+   ]
+  ],
+  "sonnet1.rules": [
+   [
+    1,
+    false,
+    0.2
+   ],
+   [
+    2,
+    false,
+    3.7
+   ],
+   [
+    3,
+    false,
+    0.1
+   ],
+   [
+    3,
+    true,
+    10.1
+   ],
+   [
+    4,
+    false,
+    0.1
+   ],
+   [
+    5,
+    false,
+    0.1
+   ],
+   [
+    6,
+    false,
+    8.1
+   ],
+   [
+    7,
+    false,
+    0.2
+   ],
+   [
+    8,
+    false,
+    0.1
+   ],
+   [
+    8,
+    true,
+    13.2
+   ]
+  ],
+  "sonnet2.library": [
+   [
+    1,
+    false,
+    0.1
+   ],
+   [
+    2,
+    false,
+    0.2
+   ],
+   [
+    3,
+    false,
+    0.2
+   ],
+   [
+    4,
+    false,
+    0.1
+   ],
+   [
+    5,
+    false,
+    0.2
+   ],
+   [
+    6,
+    false,
+    0.2
+   ],
+   [
+    7,
+    false,
+    3.4
+   ],
+   [
+    8,
+    false,
+    0.1
+   ],
+   [
+    8,
+    true,
+    14.9
+   ]
+  ],
+  "sonnet2.rules": [
+   [
+    1,
+    false,
+    0.1
+   ],
+   [
+    2,
+    false,
+    3.5
+   ],
+   [
+    3,
+    false,
+    0.1
+   ],
+   [
+    4,
+    false,
+    0.1
+   ],
+   [
+    5,
+    false,
+    0.1
+   ],
+   [
+    6,
+    false,
+    0.2
+   ],
+   [
+    7,
+    false,
+    5.5
+   ],
+   [
+    8,
+    false,
+    0.1
+   ],
+   [
+    8,
+    true,
+    28.3
+   ]
+  ]
+ },
+ "minutes_per_session": {
+  "n.opus1": 8.43,
+  "n.opus2": 8.3,
+  "n.sonnet1": 7.99,
+  "n.sonnet2": 8.16,
+  "p.opus1": 16.67,
+  "p.opus2": 10.57,
+  "p.sonnet1": 7.97,
+  "p.sonnet2": 8.34
+ },
+ "builds": {
+  "n.opus1.library.1": [
+   0,
+   "library.py: matches Python on 142 inputs, 661 of 682 lines reached"
+  ],
+  "n.opus1.library.2": [
+   0,
+   "library.py: matches Python on 126 inputs, 711 of 734 lines reached"
+  ],
+  "n.opus1.library.3": [
+   0,
+   "library.py: matches Python on 107 inputs, 772 of 797 lines reached"
+  ],
+  "n.opus1.library.4": [
+   0,
+   "library.py: matches Python on 98 inputs, 829 of 854 lines reached"
+  ],
+  "n.opus1.library.6": [
+   0,
+   "library.py: matches Python on 115 inputs, 880 of 904 lines reached"
+  ],
+  "n.opus1.library.5": [
+   0,
+   "library.py: matches Python on 134 inputs, 878 of 890 lines reached"
+  ],
+  "n.opus1.library.7": [
+   0,
+   "library.py: matches Python on 114 inputs, 953 of 977 lines reached"
+  ],
+  "n.opus1.library.8": [
+   0,
+   "library.py: matches Python on 146 inputs, 997 of 1017 lines reached"
+  ],
+  "n.opus1.rules.1": [
+   0,
+   "rules.py: matches Python on 191 inputs, 893 of 930 lines reached"
+  ],
+  "n.opus1.rules.2": [
+   0,
+   "rules.py: matches Python on 199 inputs, 934 of 969 lines reached"
+  ],
+  "n.opus1.rules.3": [
+   0,
+   "rules.py: matches Python on 184 inputs, 971 of 995 lines reached"
+  ],
+  "n.opus1.rules.4": [
+   0,
+   "rules.py: matches Python on 191 inputs, 1024 of 1051 lines reached"
+  ],
+  "n.opus1.rules.5": [
+   0,
+   "rules.py: matches Python on 180 inputs, 1059 of 1081 lines reached"
+  ],
+  "n.opus1.rules.6": [
+   0,
+   "rules.py: matches Python on 107 inputs, 1129 of 1152 lines reached"
+  ],
+  "n.opus1.rules.7": [
+   0,
+   "rules.py: matches Python on 149 inputs, 1175 of 1199 lines reached"
+  ],
+  "n.opus1.rules.8": [
+   0,
+   "rules.py: matches Python on 126 inputs, 1260 of 1280 lines reached"
+  ],
+  "n.opus2.library.2": [
+   0,
+   "library.py: matches Python on 296 inputs, 788 of 807 lines reached"
+  ],
+  "n.opus2.library.1": [
+   0,
+   "library.py: matches Python on 302 inputs, 737 of 750 lines reached"
+  ],
+  "n.opus2.library.3": [
+   0,
+   "library.py: matches Python on 247 inputs, 844 of 861 lines reached"
+  ],
+  "n.opus2.library.4": [
+   0,
+   "library.py: matches Python on 222 inputs, 905 of 926 lines reached"
+  ],
+  "n.opus2.library.5": [
+   0,
+   "library.py: matches Python on 207 inputs, 953 of 972 lines reached"
+  ],
+  "n.opus2.library.6": [
+   0,
+   "library.py: matches Python on 197 inputs, 985 of 1004 lines reached"
+  ],
+  "n.opus2.library.7": [
+   0,
+   "library.py: matches Python on 236 inputs, 1061 of 1080 lines reached"
+  ],
+  "n.opus2.library.8": [
+   0,
+   "library.py: matches Python on 224 inputs, 1106 of 1125 lines reached"
+  ],
+  "n.opus2.rules.2": [
+   0,
+   "rules.py: matches Python on 313 inputs, 884 of 914 lines reached"
+  ],
+  "n.opus2.rules.1": [
+   0,
+   "rules.py: matches Python on 429 inputs, 846 of 877 lines reached"
+  ],
+  "n.opus2.rules.3": [
+   0,
+   "rules.py: matches Python on 509 inputs, 908 of 928 lines reached"
+  ],
+  "n.opus2.rules.4": [
+   0,
+   "rules.py: matches Python on 343 inputs, 962 of 978 lines reached"
+  ],
+  "n.opus2.rules.5": [
+   0,
+   "rules.py: matches Python on 348 inputs, 991 of 1012 lines reached"
+  ],
+  "n.opus2.rules.6": [
+   0,
+   "rules.py: matches Python on 326 inputs, 1063 of 1082 lines reached"
+  ],
+  "n.sonnet1.library.1": [
+   0,
+   "library.py: matches Python on 278 inputs, 719 of 731 lines reached"
+  ],
+  "n.opus2.rules.7": [
+   0,
+   "rules.py: matches Python on 294 inputs, 1099 of 1117 lines reached"
+  ],
+  "n.sonnet1.library.2": [
+   0,
+   "library.py: matches Python on 290 inputs, 771 of 785 lines reached"
+  ],
+  "n.opus2.rules.8": [
+   0,
+   "rules.py: matches Python on 199 inputs, 1173 of 1194 lines reached"
+  ],
+  "n.sonnet1.library.3": [
+   0,
+   "library.py: matches Python on 202 inputs, 833 of 853 lines reached"
+  ],
+  "n.sonnet1.library.4": [
+   0,
+   "library.py: matches Python on 189 inputs, 898 of 916 lines reached"
+  ],
+  "n.sonnet1.library.5": [
+   0,
+   "library.py: matches Python on 163 inputs, 951 of 969 lines reached"
+  ],
+  "n.sonnet1.library.6": [
+   0,
+   "library.py: matches Python on 152 inputs, 966 of 983 lines reached"
+  ],
+  "n.sonnet1.rules.2": [
+   1,
+   "rules.py:790: keeping a view is not supported here"
+  ],
+  "n.sonnet1.library.7": [
+   0,
+   "library.py: matches Python on 170 inputs, 1046 of 1064 lines reached"
+  ],
+  "n.sonnet1.library.8": [
+   0,
+   "library.py: matches Python on 172 inputs, 1089 of 1101 lines reached"
+  ],
+  "n.sonnet1.rules.1": [
+   0,
+   "rules.py: matches Python on 261 inputs, 845 of 865 lines reached"
+  ],
+  "n.sonnet1.rules.3": [
+   0,
+   "rules.py: matches Python on 354 inputs, 929 of 941 lines reached"
+  ],
+  "n.sonnet1.rules.4": [
+   0,
+   "rules.py: matches Python on 314 inputs, 990 of 999 lines reached"
+  ],
+  "n.sonnet1.rules.5": [
+   0,
+   "rules.py: matches Python on 345 inputs, 1031 of 1041 lines reached"
+  ],
+  "n.sonnet1.rules.6": [
+   0,
+   "rules.py: matches Python on 307 inputs, 1107 of 1116 lines reached"
+  ],
+  "n.sonnet1.rules.7": [
+   0,
+   "rules.py: matches Python on 277 inputs, 1161 of 1170 lines reached"
+  ],
+  "n.sonnet2.library.1": [
+   0,
+   "library.py: matches Python on 380 inputs, 719 of 733 lines reached"
+  ],
+  "n.sonnet1.rules.8": [
+   0,
+   "rules.py: matches Python on 211 inputs, 1249 of 1258 lines reached"
+  ],
+  "n.sonnet2.library.2": [
+   0,
+   "library.py: matches Python on 279 inputs, 770 of 786 lines reached"
+  ],
+  "n.sonnet2.library.3": [
+   0,
+   "library.py: matches Python on 287 inputs, 837 of 858 lines reached"
+  ],
+  "n.sonnet2.library.4": [
+   0,
+   "library.py: matches Python on 243 inputs, 892 of 919 lines reached"
+  ],
+  "n.sonnet2.library.5": [
+   0,
+   "library.py: matches Python on 187 inputs, 934 of 957 lines reached"
+  ],
+  "n.sonnet2.library.6": [
+   0,
+   "library.py: matches Python on 188 inputs, 949 of 970 lines reached"
+  ],
+  "n.sonnet2.library.7": [
+   0,
+   "library.py: matches Python on 192 inputs, 1062 of 1077 lines reached"
+  ],
+  "n.sonnet2.library.8": [
+   0,
+   "library.py: matches Python on 169 inputs, 1114 of 1137 lines reached"
+  ],
+  "n.sonnet2.rules.1": [
+   0,
+   "rules.py: matches Python on 527 inputs, 893 of 912 lines reached"
+  ],
+  "n.sonnet2.rules.2": [
+   0,
+   "rules.py: matches Python on 359 inputs, 926 of 946 lines reached"
+  ],
+  "n.sonnet2.rules.3": [
+   0,
+   "rules.py: matches Python on 450 inputs, 963 of 972 lines reached"
+  ],
+  "n.sonnet2.rules.5": [
+   0,
+   "rules.py: matches Python on 207 inputs, 1057 of 1068 lines reached"
+  ],
+  "n.sonnet2.rules.4": [
+   0,
+   "rules.py: matches Python on 228 inputs, 1015 of 1025 lines reached"
+  ],
+  "n.sonnet2.rules.6": [
+   0,
+   "rules.py: matches Python on 184 inputs, 1157 of 1169 lines reached"
+  ],
+  "n.sonnet2.rules.7": [
+   0,
+   "rules.py: matches Python on 225 inputs, 1209 of 1221 lines reached"
+  ],
+  "p.opus1.library.1": [
+   0,
+   "library.py: matches Python on 237 inputs, 672 of 684 lines reached"
+  ],
+  "p.opus1.library.2": [
+   0,
+   "library.py: matches Python on 294 inputs, 674 of 684 lines reached"
+  ],
+  "n.sonnet2.rules.8": [
+   0,
+   "rules.py: matches Python on 177 inputs, 1300 of 1311 lines reached"
+  ],
+  "p.opus1.library.4": [
+   1,
+   "library.py:247: copy.copy of this value is not supported yet"
+  ],
+  "p.opus1.library.5": [
+   1,
+   "library.py:275: copy.copy of this value is not supported yet"
+  ],
+  "p.opus1.library.3": [
+   0,
+   "library.py: matches Python on 236 inputs, 776 of 794 lines reached"
+  ],
+  "p.opus1.library.6": [
+   1,
+   "library.py:279: copy.copy of this value is not supported yet"
+  ],
+  "p.opus1.library.7": [
+   1,
+   "library.py:297: copy.copy of this value is not supported yet"
+  ],
+  "p.opus1.library.8": [
+   1,
+   "library.py:321: copy.copy of this value is not supported yet"
+  ],
+  "p.opus1.rules.1": [
+   0,
+   "rules.py: matches Python on 179 inputs, 891 of 928 lines reached"
+  ],
+  "p.opus1.rules.2": [
+   0,
+   "rules.py: matches Python on 190 inputs, 926 of 963 lines reached"
+  ],
+  "p.opus1.rules.3": [
+   0,
+   "rules.py: matches Python on 245 inputs, 957 of 984 lines reached"
+  ],
+  "p.opus1.rules.7": [
+   1,
+   "rules.py:897: these arguments of .pop are not supported yet"
+  ],
+  "p.opus1.rules.4": [
+   0,
+   "rules.py: matches Python on 228 inputs, 1007 of 1033 lines reached"
+  ],
+  "p.opus1.rules.8": [
+   1,
+   "rules.py:810: Database.term may not have been set yet where it is read here, for example in an object that is made without __init__ or filled with setattr; that is not supported"
+  ],
+  "p.opus1.rules.5": [
+   0,
+   "rules.py: matches Python on 245 inputs, 1033 of 1058 lines reached"
+  ],
+  "p.opus2.library.1": [
+   0,
+   "library.py: matches Python on 284 inputs, 737 of 750 lines reached"
+  ],
+  "p.opus1.rules.6": [
+   0,
+   "rules.py: matches Python on 203 inputs, 1100 of 1124 lines reached"
+  ],
+  "p.opus2.library.4": [
+   1,
+   "library.py:422: Kind.most may not have been set yet where it is read here, for example in an object that is made without __init__ or filled with setattr; that is not supported"
+  ],
+  "p.opus2.library.2": [
+   0,
+   "library.py: matches Python on 365 inputs, 784 of 808 lines reached"
+  ],
+  "p.opus2.library.3": [
+   0,
+   "library.py: matches Python on 268 inputs, 840 of 858 lines reached"
+  ],
+  "p.opus2.library.5": [
+   1,
+   "library.py:441: Kind.most may not have been set yet where it is read here, for example in an object that is made without __init__ or filled with setattr; that is not supported"
+  ],
+  "p.opus2.library.6": [
+   1,
+   "library.py:460: Kind.most may not have been set yet where it is read here, for example in an object that is made without __init__ or filled with setattr; that is not supported"
+  ],
+  "p.opus2.rules.1": [
+   0,
+   "rules.py: matches Python on 464 inputs, 839 of 874 lines reached"
+  ],
+  "p.opus2.library.7": [
+   1,
+   "library.py:483: Kind.most may not have been set yet where it is read here, for example in an object that is made without __init__ or filled with setattr; that is not supported"
+  ],
+  "p.opus2.library.8": [
+   1,
+   "library.py:520: Kind.most may not have been set yet where it is read here, for example in an object that is made without __init__ or filled with setattr; that is not supported"
+  ],
+  "p.opus2.rules.2": [
+   0,
+   "rules.py: matches Python on 524 inputs, 842 of 874 lines reached"
+  ],
+  "p.opus2.rules.3": [
+   0,
+   "rules.py: matches Python on 378 inputs, 922 of 940 lines reached"
+  ],
+  "p.opus2.rules.4": [
+   0,
+   "rules.py: matches Python on 354 inputs, 966 of 985 lines reached"
+  ],
+  "p.opus2.rules.5": [
+   0,
+   "rules.py: matches Python on 288 inputs, 999 of 1020 lines reached"
+  ],
+  "p.opus2.rules.8": [
+   1,
+   "rules.py:1291: setattr with this name is not supported yet"
+  ],
+  "p.opus2.rules.6": [
+   0,
+   "rules.py: matches Python on 244 inputs, 1059 of 1080 lines reached"
+  ],
+  "p.sonnet1.library.1": [
+   0,
+   "library.py: matches Python on 235 inputs, 722 of 728 lines reached"
+  ],
+  "p.opus2.rules.7": [
+   0,
+   "rules.py: matches Python on 230 inputs, 1096 of 1114 lines reached"
+  ],
+  "p.sonnet1.library.2": [
+   0,
+   "library.py: matches Python on 222 inputs, 763 of 774 lines reached"
+  ],
+  "p.sonnet1.library.3": [
+   0,
+   "library.py: matches Python on 190 inputs, 813 of 831 lines reached"
+  ],
+  "p.sonnet1.library.4": [
+   0,
+   "library.py: matches Python on 213 inputs, 880 of 896 lines reached"
+  ],
+  "p.sonnet1.library.5": [
+   0,
+   "library.py: matches Python on 146 inputs, 920 of 935 lines reached"
+  ],
+  "p.sonnet1.library.6": [
+   0,
+   "library.py: matches Python on 139 inputs, 931 of 952 lines reached"
+  ],
+  "p.sonnet1.library.7": [
+   0,
+   "library.py: matches Python on 140 inputs, 1011 of 1032 lines reached"
+  ],
+  "p.sonnet1.rules.2": [
+   1,
+   "rules.py:771: keeping a view is not supported here"
+  ],
+  "p.sonnet1.rules.3": [
+   1,
+   "rules.py:800: keeping a view is not supported here"
+  ],
+  "p.sonnet1.library.8": [
+   0,
+   "library.py: matches Python on 147 inputs, 1057 of 1076 lines reached"
+  ],
+  "p.sonnet1.rules.1": [
+   0,
+   "rules.py: matches Python on 329 inputs, 840 of 860 lines reached"
+  ],
+  "p.sonnet1.rules.4": [
+   1,
+   "rules.py:805: keeping a view is not supported here"
+  ],
+  "p.sonnet1.rules.5": [
+   1,
+   "rules.py:811: keeping a view is not supported here"
+  ],
+  "p.sonnet1.rules.8": [
+   1,
+   "rules.py:879: setattr with this name is not supported yet"
+  ],
+  "p.sonnet1.rules.6": [
+   1,
+   "rules.py:813: keeping a view is not supported here"
+  ],
+  "p.sonnet1.rules.7": [
+   1,
+   "rules.py:815: keeping a view is not supported here"
+  ],
+  "p.sonnet2.library.1": [
+   0,
+   "library.py: matches Python on 280 inputs, 717 of 729 lines reached"
+  ],
+  "p.sonnet2.library.2": [
+   0,
+   "library.py: matches Python on 236 inputs, 760 of 775 lines reached"
+  ],
+  "p.sonnet2.library.3": [
+   0,
+   "library.py: matches Python on 224 inputs, 814 of 839 lines reached"
+  ],
+  "p.sonnet2.library.4": [
+   1,
+   "library.py:3: module pickle is not supported yet"
+  ],
+  "p.sonnet2.library.5": [
+   1,
+   "library.py:7: module pickle is not supported yet"
+  ],
+  "p.sonnet2.library.7": [
+   1,
+   "library.py:7: module pickle is not supported yet"
+  ],
+  "p.sonnet2.library.6": [
+   1,
+   "library.py:7: module pickle is not supported yet"
+  ],
+  "p.sonnet2.rules.1": [
+   0,
+   "rules.py: matches Python on 493 inputs, 894 of 915 lines reached"
+  ],
+  "p.sonnet2.library.8": [
+   1,
+   "library.py:7: module pickle is not supported yet"
+  ],
+  "p.sonnet2.rules.2": [
+   0,
+   "rules.py: matches Python on 354 inputs, 932 of 953 lines reached"
+  ],
+  "p.sonnet2.rules.3": [
+   0,
+   "rules.py: matches Python on 320 inputs, 971 of 980 lines reached"
+  ],
+  "p.sonnet2.rules.4": [
+   0,
+   "rules.py: matches Python on 234 inputs, 1024 of 1035 lines reached"
+  ],
+  "p.sonnet2.rules.5": [
+   0,
+   "rules.py: matches Python on 308 inputs, 1057 of 1071 lines reached"
+  ],
+  "p.sonnet2.rules.6": [
+   0,
+   "rules.py: matches Python on 253 inputs, 1138 of 1150 lines reached"
+  ],
+  "p.sonnet2.rules.7": [
+   0,
+   "rules.py: matches Python on 213 inputs, 1187 of 1200 lines reached"
+  ],
+  "p.sonnet2.rules.8": [
+   1,
+   "rules.py:893: text may be bool or dict or func or int or list or none or obj:Model or obj:Rule or set or str or tuple here, and text += self.given_text(relation, fact) works differently for each. If i"
+  ]
+ }
+}

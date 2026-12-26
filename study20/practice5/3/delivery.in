@@ -1,0 +1,48 @@
+plan
+depot Hub
+road Hub Mill 12
+road Hub Park 8
+road Mill Quay 15
+road Park Quay 25
+road Park Hill 10
+road Hill Fort 20
+road Quay Fort 9
+oneway Fort Hub 30
+oneway Hub Isle 40     # ferry, one way only
+road Farm Barn 5
+road Hub Hub 3
+road Hub Mill fast
+plan
+truck T1 500 240
+truck T2 300 180
+truck T1 100 100
+truck T3 0 100
+route Hub Fort
+route Fort Hub
+route Hub Barn
+route Hub Moon
+unload Quay 25
+unload Nowhere 5
+order A1 Mill 120
+order A2 Quay 200 by=10:00
+order A3 Hill 80 priority
+order A4 Fort 250 by=11:30
+order A5 Park 40 by=08:05
+order A6 Isle 10
+order A7 Barn 10
+order A8 Mill 900
+order A9 Park 150
+order A1 Park 5
+order B1 Moon 5
+order B2 Park heavy
+order B3 Park 5 by=noon
+order B4 Park 5 gift
+plan
+close Mill Quay
+close Mill Quay
+close Hub Moon
+route Hub Quay
+order C1 Quay 100 priority by=09:30
+order C2 Mill 60
+plan
+dispatch now

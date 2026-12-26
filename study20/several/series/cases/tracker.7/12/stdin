@@ -1,0 +1,9 @@
+steps "active, review,test"
+steps review,test,active,check
+set 2,9,10 status=dropped status=open --by li-wei --on 2026-03-07
+work 9 10m "again: from the start" --by zoe --on 2026-03-07
+steps review
+board --by status id>7
+set 9 status=done --by zoe --on 2026-03-08
+show 9
+steps open,review

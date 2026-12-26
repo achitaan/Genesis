@@ -1,0 +1,6 @@
+
+# next is faulty
+reaction x C + O2 -> CO2
+want CO2 1 g
+want CO2 2 g
+Reaction y: C + O2 -> CO2

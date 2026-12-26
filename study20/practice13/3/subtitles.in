@@ -1,0 +1,63 @@
+# retime a PAL transfer
+shift 1500
+shift -200 4
+stretch 25 24
+maxcps 17
+maxline 32
+mingap 100
+fix order
+fix wrap
+fix overlaps
+fix colours
+shift abc
+maxline 3
+stretch 0 24
+---
+1
+00:00:01,000 --> 00:00:03,500
+<i>Previously, on the lighthouse...</i>
+
+2
+00:00:03,400 --> 00:00:06,000
+I told you the lamp would fail before the storm reached us.
+
+3
+00:00:07,000 --> 00:00:07,600
+No you did not tell me anything of the sort!
+
+5
+00:00:12,000 --> 00:00:14,000
+Who's there?
+
+4
+00:00:09,000 --> 00:00:11,000
+Listen.
+Something is knocking.
+Down below.
+
+6
+00:00:15,000 --> 00:00:14,000
+This one runs backwards.
+
+7
+00:00:16,000 -> 00:00:17,000
+Bad arrow.
+
+5
+00:00:18,000 --> 00:00:19,000
+Duplicate number.
+
+8
+00:00:20,000 --> 00:00:21,000
+
+nine
+00:00:22,000 --> 00:00:23,000
+Not a number.
+
+10
+00:00:61,000 --> 00:01:02,000
+Bad seconds.
+
+11
+00:00:24,000 --> 00:00:26,500
+Open the door, Marten.

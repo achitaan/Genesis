@@ -1,0 +1,86 @@
+"""The description of a schema that `docs` prints."""
+import json
+
+from migratelib.schema import note_text
+
+HEADING = "| Column | Type | Key | Null | Default | Refers to | Note |"
+RULE = "| --- | --- | --- | --- | --- | --- | --- |"
+
+
+def yes_no(flag):
+    return "yes" if flag else "no"
+
+
+def cell(text):
+    """A text of the column table; a dash for a missing one."""
+    if text == "":
+        return "-"
+    return text.replace("|", "\\|")
+
+
+def default_of(column):
+    return "" if column.default is None else column.default
+
+
+def reference_of(column):
+    return "" if column.ref is None else column.ref.text()
+
+
+def column_row(column):
+    cells = [column.name, column.ctype.text(), yes_no(column.key), yes_no(column.null),
+             cell(default_of(column)), cell(reference_of(column)), cell(note_text(column.note))]
+    return "| " + " | ".join(cells) + " |"
+
+
+def users_of(schema, name):
+    """The columns that refer to this table, in the order of the file."""
+    result = []
+    for table in schema.tables:
+        for column in table.columns:
+            if column.ref is not None and column.ref.table == name:
+                result.append(table.name + "." + column.name)
+    return result
+
+
+def table_section(schema, table):
+    lines = ["", "## " + table.name, ""]
+    if table.note != "":
+        lines.extend([note_text(table.note), ""])
+    lines.extend([HEADING, RULE])
+    lines.extend([column_row(column) for column in table.columns])
+    if len(table.indexes) > 0:
+        lines.append("")
+        for index in table.indexes:
+            kind = "unique" if index.unique else "index"
+            lines.append("- " + kind + " " + index.name() + ": " + ", ".join(index.columns))
+    users = users_of(schema, table.name)
+    if len(users) > 0:
+        lines.extend(["", "Used by " + ", ".join(users)])
+    return lines
+
+
+def markdown_lines(schema):
+    lines = ["# Schema: " + str(len(schema.tables)) + " tables"]
+    for table in schema.tables:
+        lines.extend(table_section(schema, table))
+    return lines
+
+
+def column_entry(column):
+    return {"name": column.name, "type": column.ctype.text(), "key": column.key,
+            "null": column.null, "default": default_of(column),
+            "reference": reference_of(column), "note": note_text(column.note)}
+
+
+def index_entry(index):
+    return {"name": index.name(), "unique": index.unique, "columns": index.columns}
+
+
+def table_entry(table):
+    return {"name": table.name, "note": note_text(table.note),
+            "columns": [column_entry(column) for column in table.columns],
+            "indexes": [index_entry(index) for index in table.indexes]}
+
+
+def docs_json_lines(schema):
+    return [json.dumps([table_entry(table) for table in schema.tables], indent=2)]

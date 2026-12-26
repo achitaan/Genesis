@@ -1,0 +1,11 @@
+# id; rate; name
+ann;12.80;Ann Lee
+bob;18.00;Bob Kim
+cat;18.66;Cat Dale
+dan;16.39;Dan Dale
+eve;20.91;Eve Kim
+fay;26.17;Fay Lee
+gil;16.36;Gil Dale
+hue;27.98;Hue Lee
+ivy;23.81;Ivy Dale
+jan;18.95;Jan Kim

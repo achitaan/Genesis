@@ -1,0 +1,10 @@
+regatta Spring Cup
+class Laser Dinghy 1100
+class Finn Dinghy 1000
+class Cat Multi 700
+boat A1 Laser Ann Lee
+boat A2 Finn Bo Kim
+boat A3 Finn Cy Dale
+boat C1 Cat Di Roe
+boat C2 Cat Ed Stone
+discards 3 3

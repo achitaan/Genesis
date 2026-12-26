@@ -1,0 +1,80 @@
+# commands before there is a grid
+print
+fill
+grid
+..#..
+...x
+.1...
+end
+grid
+end
+words
+heart ember abuse resin trend
+stone:80 tiger onion ninon ergon rends
+cat:70 dog:120 it's a
+arena:60 taint:55 eaten opera satin:75 aside:65
+end
+words 40
+sat ate tea eat era ear are art rat tar oat
+spy par ape rye awe wet yes aye pry ere wee ewe tee see ape pay ray
+toe ten net one nor ran ape pea sea asp spa
+star:90 rate tear area idea odes seat east
+adit test tent nest sent rest erst
+end
+grid
+.....
+.#.#.
+.....
+.#.#.
+.....
+end
+check
+slots
+candidates 1a
+candidates 9d
+put 1a stone
+put 2d onion
+put 2d ozone
+put 3d ergon
+erase 3d
+candidates 3d
+fill 90
+print
+clue 1a Pebble, or fourteen pounds
+clue 1D Glossy cloth
+clue 4a
+clue 9z Nothing
+clues
+check
+put 5a xxxxx
+erase 1a
+print
+fill
+print
+# a dense square with words all of three letters
+grid
+...
+...
+...
+end
+put 1a satin
+put 1a sat
+put 1a eat
+fill
+print
+clues
+erase 1a
+fill 70
+candidates 5a
+shuffle
+put 1a
+words 0
+grid
+..#
+#..
+.##
+end
+check
+fill
+grid
+ab

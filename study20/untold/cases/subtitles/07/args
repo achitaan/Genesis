@@ -1,0 +1,1 @@
+shift --by 1:00:00 --from 0:20 --until 0:40 --in-place a.srt

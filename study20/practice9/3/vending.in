@@ -1,0 +1,80 @@
+; an empty machine
+insert 1
+select A1
+cancel
+service 1234
+service 4711
+load A1 3 1.50 Mineral water
+load A2 2 2.35 Chocolate
+load B1 1 0.80 Gum
+load B1 5
+load B1 9
+load Z9 5 1 Nothing
+load C1 5 1.333 Oddity
+load C1 5 1.33 Oddity
+load C1 50 1 Too many
+load C1 0
+float 0.50x1 0.20x3
+float 0.03x2
+float 2xmany
+report
+done
+; ordinary sales
+select A1
+insert 2
+select A1
+insert 1
+insert 0.50
+select A1
+insert 0.7
+insert abc
+insert -1
+insert 0.10
+select A1
+cancel
+; exact change is impossible
+insert 5
+select B1
+no
+timeout
+insert 5
+select B1
+yes
+select B1
+insert 20
+insert 10
+insert 10
+insert 0.05
+power
+yes
+; a jam
+jam A2
+insert 2
+insert 0.50
+select A2
+insert 1
+yes
+select A2
+service 4711
+done
+clear B1
+clear A2
+report
+collect
+load A1 2 1 Cola
+report
+done
+; locked out
+service 1
+service 2
+service 3
+service 4711
+key
+done
+insert 1
+insert 2
+insert 1
+select A2
+power
+dance
+select

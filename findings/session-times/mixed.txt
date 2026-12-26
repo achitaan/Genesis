@@ -1,0 +1,139 @@
+== n.opus1.events
+1798228722.7 hand regatta
+1798228929.4 hand gates
+1798228929.7 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 385 of 389 lines reached\n'
+1798229034.7 hand timeclock
+1798229035.0 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 385 of 389 lines reached\n'
+1798229035.2 wait gates 0.2 0 'main.py: matches Python on 648 inputs, 1081 of 1112 lines reached\n'
+1798229142.6 hand soundlaw
+1798229142.9 wait regatta 0.2 0 'regatta.py: matches Python on 1500 inputs, 385 of 389 lines reached\n'
+1798229143.1 wait gates 0.2 0 'main.py: matches Python on 648 inputs, 1081 of 1112 lines reached\n'
+1798229143.3 wait timeclock 0.1 0 'timeclock.py: matches Python on 1500 inputs, 574 of 600 lines reached\n'
+1798229151.0 hand soundlaw
+1798229151.4 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 385 of 389 lines reached\n'
+1798229151.6 wait gates 0.2 0 'main.py: matches Python on 648 inputs, 1081 of 1112 lines reached\n'
+1798229151.8 wait timeclock 0.2 0 'timeclock.py: matches Python on 1500 inputs, 574 of 600 lines reached\n'
+1798229371.2 hand fence
+1798229371.4 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 385 of 389 lines reached\n'
+1798229371.6 wait gates 0.2 0 'main.py: matches Python on 648 inputs, 1081 of 1112 lines reached\n'
+1798229371.8 wait timeclock 0.2 0 'timeclock.py: matches Python on 1500 inputs, 574 of 600 lines reached\n'
+1798229371.9 wait soundlaw 0.1 0 'soundlaw.py: matches Python on 723 inputs, 461 of 472 lines reached\n'
+1798229478.8 hand orient
+1798229479.3 wait regatta 0.2 0 'regatta.py: matches Python on 1500 inputs, 385 of 389 lines reached\n'
+1798229479.4 wait gates 0.1 0 'main.py: matches Python on 648 inputs, 1081 of 1112 lines reached\n'
+1798229479.6 wait timeclock 0.1 0 'timeclock.py: matches Python on 1500 inputs, 574 of 600 lines reached\n'
+1798229479.7 wait soundlaw 0.1 0 'soundlaw.py: matches Python on 723 inputs, 461 of 472 lines reached\n'
+1798229479.8 wait fence 0.1 0 'main.py: matches Python on 627 inputs, 861 of 875 lines reached\n'
+1798229490.5 wait orient 10.7 0 'orient.py: matches Python on 1500 inputs, 561 of 575 lines reached\n'
+1798229490.5 done
+== n.opus2.events
+1798228732.6 hand regatta
+1798228950.8 hand gates
+1798228951.1 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 384 of 386 lines reached\n'
+1798229052.8 hand timeclock
+1798229053.1 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 384 of 386 lines reached\n'
+1798229053.2 wait gates 0.1 0 'main.py: matches Python on 616 inputs, 1073 of 1092 lines reached\n'
+1798229161.8 hand soundlaw
+1798229162.1 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 384 of 386 lines reached\n'
+1798229162.2 wait gates 0.1 0 'main.py: matches Python on 616 inputs, 1073 of 1092 lines reached\n'
+1798229162.3 wait timeclock 0.1 0 'timeclock.py: matches Python on 1500 inputs, 534 of 549 lines reached\n'
+1798229168.6 hand soundlaw
+1798229169.0 wait regatta 0.2 0 'regatta.py: matches Python on 1500 inputs, 384 of 386 lines reached\n'
+1798229169.2 wait gates 0.2 0 'main.py: matches Python on 616 inputs, 1073 of 1092 lines reached\n'
+1798229169.4 wait timeclock 0.3 0 'timeclock.py: matches Python on 1500 inputs, 534 of 549 lines reached\n'
+1798229337.8 hand fence
+1798229338.0 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 384 of 386 lines reached\n'
+1798229338.2 wait gates 0.1 0 'main.py: matches Python on 616 inputs, 1073 of 1092 lines reached\n'
+1798229338.3 wait timeclock 0.1 0 'timeclock.py: matches Python on 1500 inputs, 534 of 549 lines reached\n'
+1798229338.5 wait soundlaw 0.2 0 'soundlaw.py: matches Python on 1057 inputs, 472 of 474 lines reached\n'
+1798229518.3 hand orient
+1798229518.6 wait regatta 0.2 0 'regatta.py: matches Python on 1500 inputs, 384 of 386 lines reached\n'
+1798229518.8 wait gates 0.2 0 'main.py: matches Python on 616 inputs, 1073 of 1092 lines reached\n'
+1798229519.0 wait timeclock 0.2 0 'timeclock.py: matches Python on 1500 inputs, 534 of 549 lines reached\n'
+1798229519.2 wait soundlaw 0.2 0 'soundlaw.py: matches Python on 1057 inputs, 472 of 474 lines reached\n'
+1798229519.3 wait fence 0.1 0 'main.py: matches Python on 647 inputs, 795 of 798 lines reached\n'
+1798229528.4 wait orient 9.0 0 'orient.py: matches Python on 1500 inputs, 536 of 537 lines reached\n'
+1798229528.4 done
+== n.sonnet1.events
+1798228693.1 hand regatta
+1798228823.9 hand gates
+1798228824.2 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 383 of 385 lines reached\n'
+1798228895.2 hand timeclock
+1798228895.6 wait regatta 0.2 0 'regatta.py: matches Python on 1500 inputs, 383 of 385 lines reached\n'
+1798228895.7 wait gates 0.1 3 'the version of 20:00:24: main.py: matches Python on 451 inputs, 1008 of 1062 lines reached\ngates/main.py: has changed since that build started, so this version is not built\n'
+1798228901.3 hand gates
+1798228901.7 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 383 of 385 lines reached\n'
+1798228911.7 wait timeclock 10.1 0 'timeclock.py: matches Python on 1470 inputs, 529 of 569 lines reached\n'
+1798228965.4 hand soundlaw
+1798228965.7 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 383 of 385 lines reached\n'
+1798228965.8 wait gates 0.1 0 'main.py: matches Python on 249 inputs, 1006 of 1062 lines reached\n'
+1798228966.0 wait timeclock 0.2 0 'timeclock.py: matches Python on 1470 inputs, 529 of 569 lines reached\n'
+1798229070.2 hand fence
+1798229070.5 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 383 of 385 lines reached\n'
+1798229070.6 wait gates 0.1 0 'main.py: matches Python on 249 inputs, 1006 of 1062 lines reached\n'
+1798229070.7 wait timeclock 0.1 0 'timeclock.py: matches Python on 1470 inputs, 529 of 569 lines reached\n'
+1798229070.8 wait soundlaw 0.1 0 'soundlaw.py: matches Python on 1500 inputs, 445 of 447 lines reached\n'
+1798229136.1 hand orient
+1798229136.3 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 383 of 385 lines reached\n'
+1798229136.4 wait gates 0.1 0 'main.py: matches Python on 249 inputs, 1006 of 1062 lines reached\n'
+1798229136.6 wait timeclock 0.2 0 'timeclock.py: matches Python on 1470 inputs, 529 of 569 lines reached\n'
+1798229136.8 wait soundlaw 0.2 0 'soundlaw.py: matches Python on 1500 inputs, 445 of 447 lines reached\n'
+1798229136.9 wait fence 0.2 0 'main.py: matches Python on 694 inputs, 809 of 841 lines reached\n'
+1798229151.1 wait orient 14.2 0 'orient.py: matches Python on 1420 inputs, 513 of 552 lines reached\n'
+1798229151.1 done
+== n.sonnet2.events
+1798228684.5 hand regatta
+1798228783.5 hand gates
+1798228783.8 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 391 of 393 lines reached\n'
+1798228847.0 hand timeclock
+1798228847.2 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 391 of 393 lines reached\n'
+1798228847.3 wait gates 0.1 0 'main.py: matches Python on 757 inputs, 870 of 922 lines reached\n'
+1798228897.8 hand soundlaw
+1798228898.0 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 391 of 393 lines reached\n'
+1798228898.2 wait gates 0.2 0 'main.py: matches Python on 757 inputs, 870 of 922 lines reached\n'
+1798228898.4 wait timeclock 0.2 0 'timeclock.py: matches Python on 1500 inputs, 536 of 584 lines reached\n'
+1798228994.3 hand fence
+1798228994.6 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 391 of 393 lines reached\n'
+1798228994.8 wait gates 0.2 0 'main.py: matches Python on 757 inputs, 870 of 922 lines reached\n'
+1798228994.9 wait timeclock 0.2 0 'timeclock.py: matches Python on 1500 inputs, 536 of 584 lines reached\n'
+1798228995.1 wait soundlaw 0.2 0 'soundlaw.py: matches Python on 1011 inputs, 488 of 496 lines reached\n'
+1798229058.3 hand orient
+1798229058.6 wait regatta 0.1 0 'regatta.py: matches Python on 1500 inputs, 391 of 393 lines reached\n'
+1798229058.8 wait gates 0.2 0 'main.py: matches Python on 757 inputs, 870 of 922 lines reached\n'
+1798229059.1 wait timeclock 0.3 0 'timeclock.py: matches Python on 1500 inputs, 536 of 584 lines reached\n'
+1798229059.2 wait soundlaw 0.2 0 'soundlaw.py: matches Python on 1011 inputs, 488 of 496 lines reached\n'
+1798229059.4 wait fence 0.1 0 'main.py: matches Python on 690 inputs, 748 of 789 lines reached\n'
+1798229070.6 wait orient 11.2 0 'orient.py: matches Python on 1500 inputs, 530 of 572 lines reached\n'
+1798229070.6 done
+== p.opus1.events
+1798228740.0 hand regatta
+1798228988.8 hand gates
+1798229059.1 hand timeclock
+1798229315.8 hand soundlaw
+1798229403.5 hand fence
+1798229417.1 hand orient
+1798229417.1 done
+== p.opus2.events
+1798228959.3 hand regatta
+1798229076.2 hand gates
+1798229132.6 hand timeclock
+1798229241.9 hand soundlaw
+1798229340.4 hand fence
+1798229367.8 hand orient
+1798229367.8 done
+== p.sonnet1.events
+1798228687.3 hand regatta
+1798228797.9 hand gates
+1798228857.2 hand timeclock
+1798228907.6 hand soundlaw
+1798229004.7 hand fence
+1798229059.1 hand orient
+1798229059.1 done
+== p.sonnet2.events
+1798228689.4 hand regatta
+1798228840.9 hand gates
+1798228902.2 hand timeclock
+1798228948.6 hand soundlaw
+1798229044.2 hand fence
+1798229098.5 hand orient
+1798229098.5 done

@@ -1,0 +1,4 @@
+name: Notes app
+people: ann, bob
+labels: bug, ui
+steps: coding, review

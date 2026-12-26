@@ -1,0 +1,19 @@
+# budget
+decimals C 1
+
+decimals B 2
+B3: =B$1*$A3
+A3: 3
+B1: 1.25
+C1: 1.5
+D1:    2   
+A4: 4
+A5: 5
+A6: =SUM( A3 : A5 )
+A7: =SUM( A3:A5 )
+E1: =sum(A1)
+E2: =$A$1 & "A1:B2" & A1:B$2
+F2: ='x
+F1: '=not a formula
+C9: ="A1"&A1&B1
+A1: x

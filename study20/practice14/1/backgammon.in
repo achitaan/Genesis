@@ -1,0 +1,52 @@
+# a short match
+match 5
+match five
+W 66: 24/18(2) 13/7(2)      # opening pair
+W 31: 8/5 6/5
+W 42: 8/4 6/4
+B double
+B double
+W take
+B 64: 24/14
+B double
+plays W 61
+W 61: 13/7* 8/7
+W 61: 13/7 8/7
+B 77: 1/2
+B 21: 2/4
+B 21: 13/11 6/5
+board
+W 55: 13/3(2)
+W 62: 24/16*
+B 43: 13/6
+B 43: bar/22 24/20
+W double
+B drop
+match 7
+# second game: bearing off, with White as visitor on the bar
+setup W 6:2 5:1 / B 6:3 5:2 4:10
+W 65: 6/off(2)
+W 65: 6/off 5/off
+B 43: 4/off 6/3
+W 21: 6/3
+B 11: none
+B 11: 6/5(2) 4/3(2)
+W 32: 3/off
+# third game: Black is shut out
+setup W 6:3 5:3 4:3 3:2 2:2 1:2 / B bar:1 13:14
+W double
+W 65: 6/off 5/off
+B take
+W 65: 6/off 5/off
+B 65: bar/20
+B 65: none
+setup W 6:1 / B 19:2
+setup W 6:1 / X 3:1
+setup B 24:2 bar:1 13:12 / W 2:1
+plays B 11
+B 11: bar/24 24/22
+B 11: bar/24 13/12(2) 13/11
+B 11: bar/24 13/12(3)
+hello
+W 31: 2/off
+W 31: 8/5 6/5

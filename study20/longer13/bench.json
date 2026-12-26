@@ -1,0 +1,66 @@
+{
+ "longer13_opus1_braids": {
+  "python": 0.855,
+  "native": 0.4222
+ },
+ "longer13_opus2_braids": {
+  "python": 0.779,
+  "native": 0.7792
+ },
+ "longer13_sonnet1_braids": {
+  "python": 1.706,
+  "native": 1.4406
+ },
+ "longer13_sonnet2_braids": {
+  "python": 2.6756,
+  "native": 2.8664
+ },
+ "longer13_opus1_blocks": {
+  "python": 0.4178,
+  "native": 0.311
+ },
+ "longer13_opus2_blocks": {
+  "python": 0.368,
+  "native": 0.0651
+ },
+ "longer13_sonnet1_blocks": {
+  "python": 0.8679,
+  "native": 0.2563
+ },
+ "longer13_sonnet2_blocks": {
+  "python": 0.7262,
+  "native": 0.1716
+ },
+ "longer13_opus1_mobiles": {
+  "python": 4.3221,
+  "native": 0.398
+ },
+ "longer13_opus2_mobiles": {
+  "python": 4.296,
+  "native": 0.487
+ },
+ "longer13_sonnet1_mobiles": {
+  "python": 1.6985,
+  "native": 0.1831
+ },
+ "longer13_sonnet2_mobiles": {
+  "python": 4.3563,
+  "native": 0.2766
+ },
+ "longer13_opus1_braille": {
+  "python": 0.5173,
+  "native": 0.1087
+ },
+ "longer13_opus2_braille": {
+  "python": 0.8086,
+  "native": 0.3609
+ },
+ "longer13_sonnet1_braille": {
+  "python": 0.6334,
+  "native": 0.2795
+ },
+ "longer13_sonnet2_braille": {
+  "python": 0.8178,
+  "native": 0.3157
+ }
+}

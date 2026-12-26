@@ -1,0 +1,61 @@
+doc v1
+# Tea
+Boil the water.
+Warm the pot.
+Add the leaves.
+Pour the water.
+Wait three minutes.
+Strain and serve.
+end
+doc v2
+# Tea
+Boil fresh water.
+Warm the pot.
+Add the leaves.
+Pour the water.
+Wait four minutes.
+Strain and serve.
+Add milk if you like.
+end
+doc mine
+(house rules)
+# Tea
+Boil the water.
+Warm the pot.
+Add the leaves.
+Pour the water.
+Wait three minutes.
+Strain and serve.
+end
+diff v1 v2
+diff v1 v2 1
+diff v1 v1
+stat v1 v2
+words v1 v2
+apply v1 v2 mine patched
+print patched
+merge v1 v2 mine both
+print both
+doc other
+# Tea
+Boil the water.
+Warm the pot.
+Add the leaves.
+Pour the water.
+Wait two minutes.
+Strain and serve.
+end
+merge v1 v2 other clash
+print clash
+doc empty
+end
+diff empty v1 0
+stat empty empty
+apply v1 v2 empty nothing
+diff v1 missing
+diff v1 v2 lots
+merge v1 v2
+rebase v1 v2
+print
+doc unfinished
+no end here

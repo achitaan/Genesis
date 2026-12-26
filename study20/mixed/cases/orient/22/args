@@ -1,0 +1,1 @@
+series --class M21 --class Nope --class Open --best 1 r1.csv r2.csv r3.csv

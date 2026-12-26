@@ -1,0 +1,60 @@
+# points, exact fractions and decimals
+point O 0 0
+point A 4 0
+point B 4 3
+point C 0 3
+point D 1/2 0.25
+point E 2 1
+point F 1 x
+point F 1/0 2
+line AB A B
+line OB O B
+segment AC A C
+segment OA O A
+segment BAD A A
+segment DD O E
+line OE O E
+meet OB AC
+meet AB OA
+meet OE DD
+meet DD OA
+line CB C B
+meet CB OA
+circle K O 25
+circle K2 O 2
+circle K3 O 0
+meet K OB
+meet AB K
+meet K2 AB
+meet K2 OB
+meet K K2
+distance O B
+distance C OB
+distance AC O
+distance D OA
+distance AC OB
+polygon R C B A O
+polygon X O B A C
+polygon FLAT O D A
+polygon FEW O A
+polygon ARROW O A B E
+area R
+area K
+perimeter R
+perimeter ARROW
+contains R E
+contains R O
+contains ARROW C
+hull H O A B C D E
+move R2 R 2 1
+move FAR R 50 50
+turn T R2 O 1
+turn T R2 O 1/2
+mirror M E OB
+mirror MK K AB
+show OB
+show NOPE
+area OB
+explode R
+move Q R 1
+hull

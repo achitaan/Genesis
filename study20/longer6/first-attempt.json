@@ -1,0 +1,169 @@
+[
+ {
+  "program": "longer6_opus1_claims",
+  "built": false,
+  "seconds": 1.7,
+  "proof": [],
+  "message": "/tmp/w/l6f8/longer6_opus1_claims.py:118: only constant default values are supported\n"
+ },
+ {
+  "program": "longer6_opus1_panes",
+  "built": true,
+  "seconds": 29.2,
+  "proof": [
+   30,
+   0,
+   28,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus1_rovers",
+  "built": true,
+  "seconds": 36.39,
+  "proof": [
+   31,
+   0,
+   85,
+   4
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus1_units",
+  "built": true,
+  "seconds": 32.96,
+  "proof": [
+   37,
+   0,
+   36,
+   6
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus2_claims",
+  "built": true,
+  "seconds": 39.98,
+  "proof": [
+   54,
+   0,
+   52,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus2_panes",
+  "built": true,
+  "seconds": 24.59,
+  "proof": [
+   28,
+   0,
+   45,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus2_rovers",
+  "built": true,
+  "seconds": 26.51,
+  "proof": [
+   49,
+   0,
+   56,
+   4
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_opus2_units",
+  "built": true,
+  "seconds": 30.04,
+  "proof": [
+   26,
+   0,
+   48,
+   6
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_sonnet1_claims",
+  "built": false,
+  "seconds": 4.8,
+  "proof": [],
+  "message": "/tmp/w/l6f8/longer6_sonnet1_claims.py:157: only constant default values are supported\n"
+ },
+ {
+  "program": "longer6_sonnet1_panes",
+  "built": true,
+  "seconds": 34.4,
+  "proof": [
+   39,
+   0,
+   55,
+   0
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_sonnet1_rovers",
+  "built": true,
+  "seconds": 31.57,
+  "proof": [
+   24,
+   0,
+   77,
+   3
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_sonnet1_units",
+  "built": false,
+  "seconds": 3.22,
+  "proof": [],
+  "message": "/tmp/w/l6f8/longer6_sonnet1_units.py:227: wrong number of arguments for this function value\n"
+ },
+ {
+  "program": "longer6_sonnet2_claims",
+  "built": false,
+  "seconds": 1.46,
+  "proof": [],
+  "message": "/tmp/w/l6f8/longer6_sonnet2_claims.py:39: only constant default values are supported\n"
+ },
+ {
+  "program": "longer6_sonnet2_panes",
+  "built": true,
+  "seconds": 28.43,
+  "proof": [
+   36,
+   0,
+   49,
+   1
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_sonnet2_rovers",
+  "built": true,
+  "seconds": 27.11,
+  "proof": [
+   23,
+   0,
+   57,
+   3
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer6_sonnet2_units",
+  "built": false,
+  "seconds": 5.3,
+  "proof": [],
+  "message": "/tmp/w/l6f8/longer6_sonnet2_units.py:383: wrong number of arguments for this function value\n"
+ }
+]

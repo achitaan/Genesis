@@ -1,0 +1,83 @@
+race B4 Blue 14:35:00
+finish IRL6-11 14:47:25
+code NED89-8 RET
+finish GBR40-14 14:47:01
+code D45-13 DNE
+finish NED54-12 14:48:06
+finish IRL92-9 14:44:45
+finish D68-10 14:48:06
+race G4 Gold 14:40:00
+finish GBR42-18 14:51:57
+code NED50-20 RDG
+finish D34-17 14:51:34
+finish D77-16 14:51:46
+finish GBR91-15 14:51:46
+finish NED73-19 14:51:57
+race R5 Red 16:00:00
+code D94-5 DNF
+code D30-6 DSQ
+finish NED12-7 16:12:27
+code GBR84-1 RDG
+finish NED78-4 16:12:03
+finish GBR6-3 16:11:11
+race B5 Blue 16:05:00
+finish GBR40-14 16:17:01
+finish IRL92-9 16:14:36
+finish IRL6-11 16:17:25
+finish NED54-12 16:18:06
+finish D45-13 16:17:40
+finish D68-10 16:17:40
+finish NED89-8 16:17:25
+race G5 Gold 16:10:00
+finish D34-17 16:21:57
+finish D4-21 16:21:57
+finish NED73-19 16:21:57
+code GBR91-15 RET
+finish NED50-20 16:21:34
+penalty NED50-20 20
+finish D77-16 16:21:46
+finish GBR42-18 16:21:46
+race R6 Red 10:00:00
+finish GBR63-2 10:12:35
+finish GBR6-3 10:11:11
+finish NED78-4 10:12:27
+finish D30-6 10:12:27
+finish D94-5 10:11:11
+code NED12-7 OCS
+race B6 Blue 10:05:00
+finish IRL92-9 10:14:45
+finish NED54-12 10:17:40
+finish D68-10 10:18:06
+code D45-13 DNF
+finish GBR40-14 10:17:01
+finish IRL6-11 10:17:01
+race G6 Gold 10:10:00
+finish NED73-19 10:21:57
+finish D77-16 10:21:34
+finish D34-17 10:21:57
+finish GBR42-18 10:21:34
+finish D4-21 10:21:57
+finish GBR91-15 10:21:46
+finish NED50-20 10:21:34
+race R7 Red 11:30:00
+finish GBR63-2 11:42:10
+finish NED78-4 11:42:15
+code D30-6 DNS
+code GBR6-3 OCS
+finish NED12-7 11:42:27
+finish GBR84-1 11:42:03
+race B7 Blue 11:35:00
+finish GBR40-14 11:47:13
+finish IRL6-11 11:47:25
+finish NED89-8 11:47:25
+finish IRL92-9 11:44:45
+finish D68-10 11:47:53
+code NED54-12 DNF
+finish D45-13 11:47:40
+race G7 Gold 11:40:00
+finish D34-17 11:51:57
+finish NED50-20 11:51:57
+finish D4-21 11:51:46
+code D77-16 DNC
+finish NED73-19 11:51:46
+code GBR91-15 DNC

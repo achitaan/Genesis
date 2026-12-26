@@ -1,0 +1,759 @@
+### u0
+# len(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return len(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u1
+# -a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return -a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u2
+# +a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return +a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u3
+# ~a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return ~a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u4
+# abs(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return abs(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u5
+# int(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return int(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u6
+# float(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return float(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u7
+# str(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return str(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u8
+# bool(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return bool(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u9
+# not a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return not a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u10
+# list(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return list(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u11
+# tuple(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return tuple(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u13
+# sorted(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return sorted(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u15
+# max(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return max(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u16
+# round(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return round(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u17
+# ord(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return ord(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u18
+# chr(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return chr(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u19
+# bin(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return bin(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u20
+# hex(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return hex(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u22
+# a['x']
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a['x']
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u24
+# a.upper()
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a.upper()
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u25
+# a.append(1)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a.append(1)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u28
+# a + 1
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a + 1
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u29
+# 1 + a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return 1 + a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u30
+# a + 'x'
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a + 'x'
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u31
+# 'x' + a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return 'x' + a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u32
+# a + [1]
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a + [1]
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u33
+# a - 1
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a - 1
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u34
+# a * 2
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a * 2
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u35
+# a * 'x'
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a * 'x'
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u36
+# a / 2
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a / 2
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u37
+# a // 2
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a // 2
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u38
+# a % 2
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a % 2
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u39
+# a ** 2
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a ** 2
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u40
+# a & 1
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a & 1
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u41
+# a | 1
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a | 1
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u42
+# a < 1
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a < 1
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u43
+# a >= 'x'
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a >= 'x'
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u44
+# 1 in a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return 1 in a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u45
+# 'x' in a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return 'x' in a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u46
+# a in 'xyz'
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a in 'xyz'
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u47
+# a in [1, 'x']
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a in [1, 'x']
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u48
+# {a: 1}
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return {a: 1}
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u49
+# {a}
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return {a}
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u50
+# f'{a:5}'
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return f'{a:5}'
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u51
+# f'{a:d}'
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return f'{a:d}'
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u52
+# f'{a:.2f}'
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return f'{a:.2f}'
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u53
+# '%d' % a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return '%d' % a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u54
+# '%s' % a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return '%s' % a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u55
+# '%.1f' % a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return '%.1f' % a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u58
+# range(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return range(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u59
+# [x for x in a]
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return [x for x in a]
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u60
+# two(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def two(v):
+    x, y = v
+    return x
+def f(a): return two(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u61
+# a == 1
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a == 1
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u62
+# a is None
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return a is None
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u63
+# enumerate_(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def enumerate_(v): return list(enumerate(v))
+def f(a): return enumerate_(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u65
+# isinstance(a, int)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return isinstance(a, int)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u66
+# 'abc'[a]
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return 'abc'[a]
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u67
+# [1, 2, 3][a]
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return [1, 2, 3][a]
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u68
+# {1: 2}[a]
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return {1: 2}[a]
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u69
+# 'abc' * a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return 'abc' * a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u70
+# [0] * a
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return [0] * a
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u71
+# 'a b'.split(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return 'a b'.split(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u73
+# 'abc'.replace('a', a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return 'abc'.replace('a', a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u74
+# 'abc'.count(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return 'abc'.count(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u75
+# [1].index(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return [1].index(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u76
+# [1, 2][:a]
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return [1, 2][:a]
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u77
+# min(a, 2)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return min(a, 2)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u78
+# max('x', a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return max('x', a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u79
+# any(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return any(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u80
+# reversed_(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def reversed_(v): return list(reversed(v))
+def f(a): return reversed_(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u81
+# zip_(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def zip_(v): return list(zip(v, 'ab'))
+def f(a): return zip_(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u82
+# map_(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def map_(v): return list(map(str, v))
+def f(a): return map_(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u83
+# dict.fromkeys(a, 0)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return dict.fromkeys(a, 0)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u84
+# str(a).upper()
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return str(a).upper()
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u85
+# repr(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return repr(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u86
+# type(a).__name__
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return type(a).__name__
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u87
+# divmod(a, 2)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return divmod(a, 2)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u88
+# pow(a, 2)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return pow(a, 2)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u89
+# 'x'.ljust(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return 'x'.ljust(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u93
+# sorted([1, a])
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def f(a): return sorted([1, a])
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u94
+# aug(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def aug(v):
+    v += 1
+    return v
+def f(a): return aug(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)
+### u96
+# iter_(a)
+class K:
+    def __init__(self): self.v = 1
+    def __repr__(self): return 'K!'
+def iter_(v):
+    for q in v: return q
+def f(a): return iter_(a)
+for i, a in enumerate([5, 'xy', None, 2.5, [1, 2], (1, 2), {'x': 1}, {3}, True, K(), '']):
+    try: print(i, f(a))
+    except Exception as e: print(i, type(e).__name__, '|', e)

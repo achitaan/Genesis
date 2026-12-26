@@ -1,0 +1,1 @@
+--rules archive.ini run in in-old --into in/store --recursive --on-clash skip

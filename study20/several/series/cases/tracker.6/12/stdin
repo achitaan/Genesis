@@ -1,0 +1,4 @@
+work 12 1h5m "  clean   up " --by mia --on 2026-03-05
+list "worked=1h5m or worked>7h" --format json
+show 12 --format markdown
+work 12 05m --by mia --on 2026-03-05

@@ -1,0 +1,1 @@
+e.csv --by k --skip-bad --rejects r.txt

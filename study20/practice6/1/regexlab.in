@@ -1,0 +1,58 @@
+# numbers and names
+let int = -?(0|[1-9]\d*)
+show int
+match int -120
+match int 007
+match int 
+find int a1 b-22 c007
+let name = [A-Za-z_]\w*
+find name x1 = y_2 + 3z
+let quoted = "([^"\\]|\\.)*"
+show quoted
+find quoted say "hi \"you\"" or ""
+
+# the same language in different clothes
+let one = (a|b)*abb
+let two = (b|a+b(ab)*a)*a+bb
+let three = (b*a)*b*abb
+let four = (a*b*)*abb
+same one two
+same one three
+same one four
+show one
+list one 6
+
+# counting
+let short = [xy]{2,3}
+list short 20
+let least = a{2,}
+match least a
+match least aaaa
+let exact = (ab){3}
+list exact 5
+let threes = (0|1(01*0)*1)+
+list threes 8
+match threes 1001
+match threes 1000
+let nothing = []
+list nothing 3
+let maybe = (|a)b?
+list maybe 9
+find maybe xaby
+let dots = \.\.\.|\s\S
+find dots wait... what
+
+# mistakes
+let bad = (a|b
+let bad = a)b
+let bad = *a
+let bad = [z-a]
+let bad = [abc
+let bad = a{3,1}
+let bad = a{x}
+let bad = \q
+let 9 = a
+show bad
+list one many
+same one missing
+frob one

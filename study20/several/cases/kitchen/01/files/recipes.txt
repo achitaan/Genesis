@@ -1,0 +1,11 @@
+recipe Tomato Soup
+  serves 4
+  use 1 kg tomato
+  use 1 1/2 onion
+  with 2 Stock
+end
+recipe Stock
+  serves 8
+  use 2 l water
+  use 1 onion
+end

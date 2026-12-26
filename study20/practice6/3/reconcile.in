@@ -1,0 +1,33 @@
+stray | row
+INVOICES
+INV-0001 | Café Lumière SARL | 2025-01-05 | 480.00
+INV-0002 | Northwind Traders Ltd | 2025-01-12 | 1,250.00
+INV-0003 | Northwind Traders Ltd | 2025-02-02 | 300.00
+INV-0004 | Northwind Traders Ltd | 2025-02-20 | 450.00
+INV-0005 | Björk & Sons | 2025-02-25 | 2.150,75
+INV-0006 | Acme Inc | 2025-03-01 | 99.90
+INV-0007 | Harbor Dental | 2025-03-10 | 800.00
+INV-0008 | Harbor Dental | 2025-04-02 | 800.00
+INV-0009 | Blue Finch Studio | 2025-04-15 | 640.00
+INV-0010 | Kestrel GmbH | 2025-05-01 | 1000.00
+INV-0010 | Kestrel GmbH | 2025-05-01 | 1000.00
+INV-11 | Zero Corp | 2025-05-01 | 0
+BILL-12 | Zero Corp | 2025-05-01 | 10
+INV-13 | Ltd | 2025-05-01 | 10
+INV-14 | Late Co | 2025-13-01 | 10
+INV-15 | Short Row | 10
+PAYMENTS
+2025-01-20 | CAFE LUMIERE | 480.00 | january
+2025-02-10 | Northwind Traders | 1250.00 | ref inv 2
+2025-03-05 | NORTHWIND TRADERS LIMITED | 750.00 | two invoices
+2025-03-07 | Sons Bjork | 2148,00 |
+2025-03-15 | Acme | 99.90 | INV-0006 thank you
+2025-03-16 | Acme | 99.90 | INV-0006 again
+2025-04-20 | Harbor Dental | 1000.00 | part
+2025-04-25 | M. Stranger | 640.00 | gift
+2025-05-06 | Kestrel | 400.00 | Inv#10 first instalment
+2025-05-20 | Kestrel | 200.00 |
+2025-05-21 | Kestrel | -50 | refund
+2025-05-22 | Kestrel | lots | oops
+2025-05-23 | Kestrel
+2025-06-30 | Nobody Known | 12.34 | INV-0999

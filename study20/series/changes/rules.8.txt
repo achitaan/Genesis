@@ -1,0 +1,119 @@
+Please change the program "rules" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+A guard. Up to now broken nevers are only found with check. From now on the program can refuse commands that would break them.
+
+1. The new command "guard on" switches the guard on and prints "guard on, N broken", N being the number of nevers that are broken now, that is, are on and have at least one answer. (They may stay broken.) "guard off" switches it off and prints "guard off". Both can be given again when it is so already. In the beginning it is off. Any other word is a bad field. Error of "guard on": "too many facts"; the guard then stays as it was.
+
+2. While the guard is on, the commands fact, forget, restore, revoke, rule, never, drop, undrop, off and on are only done if they break nothing. Their errors up to now stay the same and come first. Then come two new ones:
+   - "too many facts", if there were more than 2000 derived facts after the command;
+   - "never N would be broken: X = VALUE, Y = VALUE", if after the command a never that is on had an answer to its CONDs that it does not have before the command. A never that is not there, is dropped or is off before the command has no answers before it. It is the first such never by number, and for it the first new answer, in the order of ask. For a never without a VARIABLE the message is "never N would be broken", if it would be broken after the command, and before it was not broken, or not there, dropped or off.
+   With such an error, as always, the command changes nothing: facts, sources, bin, labels, relations, numbers of rules and all else stay as they were, and it prints nothing else. For the command never, N is the number that the new never would have got; this number is then not used, and the next never gets it.
+
+3. While the guard is on, suppose also prints, after its answers (or its "yes" or "no"), all new answers which the nevers that are on would have with the additional facts, and do not have without them: one line "never N would be broken: X = VALUE, Y = VALUE" for each of them, by number of the never, then in the order of ask, or "never N would be broken" for a never without a VARIABLE. This is not an error, so there is no "line N: " before it. suppose has the error "too many facts" then also if there are too many without the additional facts.
+
+4. In all these lines and errors a never with a label is printed with it, as in check: "never 1 (ways) would be broken: X = aby".
+
+All other commands, also label and empty, do not look at the guard.
+
+Example input:
+
+    fact boss(ann, bob), boss(bob, cy), pay(ann, 9/2), pay(bob, 3), pay(cy, 1) from office
+    rule above(X, Y) if boss(X, Y)
+    rule above(X, Z) if above(X, Y), boss(Y, Z)
+    rule top(X) if pay(X, _), not above(_, X)
+    never above(X, X)
+    never above(X, Y), pay(X, A), pay(Y, B), A <= B
+    never not top(ann)
+    label never 2 money
+    fact pay(cy, 4)
+    guard maybe
+    guard on
+    fact boss(cy, ann)
+    fact pay(bob, 5) from office
+    fact pay(bob, 4), club(bob)
+    relations
+    forget pay(cy, 4)
+    fact pay(cy, 4)
+    forget pay(ann, _), boss(X, Y)
+    off rule 3
+    never pay(X, A), A < 5/2
+    never pay(X, A), A > 5
+    off money
+    fact pay(bob, 5)
+    on never 2
+    rule n(N) if n(M), N is M + 1
+    fact n(1)
+    drop rule 4
+    suppose boss(cy, ann) then above(cy, X)
+    suppose boss(bob, dan) then above(ann, X), X > cy
+    forget pay(bob, 5)
+    on money
+    guard on
+    revoke office
+    guard off
+    revoke office
+    bin
+    guard on
+    rules
+Output:
+
+    5 new facts
+    rule 1
+    rule 2
+    rule 3
+    never 1
+    never 2
+    never 3
+    1 new facts
+    line 10: bad field maybe
+    guard on, 1 broken
+    line 12: never 1 would be broken: X = ann
+    line 13: never 2 (money) would be broken: X = ann, Y = bob, A = 9/2, B = 5
+    line 14: never 2 (money) would be broken: X = bob, Y = cy, A = 4, B = 4
+    above/2: 0 given, 3 derived, layer 1
+    boss/2: 2 given, 0 derived, layer 0
+    pay/2: 4 given, 0 derived, layer 0
+    top/1: 0 given, 1 derived, layer 2
+    1 facts gone
+    line 17: never 2 (money) would be broken: X = bob, Y = cy, A = 3, B = 4
+    line 18: never 3 would be broken
+    line 19: never 3 would be broken
+    line 20: never 4 would be broken: X = cy, A = 1
+    never 4
+    1 switched off
+    1 new facts
+    line 24: never 2 (money) would be broken: X = ann, Y = bob, A = 9/2, B = 5
+    rule 4
+    line 26: too many facts
+    X = ann
+    X = bob
+    X = cy
+    3 answers
+    never 1 would be broken: X = ann
+    never 1 would be broken: X = bob
+    never 1 would be broken: X = cy
+    never 3 would be broken
+    X = dan
+    1 answers
+    1 facts gone
+    1 switched on
+    guard on, 0 broken
+    line 33: never 3 would be broken
+    guard off
+    5 facts gone
+    boss(ann, bob), from office
+    boss(bob, cy), from office
+    pay(ann, 9/2), from office
+    pay(bob, 3), from office
+    pay(bob, 5)
+    pay(cy, 1), from office
+    pay(cy, 4)
+    7 facts
+    guard on, 1 broken
+    rule 1: above(X, Y) if boss(X, Y)
+    rule 2: above(X, Z) if above(X, Y), boss(Y, Z)
+    rule 3: top(X) if pay(X, _), not above(_, X)
+    never 1: above(X, X)
+    never 2 (money): above(X, Y), pay(X, A), pay(Y, B), A <= B
+    never 3: not top(ann)
+    never 4: pay(X, A), A > 5

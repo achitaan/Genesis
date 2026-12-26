@@ -1,0 +1,39 @@
+@{
+ cur="base"
+ ?c["bad"]=0
+ for line in split(s,"\n") {
+  t=trim(line)
+  w=words(t)
+  if len(w)>0 {
+   if w[0]=="#" {?c["comment"]+=1}
+   elif w[0]=="layer" and len(w)==2 {cur=w[1]}
+   elif w[0]=="unset" and len(w)==2 {
+    k=w[1]
+    if ?live[k]==1 {?live[k]=0}
+    else {?c["bad"]+=1}
+   } else {
+    p=split(t,"=")
+    if len(p)==2 {
+     kw=words(p[0])
+     if len(kw)==1 {
+      k=kw[0]
+      if ?live[k]==1 {?rep[k]+=1}
+      else {
+       ?rep[k]=0
+       ?live[k]=1
+      }
+      $lay[k]=cur
+      $val[k]=trim(p[1])
+     } else {?c["bad"]+=1}
+    } else {?c["bad"]+=1}
+   }
+  }
+ }
+ for k in sortedKeys(live) {
+  if ?live[k]==1 {
+   if $val[k]=="" {emit(k,$lay[k],?rep[k])}
+   else {emit(k,$lay[k],?rep[k],$val[k])}
+  }
+ }
+ emit("bad",?c["bad"])
+}

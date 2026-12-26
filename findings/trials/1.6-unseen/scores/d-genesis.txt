@@ -1,0 +1,53 @@
+Genesis rejected solve line 33: E_UNPROVED integer range (define-fun x5 () Int
+  (- 1))
+(define-fun x6 () Int
+  1)
+(define-fun x2 () Int
+  0)
+(define-fun x20 () String
+  "A")
+(define-fun x25 () Int
+  (- 9007199253740992))
+(define-fun x10 () String
+  "")
+(define-fun x7 () Int
+  0)
+(define-fun x22 () Int
+  1000000)
+(define-fun x19 () String
+  "")
+(define-fun x9 () Int
+  1)
+(define-fun x24 () Bool
+  true)
+(define-fun x23 () Bool
+  true)
+ledger build failed: Command '[PosixPath('/home/claude/Genesis/genesis'), 'build', PosixPath('/tmp/tr7-d-genesis/d/genesis/ledger.gen'), '-o', PosixPath('/tmp/tmpc7juji9p/app')]' returned non-zero exit status 1.
+Genesis rejected solve line 7: E_UNPROVED integer range (define-fun x5 () Int
+  (- 1))
+(define-fun x6 () Int
+  1)
+(define-fun x7 () Int
+  0)
+(define-fun x12 () Int
+  9007199253740992)
+(define-fun x2 () Int
+  0)
+(define-fun x9 () Int
+  1)
+rooms build failed: Command '[PosixPath('/home/claude/Genesis/genesis'), 'build', PosixPath('/tmp/tr7-d-genesis/d/genesis/rooms.gen'), '-o', PosixPath('/tmp/tmp6w1mjkym/app')]' returned non-zero exit status 1.
+config 10/10 failed cases []
+Genesis rejected solve line 18: E_UNPROVED integer range (define-fun x5 () Int
+  (- 1))
+(define-fun x6 () Int
+  0)
+(define-fun x22 () Int
+  (- 9007199252740992))
+(define-fun x19 () Int
+  1)
+(define-fun x2 () Int
+  0)
+(define-fun x20 () Int
+  0)
+rank build failed: Command '[PosixPath('/home/claude/Genesis/genesis'), 'build', PosixPath('/tmp/tr7-d-genesis/d/genesis/rank.gen'), '-o', PosixPath('/tmp/tmpeh2mdy89/app')]' returned non-zero exit status 1.
+1/4 programs, 10/40 checks

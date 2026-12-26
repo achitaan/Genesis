@@ -1,0 +1,74 @@
+B D4
+size 8
+size 5 komi 0.5
+# A ko fight in the centre
+B B3
+W C3
+B C4
+W D4
+B C2
+W D2
+W A1
+B A5
+W E3
+B D3
+groups
+W C3
+show
+W E2
+B F9
+B I2
+B D3
+B C3
+W A4
+B B5
+W C5
+B A3
+W pass
+B B4
+W A4
+W pass
+show
+undo
+W E5
+B pass
+W pass
+B B1
+dead A1
+dead E1
+score
+undo
+score
+W resign
+score
+
+size 5 komi 1.5
+# Black owns the left, White the right
+B C1
+W D1
+B C2
+W D2
+B C3
+W D3
+B C4
+W D4
+B C5
+W D5
+B pass
+W A1
+B A2
+W B2
+B B1
+W E1
+show
+W E3
+B pass
+W pass
+dead B2
+score
+size 9 handicap 2
+W E5
+show
+size 5 handicap 3
+size 9 komi lots
+jump

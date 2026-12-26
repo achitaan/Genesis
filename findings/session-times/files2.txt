@@ -1,0 +1,81 @@
+== n.opus1.events
+1798209218.4 hand render
+1798209339.1 hand relnotes
+1798209339.3 wait render 0.1 0 'render.py: matches Python on 935 inputs, 499 of 520 lines reached\n'
+1798209449.7 hand logwatch
+1798209450.0 wait render 0.1 0 'render.py: matches Python on 935 inputs, 499 of 520 lines reached\n'
+1798209450.1 wait relnotes 0.2 0 'relnotes.py: matches Python on 988 inputs, 511 of 578 lines reached\n'
+1798209563.0 hand locales
+1798209563.2 wait render 0.1 0 'render.py: matches Python on 935 inputs, 499 of 520 lines reached\n'
+1798209563.3 wait relnotes 0.1 0 'relnotes.py: matches Python on 988 inputs, 511 of 578 lines reached\n'
+1798209563.5 wait logwatch 0.2 3 'the version of 14:37:29: logwatch.py: matches Python on 762 inputs, 500 of 551 lines reached\nlogwatch.py: has changed since that build started, so this version is not built\n'
+1798209573.6 wait locales 10.1 0 'locales.py: matches Python on 934 inputs, 351 of 504 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+1798209584.3 hand logwatch
+1798209584.5 wait render 0.1 0 'render.py: matches Python on 935 inputs, 499 of 520 lines reached\n'
+1798209584.7 wait relnotes 0.1 0 'relnotes.py: matches Python on 988 inputs, 511 of 578 lines reached\n'
+1798209593.4 wait logwatch 8.8 0 'logwatch.py: matches Python on 750 inputs, 502 of 552 lines reached\n'
+1798209593.5 wait locales 0.1 0 'locales.py: matches Python on 934 inputs, 351 of 504 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+1798209593.5 done
+== n.opus2.events
+1798209224.1 hand locales
+1798209322.0 hand logwatch
+1798209322.3 wait locales 0.1 0 'locales.py: matches Python on 1446 inputs, 474 of 487 lines reached\n'
+1798209413.1 hand relnotes
+1798209413.4 wait logwatch 0.1 0 'logwatch.py: matches Python on 1463 inputs, 505 of 511 lines reached\n'
+1798209413.5 wait locales 0.1 0 'locales.py: matches Python on 1446 inputs, 474 of 487 lines reached\n'
+1798209531.6 hand render
+1798209541.2 wait render 9.4 0 'render.py: matches Python on 1370 inputs, 466 of 469 lines reached\n'
+1798209541.3 wait relnotes 0.1 0 'relnotes.py: matches Python on 1500 inputs, 511 of 526 lines reached\n'
+1798209541.4 wait logwatch 0.1 0 'logwatch.py: matches Python on 1463 inputs, 505 of 511 lines reached\n'
+1798209541.5 wait locales 0.1 0 'locales.py: matches Python on 1446 inputs, 474 of 487 lines reached\n'
+1798209541.5 done
+== n.sonnet1.events
+1798209185.7 hand render
+1798209249.6 hand relnotes
+1798209249.8 wait render 0.1 0 'render.py: matches Python on 1250 inputs, 426 of 440 lines reached. 18 more could not be compared, because Python itself gives other results on each run\n'
+1798209308.6 hand logwatch
+1798209308.8 wait render 0.1 0 'render.py: matches Python on 1250 inputs, 426 of 440 lines reached. 18 more could not be compared, because Python itself gives other results on each run\n'
+1798209309.0 wait relnotes 0.1 0 'relnotes.py: matches Python on 962 inputs, 454 of 515 lines reached\n'
+1798209374.1 hand locales
+1798209374.4 wait render 0.1 0 'render.py: matches Python on 1250 inputs, 426 of 440 lines reached. 18 more could not be compared, because Python itself gives other results on each run\n'
+1798209374.5 wait relnotes 0.1 0 'relnotes.py: matches Python on 962 inputs, 454 of 515 lines reached\n'
+1798209374.6 wait logwatch 0.1 0 'logwatch.py: matches Python on 1295 inputs, 385 of 450 lines reached\n'
+1798209388.3 wait locales 13.6 0 'locales.py: matches Python on 1500 inputs, 319 of 490 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+1798209388.3 done
+== n.sonnet2.events
+1798209188.4 hand locales
+1798209248.2 hand logwatch
+1798209248.4 wait locales 0.1 0 'locales.py: matches Python on 1500 inputs, 339 of 496 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+1798209304.2 hand relnotes
+1798209304.4 wait logwatch 0.1 0 'logwatch.py: matches Python on 1247 inputs, 504 of 575 lines reached\n'
+1798209304.5 wait locales 0.1 0 'locales.py: matches Python on 1500 inputs, 339 of 496 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+1798209367.3 hand render
+1798209377.7 wait render 10.3 0 'render.py: matches Python on 1500 inputs, 453 of 472 lines reached\n'
+1798209377.8 wait relnotes 0.1 0 'relnotes.py: matches Python on 1500 inputs, 472 of 544 lines reached\n'
+1798209377.9 wait logwatch 0.1 0 'logwatch.py: matches Python on 1247 inputs, 504 of 575 lines reached\n'
+1798209378.0 wait locales 0.1 0 'locales.py: matches Python on 1500 inputs, 339 of 496 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+1798209378.0 done
+== p.opus1.events
+1798209341.3 hand render
+1798209456.5 hand relnotes
+1798209554.6 hand logwatch
+1798209578.3 hand locales
+1798209578.3 done
+== p.opus2.events
+1798209297.1 hand locales
+1798209390.2 hand logwatch
+1798209488.5 hand relnotes
+1798209518.9 hand render
+1798209518.9 done
+== p.sonnet1.events
+1798209201.7 hand render
+1798209268.3 hand relnotes
+1798209330.5 hand logwatch
+1798209402.7 hand locales
+1798209402.7 done
+== p.sonnet2.events
+1798209186.2 hand locales
+1798209248.6 hand logwatch
+1798209313.6 hand relnotes
+1798209385.2 hand render
+1798209385.2 done

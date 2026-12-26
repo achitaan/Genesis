@@ -1,0 +1,5 @@
+board --by severity
+board --by severity --all
+set 3 needs+=1,12 --by mia --on 2026-03-08
+show 3
+work 7 1h1m --by tom --on 2026-02-24

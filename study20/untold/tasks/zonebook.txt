@@ -1,0 +1,130 @@
+ZONEBOOK - look after the name server zones of a small network
+
+An administrator keeps the DNS zones of a few domains as text files. The program checks them, answers "what would the
+name server say", shows a zone in several formats and applies prepared changes to several zones together. The solution
+is a folder zonebook, started with python3 zonebook/main.py COMMAND ...:
+  check [ZONE ...]
+  lookup NAME [TYPE]
+  show ZONE [--type TYPE]... [--format zone|csv|json]
+  apply CHANGES [--dry-run]
+In the current folder, zone ZONE is the file zones/ZONE.zone and its history is history/ZONE.log. ZONE is lower case
+without a final dot (example.org); ZONE arguments must be written exactly so. Everything else in zones/ is ignored. You
+may rely on it that zones/*.zone are files with a valid ZONE and that history, if it exists, is a folder. All text is
+ASCII.
+EXIT STATUS: 0 success; 1 as said at the commands; 2 usage and input errors: unknown or missing command, unknown option,
+missing or extra arguments, an option without value or with a wrong one, an option given twice (only --type may be), no
+folder zones, a ZONE without a file, a CHANGES file that is missing or malformed, and, for all commands but check, any
+unreadable zone, even one that is not involved. With status 2 nothing is printed on stdout and no file is changed.
+Options start with -- and may stand anywhere after the command; option and value are two arguments. ZONE FILES. A ;
+starts a comment up to the end of the line, except in a quoted string. A quoted string goes from " to the next " on the
+same line, may hold all other characters, and is one field. Fields are separated by blanks (spaces, tabs); they also end
+before ( ) " and ; and after a closing quote. ( and ) are no fields; between ( and the next ) line ends count as blanks,
+so an entry may take several lines. There is no ( inside ( ) and no ) without (. An entry without fields is ignored. The
+others are:
+  $ORIGIN NAME    NAME ends with a dot; from here on relative names are completed with it
+  $TTL TIME       from here on the TTL of records that have none
+  [OWNER] [TTL] TYPE DATA...
+$ORIGIN and $TTL are upper case and start in the first column. If a record starts with a blank, it has no OWNER field
+and its owner is that of the record before it in the file (there must be one). A field after OWNER (or first, if there
+is no OWNER) that starts with a digit is the TTL. TYPE may be in upper or lower case. A record without TTL and without a
+$TTL above it is wrong. At the start the origin is ZONE. .
+- TIME and TTL: only digits (seconds), or one or more pairs of digits and a unit s, m, h, d or w (week), which are added
+  (1h30m is 5400); at most 2147483647.
+- Names: @ is the origin; a name with a final dot is complete; any other gets a dot and the origin behind it. A name has
+  labels of 1 to 63 letters, digits, - and _, separated by dots, and at most 253 characters without the final dot.
+  Letters are lower-cased. Only an owner may have * as its first label (a wildcard). An owner is the name of the zone
+  itself (the apex) or below it.
+- Types and DATA: NS NAME; CNAME NAME; MX NUMBER NAME, the number 0 to 65535; A ADDRESS, four numbers 0 to 255 with dots
+  between them, without leading zeros; TXT TEXT..., one or more fields, quoted or not, each of at most 255 characters;
+  SOA NAME NAME SERIAL TIME TIME TIME TIME, the serial 0 to 4294967295. Numbers are only digits. Quoted strings are
+  allowed as DATA of TXT only.
+A record equal to an earlier one of the zone in owner, type and data is ignored, whatever its TTL. Anything that does
+not follow these rules, also an unclosed ( or ", makes the zone unreadable. The first such entry counts, with the number
+of the line on which it starts, counted from 1.
+CANONICAL FORM of a record: OWNER TTL TYPE DATA with single spaces, names complete with final dot and in lower case,
+TYPE in upper case, times in seconds, numbers without leading zeros, each TXT field in quotes. Canonical order is by
+owner, then type, then data. Owners are compared label by label from the right, labels in ASCII order; a name comes
+before the names below it. Types: SOA NS MX A TXT CNAME. Data: first the number of MX and the four of A as numbers;
+everything else as the written text in ASCII order.
+LOOKING UP a name N with a type T:
+1. The zone is the longest ZONE that N is equal to or below. If there is none, the result is `outside`.
+2. If N, or a name above it, is below the apex and owns NS records in the zone, take the one nearest to the apex: its NS
+   records are the output, the result is `referral`.
+3. The records of N are those it owns. A name that owns none, but has a name below it that owns some, exists without
+   records. If N does not exist in one of these ways, go up from N to the nearest name that does (the apex always does);
+   the records owned by * directly below that name count as the records of N. If there are none, the result is
+   `nxdomain`.
+4. If N has a CNAME record and T is not CNAME, the CNAME record (the first in canonical order) is output, and the lookup
+   goes on at step 1 with its target as N; but if this target was N before in this lookup, the result is `loop`.
+5. Otherwise the records of type T are output and the result is `ok`; if there are none, it is `nodata`.
+`lookup` prints the output in canonical form and order (records of a wildcard with N as OWNER), CNAME records first as
+they were met, and then `result: RESULT`. The status is 0 for `ok`, otherwise 1. NAME is a complete name with or without
+final dot, in upper or lower case, without *. TYPE may be in upper or lower case; the default is A. Both must be valid.
+CHECK prints findings, one per line, and then `E errors, W warnings` (always plural). ZONE arguments limit findings and
+sums to these zones, but all zones are read. The status is 1 if E is not 0. Zones come in ASCII order; within a zone the
+order is by owner as above, then as in this list, then by the last field in ASCII order. Equal lines come once.
+  ZONE: error: unreadable line N          the only finding of this zone; the others are checked as if it had no file
+  ZONE: error: soa ZONE.                  the zone has not exactly one SOA record, or it is not at the apex
+  ZONE: error: no-ns ZONE.                the apex has no NS record
+  ZONE: error: cname-mix OWNER            OWNER has a CNAME record and at least one more record, of any type
+  ZONE: error: target-cname OWNER TARGET  the target of an NS or MX record has a CNAME record
+  ZONE: error: dangling OWNER TARGET      the target of an NS, MX or CNAME record is missing
+  ZONE: warning: ttl-mix OWNER TYPE       records of the same owner and type have different TTLs
+For target-cname and dangling the target goes through steps 1 to 3 only (`outside` and `referral` are no findings). It
+is missing if the result is `nxdomain`, if it exists without records, or, for NS and MX, if it has neither an A nor a
+CNAME record.
+SHOW prints the records of ZONE in canonical order; with --type only these types (upper or lower case). Format zone (the
+default): canonical form. csv: the line `owner,ttl,type,data`, then one line per record; data that contains a comma or "
+is put in quotes, with each " in it doubled. json: one line, laid out exactly like this, further records after `, `
+(none: an empty pair of square brackets); in strings \ and " get a \ in front of them:
+{"zone": "example.org", "records": [{"owner": "www.example.org.", "ttl": 300, "type": "A", "data": "10.0.0.8"}]}
+
+APPLY reads CHANGES, one operation per line; fields, names and comments as in zone files, but ( and ) are malformed and
+blanks at the start of a line mean nothing. Lines without fields are ignored.
+  zone ZONE                    the operations below are for this zone, and ZONE. is the origin of names
+  add NAME [TTL] TYPE DATA...  a new record; without TTL it gets the lowest TTL of the records that NAME already has of
+                               this TYPE, or if there are none the TTL of the SOA record
+  remove NAME TYPE [DATA...]   the record with this data, or without DATA all of this type
+  rename OLD NEW               all records of OLD get the owner NEW, and every NS, MX and CNAME record of this zone
+                               with the target OLD gets the target NEW; of equal records
+                               only one stays, with the lowest TTL
+The operation words are lower case. CHANGES is malformed (status 2) if a line does not have this form, an operation
+comes before the first zone line, a ZONE has no file, a TYPE is SOA, or NAME, OLD or NEW is not in the zone. NAME may be
+a wildcard, OLD and NEW may not. The operations are carried out in order. One is refused if: (zone) the zone has the
+finding `soa`; (add) an equal record exists, whatever its TTL; (remove) there is no such record; (rename) OLD is the
+apex or owns no records, or NEW owns records. The first refused one ends the program with `line N: refused`, status 1.
+Otherwise the changed zones are those whose records, with their TTLs, differ from before. If there are none, the program
+prints `nothing changed`, status 0. If a check of all zones in their new state finds errors in changed zones, these
+error lines are printed as by check, then a line `refused`; status 1. After any refusal no file is changed. Otherwise
+the serial of each changed zone goes up by 1 (from 4294967295 to 0), and for each, in ASCII order, is printed:
+  ZONE OLDSERIAL -> NEWSERIAL
+  - RECORD                     every record that is gone, in canonical form and order
+  + RECORD                     then every record that is new; a record with another TTL is in both lists
+(`ZONE`, `-` and `+` stand in the first column. The SOA record is not listed.) The zone file is replaced by its records
+in canonical form and order, one per line. The same block, but with the first line `change OLDSERIAL NEWSERIAL`, is
+appended to history/ZONE.log; folder and file are made if needed. --dry-run prints the same with the same status, but
+writes nothing.
+
+EXAMPLE (blocks are indented by two spaces here) python3 zonebook/main.py apply monday.txt with zones/example.org.zone:
+  $TTL 1h
+  @     SOA ns1 admin ( 7 ; serial
+                        1d 2h 4w 5m )
+        NS  ns1
+  ns1   A   10.0.0.1
+  www   300 A 10.0.0.8
+and monday.txt:
+  zone example.org
+  add shop CNAME www   ; the new shop
+  remove www A
+  add www 10m A 10.0.0.9
+prints, with status 0:
+  example.org 7 -> 8
+  - www.example.org. 300 A 10.0.0.8
+  + shop.example.org. 3600 CNAME www.example.org.
+  + www.example.org. 600 A 10.0.0.9
+Afterwards history/example.org.log holds the same lines, but `change 7 8` as the first, and zones/example.org.zone is:
+  example.org. 3600 SOA ns1.example.org. admin.example.org. 8 86400 7200 2419200 300
+  example.org. 3600 NS ns1.example.org.
+  ns1.example.org. 3600 A 10.0.0.1
+  shop.example.org. 3600 CNAME www.example.org.
+  www.example.org. 600 A 10.0.0.9

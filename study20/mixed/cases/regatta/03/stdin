@@ -1,0 +1,24 @@
+regatta Spring Cup
+class Laser Dinghy 1100
+class Finn Dinghy 1000
+class Cat Multi 700
+boat A1 Laser Ann Lee
+boat A2 Finn Bo Kim
+boat A3 Finn Cy Dale
+boat C1 Cat Di Roe
+boat C2 Cat Ed Stone
+discards 2 5
+race M1 Multi 10:00:00
+finish C1 10:30:00
+finish C2 10:31:10
+race D1 Dinghy 10:05:00
+finish A2 10:40:00
+finish A3 10:41:00
+code A1 DNS
+race D2 Dinghy 12:00:00
+finish A1 12:33:00
+code A2 RDG
+finish A3 12:31:00
+race M2 Multi 12:05:00
+code C1 RET
+finish C2 12:44:12

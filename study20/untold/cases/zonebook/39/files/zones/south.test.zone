@@ -1,0 +1,58 @@
+$TTL 1d
+@ SOA ns1 hostmaster 70843 4h 1h 2w 10m
+  NS ns1
+  NS ns1.north.test.
+  MX 10 mail
+ns1 A 10.9.0.1
+mail A 10.9.0.2
+host7 300 CNAME host9
+host16 1d A 10.17.112.29
+  A 10.11.64.97
+host21 A 10.2.54.215
+  A 10.20.78.160
+host26 MX 32 wiki
+host5 300 CNAME bench.lab
+host4 1d MX 37 host20
+host20 CNAME host1
+host2 1d MX 13 host25
+git A 10.6.130.31
+host8 A 10.2.63.50
+host14 2h CNAME host7
+host22 2h A 10.20.178.83
+host18 MX 8 cal
+host15 300 A 10.18.167.147
+host13 2h A 10.2.82.7
+  5m A 10.0.22.96
+wiki CNAME host7
+host1 300 A 10.5.196.133
+  5m A 10.4.151.2
+  TXT "rack 1" "owner kim"
+host25 2h A 10.4.63.194
+  5m A 10.19.211.72
+vpn.office CNAME host18
+host27 MX 27 vpn.office
+host3 MX 9 host22
+print.office A 10.2.185.38
+  A 10.5.228.232
+  TXT "rack 4" "owner lee"
+host29 1d MX 42 git
+host23 A 10.16.96.226
+  TXT "rack 8" "owner lee"
+host9 1d A 10.0.176.80
+  5m A 10.2.78.17
+db MX 3 host1
+cal 300 CNAME host4
+bench.lab CNAME host26
+host6 A 10.5.124.125
+  TXT "rack 2" "owner lee"
+host11 A 10.15.62.163
+host17 1d A 10.1.226.114
+host24 MX 37 git
+cam.lab 1d MX 23 host29
+host12 300 A 10.18.216.156
+host19 300 MX 14 cam.lab
+host28 A 10.11.91.160
+  TXT "rack 7" "owner kim"
+host0 A 10.17.234.241
+  5m A 10.9.57.98
+host10 2h A 10.12.232.133

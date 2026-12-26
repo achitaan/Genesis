@@ -1,0 +1,9 @@
+title: Wrong colour
+status: dropped
+priority: 5
+owner:
+labels:
+needs:
+
+2026-03-02 bob: opened
+2026-03-05 bob: status open -> dropped

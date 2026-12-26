@@ -1,0 +1,8 @@
+table places
+  id int key
+
+table visits
+  day date key
+  place int -> places.id
+  number int default 0
+  index place

@@ -1,0 +1,20 @@
+table a
+  x int null
+  key x, y, z, x2
+  x2 int null unique
+table b
+  id int key
+  other int
+  key id, other
+table c
+  a int
+  b int
+  key a, b
+  key b, a
+  key c, d
+table d
+  id int key
+  c int -> c.a
+  e text
+table e
+  id int

@@ -1,0 +1,50 @@
+@{
+ hd=words(s)
+ wp=min(100,max(0,nat(hd[0])))
+ dp=min(100,max(0,nat(hd[1])))
+ for [h,hg:0..100,a,ag:0..100] in rows(trim(s),1) {
+  if h==a {
+   ?n["void"]+=1
+   continue
+  }
+  $seen[h]="y"
+  $seen[a]="y"
+  ?gf[h]+=hg
+  ?ga[h]+=ag
+  ?gf[a]+=ag
+  ?ga[a]+=hg
+  if hg==ag {
+   ?dr[h]+=1
+   ?dr[a]+=1
+   ?pts[h]+=dp
+   ?pts[a]+=dp
+   ?run[h]=0
+   ?run[a]=0
+  } elif hg>ag {
+   ?won[h]+=1
+   ?lost[a]+=1
+   ?pts[h]+=wp
+   ?run[h]+=1
+   ?run[a]=0
+   ?best[h]=max(?best[h],?run[h])
+  } else {
+   ?won[a]+=1
+   ?lost[h]+=1
+   ?pts[a]+=wp
+   ?run[a]+=1
+   ?run[h]=0
+   ?best[a]=max(?best[a],?run[a])
+  }
+ }
+ for i,id in sortedKeys(seen) by -?pts[id],-(?gf[id]-?ga[id]),-?gf[id] {
+  emit(i+1,id,?won[id]+?dr[id]+?lost[id],?won[id],?dr[id],?lost[id],?gf[id],?ga[id],?gf[id]-?ga[id],?pts[id])
+ }
+ emit("void",?n["void"])
+ for i,id in sortedKeys(seen) by -?best[id] {
+  if i==0 and ?best[id]>0 {
+   emit("longest",id,?best[id])
+   ?n["any"]+=1
+  }
+ }
+ if ?n["any"]==0 {emit("longest","-",0)}
+}

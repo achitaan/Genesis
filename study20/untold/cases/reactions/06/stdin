@@ -1,0 +1,16 @@
+reaction a: Al + Fe2O3 -> Al2O3 + Fe
+have Al 1 kg
+have Fe2O3 3 kg
+got Fe 2050 g
+reaction b: Mg + N2 -> Mg3N2
+have Mg 5 g
+reaction c: BaCl2.2H2O + H2SO4 -> BaSO4 + HCl + H2O
+have BaCl2.2H2O 2.443 g
+have H2SO4 15 mL 1.5 M
+got BaSO4 2.334 g
+reaction d: Pb(NO3)2 + KI -> PbI2 + KNO3
+want PbI2 750 mg at 97.5 %
+reaction e: SnO2 + C -> Sn + CO
+want Sn 3 kg at 70 %
+reaction f: ZnS + O2 -> ZnO + SO2
+want ZnO 4 kg

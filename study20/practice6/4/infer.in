@@ -1,0 +1,52 @@
+-- basics
+42
+"a string"
+1 + 2 * 3 < 10 && not false
+(1, "two", [true, false])
+[]
+()
+-- polymorphism
+let id x = x
+let const x y = x
+let compose f g x = f (g x)
+let flip f a b = f b a
+(id 3, id "three")
+let pair = \x y -> (x, y)
+let s f g x = f x (g x)
+-- recursion
+let rec fact n = if n <= 1 then 1 else n * fact (n - 1)
+let rec map f xs = if null xs then [] else f (head xs) :: map f (tail xs)
+let rec fold f z xs = if null xs then z else fold f (f z (head xs)) (tail xs)
+let sum = fold (\a b -> a + b) 0
+let reverse = fold (flip (\x xs -> x :: xs)) []
+map length ["one", "two"]
+map (\p -> (snd p, fst p)) [(1, "a"), (2, "b")]
+sum (map fact [1, 2, 3])
+[id, \x -> x + 1]
+-- let polymorphism against lambda monomorphism
+let twice f = let g = compose f f in (g, g)
+let i = \x -> x in (i 1, i true)
+\i -> (i 1, i true)
+\x -> let y = x in (y, y)
+\x -> let f = \z -> (x, z) in (f 1, f true)
+[1, 2] ++ [3] == []
+-- type errors
+1 + true
+if 1 then 2 else 3
+if true then 2 else "two"
+[1, "two"]
+\x -> x x
+let rec grow x = grow
+fact "six"
+3 4
+unknown + 1
+(1, 2) == (1, 2, 3)
+fst (1, 2, 3)
+-- syntax errors
+let = 3
+(1, 2
+if true then 1
+1 + * 2
+let x = 5 in
+let 5 = x
+@home

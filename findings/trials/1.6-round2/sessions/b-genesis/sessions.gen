@@ -1,0 +1,23 @@
+@{
+ l=split(s,"\n")
+ w=nat(trim(l[0]))
+ for [u,t:0..10000000,p] in rows(s,1) by u,t {
+  if ?ev[u]==0 or t-?prev[u]>w {
+   ?ses[u]+=1
+   ?first[u]=t
+   $page[u]=p
+  } else {
+   ?tot[u]+=t-?prev[u]
+  }
+  d=t-?first[u]
+  if ?ev[u]==0 or d>?best[u] {
+   ?best[u]=d
+   $entry[u]=$page[u]
+  }
+  ?ev[u]+=1
+  ?prev[u]=t
+ }
+ for u in sortedKeys(ev) {
+  emit(u,?ses[u],?ev[u],?tot[u],?best[u],$entry[u])
+ }
+}

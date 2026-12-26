@@ -1,0 +1,4 @@
+include b.txt
+table a
+  id int key
+include a.txt

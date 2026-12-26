@@ -1,0 +1,1 @@
+scan rules.txt logs/n00.log logs/n01.log logs/n02.log --state s.json

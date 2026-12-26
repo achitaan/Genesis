@@ -1,0 +1,3 @@
+got P4O10 9 g
+reaction b: P4O10 + H2O -> H3PO4
+want H3PO4 3 mol at 99.9 %

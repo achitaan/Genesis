@@ -1,0 +1,6 @@
+table people
+  id int key
+  nick varchar(20)
+  age int null
+  unique nick
+  index  nick,

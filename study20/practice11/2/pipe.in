@@ -1,0 +1,62 @@
+add r1, r2, r3
+.program sum trace=on
+.word values 3 1 4 1 5
+        addi r2, r0, 5        ; counter
+        addi r3, r0, values
+loop:   lw   r4, 0(r3)
+        add  r1, r1, r4       ; load-use hazard
+        addi r3, r3, 1
+        addi r2, r2, -1
+        bne  r2, r0, loop
+        out  r1
+        halt
+.program sum-stalling forwarding=off
+.word values 3 1 4 1 5
+        addi r2, r0, 5
+        addi r3, r0, values
+loop:   lw   r4, 0(r3)
+        add  r1, r1, r4
+        addi r3, r3, 1
+        addi r2, r2, -1
+        bne  r2, r0, loop
+        out  r1
+        sw   r1, 10(r0)
+        halt
+.program factorial
+        addi r1, r0, 10
+        addi r2, r0, 1
+again:  mul  r2, r2, r1
+        subi r1, r1, 1
+        blt  r0, r1, again
+        out  r2
+        slli r5, r2, 9        ; wraps to 32 bits
+        out  r5
+        j    done
+        out  r1               ; squashed
+done:   halt
+.program crash
+        addi r1, r0, 7
+        out  r1
+        div  r2, r1, r0
+        halt
+.program wild
+        addi r1, r0, 100
+        sw   r1, -200(r1)
+        halt
+.program spin limit=20
+here:   j here
+.program falls-off
+        addi r1, r0, 1
+.program bad-register
+        add r1, r2, r16
+.program bad-opcode
+        jump r1
+.program bad-count
+        add r1, r2
+.program twice
+a:      nop
+a:      halt
+.program bad-label
+        j nowhere
+.program bad-option speed=fast
+        halt

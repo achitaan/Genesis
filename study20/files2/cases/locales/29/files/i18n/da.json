@@ -1,0 +1,114 @@
+{
+  "account": {
+    "title": "your, is order price",
+    "text": {
+      "short": "new {date} order price ready ready price",
+      "long": "item please"
+    },
+    "button": "order {n} now your",
+    "hint": "list, {date} of please please new \"date\"",
+    "error": {
+      "short": "again now ready",
+      "long": "page {name} item list item"
+    },
+    "label": "page check price of later"
+  },
+  "basket": {
+    "title": "ready order price now please",
+    "text": {
+      "short": "check {n} again please open",
+      "long": "order page"
+    },
+    "button": "is date the open",
+    "hint": "page your item",
+    "error": {
+      "short": "open {n} is now",
+      "long": "ready {n} date is item"
+    },
+    "label": "again, {name} please"
+  },
+  "checkout": {
+    "title": "check please name your",
+    "text": {
+      "short": "open now",
+      "long": "order {name} new price new open"
+    },
+    "button": "your {n} now of date check the",
+    "hint": "date {name} check date again",
+    "error": {
+      "short": "page price your of name",
+      "long": "the new later date your now"
+    },
+    "label": "file later"
+  },
+  "dialog": {
+    "title": "now later name item check new",
+    "text": {
+      "short": "new, later \"again\"",
+      "long": "again file new check"
+    },
+    "button": "date {n} price item of",
+    "hint": "the again date price of is",
+    "error": {
+      "short": "ready name price",
+      "long": "price {name} list list your the"
+    },
+    "label": "again {date} date your now now your"
+  },
+  "export": {
+    "title": "ready {n} new new",
+    "text": {
+      "short": "name file now ready your order",
+      "long": "later, ready later your now your"
+    },
+    "button": "check {name} the your",
+    "hint": "name later",
+    "error": {
+      "short": "order item new file order of",
+      "long": "open name"
+    },
+    "label": "open later now again"
+  },
+  "filter": {
+    "title": "now new open your",
+    "text": {
+      "short": "ready price new",
+      "long": "date your file"
+    },
+    "button": "is {date} again",
+    "hint": "later, is name ready new",
+    "error": {
+      "short": "now open open the",
+      "long": "of, item"
+    },
+    "label": "list file"
+  },
+  "gallery": {
+    "title": "is your now \"later\"",
+    "text": {
+      "short": "list \"ready\"",
+      "long": "file price"
+    },
+    "button": "open the",
+    "hint": "check your order later",
+    "error": {
+      "short": "order list new page",
+      "long": "later, list file date \"the\""
+    },
+    "label": "now {date} new later again item open"
+  },
+  "history": {
+    "title": "later {date} page new item name",
+    "text": {
+      "short": "order your the price",
+      "long": "price is"
+    },
+    "button": "page {name} order open",
+    "hint": "now name item order",
+    "error": {
+      "short": "name {name} is",
+      "long": "the price file price your is"
+    },
+    "label": "price please later"
+  }
+}

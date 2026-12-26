@@ -1,0 +1,4 @@
+class V = a e
+
+; c
+rule a: V > e / (V(V))_

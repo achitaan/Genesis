@@ -1,0 +1,105 @@
+locales.py - keep the translation files of a program complete
+
+USAGE: locales.py COMMAND ARGUMENTS [options]
+  check [LANG]... [--ignore KIND]...
+  sync [LANG]... [--create LANG]... [--fill empty|base] [--prune] [--dry-run]
+  export [LANG]... [--out DIR] [--all] [--only KEY]...
+  import CSVFILE... [--overwrite] [--strict] [--delete]
+  rename OLD NEW [--dry-run]
+All commands also have --dir DIR, the folder of the language files (default locales), and --base LANG, the base
+language (default en). Arguments come directly after the command, options follow in any order; an option's value is the
+next argument. Options with "..." are repeatable; if another one is given again, the last value counts. All files are
+ASCII text with LF line ends. Paths are relative to the current folder. "Sorted" means by character code.
+
+LANGUAGE FILES
+The files directly in DIR named LANG.json (LANG: one or more letters, digits, "-" or "_") are the language files;
+everything else in DIR is ignored. The base file must exist. A language file is a JSON object whose members are texts
+or again such objects ("groups"). A member name is not empty and contains no "."; a name does not occur twice in an
+object (no need to check this). Every command reads all language files first; a file that is no such JSON is an error,
+even if the command does not need it. A KEY is the path to a text, its names joined with ".", such as menu.file.open.
+The keys of a file have the order in which the texts stand in the file. "Untranslated" means that a key of the base
+file is missing in a language or has the empty text there. When a language file is written, it has the layout of the
+example: every member on its own line, indented by two spaces per level, ": " after names, in texts the escapes \" \\
+\n \t for these characters, no comma after the last member, LF at the end; {} if there are no keys. The command gives a
+list of keys; a group stands at the place of its first key in this list, and the members of each group follow the order
+of the list. Empty groups are not written. A file is only written if its content changes by this, but then as a whole,
+so also a file whose keys and texts are right but whose layout or order is not. Languages are always handled sorted by
+name, each once. LANG arguments must be existing languages other than the base; without them all languages except the
+base are used.
+
+check
+compares languages with the base and prints one line "LANG: KEY: PROBLEM" for each problem, first for the keys of the
+base in their order, then for the other keys of the language in their order. For one key, only the first problem in
+this list that applies and is not ignored (with --ignore KIND) is reported:
+  KIND          PROBLEM
+  missing       missing                  the language does not have the key
+  empty         empty                    its text is empty, but the text of the base is not
+  extra         extra                    the base does not have the key
+  placeholders  placeholders differ      the sets of placeholders of the two texts differ
+  spaces        outer spaces differ      the numbers of spaces at the beginning or at the end differ
+The last two are only looked at if neither text is empty. A placeholder is "{", one or more letters, digits or "_", and
+"}"; their order and number do not matter. The last line is "N problems in M languages", M being the number of
+languages compared. The exit status is 1 if there are problems, otherwise 0.
+
+sync
+gives the languages the keys of the base. Missing keys are added, with the empty text, or with --fill base the text of
+the base. --fill base also replaces empty texts by the text of the base where that is not empty. With --prune extra
+keys are removed; without it they stay, except those that cannot stand beside a base key, because one of the two is a
+text where the other needs a group (a and a.b): these are always removed. The list for writing is the keys of the base
+in their order, then the extra keys in theirs. --create LANG first adds a new language without keys (an error if it
+exists) and then handles it together with the LANG arguments; with --create but without LANG arguments only the created
+languages are handled. For each language "LANG: added A, filled F, removed R, STATUS" is printed; F counts empty texts
+replaced, R extra keys removed; STATUS is "written" or "unchanged". The base file is never written. With --dry-run no
+file is written and the output is the same, but the exit status is 1 if any STATUS is "written".
+
+export
+writes for each language the CSV file DIR/LANG.csv (--out DIR, default translate) with the untranslated keys whose base
+text is not empty, or with --all all keys of the base. --only KEY limits this to the key KEY and the keys below the
+group KEY; with several, to all of these (an error if the base has neither). The first row is key, the base language,
+the language, for example key,en,de; then one row for each key in base order: the key, the base text, the text of the
+language (empty if missing). A field that contains a comma, a double quote or an LF is put between double quotes, and
+double quotes in it are doubled. If there are no rows for a language, no file is written for it, and an existing
+DIR/LANG.csv is deleted. For each language "LANG: N rows" is printed.
+
+import
+reads files as written by export (any file name; quotes may also stand around fields that do not need them; empty lines
+between rows are skipped; quotes are never placed wrongly). The first row must be key, the base language and an
+existing language other than the base; every row must have three fields; otherwise it is an error. The files are taken
+in the given order, the rows in theirs; each sees the changes made by those before. The first of these that applies
+decides about a row:
+  1. the third field is empty: the row is skipped
+  2. the base does not have the key: refused, "unknown key"
+  3. the second field is not the text of the base: refused, "base text changed"
+  4. the sets of placeholders of the second and third field differ: refused, "placeholders differ"
+  5. the language has exactly this text already: the row counts as same
+  6. the language has another text that is not empty, and --overwrite is not given: refused, "already translated"
+  7. otherwise the text of the key is set
+"CSVFILE: KEY: REASON" is printed for each row refused, and after the rows of each file "CSVFILE: set S, same E,
+skipped K, refused R" (CSVFILE as given). Then languages for which at least one text was set are written; the list is
+their keys in base order, then their extra keys in their order; extra keys that cannot stand beside a base key that is
+present are removed as in sync. The exit status is 1 if any row was refused, otherwise 0. With --strict nothing is
+written or deleted if any row of any file was refused; the output is the same. With --delete the CSV files without
+refused rows are deleted afterwards.
+
+rename
+gives the text OLD, or all texts of the group OLD, the new path NEW in all language files including the base, keeping
+their places in the list of keys. It prints "LANG: N keys" for each file that has OLD, N being the number of renamed
+keys, and writes these files, with --dry-run only the former. Errors: the base does not have OLD; NEW is not a valid
+key (an empty name); OLD and NEW are the same or one is the beginning of the path of the other (a.b and a.b.c); in any
+language file NEW exists as text or group, or a text stands where NEW needs a group.
+
+ERRORS: wrong usage and the errors named above, also a missing CSV file, give exit status 2; standard output is then
+empty and no file has changed. In all other cases without a named status it is 0.
+
+EXAMPLE: locales.py sync de --fill base
+Standard output: de: added 2, filled 1, removed 0, written
+locales/en.json:                    locales/de.json before:         locales/de.json afterwards:
+  {                                   {                               {
+    "title": "Shop",                    "menu": {                       "title": "Shop",
+    "menu": {                             "quit": "Ende",               "menu": {
+      "open": "Open {file}",              "old": "Alt"                    "open": "Open {file}",
+      "quit": "Quit"                    },                                "quit": "Ende",
+    },                                  "title": ""                       "old": "Alt"
+    "total": "{n} items"              }                                 },
+  }                                                                     "total": "{n} items"
+                                                                      }

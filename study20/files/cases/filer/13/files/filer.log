@@ -1,0 +1,4 @@
+3	move	inbox/a.txt	sorted/other/a.txt
+4	move	inbox/b.png	sorted/pictures/png/b.png
+4	delete	inbox/c.tmp	-
+4	duplicate	inbox/d.png	sorted/pictures/png/b.png

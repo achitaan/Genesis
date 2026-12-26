@@ -1,0 +1,39 @@
+@{
+ for f in rows(s) {
+  if len(f)==0 {continue}
+  if ?m["hdr"]==0 {
+   ?m["hdr"]=1
+   $m["def"]=f[0]
+   continue
+  }
+  if f[0]=="rule" {
+   $r[f[1]+" "+f[2]]=f[3]
+   continue
+  }
+  who=f[1]
+  $c["d"]=$m["def"]
+  $c["src"]="default"
+  $c["p"]=""
+  for w in words("* "+who) {
+   k=w+" /"
+   if k in r {
+    $c["d"]=$r[k]
+    $c["src"]=w+":/"
+   }
+  }
+  for part in split(f[2],"/") {
+   if part=="" {continue}
+   $c["p"]+="/"+part
+   for w in words("* "+who) {
+    k=w+" "+$c["p"]
+    if k in r {
+     $c["d"]=$r[k]
+     $c["src"]=w+":"+$c["p"]
+    }
+   }
+  }
+  emit($c["d"],$c["src"])
+  ?n[$c["d"]]+=1
+ }
+ emit("allowed",?n["allow"],"denied",?n["deny"])
+}

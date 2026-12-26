@@ -1,0 +1,58 @@
+table                       # nothing has begun yet
+league Harbour
+players Gulls Terns Auks
+players Puffins Skuas Gulls
+fixtures
+round
+result Gulls 2-1 Terns
+result Auks 0-0 Puffins
+result Skuas 1-3 Gulls
+result Terns 2-0 Auks
+result Puffins 1-1 Skuas
+result Gulls 0-1 Auks
+result Terns 1-0 Skuas
+points 2 1 0
+result Puffins 2-0 Gulls
+result Terns 3-1 Puffins
+result Terns 3-1 Gulls
+result Gulls 1-0 Gulls
+result Gulls x-0 Skuas
+table
+result Skuas 0-2 Auks
+table
+
+league Twice double
+points 2 1 0
+points 1 2 0
+points a b
+players Ann Bob Cyd Dee
+fixtures
+result Ann 1-0 Bob
+result Bob 1-1 Ann
+result Ann 4-0 Bob
+table
+
+swiss Winter
+players Ada Ben Cleo Dov Eve Finn Gus
+round
+result Ada 1-0 Dov
+result Ben 1-0 Eve
+round
+result Finn 3-2 Cleo
+result Ada 1-0 Ben
+round
+withdraw Zoe
+result Ada 1-1 Ben
+result Gus 0-2 Finn
+withdraw Cleo
+result Cleo 1-0 Dov
+withdraw Cleo
+players Hal
+round
+result Finn 1-0 Ada
+result Ben 2-0 Gus
+result Eve 2-2 Dov
+round
+table
+shuffle
+result Ada

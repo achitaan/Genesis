@@ -1,0 +1,51 @@
+@{
+ lines=split(s,"\n")
+ for i,l in lines {
+  t=words(trim(l))
+  if len(t)==0 {continue}
+  op=t[0]
+  id=t[1]
+  if op=="cancel" {
+   if ?rem[id]>0 {emit("cancelled",id,?rem[id]) ?rem[id]=0} else {emit("unknown",id)}
+   continue
+  }
+  p=nat(t[2])
+  q=nat(t[3])
+  if not 1<=p<=1000000 or not 1<=q<=10000 {emit("bad",i+1) continue}
+  if id in used {emit("duplicate",id) continue}
+  $used[id]="y"
+  ?left["n"]=q
+  if op=="buy" {
+   for o in sortedKeys(side) by ?price[o],?arr[o] {
+    if $side[o]!="sell" or ?rem[o]<=0 or ?left["n"]<=0 or ?price[o]>p {continue}
+    m=min(?left["n"],?rem[o])
+    emit("trade",id,o,?price[o],m)
+    ?rem[o]-=m
+    ?left["n"]-=m
+    ?tot["q"]+=m
+    ?tot["n"]+=mul(?price[o],m)
+   }
+  } else {
+   for o in sortedKeys(side) by -?price[o],?arr[o] {
+    if $side[o]!="buy" or ?rem[o]<=0 or ?left["n"]<=0 or ?price[o]<p {continue}
+    m=min(?left["n"],?rem[o])
+    emit("trade",o,id,?price[o],m)
+    ?rem[o]-=m
+    ?left["n"]-=m
+    ?tot["q"]+=m
+    ?tot["n"]+=mul(?price[o],m)
+   }
+  }
+  $side[id]=op
+  ?price[id]=p
+  ?arr[id]=i
+  ?rem[id]=?left["n"]
+ }
+ for o in sortedKeys(side) by -?price[o],?arr[o] {
+  if $side[o]=="buy" and ?rem[o]>0 {emit("buy",o,?price[o],?rem[o])}
+ }
+ for o in sortedKeys(side) by ?price[o],?arr[o] {
+  if $side[o]=="sell" and ?rem[o]>0 {emit("sell",o,?price[o],?rem[o])}
+ }
+ emit("volume",?tot["q"],"notional",?tot["n"])
+}

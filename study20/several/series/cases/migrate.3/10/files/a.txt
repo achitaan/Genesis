@@ -1,0 +1,6 @@
+table a
+  id int key
+  up int null -> a.id
+table b
+  id int key
+  a int -> a.id

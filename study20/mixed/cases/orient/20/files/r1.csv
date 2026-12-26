@@ -1,0 +1,31 @@
+class,place,card,name,club,status,time,behind
+W21,1,42,Sif Ek,Fox Hill,OK,0:28:30,0:00:00
+W21,2,496,Bo Holm,Pine,OK,0:29:40,0:01:10
+W21,2,320,Ola Moe,Fox Hill,OK,0:29:40,0:01:10
+W21,4,577,Ola Dahl,Pine,OK,0:30:40,0:02:10
+W21,5,799,Roy Aas,OK North,OK,0:31:20,0:02:50
+W21,,405,Ida Lie,Moor,DNS,,
+W21,,968,Dan Ek,OK North,NT,,
+W21,,819,Pia Ness,Fox Hill,DNF,,
+Open,1,85,Sif Lund,OK North,OK,0:26:20,0:00:00
+Open,2,77,Dan Ek,Moor,OK,0:28:10,0:01:50
+Open,3,273,Roy Lund,Fox Hill,OK,0:28:40,0:02:20
+Open,4,524,Ann Ness,Pine,OK,0:30:00,0:03:40
+Open,5,833,Eva Aas,Pine,OK,0:30:20,0:04:00
+Open,6,638,Hal Ek,Pine,OK,0:31:20,0:05:00
+Open,,560,Jon Holm,OK North,OVER,,
+M21,1,850,Hal Rud,Moor,OK,0:27:10,0:00:00
+M21,2,23,Tor Moe,Pine,OK,0:27:40,0:00:30
+M21,3,591,Roy Strand,Fox Hill,OK,0:28:40,0:01:30
+M21,4,249,Dan Aas,Moor,OK,0:30:40,0:03:30
+M21,5,217,Sif Lund,Moor,OK,0:31:20,0:04:10
+M21,,355,Tor Vik,Fox Hill,OVER,,
+M21,,982,Ida Moe,OK North,DNF,,
+M21,,181,Dan Rud,Fox Hill,OVER,,
+M70,1,22,Finn Aas,Fox Hill,OK,0:26:00,0:00:00
+M70,1,271,Nils Ness,Fox Hill,OK,0:26:00,0:00:00
+M70,3,43,Mia Lund,Moor,OK,0:28:00,0:02:00
+M70,4,144,Gro Holm,Moor,OK,0:28:20,0:02:20
+M70,5,186,Cid Vik,Pine,OK,0:28:40,0:02:40
+M70,6,757,Ann Ek,Moor,OK,0:29:50,0:03:50
+M70,,524,Eva Aas,Fox Hill,OVER,,

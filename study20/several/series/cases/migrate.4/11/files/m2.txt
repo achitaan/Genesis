@@ -1,0 +1,19 @@
+table members note 'All of them, also those who left'
+  id int key note 'From the card'
+  name varchar(60) note 'As ''written'''
+  born date null note 'Day
+  boss int null
+  left date null note 'Last day'
+  index name
+
+table fees
+  member int -> members.id note 'Who'
+  year int note 'Four digits'
+  part int default 1 note '1 or 2'
+  sum decimal(8,2)
+  key member, year, part
+
+table visits note 'Of the hall'
+  id bigint key
+  member int -> members.id note 'Who came'
+  day date

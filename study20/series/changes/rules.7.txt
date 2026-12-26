@@ -1,0 +1,131 @@
+Please change the program "rules" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+Labels. There are so many rules now that numbers are not enough to find them.
+
+1. The new commands "label rule N LABEL" and "label never N LABEL" give a rule or a never a LABEL, which is a NAME, but not rule or never. A rule or never has at most one label: a new one takes the place of the old one. "label rule N -" and "label never N -" take the label away, if there is one. The same label can be on any number of rules and nevers. label prints nothing. A LABEL in another form is a bad field. Error: "no rule N" or "no never N", also for one that is dropped.
+
+2. The new command "labels" without fields prints for each label, by name, "LABEL: rule N, rule N, never N": all rules that have it, by number, then all nevers that have it, by number. Labels that only dropped ones have do not count. If there are none, it prints "no labels".
+
+3. off, on and drop can now also have a LABEL as their only field: "off LABEL", "on LABEL", "drop LABEL". They are then about all rules and nevers with this label that are there. A field that is not a LABEL is a bad field. Error: "no label LABEL", if there is no rule and no never with it (dropped ones do not count). The forms with rule N and never N stay. With no field or more than two the error is "wrong number of fields".
+
+4. off and on print something else now, in all their forms: "N switched off" and "N switched on", N being the number of rules and nevers that were not off (or not on) before the command. It is no error any more if they are off or on already: the errors "rule N is off already" and so on are gone, and it prints "0 switched off" or "0 switched on". The lines "rule N is off" and "rule N is on" are gone, too, and the same for never.
+
+5. "drop LABEL" prints "N dropped", N being the number of rules and nevers that were dropped. drop with rule N or never N still prints nothing. A dropped rule or never keeps its label, and has it when it comes back with undrop. undrop itself is only possible by number.
+
+6. Where a rule or never with a label is printed, the label stands in parentheses after its number:
+   - in rules: "rule 3 (ways): ATOM if COND" and "never 1 (ways): COND", and for those that are off "rule 3 (ways), off: ..." and "never 1 (ways), off: ...";
+   - in check: "never 1 (ways): holds", "never 1 (ways): off", and before the answers;
+   - in why: "ATOM, by rule 3 (ways)";
+   - in audit: "rule 3 (ways): 5 facts, 2 only by it", "never 1 (ways): off" and so on, and in the line "dropped: rule 3 (ways), never 1".
+   It does not stand in the lines of rule, never, undrop and labels, nor in error messages.
+
+Example input:
+
+    labels
+    fact road(aby, bex), road(bex, cole), ferry(cole, dale) from atlas
+    rule way(X, Y) if road(X, Y)
+    rule way(X, Y) if ferry(X, Y)
+    rule way(X, Z) if way(X, Y), way(Y, Z)
+    rule far(X) if way(X, dale)
+    never far(aby)
+    never way(X, X)
+    label rule 2 sea
+    label rule 4 sea
+    label never 1 sea
+    label never 2 loops
+    label rule 3 loops
+    label rule 5 sea
+    label rule 1 rule
+    label rule 1 Sea
+    label sea
+    labels
+    why far(bex)
+    check
+    off sea
+    off sea
+    on rule 4
+    on rule 4
+    off river
+    off Sea
+    off
+    off rule 2 sea
+    rules
+    check
+    audit
+    label rule 3 -
+    label never 2 land
+    drop loops
+    drop sea
+    drop rule 3
+    labels
+    audit
+    undrop rule 4
+    undrop rule 2
+    labels
+    on sea
+    rules
+    label never 1 sea
+Output:
+
+    no labels
+    3 new facts
+    rule 1
+    rule 2
+    rule 3
+    rule 4
+    never 1
+    never 2
+    line 14: no rule 5
+    line 15: bad field rule
+    line 16: bad field Sea
+    line 17: wrong number of fields
+    loops: rule 3, never 2
+    sea: rule 2, rule 4, never 1
+    far(bex), by rule 4 (sea)
+      way(bex, dale), by rule 3 (loops)
+        way(bex, cole), by rule 1
+          road(bex, cole), given, from atlas
+        way(cole, dale), by rule 2 (sea)
+          ferry(cole, dale), given, from atlas
+    never 1 (sea): broken
+    never 2 (loops): holds
+    3 switched off
+    0 switched off
+    1 switched on
+    0 switched on
+    line 25: no label river
+    line 26: bad field Sea
+    line 27: wrong number of fields
+    line 28: wrong number of fields
+    rule 1: way(X, Y) if road(X, Y)
+    rule 2 (sea), off: way(X, Y) if ferry(X, Y)
+    rule 3 (loops): way(X, Z) if way(X, Y), way(Y, Z)
+    rule 4 (sea): far(X) if way(X, dale)
+    never 1 (sea), off: far(aby)
+    never 2 (loops): way(X, X)
+    never 1 (sea): off
+    never 2 (loops): holds
+    atlas: 3 given, 3 alone, 0 in the bin, 3 would go, share 1
+    rule 1: 2 facts, 2 only by it
+    rule 2 (sea): off
+    rule 3 (loops): 1 facts, 1 only by it
+    rule 4 (sea): 0 facts, 0 only by it
+    never 1 (sea): off
+    never 2 (loops): 0 answers
+    line 34: no label loops
+    3 dropped
+    land: never 2
+    atlas: 3 given, 3 alone, 0 in the bin, 2 would go, share 1
+    rule 1: 2 facts, 2 only by it
+    never 2 (land): 0 answers
+    dropped: rule 2 (sea), rule 3, rule 4 (sea), never 1 (sea)
+    rule 4 is back
+    rule 2 is back
+    land: never 2
+    sea: rule 2, rule 4
+    1 switched on
+    rule 1: way(X, Y) if road(X, Y)
+    rule 2 (sea): way(X, Y) if ferry(X, Y)
+    rule 4 (sea): far(X) if way(X, dale)
+    never 2 (land): way(X, X)
+    line 44: no never 1

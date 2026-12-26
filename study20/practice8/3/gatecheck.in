@@ -1,0 +1,55 @@
+circuit full_adder
+input a b cin
+p = XOR a b
+s = XOR p cin
+g = AND a b
+t = AND p cin
+cout = OR g t
+output s cout
+
+circuit sloppy
+input x y
+n = NOT x
+taut = OR x n
+never = AND x n
+a1 = NAND x y
+a2 = NAND y x
+b1 = NOR a1 y
+b2 = NOR a2 y
+m = MUX x b1 taut
+spare = NOT y
+output m never a2 b2
+
+circuit loop
+input d
+q = NOR d r
+r = NOR q d
+output q
+
+circuit holes
+input a
+z = AND a ghost
+output z phantom
+
+circuit typos
+input a a
+b = NOT a a
+c = FROB a
+d = AND a
+input
+this is wrong
+output a
+
+circuit silent
+input k
+
+circuit wide
+input a b c d e
+f = XOR a b c d e
+g = AND a b c d e
+output f g
+
+circuit huge
+input i0 i1 i2 i3 i4 i5 i6 i7 i8 i9 i10 i11 i12
+o = OR i0 i1 i2 i3 i4 i5 i6 i7 i8 i9 i10 i11 i12
+output o

@@ -1,0 +1,25 @@
+@q(c,m,t)=ceilMulDiv(satAdd(satMul(504576,max(c,125)),satMul(83375,max(m,128))),t,12800000)
+@{
+ for i,f in rows(s){
+  if len(f)>0 {
+   c=nat(f[0],999999)
+   m=nat(f[1],999999)
+   e=nat(f[2],999999)
+   b=nat(f[3],999999)
+   n=nat(f[4],999999)
+   if c<1 || c>64000 || m<1 || m>262144 || e<1 || e>86400 || b<0 || b>86400 || n<1 || n>10 {
+    emit("invalid_cost_input")
+   } else {
+    v=q(c,m,e)
+    g=q(c,m,300)
+    u=q(c,m,300)
+    p=q(250,1024,satAdd(satAdd(e,b),720))
+    h=q(2000,4096,b)
+    t=satAdd(satAdd(satAdd(v,g),satAdd(u,p)),h)
+    z=1620
+    t=satAdd(t,z)
+    emit(v,g,u,p,h,z,t,satMul(t,n))
+   }
+  }
+ }
+}

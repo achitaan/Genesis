@@ -1,0 +1,139 @@
+[
+ {
+  "program": "longer5_opus1_almanac",
+  "built": false,
+  "seconds": 0.75,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_opus1_almanac.py:50: date/int/none/obj:Rule/str has no supported method day\n"
+ },
+ {
+  "program": "longer5_opus1_ballot",
+  "built": false,
+  "seconds": 1.57,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_opus1_ballot.py:91: o_.count is always int, str here, so this call fails\n"
+ },
+ {
+  "program": "longer5_opus1_poly",
+  "built": false,
+  "seconds": 1.36,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_opus1_poly.py:24: __divmod__ is not supported yet\n"
+ },
+ {
+  "program": "longer5_opus1_tiles",
+  "built": true,
+  "seconds": 15.46,
+  "proof": [
+   43,
+   1,
+   36,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_opus2_almanac",
+  "built": false,
+  "seconds": 0.53,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_opus2_almanac.py:76: datetime.datetime.combine is not supported yet\n"
+ },
+ {
+  "program": "longer5_opus2_ballot",
+  "built": true,
+  "seconds": 14.15,
+  "proof": [
+   43,
+   1,
+   42,
+   3
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_opus2_poly",
+  "built": false,
+  "seconds": 1.63,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_opus2_poly.py:53: __divmod__ is not supported yet\n"
+ },
+ {
+  "program": "longer5_opus2_tiles",
+  "built": false,
+  "seconds": 4.55,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_opus2_tiles.py:0: internal error: the generated C++ does not compile\n/tmp/tmp2pk1_40x/program.cpp:87:42: error: could not convert \u2018f129___str__(Ref<O_Tile>)()\u2019 from \u2018Un<Int, Str>\u2019 to \u2018Str\u2019\n"
+ },
+ {
+  "program": "longer5_sonnet1_almanac",
+  "built": false,
+  "seconds": 0.58,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_sonnet1_almanac.py:94: date has no supported method day\n"
+ },
+ {
+  "program": "longer5_sonnet1_ballot",
+  "built": false,
+  "seconds": 0.9,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_sonnet1_ballot.py:106: o_.count is always int, str here, so this call fails\n"
+ },
+ {
+  "program": "longer5_sonnet1_poly",
+  "built": false,
+  "seconds": 2.07,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_sonnet1_poly.py:144: pow() is only supported on integers\n"
+ },
+ {
+  "program": "longer5_sonnet1_tiles",
+  "built": true,
+  "seconds": 13.02,
+  "proof": [
+   29,
+   0,
+   28,
+   2
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_sonnet2_almanac",
+  "built": false,
+  "seconds": 0.72,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_sonnet2_almanac.py:95: date/int/str/tuple has no supported method day\n"
+ },
+ {
+  "program": "longer5_sonnet2_ballot",
+  "built": true,
+  "seconds": 12.91,
+  "proof": [
+   49,
+   0,
+   46,
+   3
+  ],
+  "message": ""
+ },
+ {
+  "program": "longer5_sonnet2_poly",
+  "built": false,
+  "seconds": 0.76,
+  "proof": [],
+  "message": "/tmp/w/l5f5/longer5_sonnet2_poly.py:21: __divmod__ is not supported yet\n"
+ },
+ {
+  "program": "longer5_sonnet2_tiles",
+  "built": true,
+  "seconds": 12.15,
+  "proof": [
+   33,
+   0,
+   32,
+   2
+  ],
+  "message": ""
+ }
+]

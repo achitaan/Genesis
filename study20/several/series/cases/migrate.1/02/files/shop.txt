@@ -1,0 +1,9 @@
+table teams note 'Groups of people'
+  id int key
+  name varchar(40) unique note 'It''s shown | printed'
+
+table people
+  id int key
+  team int null -> teams.id
+  active bool default true
+  index team, active

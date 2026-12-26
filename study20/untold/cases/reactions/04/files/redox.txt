@@ -1,0 +1,10 @@
+reaction permanganate: MnO4^- + Fe^2+ + H^+ -> Mn^2+ + Fe^3+ + H2O
+have MnO4^- 25 mL 0.02 M
+have Fe^2+ 40.0 mL 0.05 M
+have H^+ 100 mL 1 M
+reaction dichromate: Cr2O7^2- + H^+ + e^- -> Cr^3+ + H2O
+want Cr^3+ 12 mmol
+reaction oxalate: MnO4^- + C2O4^2- + H^+ -> Mn^2+ + CO2 + H2O
+want CO2 1 g at 90 %
+reaction thiosulfate: I2 + S2O3^2- -> I^- + S4O6^2-
+have S2O3^2- 18.35 mL 0.1 M

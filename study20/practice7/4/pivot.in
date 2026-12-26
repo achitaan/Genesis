@@ -1,0 +1,45 @@
+# quarterly bakery sales
+derive revenue = units * price
+derive revenue = units * price
+pivot shop by quarter sum revenue
+group product sum units
+group shop,product avg revenue
+top 3 product revenue
+where quarter == Q2
+pivot product by shop max units
+where units >= 100
+group shop count units
+reset
+where product has bread
+top 5 shop units
+where price > cheap
+sum everything
+pivot shop quarter sum units
+group colour sum units
+group shop median units
+derive ratio = units / zero
+pivot shop by quarter sum product
+where shop == Nowhere
+pivot shop by quarter sum units
+
+shop,quarter,product,units,price,zero
+Harbour,Q1,Sourdough bread,120,4.5,0
+Harbour,Q1,Croissant,310,2.2,0
+Harbour,Q1,"Cake, carrot",45,3.8,0
+Harbour,Q2,Sourdough bread,140,4.5,0
+Harbour,Q2,Croissant,280,2.3,0
+Harbour,Q2,Rye bread,60,4.0,0
+Station,Q1,Croissant,520,2.5,0
+Station,Q1,"Cake, carrot",80,4.0,0
+Station,Q2,Croissant,495,2.5,0
+Station,Q2,Sourdough bread,75,4.8,0
+Station,Q2,"Cake, carrot",110,4.0,0
+Hilltop,Q1,Rye bread,95,3.9,0
+Hilltop,Q1,Sourdough bread,88,4.4,0
+Hilltop,Q2,Rye bread,105,3.9,0
+Hilltop,Q2,Croissant,90,2.1,0
+Hilltop,Q3,Rye bread,30,3.9,0
+Station,Q3,Croissant,600,2.6,0
+Market,Q1,Rye bread,,3.5,0
+Market,Q1,Croissant,12
+Market,Q2,"Cake, carrot",25,3.0,0

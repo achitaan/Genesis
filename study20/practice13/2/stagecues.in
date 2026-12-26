@@ -1,0 +1,66 @@
+# A short one-act play
+channel 1 Warm wash left
+channel 2 Warm wash right
+channel 3 Cold wash left
+channel 4 Cold wash right
+channel 5 Table special
+channel 6 Window gobo
+channel 7 House lights
+channel 5 Second table
+group warm = 1 2
+group cold = 3-4
+group stage = warm cold 5 6
+group odd = 5 99
+lamp warm 1200
+lamp 5-6 575
+dimmer A 2000 = warm
+dimmer B 2400 = cold 5
+dimmer C 1000 = 5 6
+dimmer C 1000 = 6
+
+cue 1 House open
+  7 @ 60
+cue 2 up 4 down 6 House to half, warm up
+  7 @ 30
+  warm @ 50
+cue 3 up 5 down 3 follow 8 Lights on the table
+  7 @ out
+  warm @ full
+  5 @ 80
+cue 4 up 10 down 10 Evening falls
+  warm @ 20
+  cold @ 45
+  6 @ full
+cue 4.5 down 1 Candle only
+  stage @ out
+  5 @ 15
+cue 5 Snap blackout
+  all @ out
+cue 6 up 3 Curtain call
+  stage @ full
+
+  1 @ 120
+  dancers @ 50
+  6-5 @ 10
+cue 5 Again
+cue up 3
+cue 7 up
+warm @ 10
+strobe 5
+
+go 0
+go 5
+go 20
+go 25               # interrupts the evening fade
+go 40 cue 4         # a repeat for the photographer
+go 60 cue 9
+go 65 cue 6
+go 80
+go soon
+look 0
+look 7
+look 16
+look 24
+look 25.5
+look 52
+look 66

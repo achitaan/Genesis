@@ -1,0 +1,76 @@
+solve
+rows 1, 2
+puzzle heart
+rows 1 1, 5, 5, 3, 1
+solve
+cols 2, 4, 4, 4, 2
+clues
+deduce heart
+solve
+check heart
+.#.#.
+#####
+#####
+.###.
+..#..
+=
+check heart
+.#.#.
+#####
+##.##
+.###.
+..#..
+=
+check heart
+.#
+#.
+=
+check spade
+.#
+#.
+=
+puzzle twins
+rows 1, 1
+cols 1, 1
+deduce
+solve
+puzzle hopeless
+rows 3, 0, 3
+cols 1 1, 2, 1 1
+solve
+deduce
+picture duck
+.###......
+##.#...#..
+.#######..
+..######..
+..#####...
+...#.#....
+=
+clues duck
+solve duck
+picture ragged
+###
+##
+=
+picture wrong
+#x#
+=
+picture empty
+=
+puzzle crowded
+rows 2 2, 1
+cols 1, 1, 1, 2
+solve
+rows 2, 1
+solve
+rows 1, , 2
+rows 1 0
+rows two
+puzzle
+check duck now
+#
+=
+paint duck
+clues
+solve heart

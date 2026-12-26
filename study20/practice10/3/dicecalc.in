@@ -1,0 +1,74 @@
+# named rolls
+let ability = 4d6dl1
+let attack = d20 + 7
+let lucky = 2d20kh1 + 7
+let armour = 16
+
+# how things are read
+stats 2 + 3 * d6 - -1
+stats (2 + 3) * 4d6r1!kh3
+stats max(d%, 3dF) / 2
+stats ability + attack
+
+# statistics
+stats 3d6
+stats ability
+stats d%
+stats 4dF
+stats d6!
+stats 2d6r2
+stats 7
+stats 10d10
+
+# tables
+dist 2d6
+dist 2d6kl1
+dist 3d4 - 2
+dist d8 / 3
+dist min(d6, d6)
+dist -d4 * 2
+
+# comparisons
+odds attack >= armour
+odds lucky >= armour
+odds 3d6 > ability
+odds d6 = d6
+odds d8 != 1
+odds d10 < d4
+odds 2d6 <= 7
+
+# rolling
+seed 42
+roll 3 x ability
+roll attack
+roll 6d6!
+roll max(2d8, d12) * 2
+roll 5dF
+roll 4d6r2 + ability
+seed 42
+roll ability
+
+# mistakes
+let d6 = 3
+let ability = 3d6
+let = 4
+let loop = loop + 1
+stats 0d6
+stats 3d1
+stats 4d6kh5
+stats 4d6kh2dl1
+stats d6r6
+stats 2 +
+stats (2 + 3
+stats 2 3
+stats 3 $ 4
+stats unknown + 1
+stats 4 / (d4 - 1)
+dist d100
+odds 3d6
+odds d6 < d6 < d6
+roll 50 x d6
+seed abc
+throw 2d6
+stats 60d1000
+stats max(3)

@@ -1,0 +1,15 @@
+Write 12 Python 3.12 programs, each solving a different problem that you choose within the theme below. This is for a
+varied collection of realistic single-file programs, so make them differ from one another in structure, style and in the
+parts of the language and standard library they use, the way 12 different good programmers would write them.
+
+Each program:
+- reads all its input from standard input and writes its answer to standard output;
+- is deterministic: no clock, random numbers without a fixed algorithm of its own, files, network, threads or arguments;
+- uses only the standard library;
+- is 250 to 450 lines of natural, complete, idiomatic code with no padding, and handles bad input sensibly;
+- has type annotations in some programs and none in others.
+
+For every program NAME write two files in your folder: NAME.py and NAME.in, a sample input of 30 to 80 lines that
+exercises nearly every feature, bad input included. Run each program on its sample with python3 and check by reading
+the output that it is right. Work alone and use only your own folder. When done, reply only with one line per program:
+its name and what it does.

@@ -1,0 +1,130 @@
+soundlaw - derive the words of a daughter language by sound laws
+
+I teach historical linguistics. My students write down the sound changes that lead from an old
+language to a younger one. I want to see what they make of a word list, and compare that with the
+words that are attested.
+
+    python3 soundlaw.py [-t] RULES [WORDS]
+
+RULES is the file with the sound changes, WORDS the word list. Without WORDS the word list is read
+from stdin. -t, which can only stand before RULES, adds the steps of every word. Everything is
+printed on stdout; no file is written.
+
+RULES FILE
+Everything from a ; to the end of a line is a comment. Lines that are then blank are ignored. Every
+other line starts with one of four keywords. Parts of a line are separated by one or more blanks;
+blanks at both ends of a line do not matter.
+  sounds th sh aa    Declares one or more sounds, each written with two or more lower-case letters
+                     a-z. Each single letter a-z is always a sound. There may be several such lines,
+                     but none after the first class or rule line. Repeating a sound is no error.
+  class V = a e aa   Gives a name, one capital letter A-Z, to a list of one or more members. A member
+                     is one sound, or the name of a class defined on an earlier line, which stands
+                     for all its members in their order. The = is a part of its own. A sound must
+                     not occur twice in the class, and a class cannot be defined twice.
+  stage NAME         Marks a point between the rules. See OUTPUT.
+  rule NAME: CHANGE  A sound change. "rule NAME repeat: CHANGE" is a repeating rule. There may be
+                     blanks before the colon or not, and also after it.
+NAME is one or more of a-z A-Z 0-9 and -. No two rules may have the same name, and no two stages; a
+rule and a stage may.
+Splitting into sounds: letters written together are split from left to right, always taking the
+longest sound that fits. With th declared, "ath" is a, th. This holds for words and for the
+patterns in rules. In a pattern blanks separate: "t h" is t, then h. A word is nothing but its
+letters: whenever a rule has been applied, the letters are joined and split anew, so a t and an h
+that come to stand together are then the sound th.
+
+CHANGE is   TARGET > RESULT   and after it, both optional and in this order,
+            / PLACES          and     ! PLACES
+In all patterns, blanks between the items are allowed but not needed.
+- TARGET is one or more items, each a sound or a class name (any one of its members), or it is 0
+  alone: nothing, for a rule that inserts sounds.
+- RESULT is one or more items, or 0 alone: the target is dropped. An item is a sound, @
+  (the whole stretch that TARGET matched), or a class name. The first class in RESULT
+  belongs to the first class in TARGET, the second to the second, and so on: if TARGET
+  found the n-th member of its class, the n-th member of the class in RESULT is written.
+  The two must have the same number of members, and RESULT may not have more classes than
+  TARGET. If TARGET is 0, RESULT is only sounds, or 0, and "/ PLACES" is required.
+- PLACES is one or more places separated by commas. A place is LEFT _ RIGHT with exactly
+  one _ ; LEFT and RIGHT may be empty. LEFT describes what stands directly before the
+  target, RIGHT what stands directly after it. Items are sounds, class names,
+  (ITEMS)   one or more sounds or class names that may be there or not,
+  (ITEMS)*  the same, zero or more times in a row (each time any fitting members; the *
+            follows the parenthesis directly),
+  and #, the edge of the word, which can only be the first item of LEFT or the last item
+  of RIGHT. Parentheses cannot be nested or contain #. A place fits if there is any way
+  to choose the optional parts so that everything fits.
+
+A rule applies where the target is found and, if "/" is given, at least one of its places fits,
+and, if "!" is given, none of its places fits.
+
+APPLYING A RULE to a word: go through the word from left to right. Where the rule applies,
+the stretch is marked for replacement and the search goes on directly after it; otherwise it goes
+on at the next sound. Places are always compared with the word as it was before the rule, not with
+sounds that this application has already replaced. For a target 0, every gap is examined, also the
+one before the first and the one after the last sound, and RESULT is inserted in each one where the
+rule applies. A repeating rule is applied again and again until an application leaves the word
+unchanged, but at most 20 times. An empty word is possible; rules are applied to it like to any
+other (it has one gap).
+
+WORD LIST
+Blank lines are ignored. Otherwise the parts of a line, separated by blanks, are WORD [= ATTESTED]
+[GLOSS...]. WORD and ATTESTED consist of letters a-z. If the second part is exactly =, a third part
+must follow and is ATTESTED. All further parts are the gloss, joined with single blanks; it may
+contain any characters. There are no comments in this file. The same word may occur several times.
+
+OUTPUT, in this order:
+- The heading: "Word", the stage names in order and "Result", joined with " > ".
+- One line per word in the order of the list: the word, its form at each stage (after all rules
+  above the stage line) and its result, the form after all rules, joined with " > ". If there is an
+  attested form, " = ok" follows if the result has the same letters, otherwise " = ATTESTED off by N",
+  where N is the smallest number of sounds to insert, delete or replace (each counts 1) to turn
+  the result into ATTESTED. Then, if there is a gloss, a blank and 'GLOSS' in single quotes.
+  With -t, one line for each rule that changed the word, in order, comes below it: four blanks and
+  "NAME: BEFORE > AFTER". A repeating rule has only one, from the form before its first application
+  to the form after its last. A rule changed the word if these two forms differ.
+- A blank line, the line "Rules" and for each rule, in order, "NAME: N", where N is the number of
+  lines of the word list whose word the rule changed.
+- Only if there are any: a blank line, the line "Merged" and one line for each result that comes
+  from two or more different words, "RESULT: WORD, WORD", with each different word once. Both the
+  lines and the words in them are in the order in which they first occur in the word list.
+- A blank line and "Total: W words, C changed, A attested, K ok": the lines of the list, those
+  whose result differs from the word, those with an attested form, and those that are ok.
+An empty form is always written as -. Without words or rules the headings and counts still appear.
+
+ERRORS
+Wrong usage or a file that cannot be read (this is found first): exit status 2, nothing on stdout.
+A line in RULES that does not follow the description: only "rules line N: error" is printed, for
+the first such line, and the exit status is 1. If RULES is right but a line of the word list is
+not: likewise only "words line N: error". Lines are counted from 1 with the blank ones.
+Otherwise the exit status is 0, also if words are not ok.
+
+EXAMPLE
+    python3 soundlaw.py -t laws.txt words.txt
+laws.txt:
+    sounds th
+    class V = a e i o u
+    class P = p t k
+    class F = f th h
+    rule grimm: P > F ! s_
+    stage Germanic
+    rule voice: th > d / V_V     ; between vowels
+    rule final: V > 0 / V(P)_#, r_#
+words.txt:
+    pate = fade father
+    treka = threh
+    stari star
+Output:
+    Word > Germanic > Result
+    pate > fathe > fade = ok 'father'
+        grimm: pate > fathe
+        voice: fathe > fade
+    treka > threha > threha = threh off by 1
+        grimm: treka > threha
+    stari > stari > star 'star'
+        final: stari > star
+
+    Rules
+    grimm: 2
+    voice: 1
+    final: 1
+
+    Total: 3 words, 3 changed, 2 attested, 1 ok

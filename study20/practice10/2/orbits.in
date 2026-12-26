@@ -1,0 +1,43 @@
+# inner solar system, approximate J2000 elements
+body Early a=1 e=0 peri=0 M=0     # no epoch yet
+central Sun 0.0002959122082855911
+epoch 2000-01-01
+body Mercury a=0.387098 e=0.205630 peri=77.456 M=174.796 radius=2440
+body Venus a=0.723332 e=0.006772 peri=131.564 M=50.115 radius=6052
+body Earth a=1.000001 e=0.016709 peri=102.937 M=357.529 radius=6371
+body Mars a=1.523679 e=0.093400 peri=336.041 M=19.373 radius=3390
+body Jupiter a=5.2044 e=0.0489 peri=14.754 M=20.020
+body Halley a=17.834 e=0.96714 peri=170.0 M=65.0
+elements Mercury
+elements Halley
+position Earth 2000-01-01
+position Mars 2026-12-24
+table Halley 2030-01-01 365 6
+table Mercury 2027-01-01 11 9
+events 2027-01-01 2027-07-01 Earth Mercury Mars
+events 2028-01-01 2028-03-01
+align Earth Mars 2027-01-01 2030-01-01
+align Mercury Venus 2027-01-01 2027-09-01
+closest Earth Mars 2027-01-01 2032-01-01
+closest Earth Venus 2027-01-01 2030-01-01
+hohmann Earth Mars
+hohmann Mars Earth
+window Earth Mars 2027-01-01
+window Earth Venus 2027-01-01
+# errors
+central Vega 0.0006
+body Mars a=1 e=0 peri=0 M=0
+body Vulcan a=0.2 e=1.5 peri=0 M=0
+body Vulcan a=0.2 e=0.1
+body Vulcan a=0.2 e=0.1 peri=x M=0
+body Vulcan colour=red
+position Pluto 2027-01-01
+position Earth 2027-02-30
+table Earth 2027-01-01 0 5
+table Earth 2027-01-01 10 500
+events 2027-01-01 2026-01-01
+align Earth Earth 2027-01-01 2028-01-01
+closest Earth 2027-01-01
+hohmann Earth Vulcan
+launch Earth
+events 9999-01-01 9999-12-31 Halley

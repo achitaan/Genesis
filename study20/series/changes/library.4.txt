@@ -1,0 +1,154 @@
+Please change the program "library" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the words of the specification keep their meaning.
+
+Mistakes at the desk. Commands can be taken back and done again.
+
+1. The changing commands are kind, group, book, copies, remove, member, weekday, holiday, day, lend, return, extend, lost, reserve, cancel, pay, block, unblock, credit and waive. Such a command counts if it was done without an error, also if it made no difference. All other commands, and commands with an error, do not count for anything that is said here.
+
+2. The new command "undo" without fields takes back the last changing command that has not been taken back. Everything is then as it was directly before that command: also the present day, the entries in the histories, the bills, the blocks, the lines of those who wait, and the numbers that new copies will get. It prints only "undone: COMMAND", COMMAND being the command with its fields as typed, but with one space between two words and none at its start or end. What was printed before stays printed. undo can be given many times, and goes back one command more each time.
+   Only the last 20 changing commands can be taken back. So after 25 of them, undo is possible 20 times, and if one more is done then, only this one can be taken back. Error: "nothing to undo", if there is no command that can be taken back.
+
+3. The new command "redo" without fields does the command again that was taken back last and has not been done again. It prints only "done again: COMMAND" in the same form, and not what the command itself prints. The command is then the last changing command again, and can be taken back again. redo can be given as often as undo was given before. But as soon as a new changing command is done, all that was taken back before is forgotten. Error: "nothing to redo", if there is no such command.
+
+4. The new command "log" without fields prints all commands that undo could take back now, the last one first, as "N. COMMAND", N being 1, 2, 3 and so on (so N times undo takes back the commands up to this one). If there are none, it prints only "nothing to undo", without "line N: ", because it is not an error here.
+
+Example input:
+
+    undo
+    log
+    kind novel 5 1 0.50
+    group adult 3 100 20
+    book emma   novel austen+lem 9.99 1   Emma
+    member anna adult
+    member bert adult
+    lend anna emma
+    reserve bert emma
+    day 8
+    undo
+    account anna
+    undo
+    undo
+    log
+    look emma
+    redo
+    redo
+    redo
+    redo
+    day 4
+    return anna emma
+    block bert 5
+    undo
+    look emma
+    lend anna emma
+    redo
+    undo
+    lend bert emma
+    redo
+    history bert
+    day 20
+    return bert emma
+    pay bert 1
+    waive bert emma
+    undo
+    bill bert
+    undo
+    bill bert
+    credit emma eco
+    undo
+    look emma
+    redo
+    copies emma 1
+    undo
+    copies emma 1
+    remove emma 2
+    money
+    holiday 21
+    holiday 22
+    holiday 23
+    holiday 24
+    holiday 25
+    holiday 26
+    log
+    undo
+    holiday 27
+    redo
+Output:
+
+    line 1: nothing to undo
+    nothing to undo
+    copy 1 until day 6
+    place 1
+    day 7: emma of anna is late
+    undone: day 8
+    anna, adult, owes 0.00
+    emma copy 1 until day 6
+    undone: reserve bert emma
+    undone: lend anna emma
+    1. member bert adult
+    2. member anna adult
+    3. book emma novel austen+lem 9.99 1 Emma
+    4. group adult 3 100 20
+    5. kind novel 5 1 0.50
+    emma: Emma, by austen and lem, novel, 9.99
+    copy 1: on the shelf
+    lent 0 times
+    done again: lend anna emma
+    done again: reserve bert emma
+    done again: day 8
+    line 20: nothing to redo
+    line 21: day 4 is over
+    late by 2 days, fee 1.00
+    copy 1 of emma held for bert until day 11
+    blocked until day 13
+    emma is not reserved any more
+    undone: block bert 5
+    emma: Emma, by austen and lem, novel, 9.99
+    copy 1: held for bert until day 11
+    lent 1 times
+    line 26: no copy of emma is free
+    done again: block bert 5
+    undone: block bert 5
+    copy 1 until day 13
+    line 30: nothing to redo
+    day 8: lent emma until day 13
+    day 14: emma of bert is late
+    late by 7 days, fee 3.50
+    bert owes 2.50
+    2.50 waived
+    undone: waive bert emma
+    day 20: 3.50 for emma, 2.50 left
+    owes 2.50
+    undone: pay bert 1
+    day 20: 3.50 for emma
+    owes 3.50
+    emma is by austen, lem and eco
+    undone: credit emma eco
+    emma: Emma, by austen and lem, novel, 9.99
+    copy 1: on the shelf
+    lent 2 times
+    done again: credit emma eco
+    undone: copies emma 1
+    group members fees paid owed
+    adult       2 4.50 0.00 4.50
+    total       2 4.50 0.00 4.50
+    1. holiday 26
+    2. holiday 25
+    3. holiday 24
+    4. holiday 23
+    5. holiday 22
+    6. holiday 21
+    7. remove emma 2
+    8. copies emma 1
+    9. credit emma eco
+    10. return bert emma
+    11. day 20
+    12. lend bert emma
+    13. return anna emma
+    14. day 8
+    15. reserve bert emma
+    16. lend anna emma
+    17. member bert adult
+    18. member anna adult
+    19. book emma novel austen+lem 9.99 1 Emma
+    20. group adult 3 100 20
+    undone: holiday 26
+    line 58: nothing to redo

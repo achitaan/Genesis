@@ -1,0 +1,54 @@
+Please change the program "migrate" as follows. Everything that is not named here stays exactly as it is, with the changes made before, and the
+words of the specification keep their meaning.
+
+Many of our text columns can have only a few values: the state of an order, the size of a shirt. The database should know them.
+
+1. THE TYPE enum
+- There is a new TYPE, `enum(new,paid,sent)`: one or more words of the form of a NAME, separated by commas, none of them twice, without spaces.
+  Anything else in the parentheses is a syntax error. The order of the words counts: `enum(a,b)` and `enum(b,a)` are different types.
+- A column of this type can have all modifiers, and it can be a key. Its default must be a text in `'` that is one of the words, else there is the
+  known problem `bad default T.C`. A reference needs exactly the same type as before, so with the same words in the same order.
+- format, the text and json forms of changes and all messages write the type as in the schema file.
+
+2. SQL
+- mysql has a type for it: `ENUM('new', 'paid', 'sent')`, with a comma and a space between the words.
+- postgres and sqlite use `TEXT`, and the DEFINITION of such a column has ` CHECK ("state" IN ('new', 'paid', 'sent'))` at its very end, after
+  REFERENCES.
+- Alter column in postgres, if the type differs and the old or the new type is an enum. In place of the statement for the type there are up to three,
+  in this order, all beginning with `ALTER TABLE "t"`, where t and c are the new names:
+    - if the old type is an enum: `ALTER TABLE "t" DROP CONSTRAINT "t_c_check";`
+    - `ALTER TABLE "t" ALTER COLUMN "c" TYPE VARCHAR(20);` as before, but not if both types are written TEXT in postgres (as enum and text are);
+    - if the new type is an enum: `ALTER TABLE "t" ADD CONSTRAINT "t_c_check" CHECK ("c" IN ('new', 'paid'));`
+  The statements for null, default, reference and note follow as before.
+- Alter column in mysql and sqlite needs no new rules: a MODIFY COLUMN with the new DEFINITION, and a table that is built anew.
+
+3. RISKS
+- From enum to text is safe like from any other type. From enum to varchar(N) is safe if no word is longer than N.
+- From one enum to another is safe if the new type has all words of the old one, in whatever order. Otherwise the text of the risk is not the usual
+  one, but names the words that are missing in the new type, in the order of the old one: `fail orders.state: rows may have sent, paid`.
+- All other changes from or to an enum are not safe and give the usual text, for example
+  `fail orders.state: values of text may not fit into enum(new,paid)`.
+
+4. docs
+- json: each column gets a new member `values` between `type` and `key`: the list of the words of its enum, `[]` for all other types.
+- markdown: if a table has columns with an enum, there is a new list directly after the table of columns, before the list of the key and the
+  indexes: an empty line, and for each such column, in their order, a line `- state is one of new, paid, sent`. The type in the table of columns is
+  written as in the schema file.
+
+5. EXAMPLE
+`python3 migrate/main.py diff old.txt new.txt --format sql --dialect postgres` with the files old.txt and new.txt:
+    table orders                                table orders
+      id int key                                  id int key
+      state enum(new,paid) default 'new'          state enum(new,paid,sent)
+      size text null                              size enum(s,m,l) default 'm'
+prints
+    ALTER TABLE "orders" DROP CONSTRAINT "orders_state_check";
+    ALTER TABLE "orders" ADD CONSTRAINT "orders_state_check" CHECK ("state" IN ('new', 'paid', 'sent'));
+    ALTER TABLE "orders" ALTER COLUMN "state" DROP DEFAULT;
+    ALTER TABLE "orders" ADD CONSTRAINT "orders_size_check" CHECK ("size" IN ('s', 'm', 'l'));
+    ALTER TABLE "orders" ALTER COLUMN "size" SET NOT NULL;
+    ALTER TABLE "orders" ALTER COLUMN "size" SET DEFAULT 'm';
+and `python3 migrate/main.py risks old.txt new.txt` prints
+    fail orders.size: values of text may not fit into enum(s,m,l)
+    fail orders.size: rows may be without a value
+    2 risks

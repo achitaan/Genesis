@@ -1,0 +1,56 @@
+# nightly work
+job backup "30 1 * * *" duration=1h30m host=db
+job vacuum "0 2 * * sat,sun" duration=45m host=db after=backup
+job report "15 6 1,15 * mon" duration=20m host=app after=vacuum
+job poll "*/20 8-9 * * mon-fri" duration=5m host=app
+job rollup @hourly duration=2m host=metrics
+job cleanup @weekly duration=2h
+job leap "0 12 29 feb *"
+job never "0 0 31 2 *"
+job late "50 23 * * 7" duration=30m host=db
+job quarter "5/25 0 1 jan-dec/3 *"
+
+# mistakes
+job backup "0 0 * * *"
+job bad1 "0 0 * *"
+job bad2 "61 0 * * *"
+job bad3 "0 9-5 * * *"
+job bad4 "*/0 * * * *"
+job bad5 "0 0 * foo *"
+job bad6 "0 0 * * *" duration=soon
+job bad7 "0 0 * * *" duration=25h
+job bad8 "0 0 * * *" color=red
+job bad9 "0 0 * * *" after=ghost
+job bad10 "0 0 * * *
+start backup
+clock yesterday
+next backup
+next ghost 3
+next backup many
+
+explain backup
+explain vacuum
+explain report
+explain poll
+explain rollup
+explain quarter
+explain leap
+
+clock 2025-03-07T01:30
+next backup 2
+next report 4
+next leap 2
+next never 1
+next cleanup 2
+
+agenda 2025-03-08T00:30 2025-03-08T03:30
+clashes 2025-03-08T00:00 2025-03-10T00:00
+load 2025-03-10
+
+# maintenance: Saturday's backup is skipped
+blackout 2025-03-08T01:00 2025-03-08T02:00
+blackout 2025-03-08T02:00 2025-03-08T01:00
+agenda 2025-03-08T01:00 2025-03-08T03:00
+clashes 2025-03-08T00:00 2025-03-09T00:00
+next backup 2
+agenda 2025-01-01T00:00 2025-06-01T00:00

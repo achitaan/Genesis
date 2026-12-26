@@ -1,0 +1,60 @@
+# offences in force
+offence 01 70.00 "Restricted street"
+offence 05 50.00 "Expired ticket"
+offence 40 130.00 "Disabled bay without badge" nodiscount
+offence 05 55.00 "Expired again"
+offence 77 12.345 "Odd price"
+
+issue N1 ab12cde 01 2024-01-02
+issue N2 AB12CDE 05 2024-01-05
+issue N3 AB12CDE 40 2024-01-09
+issue N4 XY99ZZZ 05 2024-01-10
+issue N5 KL55MNO 40 2024-01-15
+issue N6 QQ11AAA 01 2024-02-01
+issue N1 XY99ZZZ 01 2024-02-01
+issue N7 X 01 2024-02-01
+issue N7 XY99ZZZ 99 2024-02-01
+issue N7 XY99ZZZ 05 2024-01-10
+issue N7 XY99ZZZ 05 2024-02-30
+
+# plain and part payments
+pay N4 25.00 2024-01-24
+pay N4 25.00 2024-01-25
+pay N5 60 2024-01-20
+pay N5 100 2024-01-30
+pay N9 10 2024-01-30
+pay N6 -5 2024-02-02
+
+# appeals stop the clock
+appeal N1 2024-01-10 "Sign was hidden by a tree"
+pay N1 35 2024-01-11
+show N1 2024-02-20
+decide N1 2024-02-20 reject
+show N1 2024-02-26
+show N1 2024-02-27
+appeal N1 2024-02-28 "Once more"
+appeal N6 2024-02-10 "Loading a van"
+decide N6 2024-02-15 reduce
+decide N6 2024-02-15 reduce 90
+decide N6 2024-02-15 maybe
+decide N6 2024-02-15 reduce 40
+pay N6 15 2024-02-16
+appeal N2 2024-03-01 "Forgot about it"
+decide N2 2024-03-01 accept
+issue N8 JJ22BBB 01 2024-03-01
+pay N8 20 2024-03-02
+appeal N8 2024-03-03 "Vehicle had been stolen"
+show N8 2024-03-05
+decide N8 2024-03-09 accept
+show N8 2024-03-10
+
+plate ab12cde 2024-03-01
+plate NOBODY 2024-03-01
+tow 2024-03-01
+tow 2024-04-01
+show N3 2024-03-05
+show N1 2024-01-15
+report 2024-04-30
+pay N3
+bribe N3 20
+show "N3 2024-03-05

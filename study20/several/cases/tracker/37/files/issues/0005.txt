@@ -1,0 +1,8 @@
+title: Add an index to orders
+status: open
+priority: 2
+owner: tom
+labels: api
+needs: 4
+
+2026-01-15 li-wei: opened

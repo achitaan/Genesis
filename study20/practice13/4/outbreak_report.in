@@ -1,0 +1,32 @@
+# wedding reception investigation
+stray line
+[meal]
+2026-06-13 13:00
+[cases]
+id,age,sex,onset,ill,foods
+P01,34,F,2026-06-14 09:30,yes,chicken;rice;mousse
+P02,36,M,2026-06-14 14:00,yes,mousse;salad
+P03,8,M,2026-06-14 02:15,yes,mousse;cake
+P04,71,F,2026-06-14 18:45,yes,chicken;mousse;cake
+P05,45,F,2026-06-15 03:00,yes,salad;mousse
+P06,52,M,,no,chicken;salad;cake
+P07,29,F,,no,rice;salad
+P08,63,M,2026-06-14 11:00,yes,chicken;rice;mousse;cake
+P09,19,U,,no,chicken;cake
+P10,41,F,2026-06-14 07:20,yes,mousse;rice
+P11,12,F,,no,cake
+P12,67,M,,no,rice;chicken;salad
+P13,33,M,2026-06-13 10:00,yes,salad
+P14,58,F,,yes,mousse;chicken
+P15,24,F,,no,mousse;salad
+P16,80,M,2026-06-14 21:30,yes,"mousse;rice"
+P17,30,M,,no,
+P01,34,F,,no,cake
+P18,abc,F,,no,cake
+P19,40,X,,no,cake
+P20,40,F,2026-06-14 25:00,yes,cake
+P21,40,F,2026-06-14 10:00,no,cake
+P22,40,F,,maybe,cake
+P23,40,F,,no
+[drinks]
+punch

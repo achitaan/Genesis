@@ -1,0 +1,29 @@
+@{
+ l=split(s,"\n")
+ dir=trim(l[0])
+ ids=words(l[1])
+ d=indexRows(l,2,2)
+ for id in ids {
+  p="B "+id
+  q="C "+id
+  if ?d[p]!=1 or ?d[q]!=1 {?n["unpaired"]+=1}
+  else {
+   x=words($d[p])
+   y=words($d[q])
+   g=x[2]
+   h=y[2]
+   if g=="error" or h=="error" {?n["failed"]+=1}
+   elif g=="partial" or h=="partial" {?n["partial"]+=1}
+   elif g=="missing" or h=="missing" {?n["noValue"]+=1}
+   else {
+    ?n["paired"]+=1
+    u=nat(x[3])
+    v=nat(y[3])
+    if u==v {?n["unchanged"]+=1}
+    elif (dir=="higher" and v>u) or (dir=="lower" and v<u) {?n["improved"]+=1}
+    else {?n["regressed"]+=1}
+   }
+  }
+ }
+ emit(len(ids),tallies(n,"paired unpaired failed partial noValue improved regressed unchanged"))
+}

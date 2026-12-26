@@ -1,0 +1,38 @@
+@{
+ cur="base"
+ l=split(s,"\n")
+ for raw in l {
+  t=trim(raw)
+  w=words(t)
+  p=split(t,"=")
+  k=words(p[0])
+  if len(w)>0 and not (w[0]=="#") {
+   if len(w)==2 and w[0]=="layer" {cur=w[1]}
+   elif len(w)==2 and w[0]=="unset" {
+    if ?on[w[1]]==1 {
+     ?on[w[1]]=0
+     ?rep[w[1]]=0
+    }
+    else {?n["bad"]+=1}
+   }
+   elif len(p)==2 and len(k)==1 {
+    key=k[0]
+    if ?on[key]==1 {?rep[key]+=1}
+    else {
+     ?on[key]=1
+     ?rep[key]=0
+    }
+    $val[key]=trim(p[1])
+    $lay[key]=cur
+   }
+   else {?n["bad"]+=1}
+  }
+ }
+ for key in sortedKeys(on) {
+  if ?on[key]==1 {
+   if $val[key]=="" {emit(key,$lay[key],?rep[key])}
+   else {emit(key,$lay[key],?rep[key],$val[key])}
+  }
+ }
+ emit("bad",?n["bad"])
+}

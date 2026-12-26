@@ -1,0 +1,34 @@
+@{
+ l=split(s,"\n")
+ f=words(l[0])
+ cap=min(1000000,max(1,nat(f[0])))
+ rate=min(1000000,max(0,nat(f[1])))
+ for [t:0..1000000000,c,amt:0..2000000] in rows(s,1) {
+  ?n["line"]+=1
+  now=max(0,t)
+  cost=max(0,amt)
+  if c in seen {
+   dt=max(0,min(1000000000,now-?last[c]))
+   ?tok[c]=min(cap,?tok[c]+dt*rate)
+  } else {
+   ?tok[c]=cap
+  }
+  ?seen[c]+=1
+  ?last[c]=now
+  if cost<=?tok[c] {
+   ?tok[c]=max(0,?tok[c]-cost)
+   ?acc[c]+=1
+   ?spent[c]+=cost
+  } else {
+   ?rej[c]+=1
+   if cost>cap or rate==0 {
+    emit(?n["line"],c,"need","never")
+   } else {
+    emit(?n["line"],c,"need",mulDivUp(max(0,cost-?tok[c]),1,max(1,rate)))
+   }
+  }
+ }
+ for c in sortedKeys(seen) {
+  emit(c,?acc[c],?rej[c],?tok[c],?spent[c])
+ }
+}

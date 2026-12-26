@@ -1,0 +1,23 @@
+@{
+ l=split(s,"\n")
+ lim=nat(trim(l[0]))
+ for [u,t:0..10000000,p] in rows(s,1) by t {
+  if ?ev[u]==0 or t-?last[u]>lim {
+   if ?ev[u]==0 {$entry[u]=p}
+   ?ns[u]+=1
+   ?first[u]=t
+   $start[u]=p
+  } else {
+   ?tot[u]+=t-?last[u]
+  }
+  ?ev[u]+=1
+  ?last[u]=t
+  if t-?first[u]>?long[u] {
+   ?long[u]=t-?first[u]
+   $entry[u]=$start[u]
+  }
+ }
+ for u in sortedKeys(ev) {
+  emit(u,?ns[u],?ev[u],?tot[u],?long[u],$entry[u])
+ }
+}

@@ -1,0 +1,16 @@
+@price(c,m,sec)=ceilMulDiv(504576*max(c,125)+83375*max(m,128),sec,12800000)
+@{
+ for [cpu:1..64000,mem:1..262144,ev:1..86400,bd:0..86400,att:1..10] in rows(s) {
+  if cpu<0 or mem<0 or ev<0 or bd<0 or att<0 {emit("invalid_cost_input")}
+  else {
+   a=price(cpu,mem,ev)
+   b=price(cpu,mem,300)
+   u=price(cpu,mem,300)
+   v=price(250,1024,ev+bd+720)
+   w=price(2000,4096,bd)
+   x=1620
+   t=a+b+u+v+w+x
+   emit(a,b,u,v,w,x,t,t*att)
+  }
+ }
+}

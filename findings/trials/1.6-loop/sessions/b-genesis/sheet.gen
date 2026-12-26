@@ -1,0 +1,59 @@
+@{
+ for l in split(s,"\n") {
+  f=words(l)
+  if f[0]=="" {continue}
+  $e[f[0]]=l
+ }
+ for step in rows(s) {
+  for c in sortedKeys(e) {
+   if c in done {continue}
+   wait=0
+   for j,w in words($e[c]) {
+    if j>=2 and w in e and not (w in done) {wait=1}
+   }
+   if wait==1 {continue}
+   er=""
+   op="+"
+   ?t["a"]=0
+   for j,w in words($e[c]) {
+    if j<2 or er!="" {continue}
+    if j%2==1 {
+     op=w
+     continue
+    }
+    ?t["b"]=nat(w)
+    if w in e {
+     ?t["b"]=?val[w]
+     er=$err[w]
+    } elif nat(w)<0 {er="#REF"}
+    if er!="" {continue}
+    if op=="+" {?t["a"]+=?t["b"]}
+    elif op=="-" {?t["a"]-=?t["b"]}
+    else {
+     neg=flag(?t["a"]<0)+flag(?t["b"]<0)
+     if op=="*" {?t["a"]=mul(abs(?t["a"]),abs(?t["b"]))}
+     elif ?t["b"]==0 {er="#DIV"}
+     else {?t["a"]=abs(?t["a"])/max(1,abs(?t["b"]))}
+     if neg==1 {?t["a"]=0-?t["a"]}
+    }
+    if er=="" and abs(?t["a"])>1000000000000 {er="#BIG"}
+   }
+   $done[c]="y"
+   $err[c]=er
+   ?val[c]=?t["a"]
+  }
+ }
+ for c in sortedKeys(e) {
+  if not (c in done) {
+   emit(c,"#CYCLE")
+   ?n["bad"]+=1
+  } elif $err[c]!="" {
+   emit(c,$err[c])
+   ?n["bad"]+=1
+  } else {
+   emit(c,?val[c])
+   ?n["ok"]+=1
+  }
+ }
+ emit("ok",?n["ok"],"errors",?n["bad"])
+}

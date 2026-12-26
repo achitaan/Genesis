@@ -1,0 +1,32 @@
+@{
+ l=split(s,"\n")
+ gap=max(0,min(nat(trim(l[0])),600))
+ for [r,a:0..100000,b:0..100000] in rows(s) {
+  if b>=0 {
+   ?bk[r]+=1
+   ?ks[r+" "+str(1000000+a)+" "+str(1000000+b)]+=1
+  }
+ }
+ for k in sortedKeys(ks) {
+  f=words(k)
+  r=f[0]
+  a=max(0,min(nat(f[1]),2000000))
+  b=max(0,min(nat(f[2]),2000000))
+  e=max(0,min(?fin[r],2000000))
+  if ?blocks[r]>0 and a<=e+gap {
+   if b>e {
+    ?tot[r]+=b-e
+    ?cur[r]+=b-e
+    ?fin[r]=b
+   }
+  }
+  else {
+   ?blocks[r]+=1
+   ?tot[r]+=b-a
+   ?cur[r]=b-a
+   ?fin[r]=b
+  }
+  ?lg[r]=max(?lg[r],?cur[r])
+ }
+ for r in sortedKeys(bk) {emit(r,?blocks[r],?tot[r],?lg[r],?bk[r])}
+}

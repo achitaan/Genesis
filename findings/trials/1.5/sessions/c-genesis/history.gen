@@ -1,0 +1,17 @@
+@{
+ #st,ok,no
+ g="queued dispatching cancelled\ndispatching dispatching queued provisioning failed terminating cancelling\nprovisioning running failed terminating cancelling\nrunning uploading timed_out terminating cancelling\nuploading completed failed terminating cancelling\nterminating failed timed_out completed cancelling\ncancelling cancelled"
+ for i,f in rows(s){
+  if len(f)>0 {
+   k=f[0]
+   if advance(st,k,"queued",f[1],g) {
+    ?ok[k]+=1
+   } else {
+    ?no[k]+=1
+   }
+  }
+ }
+ for k in sortedKeys(st){
+  emit(k,$st[k],?ok[k],?no[k],flag(oneOf($st[k],"cancelled completed timed_out failed")))
+ }
+}

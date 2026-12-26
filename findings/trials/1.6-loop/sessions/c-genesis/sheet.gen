@@ -1,0 +1,74 @@
+@{
+ l=split(s,"\n")
+ for ln,f in rows(s) {
+  if f[0]=="" {continue}
+  ?line[f[0]]=ln
+ }
+ names=sortedKeys(line)
+ for pass,x in words(s+" z") {
+  if ?c["stop"]==1 {continue}
+  if pass>301 {continue}
+  ?c["prog"]=0
+  for i,name in names {
+   if $done[name]=="y" {continue}
+   t=words(trim(l[?line[name]]))
+   ?c["wait"]=0
+   for k,tok in t {
+    if k>=2 and k%2==0 {
+     if nat(tok)<0 and tok in line and $done[tok]!="y" {?c["wait"]=1}
+    }
+   }
+   if ?c["wait"]==1 {continue}
+   $done[name]="y"
+   ?c["prog"]=1
+   ?acc["v"]=0
+   $e["e"]=""
+   $e["op"]=""
+   for k,tok in t {
+    if k<2 or $e["e"]!="" {continue}
+    if k%2==1 {$e["op"]=tok continue}
+    ?acc["n"]=nat(tok)
+    if nat(tok)<0 {
+     if not tok in line {$e["e"]="#REF" continue}
+     if $err[tok]!="" {$e["e"]=$err[tok] continue}
+     ?acc["n"]=?val[tok]
+    }
+    op=$e["op"]
+    if op=="" {
+     ?acc["v"]=?acc["n"]
+     continue
+    }
+    a=?acc["v"]
+    b=?acc["n"]
+    neg=flag(a<0)+flag(b<0)
+    if op=="+" {?acc["v"]=a+b}
+    elif op=="-" {?acc["v"]=a-b}
+    elif op=="*" {
+     m=mulDiv(abs(a),abs(b),1)
+     if neg==1 {?acc["v"]=0-m} else {?acc["v"]=m}
+    } else {
+     if b==0 {$e["e"]="#DIV" continue}
+     m=mulDiv(abs(a),1,max(1,abs(b)))
+     if neg==1 {?acc["v"]=0-m} else {?acc["v"]=m}
+    }
+    if ?acc["v"]>1000000000000 or ?acc["v"]< 0-1000000000000 {$e["e"]="#BIG"}
+   }
+   $err[name]=$e["e"]
+   ?val[name]=?acc["v"]
+  }
+  if ?c["prog"]==0 {?c["stop"]=1}
+ }
+ for i,name in names {
+  if $done[name]!="y" {
+   emit(name,"#CYCLE")
+   ?c["bad"]+=1
+  } elif $err[name]!="" {
+   emit(name,$err[name])
+   ?c["bad"]+=1
+  } else {
+   emit(name,?val[name])
+   ?c["ok"]+=1
+  }
+ }
+ emit("ok",?c["ok"],"errors",?c["bad"])
+}

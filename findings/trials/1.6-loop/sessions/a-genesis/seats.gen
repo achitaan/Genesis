@@ -1,0 +1,91 @@
+@{
+ for f in rows(s+"\n0 end") {
+  if f[0]=="" {continue}
+  if ?c["init"]==0 {
+   ?c["init"]=1
+   ?c["cap"]=nat(f[0])
+   ?c["free"]=nat(f[0])
+   ?c["hold"]=nat(f[1])
+   continue
+  }
+  T=nat(f[0])
+  op=f[1]
+  u=f[2]
+  if ?c["serve"]==1 or (?c["gh"]<?c["gt"] and ?exp[str(?c["gh"])]<=T) {
+   ?c["stop"]=0
+   for z in words(s) {
+    if ?c["stop"]==1 {continue}
+    if ?c["serve"]==1 {
+     if ?c["wh"]>=?c["wt"] {?c["serve"]=0 continue}
+     w=$wq[str(?c["wh"])]
+     if $st[w]!="waiting" or ?wid[w]!=?c["wh"] {?c["wh"]+=1 continue}
+     if ?need[w]>?c["free"] {?c["serve"]=0 continue}
+     ?c["wh"]+=1
+     ?c["w"]-=1
+     $st[w]="holding"
+     ?c["free"]-=?need[w]
+     ?c["held"]+=?need[w]
+     ?gid[w]=?c["gt"]
+     $gq[str(?c["gt"])]=w
+     ?exp[str(?c["gt"])]=?c["now"]+?c["hold"]
+     ?c["gt"]+=1
+     emit(?c["now"],w,"held",?need[w])
+     continue
+    }
+    h=str(?c["gh"])
+    if ?c["gh"]>=?c["gt"] or ?exp[h]>T {?c["stop"]=1 continue}
+    x=$gq[h]
+    if $st[x]=="holding" and ?gid[x]==?c["gh"] {
+     $st[x]=""
+     ?c["free"]+=?need[x]
+     ?c["held"]-=?need[x]
+     ?c["now"]=?exp[h]
+     ?c["serve"]=1
+     emit(?exp[h],x,"expired")
+    }
+    ?c["gh"]+=1
+   }
+  }
+  if op=="end" {continue}
+  if op=="hold" {
+   n=nat(f[3])
+   if $st[u]!="" or n>?c["cap"] {emit(T,u,"denied") continue}
+   ?need[u]=n
+   if ?c["w"]==0 and n<=?c["free"] {
+    $st[u]="holding"
+    ?c["free"]-=n
+    ?c["held"]+=n
+    ?gid[u]=?c["gt"]
+    $gq[str(?c["gt"])]=u
+    ?exp[str(?c["gt"])]=T+?c["hold"]
+    ?c["gt"]+=1
+    emit(T,u,"held",n)
+   } else {
+    $st[u]="waiting"
+    ?wid[u]=?c["wt"]
+    $wq[str(?c["wt"])]=u
+    ?c["wt"]+=1
+    ?c["w"]+=1
+    emit(T,u,"waiting")
+   }
+  } elif op=="pay" {
+   if $st[u]!="holding" {emit(T,u,"denied") continue}
+   $st[u]="paid"
+   ?c["held"]-=?need[u]
+   ?c["paid"]+=?need[u]
+   emit(T,u,"paid",?need[u])
+  } elif op=="cancel" {
+   if $st[u]=="" {emit(T,u,"denied") continue}
+   if $st[u]=="waiting" {?c["w"]-=1}
+   else {
+    ?c["free"]+=?need[u]
+    if $st[u]=="paid" {?c["paid"]-=?need[u]} else {?c["held"]-=?need[u]}
+   }
+   $st[u]=""
+   ?c["now"]=T
+   ?c["serve"]=1
+   emit(T,u,"cancelled")
+  }
+ }
+ emit("free",?c["free"],"held",?c["held"],"paid",?c["paid"],"waiting",?c["w"])
+}

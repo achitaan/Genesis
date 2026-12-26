@@ -1,0 +1,29 @@
+@{
+ l=split(s,"\n")
+ cap=nat(trim(l[0]))
+ for [p,score:0..1000000,sec:0..86400] in rows(s) {
+  if score>=0 and sec>=0 {
+   v=200000000000+(1000000-score)*100000+sec
+   if ?cnt[p]==0 or v<?best[p] {
+    ?best[p]=v
+    $show[p]=str(score)+" "+str(sec)
+   }
+   ?cnt[p]+=1
+  }
+ }
+ for p in sortedKeys(cnt) {
+  $order[str(?best[p])+" "+p]=p
+ }
+ prev=""
+ place=0
+ for k in sortedKeys(order) {
+  w=words(k)
+  p=w[1]
+  ?n["pos"]+=1
+  if not (w[0]==prev) {
+   place=?n["pos"]
+   prev=w[0]
+  }
+  if place<=cap {emit(place,p,$show[p],?cnt[p])}
+ }
+}

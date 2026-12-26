@@ -1,0 +1,22 @@
+@{
+ for i,f in rows(s){
+  if len(f)>0 {
+   c=nat(f[0],999999)
+   m=nat(f[1],999999)
+   e=nat(f[2],999999)
+   b=nat(f[3],999999)
+   a=nat(f[4],999999)
+   if c<1||c>64000||m<1||m>262144||e<1||e>86400||b<0||b>86400||a<1||a>10 {
+    emit("invalid_cost_input")
+   } else {
+    r=504576*max(c,125)+83375*max(m,128)
+    x=ceilMulDiv(r,e,12800000)
+    y=ceilMulDiv(r,300,12800000)
+    v=ceilMulDiv(504576*250+83375*1024,e+b+720,12800000)
+    w=ceilMulDiv(504576*2000+83375*4096,b,12800000)
+    t=satAdd(satAdd(satAdd(x,y),satAdd(y,v)),satAdd(w,1620))
+    emit(x,y,y,v,w,1620,t,satMul(t,a))
+   }
+  }
+ }
+}

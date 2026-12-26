@@ -1,0 +1,63 @@
+@{
+ for f in rows(s) {
+  c=f[0]
+  if c=="" {continue}
+  $e[c]=""
+  for i,t in f {
+   if i>=2 {$e[c]+=" "+t}
+  }
+ }
+ ?g["more"]=1
+ for pass in sortedKeys(e) {
+  if ?g["more"]==0 {continue}
+  ?g["more"]=0
+  for c in sortedKeys(e) {
+   if ?done[c]==1 {continue}
+   ?g["wait"]=0
+   for t in words($e[c]) {
+    if t in e and ?done[t]==0 {?g["wait"]=1}
+   }
+   if ?g["wait"]==1 {continue}
+   ?g["more"]=1
+   ?done[c]=1
+   $g["op"]="+"
+   ?g["acc"]=0
+   for i,t in words($e[c]) {
+    if $err[c]!="" {continue}
+    if i%2==1 {$g["op"]=t continue}
+    ?g["v"]=nat(t)
+    if ?g["v"]<0 {
+     if not t in e {$err[c]="#REF" continue}
+     if $err[t]!="" {$err[c]=$err[t] continue}
+     ?g["v"]=?val[t]
+    }
+    op=$g["op"]
+    a=?g["acc"]
+    b=?g["v"]
+    if op=="+" {?g["acc"]=a+b}
+    elif op=="-" {?g["acc"]=a-b}
+    else {
+     if op=="*" {?g["r"]=mul(abs(a),abs(b))}
+     else {
+      if b==0 {$err[c]="#DIV" continue}
+      ?g["r"]=abs(a)/max(1,abs(b))
+     }
+     if (a<0 and b>0) or (a>0 and b<0) {?g["acc"]=0-?g["r"]} else {?g["acc"]=?g["r"]}
+    }
+    if abs(?g["acc"])>1000000000000 {$err[c]="#BIG"}
+   }
+   ?val[c]=?g["acc"]
+  }
+ }
+ for c in sortedKeys(e) {
+  if ?done[c]==0 {$err[c]="#CYCLE"}
+  if $err[c]=="" {
+   ?n["ok"]+=1
+   emit(c,?val[c])
+  } else {
+   ?n["bad"]+=1
+   emit(c,$err[c])
+  }
+ }
+ emit("ok",?n["ok"],"errors",?n["bad"])
+}

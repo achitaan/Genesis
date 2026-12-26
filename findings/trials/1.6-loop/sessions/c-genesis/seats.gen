@@ -1,0 +1,96 @@
+@{
+ L=words(s+" "+s+" z z z z")
+ for ln,f in rows(s+"\nEND") {
+  if f[0]=="" {continue}
+  if ?c["head"]==0 {
+   ?c["head"]=1
+   ?c["cap"]=nat(f[0])
+   ?c["hold"]=nat(f[1])
+   ?c["free"]=nat(f[0])
+   continue
+  }
+  end=flag(f[0]=="END")
+  T=nat(f[0])
+  g=?c["ptr"]+1
+  if ?c["serve"]==1 or (end==0 and g<=?c["ng"] and ?exp[str(g)]<=T) {
+   for i,x in L {
+    if ?c["serve"]==1 {
+     h=?c["wh"]+1
+     if h>?c["nw"] {?c["serve"]=0 continue}
+     u=$wu[str(h)]
+     if $st[u]!="w" or ?wid[u]!=h {?c["wh"]+=1 continue}
+     if ?num[u]>?c["free"] {?c["serve"]=0 continue}
+     ?c["wh"]+=1
+     ?c["wcount"]-=1
+     $st[u]="h"
+     ?c["free"]-=?num[u]
+     ?c["held"]+=?num[u]
+     ?c["ng"]+=1
+     k=str(?c["ng"])
+     $gu[k]=u
+     ?gid[u]=?c["ng"]
+     ?exp[k]=?c["st"]+?c["hold"]
+     emit(?c["st"],u,"held",?num[u])
+     continue
+    }
+    p=?c["ptr"]+1
+    if end==1 or p>?c["ng"] or ?exp[str(p)]>T {continue}
+    ?c["ptr"]+=1
+    u=$gu[str(p)]
+    if $st[u]!="h" or ?gid[u]!=p {continue}
+    $st[u]=""
+    ?c["free"]+=?num[u]
+    ?c["held"]-=?num[u]
+    emit(?exp[str(p)],u,"expired")
+    ?c["serve"]=1
+    ?c["st"]=?exp[str(p)]
+   }
+  }
+  if end==1 {continue}
+  u=f[2]
+  op=f[1]
+  if op=="hold" {
+   n=nat(f[3])
+   if $st[u]!="" or n>?c["cap"] {emit(T,u,"denied") continue}
+   ?num[u]=n
+   if ?c["wcount"]==0 and n<=?c["free"] {
+    $st[u]="h"
+    ?c["free"]-=n
+    ?c["held"]+=n
+    ?c["ng"]+=1
+    k=str(?c["ng"])
+    $gu[k]=u
+    ?gid[u]=?c["ng"]
+    ?exp[k]=T+?c["hold"]
+    emit(T,u,"held",n)
+   } else {
+    $st[u]="w"
+    ?c["nw"]+=1
+    ?c["wcount"]+=1
+    $wu[str(?c["nw"])]=u
+    ?wid[u]=?c["nw"]
+    emit(T,u,"waiting")
+   }
+  } elif op=="pay" {
+   if $st[u]!="h" {emit(T,u,"denied") continue}
+   $st[u]="p"
+   ?c["held"]-=?num[u]
+   ?c["paid"]+=?num[u]
+   emit(T,u,"paid",?num[u])
+  } else {
+   if $st[u]=="" {emit(T,u,"denied") continue}
+   if $st[u]=="h" {
+    ?c["free"]+=?num[u]
+    ?c["held"]-=?num[u]
+   } elif $st[u]=="p" {
+    ?c["free"]+=?num[u]
+    ?c["paid"]-=?num[u]
+   } else {?c["wcount"]-=1}
+   $st[u]=""
+   emit(T,u,"cancelled")
+   ?c["serve"]=1
+   ?c["st"]=T
+  }
+ }
+ emit("free",?c["free"],"held",?c["held"],"paid",?c["paid"],"waiting",?c["wcount"])
+}

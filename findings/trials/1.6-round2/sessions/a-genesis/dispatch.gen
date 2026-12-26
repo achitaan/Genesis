@@ -1,0 +1,21 @@
+@{
+ l=split(s,"\n")
+ w=words(trim(l[0]))
+ for [job,cost:1..1000000,kind] in rows(s,1) {
+  b=w[0]
+  for x in w {
+   if ?load[x]<?load[b] {b=x}
+  }
+  at=?load[b]
+  if ?jobs[b]>0 and $last[b]!=kind {at+=50}
+  emit(job,b,at)
+  ?load[b]=at+cost
+  ?jobs[b]+=1
+  $last[b]=kind
+ }
+ for x in w {
+  emit(x,?jobs[x],?load[x])
+  ?peak["m"]=max(?peak["m"],?load[x])
+ }
+ emit("makespan",?peak["m"])
+}

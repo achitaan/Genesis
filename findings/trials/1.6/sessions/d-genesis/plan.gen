@@ -1,0 +1,33 @@
+@{
+ l=split(s,"\n")
+ avail=words(l[0])
+ size=nat(trim(l[1]))
+ cmd=words(l[2])
+ count=len(avail)
+ mode=cmd[0]
+ if mode=="all" {
+  sel=avail
+ } elif mode=="first" {
+  a=nat(cmd[1])
+  if not 1<=a<=count {return "count_out_of_range"}
+  sel=window(avail,0,a)
+ } elif mode=="range" {
+  a=nat(cmd[1])
+  b=nat(cmd[2])
+  if not (a<b and b<=count) {return "range_out_of_bounds"}
+  sel=window(avail,a,b)
+ } elif mode=="ids" {
+  sel=window(cmd,1,len(cmd))
+  if len(sel)>1000 {return "too_many_units"}
+  r=repeatAt(sel)
+  q=missingAt(sel,avail)
+  if r<len(sel) and r<=q {return "duplicate_unit_id"}
+  if q<len(sel) {return "unknown_unit_id"}
+ } else {
+  return "selection_mode_unsupported"
+ }
+ if len(sel)>1000 {return "too_many_units"}
+ if not 1<=size<=1000 {return "invalid_units_per_job"}
+ if ceilMulDiv(len(sel),1,size)>64 {return "too_many_waves"}
+ return numbered(sel,size)
+}

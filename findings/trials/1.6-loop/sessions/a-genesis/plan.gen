@@ -1,0 +1,74 @@
+@{
+ for f in rows(s) {
+  j=f[0]
+  if j=="" {continue}
+  if ?c["init"]==0 {
+   ?c["init"]=1
+   ?c["workers"]=nat(j)
+   continue
+  }
+  ?dur[j]=nat(f[1])
+  $deps[j]=""
+  for i,t in f {
+   if i>=2 {$deps[j]+=" "+t}
+  }
+ }
+ ?c["more"]=1
+ for pass in sortedKeys(dur) {
+  if ?c["more"]==0 {continue}
+  ?c["more"]=0
+  for j in sortedKeys(dur) {
+   if ?ord[j]>0 {continue}
+   ?c["wait"]=0
+   for d in words($deps[j]) {
+    if ?ord[d]==0 {?c["wait"]=1}
+   }
+   if ?c["wait"]==1 {continue}
+   ?c["more"]=1
+   ?c["n"]+=1
+   ?ord[j]=?c["n"]
+   $run[j]="y"
+   ?c["sum"]+=?dur[j]
+  }
+ }
+ for j in sortedKeys(run) by -?ord[j] {
+  ?wt[j]=?dur[j]+?mx[j]
+  for d in words($deps[j]) {?mx[d]=max(?mx[d],?wt[j])}
+ }
+ for step in sortedKeys(run) {
+  for j in sortedKeys(run) by -?wt[j] {
+   if ?end[j]>0 {continue}
+   if ?c["busy"]>=?c["workers"] {continue}
+   ?c["wait"]=0
+   for d in words($deps[j]) {
+    if ?end[d]==0 or ?end[d]>?c["now"] {?c["wait"]=1}
+   }
+   if ?c["wait"]==1 {continue}
+   ?c["got"]=0
+   for w in words("1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20") {
+    if ?c["got"]==1 or nat(w)>?c["workers"] or ?free[w]>?c["now"] {continue}
+    ?c["got"]=1
+    ?end[j]=?c["now"]+?dur[j]
+    ?free[w]=?end[j]
+    ?c["busy"]+=1
+    ?c["last"]=max(?c["last"],?end[j])
+    emit(?c["now"],?end[j],w,j)
+   }
+  }
+  ?c["next"]=0
+  for j in sortedKeys(run) {
+   if ?end[j]>?c["now"] and (?c["next"]==0 or ?end[j]<?c["next"]) {?c["next"]=?end[j]}
+  }
+  if ?c["next"]>0 {
+   ?c["now"]=?c["next"]
+   ?c["busy"]=0
+   for w in words("1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20") {
+    if ?free[w]>?c["now"] {?c["busy"]+=1}
+   }
+  }
+ }
+ for j in sortedKeys(dur) {
+  if ?ord[j]==0 {emit("blocked",j)}
+ }
+ emit("makespan",?c["last"],"idle",mul(?c["workers"],?c["last"])-?c["sum"])
+}

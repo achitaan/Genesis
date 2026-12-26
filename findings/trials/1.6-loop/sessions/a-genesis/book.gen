@@ -1,0 +1,55 @@
+@{
+ for f in rows(s) {
+  ?n["line"]+=1
+  op=f[0]
+  id=f[1]
+  if op=="" {continue}
+  if op=="cancel" {
+   if ?rem[id]>0 {
+    emit("cancelled",id,?rem[id])
+    ?rem[id]=0
+   } else {emit("unknown",id)}
+   continue
+  }
+  p=nat(f[2])
+  q=nat(f[3])
+  if not (1<=p<=1000000 and 1<=q<=10000) {emit("bad",?n["line"]) continue}
+  if id in seen {emit("duplicate",id) continue}
+  $seen[id]="y"
+  ?price[id]=p
+  ?n["left"]=q
+  if op=="buy" {
+   ?n["lim"]=p
+   $n["opp"]="sell"
+  } else {
+   ?n["lim"]=0-p
+   $n["opp"]="buy"
+  }
+  ?n["hit"]=0
+  for o in words($side[$n["opp"]]) {
+   if ?rem[o]>0 and ?key[o]<=?n["lim"] {?n["hit"]=1}
+  }
+  if ?n["hit"]==1 {
+   for o in words($side[$n["opp"]]) by ?key[o] {
+    if ?n["left"]<=0 or ?rem[o]<=0 or ?key[o]>?n["lim"] {continue}
+    t=min(?n["left"],?rem[o])
+    ?n["left"]-=t
+    ?rem[o]-=t
+    ?n["vol"]+=t
+    ?n["not"]+=mul(?price[o],t)
+    if op=="buy" {emit("trade",id,o,?price[o],t)} else {emit("trade",o,id,?price[o],t)}
+   }
+  }
+  if ?n["left"]>0 {
+   ?rem[id]=?n["left"]
+   ?key[id]=0-?n["lim"]
+   $side[op]+=" "+id
+  }
+ }
+ for sd in words("buy sell") {
+  for o in words($side[sd]) by ?key[o] {
+   if ?rem[o]>0 {emit(sd,o,?price[o],?rem[o])}
+  }
+ }
+ emit("volume",?n["vol"],"notional",?n["not"])
+}

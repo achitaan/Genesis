@@ -1,0 +1,69 @@
+@{
+ for ln,f in rows(s) {
+  op=f[0]
+  if op=="" {continue}
+  id=f[1]
+  if op=="cancel" {
+   if $live[id]=="b" or $live[id]=="s" {
+    emit("cancelled",id,?rem[id])
+    $live[id]="x"
+   } else {emit("unknown",id)}
+   continue
+  }
+  p=nat(f[2])
+  q=nat(f[3])
+  if not 1<=p<=1000000 or not 1<=q<=10000 {emit("bad",ln+1) continue}
+  if $used[id]=="y" {emit("duplicate",id) continue}
+  $used[id]="y"
+  ?c["seq"]+=1
+  ?rem[id]=q
+  if op=="buy" {
+   if ?c["ns"]>0 {
+    for i,j in sortedKeys(sells) by ?sells[j],?seq[j] {
+     if $live[j]!="s" or ?rem[id]<=0 or ?sells[j]>p {continue}
+     m=min(?rem[id],?rem[j])
+     px=?sells[j]
+     emit("trade",id,j,px,m)
+     ?rem[id]-=m
+     ?rem[j]-=m
+     ?c["vol"]+=m
+     ?c["not"]+=mul(px,m)
+     if ?rem[j]<=0 {$live[j]="x"}
+    }
+   }
+  } else {
+   if ?c["nb"]>0 {
+    for i,j in sortedKeys(buys) by ?buys[j],?seq[j] {
+     px=0-?buys[j]
+     if $live[j]!="b" or ?rem[id]<=0 or px<p {continue}
+     m=min(?rem[id],?rem[j])
+     emit("trade",j,id,px,m)
+     ?rem[id]-=m
+     ?rem[j]-=m
+     ?c["vol"]+=m
+     ?c["not"]+=mul(max(0,px),m)
+     if ?rem[j]<=0 {$live[j]="x"}
+    }
+   }
+  }
+  if ?rem[id]>0 {
+   ?seq[id]=?c["seq"]
+   if op=="buy" {
+    $live[id]="b"
+    ?buys[id]=0-p
+    ?c["nb"]+=1
+   } else {
+    $live[id]="s"
+    ?sells[id]=p
+    ?c["ns"]+=1
+   }
+  }
+ }
+ for i,j in sortedKeys(buys) by ?buys[j],?seq[j] {
+  if $live[j]=="b" {emit("buy",j,0-?buys[j],?rem[j])}
+ }
+ for i,j in sortedKeys(sells) by ?sells[j],?seq[j] {
+  if $live[j]=="s" {emit("sell",j,?sells[j],?rem[j])}
+ }
+ emit("volume",?c["vol"],"notional",?c["not"])
+}

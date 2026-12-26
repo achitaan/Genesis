@@ -1,0 +1,13 @@
+@{
+ g="queued dispatching cancelled\ndispatching dispatching queued provisioning failed terminating cancelling\nprovisioning running failed terminating cancelling\nrunning uploading timed_out terminating cancelling\nuploading completed failed terminating cancelling\nterminating failed timed_out completed cancelling\ncancelling cancelled"
+ for [id,to] in rows(s) {
+  ?n[id]+=1
+  if advance(q,id,"queued",to,g) {?a[id]+=1}
+  else {?r[id]+=1}
+ }
+ for id in sortedKeys(n) {
+  z=$q[id]
+  if z=="" {z="queued"}
+  emit(id,z,?a[id],?r[id],flag(z in "cancelled completed timed_out failed"))
+ }
+}

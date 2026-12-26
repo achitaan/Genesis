@@ -1,0 +1,105 @@
+@{
+ for f in rows(s) {
+  if f[0]=="" {continue}
+  if ?n["init"]==0 {
+   ?n["init"]=1
+   ?n["cap"]=nat(f[0])
+   ?n["free"]=nat(f[0])
+   ?n["hold"]=nat(f[1])
+   continue
+  }
+  t=nat(f[0])
+  op=f[1]
+  u=f[2]
+  for x in rows(s) {
+   g=str(?n["gh"])
+   z=$gu[g]
+   if ?n["gh"]>=?n["gt"] {continue}
+   if $st[z]!="holding" or ?gid[z]!=?n["gh"] {
+    ?n["gh"]+=1
+    continue
+   }
+   if ?gx[g]>t {continue}
+   ?n["gh"]+=1
+   ?n["now"]=?gx[g]
+   $st[z]=""
+   ?n["free"]+=?num[z]
+   emit(?gx[g],z,"expired")
+   for y in rows(s) {
+ k=str(?n["wh"])
+ v=$wu[k]
+ if ?n["wh"]>=?n["wt"] {continue}
+ if $st[v]!="waiting" or ?wid[v]!=?n["wh"] {
+  ?n["wh"]+=1
+  continue
+ }
+ if ?num[v]>?n["free"] {continue}
+ ?n["wh"]+=1
+ ?n["wait"]-=1
+ ?n["free"]-=?num[v]
+ $st[v]="holding"
+ ?gid[v]=?n["gt"]
+ $gu[str(?n["gt"])]=v
+ ?gx[str(?n["gt"])]=?n["now"]+?n["hold"]
+ ?n["gt"]+=1
+ emit(?n["now"],v,"held",?num[v])
+}
+  }
+  ?n["now"]=t
+  if op=="hold" {
+   q=nat(f[3])
+   if $st[u]!="" or q>?n["cap"] {emit(t,u,"denied")}
+   elif ?n["wait"]==0 and q<=?n["free"] {
+    ?num[u]=q
+    ?n["free"]-=q
+    $st[u]="holding"
+    ?gid[u]=?n["gt"]
+    $gu[str(?n["gt"])]=u
+    ?gx[str(?n["gt"])]=t+?n["hold"]
+    ?n["gt"]+=1
+    emit(t,u,"held",q)
+   } else {
+    ?num[u]=q
+    $st[u]="waiting"
+    ?wid[u]=?n["wt"]
+    $wu[str(?n["wt"])]=u
+    ?n["wt"]+=1
+    ?n["wait"]+=1
+    emit(t,u,"waiting")
+   }
+  } elif op=="pay" {
+   if $st[u]=="holding" {
+    $st[u]="paid"
+    emit(t,u,"paid",?num[u])
+   } else {emit(t,u,"denied")}
+  } elif $st[u]=="" {emit(t,u,"denied")}
+  else {
+   if $st[u]=="waiting" {?n["wait"]-=1} else {?n["free"]+=?num[u]}
+   $st[u]=""
+   emit(t,u,"cancelled")
+   for y in rows(s) {
+ k=str(?n["wh"])
+ v=$wu[k]
+ if ?n["wh"]>=?n["wt"] {continue}
+ if $st[v]!="waiting" or ?wid[v]!=?n["wh"] {
+  ?n["wh"]+=1
+  continue
+ }
+ if ?num[v]>?n["free"] {continue}
+ ?n["wh"]+=1
+ ?n["wait"]-=1
+ ?n["free"]-=?num[v]
+ $st[v]="holding"
+ ?gid[v]=?n["gt"]
+ $gu[str(?n["gt"])]=v
+ ?gx[str(?n["gt"])]=?n["now"]+?n["hold"]
+ ?n["gt"]+=1
+ emit(?n["now"],v,"held",?num[v])
+}
+  }
+ }
+ for u in sortedKeys(st) {
+  if $st[u]!="" {?sum[$st[u]]+=?num[u]}
+ }
+ emit("free",?n["free"],"held",?sum["holding"],"paid",?sum["paid"],"waiting",?n["wait"])
+}

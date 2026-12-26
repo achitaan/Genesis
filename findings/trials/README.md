@@ -1,4 +1,4 @@
-# Scores and times of the Genesis 1.5 and 1.6 trials
+# Programs, scores and times of the Genesis 1.5 and 1.6 trials
 
 How the programs of 56 Opus and Sonnet sessions scored in seven rounds, and how long they took. The tables and their discussion are in [study16](../../study16/README.md). The [summary of all experiments](../README.md) puts them in context.
 
@@ -13,7 +13,7 @@ How the programs of 56 Opus and Sonnet sessions scored in seven rounds, and how 
 | [1.6-edit](1.6-edit) | Change requests | [study16/edit](../../study16/edit) |
 
 - `sessions/WHO-LANGUAGE/event.json` has the times and the SHA-256 hash of each program, where the round recorded them. In the last two rounds `tries.jsonl` lists every build and run of the session. Sessions a and b are Opus, c and d Sonnet.
+- The same folder holds the four programs of the session as submitted, `.gen` or `.py`. They are unchanged records, including those that were rejected or failed. Don't show them to participants of later trials on the same tasks.
 - `scores` holds the output of the scorer.
-- The submitted programs aren't here, because [Agent.md](../../Agent.md) keeps participant submissions of these trials out of the repository. Their hashes are in `event.json`.
 
 These files are records. Don't edit or reformat them.

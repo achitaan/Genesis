@@ -103,7 +103,7 @@ Practice programs, not evidence about new tasks: [5](../study20/practice5), [6](
 
 ## Raw data
 
-- [trials](trials/README.md): scores, times and program hashes of the 1.5 and 1.6 rounds with Opus and Sonnet. The submitted programs themselves aren't included.
+- [trials](trials/README.md): the 224 submitted programs, scores and times of the 1.5 and 1.6 rounds with Opus and Sonnet.
 - [session-times](session-times/README.md): when sessions handed in, built and waited in the Python rounds.
 - [study20](../study20): tasks, programs, inputs and results of the Python rounds.
 - Full transcripts of the sessions aren't in the repository.

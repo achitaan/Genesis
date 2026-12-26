@@ -1,0 +1,79 @@
+@{
+ l=split(s,"\n")
+ for ln,f in rows(s) {
+  if f[0]=="" {continue}
+  if ?c["head"]==0 {
+   ?c["head"]=1
+   ?c["w"]=nat(f[0])
+   continue
+  }
+  ?line[f[0]]=ln
+  ?dur[f[0]]=nat(f[1])
+ }
+ names=sortedKeys(dur)
+ steps=words(s+" "+s+" z z z")
+ for pass,x in steps {
+  if ?c["stop"]==1 or pass>201 {continue}
+  ?c["prog"]=0
+  for i,j in names {
+   if $ok[j]=="y" {continue}
+   ?c["no"]=0
+   for k,d in words(trim(l[?line[j]])) {
+    if k>=2 and $ok[d]!="y" {?c["no"]=1}
+   }
+   if ?c["no"]==0 {
+    $ok[j]="y"
+    ?c["n"]+=1
+    ?ord[j]=?c["n"]
+    ?c["prog"]=1
+   }
+  }
+  if ?c["prog"]==0 {?c["stop"]=1}
+ }
+ for i,j in names by -?ord[j] {
+  if $ok[j]!="y" {continue}
+  ?wt[j]=?dur[j]+?best[j]
+  for k,d in words(trim(l[?line[j]])) {
+   if k>=2 {?best[d]=max(?best[d],?wt[j])}
+  }
+ }
+ workers=words("1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20")
+ order=sortedKeys(wt)
+ for step,x in steps {
+  if step>401 or ?c["started"]>=?c["n"] {continue}
+  t=?c["t"]
+  for i,j in order by -?wt[j] {
+   if $ok[j]!="y" or $run[j]=="y" {continue}
+   ?c["no"]=0
+   for k,d in words(trim(l[?line[j]])) {
+    if k>=2 {
+     if $run[d]!="y" or ?end[d]>t {?c["no"]=1}
+    }
+   }
+   if ?c["no"]==1 {continue}
+   ?c["got"]=0
+   for q,w in workers {
+    if ?c["got"]==0 and q<?c["w"] and ?busy[w]<=t {
+     ?c["got"]=1
+     ?busy[w]=t+?dur[j]
+     ?end[j]=t+?dur[j]
+     $run[j]="y"
+     ?c["started"]+=1
+     ?c["total"]+=?dur[j]
+     ?c["m"]=max(?c["m"],t+?dur[j])
+     emit(t,t+?dur[j],w,j)
+    }
+   }
+  }
+  ?c["next"]=0
+  for q,w in workers {
+   b=?busy[w]
+   if b>t and (?c["next"]==0 or b<?c["next"]) {?c["next"]=b}
+  }
+  ?c["t"]=?c["next"]
+ }
+ for i,j in names {
+  if $ok[j]!="y" {emit("blocked",j)}
+ }
+ emit("makespan",?c["m"],"idle",mul(?c["w"],?c["m"])-?c["total"])
+}

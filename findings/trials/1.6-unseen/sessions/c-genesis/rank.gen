@@ -1,0 +1,33 @@
+@{
+ top=0
+ for [a,b,c] in rows(s) {
+  if b=="" {top=nat(a)}
+  else {
+   sc=nat(b)
+   sec=nat(c)
+   if ?att[a]==0 or sc>?best[a] or (sc==?best[a] and sec<?time[a]) {
+    ?best[a]=sc
+    ?time[a]=sec
+   }
+   ?att[a]+=1
+  }
+ }
+ for id in sortedKeys(att) {
+  k=str(satAdd(2000000,0-?best[id]))+" "+str(satAdd(1000000,?time[id]))+" "+id
+  ?ord[k]=1
+ }
+ pos=0
+ place=0
+ prev=""
+ for k in sortedKeys(ord) {
+  w=words(k)
+  id=w[2]
+  pos=satAdd(pos,1)
+  tie=w[0]+" "+w[1]
+  if tie!=prev {
+   place=pos
+   prev=tie
+  }
+  if place<=top {emit(place,id,?best[id],?time[id],?att[id])}
+ }
+}

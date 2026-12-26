@@ -1,0 +1,29 @@
+@{
+ for [op,id,q:1..1000,c:0..1000000] in rows(s,0) {
+  $seen[id]="y"
+  if op=="buy" {
+   ?held[id]+=q
+   ?val[id]+=q*c
+  } elif ?held[id]<q {
+   ?rej[id]+=1
+  } else {
+   ?held[id]+=0-q
+   ?sold[id]+=q
+   ?prof[id]+=q*c
+  }
+ }
+ for [op,id,q:1..1000,c:0..1000000] in rows(s,0) {
+  if op=="buy" {
+   u=max(0,min(q,?sold[id]))
+   ?sold[id]+=0-u
+   ?val[id]+=0-u*c
+   ?prof[id]+=0-u*c
+  }
+ }
+ for id in sortedKeys(seen) {
+  emit(id,?held[id],?val[id],?prof[id],?rej[id])
+  ?sum["v"]+=?val[id]
+  ?sum["p"]+=?prof[id]
+ }
+ emit("total",?sum["v"],?sum["p"])
+}

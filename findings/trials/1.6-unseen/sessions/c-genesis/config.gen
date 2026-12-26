@@ -1,0 +1,35 @@
+@{
+ cur="base"
+ for raw in split(s,"\n") {
+  line=trim(raw)
+  w=words(line)
+  p=split(line,"=")
+  if len(w)==0 {?n["skip"]+=1}
+  elif w[0]=="#" {?n["skip"]+=1}
+  elif w[0]=="layer" and len(w)==2 {cur=w[1]}
+  elif w[0]=="unset" and len(w)==2 {
+   k=w[1]
+   if ?live[k]==1 {
+    ?live[k]=0
+    ?rep[k]=0
+   } else {?n["bad"]+=1}
+  }
+  elif len(p)==2 {
+   key=trim(p[0])
+   if len(words(key))==1 {
+    if ?live[key]==1 {?rep[key]+=1}
+    ?live[key]=1
+    $lay[key]=cur
+    $val[key]=trim(p[1])
+   } else {?n["bad"]+=1}
+  }
+  else {?n["bad"]+=1}
+ }
+ for k in sortedKeys(live) {
+  if ?live[k]==1 {
+   if $val[k]=="" {emit(k,$lay[k],?rep[k])}
+   else {emit(k,$lay[k],?rep[k],$val[k])}
+  }
+ }
+ emit("bad",?n["bad"])
+}

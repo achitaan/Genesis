@@ -1,0 +1,58 @@
+@{
+ for f in rows(s) {
+  if len(f)==2 {
+   ?c["w"]=nat(f[0])
+   ?c["d"]=nat(f[1])
+  } elif len(f)==4 {
+   h=f[0]
+   a=f[2]
+   hg=nat(f[1])
+   ag=nat(f[3])
+   if h==a {
+    ?c["void"]+=1
+   } else {
+    ?seen[h]=1
+    ?seen[a]=1
+    ?pl[h]+=1
+    ?pl[a]+=1
+    ?gf[h]+=hg
+    ?ga[h]+=ag
+    ?gf[a]+=ag
+    ?ga[a]+=hg
+    if hg==ag {
+     ?dr[h]+=1
+     ?dr[a]+=1
+     ?pts[h]+=?c["d"]
+     ?pts[a]+=?c["d"]
+     ?run[h]=0
+     ?run[a]=0
+    } else {
+     x=h
+     y=a
+     if ag>hg {
+      x=a
+      y=h
+     }
+     ?wn[x]+=1
+     ?lo[y]+=1
+     ?pts[x]+=?c["w"]
+     ?run[x]+=1
+     ?run[y]=0
+     ?best[x]=max(?best[x],?run[x])
+    }
+   }
+  }
+ }
+ for i,t in sortedKeys(seen) by -?pts[t],?ga[t]-?gf[t],-?gf[t] {
+  emit(i+1,t,?pl[t],?wn[t],?dr[t],?lo[t],?gf[t],?ga[t],?gf[t]-?ga[t],?pts[t])
+ }
+ emit("void",?c["void"])
+ $b["n"]="-"
+ for t in sortedKeys(seen) {
+  if ?best[t]>?b["k"] {
+   ?b["k"]=?best[t]
+   $b["n"]=t
+  }
+ }
+ emit("longest",$b["n"],?b["k"])
+}

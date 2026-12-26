@@ -1,0 +1,56 @@
+@{
+ for f in rows(s) {
+  if len(f)==0 {continue}
+  if ?m["hdr"]==0 {
+   ?m["hdr"]=1
+   ?m["win"]=nat(f[0])
+   ?m["draw"]=nat(f[1])
+   continue
+  }
+  home=f[0]
+  away=f[2]
+  hg=nat(f[1])
+  ag=nat(f[3])
+  if home==away {?m["void"]+=1 continue}
+  for i,t in words(home+" "+away) {
+   if i==0 {
+    gf=hg
+    ga=ag
+   } else {
+    gf=ag
+    ga=hg
+   }
+   ?played[t]+=1
+   ?gfor[t]+=gf
+   ?against[t]+=ga
+   ?diff[t]+=gf
+   ?diff[t]-=ga
+   if gf>ga {
+    ?won[t]+=1
+    ?pts[t]+=?m["win"]
+    ?cur[t]+=1
+    ?best[t]=max(?best[t],?cur[t])
+   } else {
+    ?cur[t]=0
+    if gf==ga {
+     ?drawn[t]+=1
+     ?pts[t]+=?m["draw"]
+    } else {
+     ?lost[t]+=1
+    }
+   }
+  }
+ }
+ for i,t in sortedKeys(played) by -?pts[t],-?diff[t],-?gfor[t] {
+  emit(i+1,t,?played[t],?won[t],?drawn[t],?lost[t],?gfor[t],?against[t],?diff[t],?pts[t])
+ }
+ emit("void",?m["void"])
+ $m["name"]="-"
+ for t in sortedKeys(played) {
+  if ?best[t]>?m["k"] {
+   ?m["k"]=?best[t]
+   $m["name"]=t
+  }
+ }
+ emit("longest",$m["name"],?m["k"])
+}

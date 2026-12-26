@@ -1,0 +1,65 @@
+@{
+ lines=split(s,"\n")
+ for i,l in lines {
+  t=words(trim(l))
+  if len(t)==0 {continue}
+  if not ("w" in p) {?p["w"]=nat(t[0]) continue}
+  j=t[0]
+  ?ln[j]=i
+  ?dur[j]=nat(t[1])
+ }
+ for pass in sortedKeys(ln) {
+  for j in sortedKeys(ln) {
+   if j in ok {continue}
+   t=words(trim(lines[?ln[j]]))
+   ?c["bad"]=0
+   for i,d in t {
+    if i>=2 and not (d in ok) {?c["bad"]+=1}
+   }
+   if ?c["bad"]>0 {continue}
+   $ok[j]="y"
+   ?c["ord"]+=1
+   ?ord[j]=?c["ord"]
+  }
+ }
+ for j in sortedKeys(ok) by -?ord[j] {
+  ?wt[j]=?dur[j]+?best[j]
+  t=words(trim(lines[?ln[j]]))
+  for i,d in t {
+   if i>=2 {?best[d]=max(?best[d],?wt[j])}
+  }
+ }
+ slots=words("1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20")
+ for step in lines {
+  now=?p["now"]
+  for j in sortedKeys(ok) by -?wt[j] {
+   if j in started {continue}
+   t=words(trim(lines[?ln[j]]))
+   ?c["bad"]=0
+   for i,d in t {
+    if i>=2 {
+     if not (d in started) or ?fin[d]>now {?c["bad"]+=1}
+    }
+   }
+   if ?c["bad"]>0 {continue}
+   for k,x in slots {
+    if k>=?p["w"] or j in started or ?busy[x]>now {continue}
+    $started[j]="y"
+    ?fin[j]=now+?dur[j]
+    ?busy[x]=?fin[j]
+    ?c["work"]+=?dur[j]
+    ?c["m"]=max(?c["m"],?fin[j])
+    emit(now,?fin[j],x,j)
+   }
+  }
+  ?c["nx"]=1000000000
+  for j in sortedKeys(started) {
+   if ?fin[j]>now {?c["nx"]=min(?c["nx"],?fin[j])}
+  }
+  if ?c["nx"]<1000000000 {?p["now"]=?c["nx"]}
+ }
+ for j in sortedKeys(ln) {
+  if not (j in ok) {emit("blocked",j)}
+ }
+ emit("makespan",?c["m"],"idle",mul(?p["w"],?c["m"])-?c["work"])
+}

@@ -1,0 +1,12 @@
+@{
+ for [id,to] in rows(s) {
+  ?n[id]+=1
+  if advance(state,id,"queued",to,"queued dispatching cancelled\ndispatching dispatching queued provisioning failed terminating cancelling\nprovisioning running failed terminating cancelling\nrunning uploading timed_out terminating cancelling\nuploading completed failed terminating cancelling\nterminating failed timed_out completed cancelling\ncancelling cancelled") {?a[id]+=1}
+  else {?r[id]+=1}
+ }
+ for id in sortedKeys(n) {
+  q=$state[id]
+  if q=="" {q="queued"}
+  emit(id,q,?a[id],?r[id],flag(q in "cancelled completed timed_out failed"))
+ }
+}

@@ -1,0 +1,27 @@
+@{
+ l=split(s,"\n")
+ gap=nat(trim(l[0]))
+ for [u,t:0..10000000,p] in rows(s,1) by t {
+  if ?ev[u]==0 {
+   ?n[u]+=1
+   ?start[u]=t
+   $cur[u]=p
+   $best[u]=p
+  } elif t-?last[u]>gap {
+   ?n[u]+=1
+   ?start[u]=t
+   $cur[u]=p
+  } else {
+   ?total[u]+=t-?last[u]
+  }
+  ?ev[u]+=1
+  ?last[u]=t
+  if t-?start[u]>?long[u] {
+   ?long[u]=t-?start[u]
+   $best[u]=$cur[u]
+  }
+ }
+ for i,u in sortedKeys(ev) {
+  emit(u,?n[u],?ev[u],?total[u],?long[u],$best[u])
+ }
+}

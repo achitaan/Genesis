@@ -1,0 +1,44 @@
+@{
+ l=split(s,"\n")
+ fee=max(0,min(nat(trim(l[0])),1000))
+ for [op,a,b,c] in rows(s) {
+  if op=="open" {
+   if a in acct {?n["exists"]+=1}
+   else {
+    $acct[a]=b
+    ?lim[a]=nat(b)
+    ?room[a]=nat(b)
+    ?n["accepted"]+=1
+   }
+  }
+  elif op=="deposit" {
+   m=min(nat(b),1000001)
+   if not (a in acct) {?n["unknown"]+=1}
+   elif m<1 or m>1000000 {?n["amount"]+=1}
+   else {
+    ?room[a]+=m
+    ?n["accepted"]+=1
+   }
+  }
+  elif op=="move" {
+   m=min(nat(c),1000001)
+   h=max(0,min(?room[a],100000000000))
+   if not (a in acct) or not (b in acct) {?n["unknown"]+=1}
+   elif a==b {?n["same"]+=1}
+   elif m<1 or m>1000000 {?n["amount"]+=1}
+   elif m+fee>h {?n["limit"]+=1}
+   else {
+    ?room[a]=h-m-fee
+    ?room[b]+=m
+    ?n["accepted"]+=1
+    ?n["fees"]+=fee
+   }
+  }
+ }
+ emit(tallies(n,"accepted exists unknown same amount limit fees"))
+ for id in sortedKeys(acct) {
+  h=max(0,min(?room[id],100000000000))
+  q=max(0,min(?lim[id],9999999))
+  emit(id,h-q,q)
+ }
+}

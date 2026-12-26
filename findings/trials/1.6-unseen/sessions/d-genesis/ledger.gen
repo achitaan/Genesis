@@ -1,0 +1,45 @@
+@{
+ l=split(s,"\n")
+ fee=nat(trim(l[0]))
+ ?c["fees"]=0
+ for line in window(l,1,len(l)) {
+  w=words(line)
+  if len(w)>0 {
+   op=w[0]
+   if op=="open" {
+    id=w[1]
+    if id in bal {?c["exists"]+=1}
+    else {
+     ?bal[id]=0
+     ?lim[id]=nat(w[2])
+     ?c["accepted"]+=1
+    }
+   } elif op=="deposit" {
+    id=w[1]
+    a=nat(w[2])
+    if not (id in bal) {?c["unknown"]+=1}
+    elif not 1<=a<=1000000 {?c["amount"]+=1}
+    else {
+     ?bal[id]+=a
+     ?c["accepted"]+=1
+    }
+   } else {
+    x=w[1]
+    y=w[2]
+    v=nat(w[3])
+    if not (x in bal) or not (y in bal) {?c["unknown"]+=1}
+    elif x==y {?c["same"]+=1}
+    elif not 1<=v<=1000000 {?c["amount"]+=1}
+    elif ?bal[x]-v-fee < 0-?lim[x] {?c["limit"]+=1}
+    else {
+     ?bal[x]=?bal[x]-v-fee
+     ?bal[y]+=v
+     ?c["fees"]+=fee
+     ?c["accepted"]+=1
+    }
+   }
+  }
+ }
+ emit(tallies(c,"accepted exists unknown same amount limit fees"))
+ for id in sortedKeys(bal) {emit(id,?bal[id],?lim[id])}
+}

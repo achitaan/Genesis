@@ -1,0 +1,658 @@
+== n.opus1.library.1.end
+1798199268.3471105
+== n.opus1.library.1.start
+1798199244.4867907
+== n.opus1.library.2.end
+1798199304.1907902
+== n.opus1.library.2.start
+1798199268.6218915
+== n.opus1.library.3.end
+1798199331.8617852
+== n.opus1.library.3.start
+1798199304.3835258
+== n.opus1.library.4.end
+1798199354.707978
+== n.opus1.library.4.start
+1798199332.129779
+== n.opus1.library.5.end
+1798199387.546419
+== n.opus1.library.5.start
+1798199355.0049825
+== n.opus1.library.6.end
+1798199413.1401184
+== n.opus1.library.6.start
+1798199387.9249482
+== n.opus1.library.7.end
+1798199439.3673944
+== n.opus1.library.7.start
+1798199413.4933336
+== n.opus1.library.8.end
+1798199483.2305312
+== n.opus1.library.8.start
+1798199440.382797
+== n.opus1.library.events
+1798199268.5 1 start 05443a71 0
+1798199268.6 1 wait --earlier 0.1 0 ''
+1798199304.3 2 start 16c680f2 0
+1798199304.4 2 wait --earlier 0.1 0 ''
+1798199332.0 3 start eee7a6ae 0
+1798199332.1 3 wait --earlier 0.1 0 ''
+1798199354.9 4 start 9fd6bf89 0
+1798199355.0 4 wait --earlier 0.1 0 ''
+1798199387.7 5 start 6af6e213 0
+1798199387.9 5 wait --earlier 0.2 0 ''
+1798199413.3 6 start 9b33ce51 0
+1798199413.5 6 wait --earlier 0.2 0 ''
+1798199439.5 7 start b21bfcf1 0
+1798199440.4 7 wait --earlier 0.9 0 ''
+1798199483.4 8 start 9d66360f 0
+1798199483.7 8 wait --earlier 0.3 0 ''
+1798199509.4 8 wait all 25.7 0 'library.py: matches Python on 71 inputs, 992 of 1017 lines reached\n'
+== n.opus1.rules.1.end
+1798199532.3273609
+== n.opus1.rules.1.start
+1798199509.4359972
+== n.opus1.rules.2.end
+1798199556.7570312
+== n.opus1.rules.2.start
+1798199532.6029236
+== n.opus1.rules.3.end
+1798199601.2934096
+== n.opus1.rules.3.start
+1798199556.981147
+== n.opus1.rules.4.end
+1798199619.9758723
+== n.opus1.rules.4.start
+1798199601.4810445
+== n.opus1.rules.5.end
+1798199640.2323775
+== n.opus1.rules.5.start
+1798199620.2272341
+== n.opus1.rules.6.end
+1798199667.3918283
+== n.opus1.rules.6.start
+1798199641.9178996
+== n.opus1.rules.7.end
+1798199696.6471055
+== n.opus1.rules.7.start
+1798199668.2963474
+== n.opus1.rules.8.end
+1798199737.3739445
+== n.opus1.rules.8.start
+1798199696.9559493
+== n.opus1.rules.events
+1798199532.5 1 start 36499467 0
+1798199532.6 1 wait --earlier 0.2 0 ''
+1798199556.9 2 start 163e471a 0
+1798199557.0 2 wait --earlier 0.1 0 ''
+1798199601.4 3 start b2d9aa5a 0
+1798199601.5 3 wait --earlier 0.1 0 ''
+1798199620.1 4 start 3bcdff2d 0
+1798199620.2 4 wait --earlier 0.1 0 ''
+1798199640.5 5 start 8c6fbd2c 0
+1798199641.9 5 wait --earlier 1.4 0 ''
+1798199667.6 6 start ce786c90 0
+1798199668.3 6 wait --earlier 0.7 0 ''
+1798199696.8 7 start ada7d28d 0
+1798199697.0 7 wait --earlier 0.1 0 ''
+1798199737.6 8 start a478dfb2 0
+1798199737.8 8 wait --earlier 0.2 0 ''
+1798199750.5 8 wait all 12.7 0 'rules.py: matches Python on 97 inputs, 1256 of 1280 lines reached\n'
+== n.opus2.library.1.end
+1798199530.5052018
+== n.opus2.library.1.start
+1798199506.8277743
+== n.opus2.library.2.end
+1798199550.206909
+== n.opus2.library.2.start
+1798199530.681295
+== n.opus2.library.3.end
+1798199576.459914
+== n.opus2.library.3.start
+1798199550.413204
+== n.opus2.library.4.end
+1798199607.911085
+== n.opus2.library.4.start
+1798199576.6708164
+== n.opus2.library.5.end
+1798199634.3307686
+== n.opus2.library.5.start
+1798199608.139047
+== n.opus2.library.6.end
+1798199662.6870265
+== n.opus2.library.6.start
+1798199634.769918
+== n.opus2.library.7.end
+1798199683.4872642
+== n.opus2.library.7.start
+1798199663.0872638
+== n.opus2.library.8.end
+1798199727.7506418
+== n.opus2.library.8.start
+1798199686.5930917
+== n.opus2.library.events
+1798199530.6 1 start d83bc21a 0
+1798199530.7 1 wait --earlier 0.1 0 ''
+1798199550.3 2 start 7892f873 0
+1798199550.4 2 wait --earlier 0.1 0 ''
+1798199576.6 3 start 077dc0a9 0
+1798199576.7 3 wait --earlier 0.1 0 ''
+1798199608.0 4 start 0f53c181 0
+1798199608.1 4 wait --earlier 0.1 0 ''
+1798199634.6 5 start 304e2518 0
+1798199634.8 5 wait --earlier 0.2 0 ''
+1798199663.0 6 start 5be2f2a6 0
+1798199663.1 6 wait --earlier 0.1 0 ''
+1798199683.8 7 start 1ca6d268 0
+1798199686.6 7 wait --earlier 2.8 0 ''
+1798199727.8 8 start 4727d27a 0
+1798199727.9 8 wait --earlier 0.1 0 ''
+1798199742.2 8 wait all 14.3 0 'library.py: matches Python on 179 inputs, 1099 of 1125 lines reached\n'
+== n.opus2.rules.1.end
+1798199270.579571
+== n.opus2.rules.1.start
+1798199244.2449803
+== n.opus2.rules.2.end
+1798199321.777405
+== n.opus2.rules.2.start
+1798199270.8170993
+== n.opus2.rules.3.end
+1798199357.6362317
+== n.opus2.rules.3.start
+1798199321.985122
+== n.opus2.rules.4.end
+1798199383.60348
+== n.opus2.rules.4.start
+1798199358.085148
+== n.opus2.rules.5.end
+1798199404.920463
+== n.opus2.rules.5.start
+1798199383.9994025
+== n.opus2.rules.6.end
+1798199425.4968529
+== n.opus2.rules.6.start
+1798199405.2471294
+== n.opus2.rules.7.end
+1798199447.949389
+== n.opus2.rules.7.start
+1798199425.9547918
+== n.opus2.rules.8.end
+1798199480.9255483
+== n.opus2.rules.8.start
+1798199449.5771446
+== n.opus2.rules.events
+1798199270.7 1 start e87f57d9 0
+1798199270.8 1 wait --earlier 0.1 0 ''
+1798199321.9 2 start 133437ab 0
+1798199322.0 2 wait --earlier 0.1 0 ''
+1798199357.8 3 start e343047b 0
+1798199358.1 3 wait --earlier 0.2 0 ''
+1798199383.8 4 start 17221704 0
+1798199384.0 4 wait --earlier 0.2 0 ''
+1798199405.1 5 start 20461418 0
+1798199405.2 5 wait --earlier 0.1 0 ''
+1798199425.7 6 start ff3d8d2f 0
+1798199426.0 6 wait --earlier 0.3 0 ''
+1798199448.2 7 start 57604f39 0
+1798199449.6 7 wait --earlier 1.3 0 ''
+1798199481.0 8 start 21d6fbdf 0
+1798199481.2 8 wait --earlier 0.2 0 ''
+1798199506.8 8 wait all 25.6 0 'rules.py: matches Python on 107 inputs, 1172 of 1194 lines reached\n'
+== n.sonnet1.library.1.end
+1798199263.225309
+== n.sonnet1.library.1.start
+1798199245.2132893
+== n.sonnet1.library.2.end
+1798199281.5984614
+== n.sonnet1.library.2.start
+1798199263.4453619
+== n.sonnet1.library.3.end
+1798199305.2304726
+== n.sonnet1.library.3.start
+1798199281.984357
+== n.sonnet1.library.4.end
+1798199332.3276942
+== n.sonnet1.library.4.start
+1798199305.5088112
+== n.sonnet1.library.5.end
+1798199360.8943517
+== n.sonnet1.library.5.start
+1798199332.7306857
+== n.sonnet1.library.6.end
+1798199383.159463
+== n.sonnet1.library.6.start
+1798199361.6128879
+== n.sonnet1.library.7.end
+1798199409.594093
+== n.sonnet1.library.7.start
+1798199383.3929055
+== n.sonnet1.library.8.end
+1798199448.8238196
+== n.sonnet1.library.8.start
+1798199409.988919
+== n.sonnet1.library.events
+1798199263.3 1 start 8d382d82 0
+1798199263.4 1 wait --earlier 0.1 0 ''
+1798199281.8 2 start 99c84e12 0
+1798199282.0 2 wait --earlier 0.2 0 ''
+1798199305.4 3 start 67c2fa31 0
+1798199305.5 3 wait --earlier 0.1 0 ''
+1798199332.5 4 start cde57ac0 0
+1798199332.7 4 wait --earlier 0.2 0 ''
+1798199361.2 5 start f8709550 0
+1798199361.6 5 wait --earlier 0.4 0 ''
+1798199383.3 6 start 6bafa51c 0
+1798199383.4 6 wait --earlier 0.1 0 ''
+1798199409.8 7 start bc6e7f89 0
+1798199410.0 7 wait --earlier 0.2 0 ''
+1798199449.0 8 start 5b8e980c 0
+1798199449.2 8 wait --earlier 0.2 0 ''
+1798199466.9 8 wait all 17.6 0 'library.py: matches Python on 58 inputs, 1077 of 1101 lines reached\n'
+== n.sonnet1.rules.1.end
+1798199490.268646
+== n.sonnet1.rules.1.start
+1798199469.4913232
+== n.sonnet1.rules.2.end
+1798199508.3328896
+== n.sonnet1.rules.2.start
+1798199490.6532686
+== n.sonnet1.rules.3.end
+1798199567.1210704
+== n.sonnet1.rules.3.start
+1798199512.3209221
+== n.sonnet1.rules.4.end
+1798199602.465013
+== n.sonnet1.rules.4.start
+1798199581.8525393
+== n.sonnet1.rules.5.end
+1798199627.2962809
+== n.sonnet1.rules.5.start
+1798199602.7468634
+== n.sonnet1.rules.6.end
+1798199647.2708244
+== n.sonnet1.rules.6.start
+1798199627.6278024
+== n.sonnet1.rules.7.end
+1798199678.760653
+== n.sonnet1.rules.7.start
+1798199655.5699797
+== n.sonnet1.rules.8.end
+1798199713.9330313
+== n.sonnet1.rules.8.start
+1798199679.185949
+== n.sonnet1.rules.events
+1798199490.5 1 start 45cef4d1 0
+1798199490.7 1 wait --earlier 0.2 0 ''
+1798199508.6 2 start ded7f922 0
+1798199512.3 2 wait --earlier 3.7 0 ''
+1798199567.2 3 start 01233f94 0
+1798199567.4 3 wait --earlier 0.1 1 'the version of 11:51:48: rules.py:790: keeping a view is not supported here\n'
+1798199571.7 3 start c8226b12 0
+1798199581.9 3 wait all 10.1 0 'the version of 11:52:47: rules.py:844: keeping a view is not supported here\nrules.py: matches Python on 490 inputs, 930 of 941 lines reached\n'
+1798199602.6 4 start 798a8f39 0
+1798199602.7 4 wait --earlier 0.1 0 ''
+1798199627.5 5 start c88f11a0 0
+1798199627.6 5 wait --earlier 0.1 0 ''
+1798199647.5 6 start 8bf17da3 0
+1798199655.6 6 wait --earlier 8.1 0 ''
+1798199679.0 7 start 4d8eac33 0
+1798199679.2 7 wait --earlier 0.2 0 ''
+1798199714.0 8 start 3244671e 0
+1798199714.1 8 wait --earlier 0.1 0 ''
+1798199727.3 8 wait all 13.2 0 'rules.py: matches Python on 327 inputs, 1250 of 1258 lines reached\n'
+== n.sonnet2.library.1.end
+1798199522.0503607
+== n.sonnet2.library.1.start
+1798199505.6874924
+== n.sonnet2.library.2.end
+1798199537.5877254
+== n.sonnet2.library.2.start
+1798199522.309606
+== n.sonnet2.library.3.end
+1798199559.6076918
+== n.sonnet2.library.3.start
+1798199537.8894885
+== n.sonnet2.library.4.end
+1798199586.9064884
+== n.sonnet2.library.4.start
+1798199559.9531047
+== n.sonnet2.library.5.end
+1798199614.71431
+== n.sonnet2.library.5.start
+1798199587.0766606
+== n.sonnet2.library.6.end
+1798199636.6630983
+== n.sonnet2.library.6.start
+1798199615.1313941
+== n.sonnet2.library.7.end
+1798199661.418452
+== n.sonnet2.library.7.start
+1798199637.1692476
+== n.sonnet2.library.8.end
+1798199720.2324708
+== n.sonnet2.library.8.start
+1798199665.043018
+== n.sonnet2.library.events
+1798199522.2 1 start b0dc1e3c 0
+1798199522.3 1 wait --earlier 0.1 0 ''
+1798199537.7 2 start 98dc07bd 0
+1798199537.9 2 wait --earlier 0.2 0 ''
+1798199559.8 3 start cbda7556 0
+1798199560.0 3 wait --earlier 0.2 0 ''
+1798199587.0 4 start 8d5bfb80 0
+1798199587.1 4 wait --earlier 0.1 0 ''
+1798199614.9 5 start 8ef441cc 0
+1798199615.1 5 wait --earlier 0.2 0 ''
+1798199637.0 6 start 186aee4e 0
+1798199637.2 6 wait --earlier 0.2 0 ''
+1798199661.7 7 start fee95bfd 0
+1798199665.0 7 wait --earlier 3.4 0 ''
+1798199720.3 8 start fbd0b16c 0
+1798199720.4 8 wait --earlier 0.1 0 ''
+1798199735.3 8 wait all 14.9 0 'library.py: matches Python on 183 inputs, 1117 of 1137 lines reached\n'
+== n.sonnet2.rules.1.end
+1798199265.5519247
+== n.sonnet2.rules.1.start
+1798199242.529217
+== n.sonnet2.rules.2.end
+1798199283.3100312
+== n.sonnet2.rules.2.start
+1798199265.78552
+== n.sonnet2.rules.3.end
+1798199331.6308048
+== n.sonnet2.rules.3.start
+1798199287.1165628
+== n.sonnet2.rules.4.end
+1798199353.468732
+== n.sonnet2.rules.4.start
+1798199331.8897572
+== n.sonnet2.rules.5.end
+1798199381.8688948
+== n.sonnet2.rules.5.start
+1798199353.664255
+== n.sonnet2.rules.6.end
+1798199406.898761
+== n.sonnet2.rules.6.start
+1798199382.0813768
+== n.sonnet2.rules.7.end
+1798199431.0056767
+== n.sonnet2.rules.7.start
+1798199407.2811286
+== n.sonnet2.rules.8.end
+1798199474.2148938
+== n.sonnet2.rules.8.start
+1798199436.8570225
+== n.sonnet2.rules.events
+1798199265.7 1 start 4cb38e6c 0
+1798199265.8 1 wait --earlier 0.1 0 ''
+1798199283.7 2 start 05322d60 0
+1798199287.1 2 wait --earlier 3.5 0 ''
+1798199331.8 3 start 7e8195d7 0
+1798199331.9 3 wait --earlier 0.1 0 ''
+1798199353.6 4 start 19d0a7cb 0
+1798199353.7 4 wait --earlier 0.1 0 ''
+1798199382.0 5 start 9f139b10 0
+1798199382.1 5 wait --earlier 0.1 0 ''
+1798199407.1 6 start 20c5b8f3 0
+1798199407.3 6 wait --earlier 0.2 0 ''
+1798199431.3 7 start 4ad4cbfb 0
+1798199436.9 7 wait --earlier 5.5 0 ''
+1798199474.3 8 start 0f576d7d 0
+1798199474.4 8 wait --earlier 0.1 0 ''
+1798199502.7 8 wait all 28.3 0 'rules.py: matches Python on 254 inputs, 1300 of 1311 lines reached\n'
+== p.opus1.library.1.end
+1798199295.6879013
+== p.opus1.library.1.start
+1798199245.2426274
+== p.opus1.library.2.end
+1798199324.145151
+== p.opus1.library.2.start
+1798199295.688112
+== p.opus1.library.3.end
+1798199445.3139937
+== p.opus1.library.3.start
+1798199324.1455472
+== p.opus1.library.4.end
+1798199521.3196905
+== p.opus1.library.4.start
+1798199445.314233
+== p.opus1.library.5.end
+1798199568.7824504
+== p.opus1.library.5.start
+1798199521.3199253
+== p.opus1.library.6.end
+1798199656.0788016
+== p.opus1.library.6.start
+1798199568.7826862
+== p.opus1.library.7.end
+1798199712.5317008
+== p.opus1.library.7.start
+1798199656.0791204
+== p.opus1.library.8.end
+1798199792.1071937
+== p.opus1.library.8.start
+1798199712.531952
+== p.opus1.rules.1.end
+1798199842.3628035
+== p.opus1.rules.1.start
+1798199792.1401997
+== p.opus1.rules.2.end
+1798199886.6765378
+== p.opus1.rules.2.start
+1798199842.3630328
+== p.opus1.rules.3.end
+1798199958.72926
+== p.opus1.rules.3.start
+1798199886.6768394
+== p.opus1.rules.4.end
+1798200008.1537464
+== p.opus1.rules.4.start
+1798199958.7305694
+== p.opus1.rules.5.end
+1798200052.222388
+== p.opus1.rules.5.start
+1798200008.1550002
+== p.opus1.rules.6.end
+1798200103.2100668
+== p.opus1.rules.6.start
+1798200052.2230759
+== p.opus1.rules.7.end
+1798200178.762601
+== p.opus1.rules.7.start
+1798200103.2123556
+== p.opus1.rules.8.end
+1798200245.5976653
+== p.opus1.rules.8.start
+1798200178.7638118
+== p.opus2.library.1.end
+1798199532.1674793
+== p.opus2.library.1.start
+1798199517.0538921
+== p.opus2.library.2.end
+1798199549.213565
+== p.opus2.library.2.start
+1798199532.1677256
+== p.opus2.library.3.end
+1798199572.8134654
+== p.opus2.library.3.start
+1798199549.2137618
+== p.opus2.library.4.end
+1798199716.181515
+== p.opus2.library.4.start
+1798199572.8136883
+== p.opus2.library.5.end
+1798199745.0525746
+== p.opus2.library.5.start
+1798199716.1817372
+== p.opus2.library.6.end
+1798199777.3613753
+== p.opus2.library.6.start
+1798199745.052909
+== p.opus2.library.7.end
+1798199807.8639991
+== p.opus2.library.7.start
+1798199777.3616066
+== p.opus2.library.8.end
+1798199879.0536492
+== p.opus2.library.8.start
+1798199807.8643162
+== p.opus2.rules.1.end
+1798199270.0103621
+== p.opus2.rules.1.start
+1798199244.4336588
+== p.opus2.rules.2.end
+1798199289.6500149
+== p.opus2.rules.2.start
+1798199270.010607
+== p.opus2.rules.3.end
+1798199338.689877
+== p.opus2.rules.3.start
+1798199289.6504014
+== p.opus2.rules.4.end
+1798199356.6852582
+== p.opus2.rules.4.start
+1798199338.6901033
+== p.opus2.rules.5.end
+1798199376.3951092
+== p.opus2.rules.5.start
+1798199356.6856315
+== p.opus2.rules.6.end
+1798199392.2953515
+== p.opus2.rules.6.start
+1798199376.400874
+== p.opus2.rules.7.end
+1798199410.6270835
+== p.opus2.rules.7.start
+1798199392.3008645
+== p.opus2.rules.8.end
+1798199516.85598
+== p.opus2.rules.8.start
+1798199410.6329327
+== p.sonnet1.library.1.end
+1798199264.3946745
+== p.sonnet1.library.1.start
+1798199247.0088146
+== p.sonnet1.library.2.end
+1798199283.569553
+== p.sonnet1.library.2.start
+1798199264.394883
+== p.sonnet1.library.3.end
+1798199307.4034252
+== p.sonnet1.library.3.start
+1798199283.569857
+== p.sonnet1.library.4.end
+1798199341.491345
+== p.sonnet1.library.4.start
+1798199307.4036567
+== p.sonnet1.library.5.end
+1798199373.9613578
+== p.sonnet1.library.5.start
+1798199341.4915597
+== p.sonnet1.library.6.end
+1798199411.4520018
+== p.sonnet1.library.6.start
+1798199373.9615893
+== p.sonnet1.library.7.end
+1798199453.9851465
+== p.sonnet1.library.7.start
+1798199411.4522996
+== p.sonnet1.library.8.end
+1798199530.8472753
+== p.sonnet1.library.8.start
+1798199453.985429
+== p.sonnet1.rules.1.end
+1798199552.2425654
+== p.sonnet1.rules.1.start
+1798199530.8747144
+== p.sonnet1.rules.2.end
+1798199569.3513236
+== p.sonnet1.rules.2.start
+1798199552.2427597
+== p.sonnet1.rules.3.end
+1798199611.7135925
+== p.sonnet1.rules.3.start
+1798199569.3516064
+== p.sonnet1.rules.4.end
+1798199631.5465631
+== p.sonnet1.rules.4.start
+1798199611.7138233
+== p.sonnet1.rules.5.end
+1798199653.8639205
+== p.sonnet1.rules.5.start
+1798199631.546784
+== p.sonnet1.rules.6.end
+1798199673.6890593
+== p.sonnet1.rules.6.start
+1798199653.8641942
+== p.sonnet1.rules.7.end
+1798199698.3144355
+== p.sonnet1.rules.7.start
+1798199673.6893806
+== p.sonnet1.rules.8.end
+1798199725.0193887
+== p.sonnet1.rules.8.start
+1798199698.3146937
+== p.sonnet2.library.1.end
+1798199523.1185277
+== p.sonnet2.library.1.start
+1798199502.3874426
+== p.sonnet2.library.2.end
+1798199541.6543818
+== p.sonnet2.library.2.start
+1798199523.1187568
+== p.sonnet2.library.3.end
+1798199564.5756392
+== p.sonnet2.library.3.start
+1798199541.654574
+== p.sonnet2.library.4.end
+1798199588.5149212
+== p.sonnet2.library.4.start
+1798199564.575864
+== p.sonnet2.library.5.end
+1798199616.5108945
+== p.sonnet2.library.5.start
+1798199588.5152047
+== p.sonnet2.library.6.end
+1798199657.4166431
+== p.sonnet2.library.6.start
+1798199616.5111
+== p.sonnet2.library.7.end
+1798199682.6432433
+== p.sonnet2.library.7.start
+1798199657.4209673
+== p.sonnet2.library.8.end
+1798199742.7663195
+== p.sonnet2.library.8.start
+1798199682.6434793
+== p.sonnet2.rules.1.end
+1798199266.0494113
+== p.sonnet2.rules.1.start
+1798199242.2830443
+== p.sonnet2.rules.2.end
+1798199288.0063462
+== p.sonnet2.rules.2.start
+1798199266.0497074
+== p.sonnet2.rules.3.end
+1798199335.1492672
+== p.sonnet2.rules.3.start
+1798199288.0065749
+== p.sonnet2.rules.4.end
+1798199366.939623
+== p.sonnet2.rules.4.start
+1798199335.14947
+== p.sonnet2.rules.5.end
+1798199399.1113505
+== p.sonnet2.rules.5.start
+1798199366.939847
+== p.sonnet2.rules.6.end
+1798199424.4839344
+== p.sonnet2.rules.6.start
+1798199399.1115851
+== p.sonnet2.rules.7.end
+1798199455.337786
+== p.sonnet2.rules.7.start
+1798199424.4843214
+== p.sonnet2.rules.8.end
+1798199502.3381882
+== p.sonnet2.rules.8.start
+1798199455.337991

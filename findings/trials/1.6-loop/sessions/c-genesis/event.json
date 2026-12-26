@@ -1,0 +1,18 @@
+{
+  "start": 1797998405540571400,
+  "end": 1797998491963187393,
+  "seconds": 86.422615993,
+  "sha": {
+    "book.gen": "49b6c593fff95e2e4380ad3f6dd073198c4d67aa31934485222da45b44e78c1f",
+    "plan.gen": "83f326df0442c1521617e74c3d4d0c1e7a93dcda8d96b525b7cb3d9c97150627",
+    "seats.gen": "2458704a48b5ee992f373f9a3c4ac14e30672f673d660530ada289a3734a7eec",
+    "sheet.gen": "871bbf51af252a6202d61409073bf50cf04931ab6b5398c3bac627752c92d682"
+  },
+  "tries": 21,
+  "stages": {
+    "ok": 19,
+    "rejected": 1,
+    "wrong": 1,
+    "crashed": 0
+  }
+}

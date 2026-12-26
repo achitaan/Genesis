@@ -4,7 +4,7 @@ Genesis is a programming language for coding agents. The compiler checks arithme
 
 [Agent guide](Agent.md) · [Applications](applications/README.md) · [Opus and Sonnet trials](study16/README.md) · [Native benchmarks](study15/README.md) · [Validation log](v16/validation.txt) · [Sanitizer log](v16/sanitizers.txt) · [Verifier](v16/verify.hpp) · [LLVM backend](v16/llvm.hpp)
 
-An [experimental compiler for ordinary Python](v20/README.md) is developed separately and does not affect 1.6.
+An [experimental compiler for ordinary Python](v20/README.md) is developed separately and does not affect 1.6. [What the experiments found](findings/README.md) sums up every round so far, including those that failed.
 
 ## What changed
 

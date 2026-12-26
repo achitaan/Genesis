@@ -1,0 +1,4 @@
+# Test cases contain files that end in .log and .out and folders named out. They belong to the repository.
+!*.log
+!*.out
+!out/

@@ -1,0 +1,50 @@
+2026-03-01 08:01:01 WARN auth: login failed for user probe
+2026-03-01 08:01:34 WARN auth: login failed for user probe
+2026-03-01 08:02:29 INFO web: 
+2026-03-01 08:03:04 ERROR web: upstream timed out, retry 2
+2026-03-01 08:04:06 WARN db-copy: slow query, 1664 ms
+2026-03-01 08:04:23 INFO web: GET /items/11
+2026-03-01 08:04:46 WARN db-copy: slow query, 2261 ms
+2026-03-01 08:05:49 INFO web: 
+2026-03-01 08:06:15 WARN db-main: slow query, 4737 ms
+2026-03-01 08:06:42 FATAL db-main: lost "primary" connection
+2026-03-01 08:07:52 DEBUG web: cache miss
+2026-03-01 08:09:12 DEBUG mail: cache miss
+    at module line 177
+2026-03-01 08:10:40 INFO mail: 
+2026-03-01 08:11:46 ERROR db-main: lost "primary" connection
+2026-03-01 08:11:58 DEBUG web: cache miss
+2026-03-01 08:12:14 WARN auth: login failed for user test
+2026-03-01 08:12:27 WARN db-copy: slow query, 4422 ms
+2026-03-01 08:13:35 WARN db-main: slow query, 540 ms
+2026-03-01 08:14:12 WARN auth: login failed for user test
+2026-03-01 08:14:16 ERROR mail: upstream timed out, retry 1
+2026-03-01 08:14:57 WARN auth: login failed for user ann
+2026-03-01 08:16:05 INFO auth: login ok
+2026-03-01 08:16:11 WARN db-copy: slow query, 3983 ms
+2026-03-01 08:16:41 INFO mail: 
+2026-03-01 08:17:59 INFO auth: login ok
+2026-03-01 08:18:06 INFO mail: 
+2026-03-01 08:18:38 WARN auth: login failed for user test
+2026-03-01 08:19:21 WARN db-copy: slow query, 3192 ms
+2026-03-01 08:19:40 INFO auth: login ok
+2026-03-01 08:20:36 INFO mail: GET /items/18
+2026-03-01 08:20:39 INFO mail: 
+2026-03-01 08:22:03 INFO auth: login ok
+2026-03-01 08:22:29 ERROR db-main: lost "primary" connection
+2026-03-01 08:23:51 ERROR db-copy: lost "primary" connection
+2026-03-01 08:23:57 WARN db-copy: slow query, 497 ms
+2026-03-01 08:24:03 INFO auth: login ok
+2026-03-01 08:24:37 ERROR mail: upstream timed out, retry 3
+2026-03-01 08:25:05 DEBUG mail: cache miss
+2026-03-01 08:26:26 WARN db-main: slow query, 4588 ms
+    at module line 58
+2026-03-01 08:29:02 WARN db-copy: slow query, 386 ms
+2026-03-01 08:29:08 WARN auth: login failed for user probe
+2026-03-01 08:29:50 WARN db-copy: slow query, 887 ms
+2026-03-01 08:31:07 INFO web: 
+2026-03-01 08:31:25 FATAL db-main: lost "primary" connection
+2026-03-01 08:32:35 WARN db-copy: slow query, 1184 ms
+2026-03-01 08:32:48 WARN db-main: slow query, 3664 ms
+2026-03-01 08:33:16 ERROR db-copy: lost "primary" connection
+2026-03-01 08:34:21 DEBUG mail: cache miss

@@ -1,0 +1,7 @@
+{"at": 1797998434680168979, "task": "book", "own_input": false, "stage": "ok"}
+{"at": 1797998434719359009, "task": "sheet", "own_input": false, "stage": "ok"}
+{"at": 1797998434763188551, "task": "seats", "own_input": false, "stage": "ok"}
+{"at": 1797998434808000858, "task": "plan", "own_input": false, "stage": "ok"}
+{"at": 1797998434892320089, "task": "plan", "own_input": true, "stage": "ok"}
+{"at": 1797998434985475248, "task": "sheet", "own_input": true, "stage": "ok"}
+{"at": 1797998435086414187, "task": "seats", "own_input": true, "stage": "ok"}

@@ -1,0 +1,50 @@
+2026-03-01 08:00:58 ERROR db-main: lost "primary" connection
+2026-03-01 08:02:21 INFO web: 
+2026-03-01 08:02:31 ERROR db-main: lost "primary" connection
+2026-03-01 08:02:36 FATAL db-main: lost "primary" connection
+2026-03-01 08:02:59 DEBUG web: cache miss
+2026-03-01 08:04:23 INFO mail: GET /items/79
+2026-03-01 08:05:10 FATAL db-main: lost "primary" connection
+2026-03-01 08:05:42 FATAL db-copy: lost "primary" connection
+2026-03-01 08:06:49 WARN db-main: slow query, 4145 ms
+2026-03-01 08:07:07 WARN db-main: slow query, 1019 ms
+2026-03-01 08:08:08 ERROR db-copy: lost "primary" connection
+2026-03-01 08:08:47 INFO web: 
+2026-03-01 08:09:24 INFO auth: login ok
+2026-03-01 08:10:20 WARN db-copy: slow query, 3844 ms
+2026-03-01 08:10:25 ERROR db-copy: lost "primary" connection
+2026-03-01 08:11:37 WARN db-main: slow query, 3364 ms
+2026-03-01 08:11:56 INFO mail: GET /items/85
+2026-03-01 08:12:57 INFO web: GET /items/70
+2026-03-01 08:13:38 ERROR db-copy: lost "primary" connection
+2026-03-01 08:14:36 WARN db-copy: slow query, 2392 ms
+2026-03-01 08:15:22 ERROR mail: upstream timed out, retry 3
+2026-03-01 08:15:39 ERROR db-copy: lost "primary" connection
+2026-03-01 08:16:58 INFO web: 
+2026-03-01 08:17:35 FATAL db-copy: lost "primary" connection
+2026-03-01 08:18:28 WARN db-copy: slow query, 3897 ms
+2026-03-01 08:19:10 INFO web: GET /items/58
+2026-03-01 08:19:25 DEBUG web: cache miss
+2026-03-01 08:20:41 ERROR web: upstream timed out, retry 0
+2026-03-01 08:22:07 WARN auth: login failed for user ann
+2026-03-01 08:22:24 ERROR db-main: lost "primary" connection
+2026-03-01 08:23:35 WARN db-copy: slow query, 940 ms
+2026-03-01 08:24:12 DEBUG web: cache miss
+2026-03-01 08:25:04 ERROR mail: upstream timed out, retry 1
+2026-03-01 08:25:17 FATAL db-copy: lost "primary" connection
+2026-03-01 08:25:27 ERROR web: upstream timed out, retry 0
+2026-03-01 08:26:29 WARN auth: login failed for user bob
+2026-03-01 08:27:46 WARN db-main: slow query, 3272 ms
+2026-03-01 08:28:28 WARN db-main: slow query, 2770 ms
+2026-03-01 08:29:26 FATAL db-copy: lost "primary" connection
+2026-03-01 08:30:51 WARN db-copy: slow query, 1099 ms
+2026-03-01 08:31:29 FATAL db-copy: lost "primary" connection
+2026-03-01 08:32:53 INFO mail: GET /items/56
+2026-03-01 08:34:22 WARN db-main: slow query, 320 ms
+2026-03-01 08:34:56 WARN db-copy: slow query, 2390 ms
+2026-03-01 08:35:41 WARN auth: login failed for user ann
+2026-03-01 08:36:39 ERROR mail: upstream timed out, retry 0
+2026-03-01 08:37:12 WARN auth: login failed for user ann
+2026-03-01 08:37:56 WARN db-main: slow query, 1939 ms
+2026-03-01 08:38:23 FATAL db-copy: lost "primary" connection
+2026-03-01 08:39:04 INFO auth: login ok

@@ -1,0 +1,792 @@
+== n.opus1.migrate.1.end
+1798218460.7152145
+== n.opus1.migrate.1.start
+1798218424.0659175
+== n.opus1.migrate.2.end
+1798218496.8145645
+== n.opus1.migrate.2.start
+1798218461.0641088
+== n.opus1.migrate.3.end
+1798218554.6440046
+== n.opus1.migrate.3.start
+1798218497.594952
+== n.opus1.migrate.4.end
+1798218614.901019
+== n.opus1.migrate.4.start
+1798218555.193792
+== n.opus1.migrate.5.end
+1798218686.2332542
+== n.opus1.migrate.5.start
+1798218615.311597
+== n.opus1.migrate.6.end
+1798218749.8728607
+== n.opus1.migrate.6.start
+1798218687.3879023
+== n.opus1.migrate.7.end
+1798218808.1914377
+== n.opus1.migrate.7.start
+1798218750.3444998
+== n.opus1.migrate.8.end
+1798218861.8575509
+== n.opus1.migrate.8.start
+1798218808.8005733
+== n.opus1.migrate.events
+1798218460.7 1 hand
+1798218460.9 1 start cf24aa13 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218461.1 1 wait --earlier 0.2 0 ''
+1798218496.8 2 hand
+1798218497.0 2 start 41222651 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218497.6 2 wait --earlier 0.6 0 ''
+1798218554.6 3 hand
+1798218554.9 3 start 918629fe 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218555.2 3 wait --earlier 0.3 0 ''
+1798218614.9 4 hand
+1798218615.1 4 start e7436d95 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218615.3 4 wait --earlier 0.2 0 ''
+1798218686.2 5 hand
+1798218686.5 5 start c53adf72 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218687.4 5 wait --earlier 0.9 0 ''
+1798218749.9 6 hand
+1798218750.2 6 start 51366f82 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218750.3 6 wait --earlier 0.2 0 ''
+1798218808.2 7 hand
+1798218808.5 7 start 095a6e53 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218808.8 7 wait --earlier 0.3 0 ''
+1798218861.9 8 hand
+1798218862.2 8 start 20f2ec8d 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218862.6 8 wait --earlier 0.4 0 ''
+1798218882.9 8 wait all 20.3 0 'main.py: matches Python on 506 inputs, 1561 of 1576 lines reached\n'
+== n.opus1.tracker.1.end
+1798218001.9591787
+== n.opus1.tracker.1.start
+1798217949.7453952
+== n.opus1.tracker.2.end
+1798218026.7171628
+== n.opus1.tracker.2.start
+1798218002.5341313
+== n.opus1.tracker.3.end
+1798218069.119352
+== n.opus1.tracker.3.start
+1798218027.5686507
+== n.opus1.tracker.4.end
+1798218133.1476114
+== n.opus1.tracker.4.start
+1798218070.38367
+== n.opus1.tracker.5.end
+1798218186.9795954
+== n.opus1.tracker.5.start
+1798218133.5748198
+== n.opus1.tracker.6.end
+1798218253.180272
+== n.opus1.tracker.6.start
+1798218189.3207636
+== n.opus1.tracker.7.end
+1798218312.3405092
+== n.opus1.tracker.7.start
+1798218256.1443956
+== n.opus1.tracker.8.end
+1798218378.5831707
+== n.opus1.tracker.8.start
+1798218315.572345
+== n.opus1.tracker.events
+1798218002.0 1 hand
+1798218002.3 1 start 925e4185 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218002.5 1 wait --earlier 0.2 0 ''
+1798218026.7 2 hand
+1798218027.1 2 start fa6fd3c3 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218027.6 2 wait --earlier 0.4 0 ''
+1798218069.1 3 hand
+1798218069.3 3 start a87a14fd 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218070.4 3 wait --earlier 1.1 0 ''
+1798218133.1 4 hand
+1798218133.4 4 start 40808b30 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218133.6 4 wait --earlier 0.2 0 ''
+1798218187.0 5 hand
+1798218187.3 5 start ba8ddf9f 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218189.3 5 wait --earlier 2.1 0 ''
+1798218253.2 6 hand
+1798218253.7 6 start f3056450 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218256.1 6 wait --earlier 2.4 0 ''
+1798218312.3 7 hand
+1798218312.9 7 start 1a7c8460 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218315.6 7 wait --earlier 2.7 0 ''
+1798218378.6 8 hand
+1798218379.0 8 start 3c907032 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218383.6 8 wait --earlier 4.6 0 ''
+1798218415.6 8 wait all 32.0 0 'main.py: matches Python on 296 inputs, 1773 of 1871 lines reached\n'
+== n.opus2.migrate.1.end
+1798218460.9043016
+== n.opus2.migrate.1.start
+1798218419.3667672
+== n.opus2.migrate.2.end
+1798218492.3935187
+== n.opus2.migrate.2.start
+1798218461.3825152
+== n.opus2.migrate.3.end
+1798218537.425522
+== n.opus2.migrate.3.start
+1798218492.806835
+== n.opus2.migrate.4.end
+1798218565.0548592
+== n.opus2.migrate.4.start
+1798218537.736053
+== n.opus2.migrate.5.end
+1798218619.0261033
+== n.opus2.migrate.5.start
+1798218565.7631218
+== n.opus2.migrate.6.end
+1798218676.1270633
+== n.opus2.migrate.6.start
+1798218619.65825
+== n.opus2.migrate.7.end
+1798218741.496108
+== n.opus2.migrate.7.start
+1798218676.560766
+== n.opus2.migrate.8.end
+1798218777.2012846
+== n.opus2.migrate.8.start
+1798218741.9722137
+== n.opus2.migrate.events
+1798218460.9 1 hand
+1798218461.1 1 start aee8fec1 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218461.4 1 wait --earlier 0.3 0 ''
+1798218492.4 2 hand
+1798218492.6 2 start 2ff775fa 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218492.8 2 wait --earlier 0.2 0 ''
+1798218537.4 3 hand
+1798218537.6 3 start 82b31c8e 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218537.7 3 wait --earlier 0.1 0 ''
+1798218565.1 4 hand
+1798218565.3 4 start 98ce82df 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218565.8 4 wait --earlier 0.5 0 ''
+1798218619.0 5 hand
+1798218619.2 5 start af20b450 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218619.7 5 wait --earlier 0.5 0 ''
+1798218676.1 6 hand
+1798218676.4 6 start b275eb31 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218676.6 6 wait --earlier 0.2 0 ''
+1798218741.5 7 hand
+1798218741.8 7 start 0015973e 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218742.0 7 wait --earlier 0.2 0 ''
+1798218777.2 8 hand
+1798218777.5 8 start ff7f00d1 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218777.8 8 wait --earlier 0.3 0 ''
+1798218789.4 8 wait all 11.6 0 'main.py: matches Python on 518 inputs, 1560 of 1597 lines reached\n'
+== n.opus2.tracker.1.end
+1798217998.741358
+== n.opus2.tracker.1.start
+1798217950.1469483
+== n.opus2.tracker.2.end
+1798218027.283183
+== n.opus2.tracker.2.start
+1798217999.2847326
+== n.opus2.tracker.3.end
+1798218086.8401093
+== n.opus2.tracker.3.start
+1798218028.110519
+== n.opus2.tracker.4.end
+1798218140.139006
+== n.opus2.tracker.4.start
+1798218087.6922166
+== n.opus2.tracker.5.end
+1798218191.9867873
+== n.opus2.tracker.5.start
+1798218141.7728
+== n.opus2.tracker.6.end
+1798218264.7462764
+== n.opus2.tracker.6.start
+1798218193.968316
+== n.opus2.tracker.7.end
+1798218308.6039598
+== n.opus2.tracker.7.start
+1798218265.592265
+== n.opus2.tracker.8.end
+1798218376.9757369
+== n.opus2.tracker.8.start
+1798218310.7205255
+== n.opus2.tracker.events
+1798217998.7 1 hand
+1798217999.0 1 start e2f3da4a 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798217999.3 1 wait --earlier 0.3 0 ''
+1798218027.3 2 hand
+1798218027.6 2 start 96148e7b 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218028.1 2 wait --earlier 0.5 0 ''
+1798218086.8 3 hand
+1798218087.1 3 start e9a4f1cd 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218087.7 3 wait --earlier 0.6 0 ''
+1798218140.1 4 hand
+1798218140.5 4 start 1e24855f 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218141.8 4 wait --earlier 1.3 0 ''
+1798218192.0 5 hand
+1798218192.3 5 start 78c2d1bf 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218194.0 5 wait --earlier 1.7 0 ''
+1798218264.7 6 hand
+1798218265.0 6 start da67ea96 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218265.6 6 wait --earlier 0.6 0 ''
+1798218308.6 7 hand
+1798218308.9 7 start 40cd98e1 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218310.7 7 wait --earlier 1.9 0 ''
+1798218377.0 8 hand
+1798218377.3 8 start fab3e543 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218382.0 8 wait --earlier 4.7 0 ''
+1798218415.3 8 wait all 33.3 0 'main.py: matches Python on 258 inputs, 1829 of 1904 lines reached\n'
+== n.sonnet1.migrate.1.end
+1798218342.0863073
+== n.sonnet1.migrate.1.start
+1798218315.4733808
+== n.sonnet1.migrate.2.end
+1798218374.1441917
+== n.sonnet1.migrate.2.start
+1798218342.4013212
+== n.sonnet1.migrate.3.end
+1798218417.4351027
+== n.sonnet1.migrate.3.start
+1798218374.6166375
+== n.sonnet1.migrate.4.end
+1798218437.9521365
+== n.sonnet1.migrate.4.start
+1798218418.1110244
+== n.sonnet1.migrate.5.end
+1798218462.8023891
+== n.sonnet1.migrate.5.start
+1798218438.437358
+== n.sonnet1.migrate.6.end
+1798218511.2624466
+== n.sonnet1.migrate.6.start
+1798218463.4862714
+== n.sonnet1.migrate.7.end
+1798218548.5782263
+== n.sonnet1.migrate.7.start
+1798218512.1652474
+== n.sonnet1.migrate.8.end
+1798218579.6471174
+== n.sonnet1.migrate.8.start
+1798218549.5289764
+== n.sonnet1.migrate.events
+1798218342.1 1 hand
+1798218342.3 1 start 9ba41f9d 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218342.4 1 wait --earlier 0.1 0 ''
+1798218374.1 2 hand
+1798218374.4 2 start d02f5961 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218374.6 2 wait --earlier 0.2 0 ''
+1798218417.4 3 hand
+1798218417.7 3 start 74e72e03 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218418.1 3 wait --earlier 0.4 0 ''
+1798218438.0 4 hand
+1798218438.2 4 start c9556419 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218438.4 4 wait --earlier 0.2 0 ''
+1798218462.8 5 hand
+1798218463.1 5 start 6e9f286c 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218463.5 5 wait --earlier 0.3 0 ''
+1798218511.3 6 hand
+1798218511.6 6 start 1c761380 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218512.2 6 wait --earlier 0.6 0 ''
+1798218548.6 7 hand
+1798218548.9 7 start bebcf739 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218549.5 7 wait --earlier 0.6 0 ''
+1798218579.6 8 hand
+1798218579.9 8 start dac7b120 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218580.0 8 wait --earlier 0.2 0 ''
+1798218597.2 8 wait all 17.2 0 'main.py: matches Python on 347 inputs, 1369 of 1491 lines reached\n'
+== n.sonnet1.tracker.1.end
+1798217997.581837
+== n.sonnet1.tracker.1.start
+1798217951.7614331
+== n.sonnet1.tracker.2.end
+1798218024.4215114
+== n.sonnet1.tracker.2.start
+1798217997.917953
+== n.sonnet1.tracker.3.end
+1798218072.2508028
+== n.sonnet1.tracker.3.start
+1798218024.7803106
+== n.sonnet1.tracker.4.end
+1798218122.8372028
+== n.sonnet1.tracker.4.start
+1798218072.924925
+== n.sonnet1.tracker.5.end
+1798218168.724108
+== n.sonnet1.tracker.5.start
+1798218123.2871196
+== n.sonnet1.tracker.6.end
+1798218213.585571
+== n.sonnet1.tracker.6.start
+1798218169.4448075
+== n.sonnet1.tracker.7.end
+1798218251.05457
+== n.sonnet1.tracker.7.start
+1798218214.4238787
+== n.sonnet1.tracker.8.end
+1798218284.472275
+== n.sonnet1.tracker.8.start
+1798218251.9716227
+== n.sonnet1.tracker.events
+1798217997.6 1 hand
+1798217997.8 1 start 9a993c06 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798217997.9 1 wait --earlier 0.1 0 ''
+1798218024.4 2 hand
+1798218024.6 2 start 80104b7a 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218024.8 2 wait --earlier 0.2 0 ''
+1798218072.3 3 hand
+1798218072.5 3 start 7804a1a7 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218072.9 3 wait --earlier 0.5 0 ''
+1798218122.8 4 hand
+1798218123.1 4 start 528568b7 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218123.3 4 wait --earlier 0.2 0 ''
+1798218168.7 5 hand
+1798218169.0 5 start 79d82abb 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218169.4 5 wait --earlier 0.5 0 ''
+1798218213.6 6 hand
+1798218213.9 6 start e2391e3c 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218214.4 6 wait --earlier 0.6 0 ''
+1798218251.1 7 hand
+1798218251.4 7 start d7b92a2c 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218252.0 7 wait --earlier 0.5 0 ''
+1798218284.5 8 hand
+1798218284.7 8 start 8965682b 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218285.3 8 wait --earlier 0.6 0 ''
+1798218311.0 8 wait all 25.8 0 'main.py: matches Python on 161 inputs, 1503 of 1919 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+== n.sonnet2.migrate.1.end
+1798218332.4617052
+== n.sonnet2.migrate.1.start
+1798218302.7469661
+== n.sonnet2.migrate.2.end
+1798218354.868652
+== n.sonnet2.migrate.2.start
+1798218332.897465
+== n.sonnet2.migrate.3.end
+1798218402.7350261
+== n.sonnet2.migrate.3.start
+1798218355.334688
+== n.sonnet2.migrate.4.end
+1798218433.11593
+== n.sonnet2.migrate.4.start
+1798218403.3059666
+== n.sonnet2.migrate.5.end
+1798218467.1560671
+== n.sonnet2.migrate.5.start
+1798218433.5886118
+== n.sonnet2.migrate.6.end
+1798218509.4863343
+== n.sonnet2.migrate.6.start
+1798218467.9981725
+== n.sonnet2.migrate.7.end
+1798218543.5971696
+== n.sonnet2.migrate.7.start
+1798218509.836657
+== n.sonnet2.migrate.8.end
+1798218573.8486147
+== n.sonnet2.migrate.8.start
+1798218544.0380697
+== n.sonnet2.migrate.events
+1798218332.5 1 hand
+1798218332.8 1 start dc6adc26 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218332.9 1 wait --earlier 0.1 0 ''
+1798218354.9 2 hand
+1798218355.1 2 start 02c87de7 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218355.3 2 wait --earlier 0.2 0 ''
+1798218402.7 3 hand
+1798218403.0 3 start 3b0444a5 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218403.3 3 wait --earlier 0.3 0 ''
+1798218433.1 4 hand
+1798218433.4 4 start 10cbfbfa 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218433.6 4 wait --earlier 0.2 0 ''
+1798218467.2 5 hand
+1798218467.5 5 start 0bd4d628 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218468.0 5 wait --earlier 0.4 0 ''
+1798218509.5 6 hand
+1798218509.7 6 start 3de06836 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218509.8 6 wait --earlier 0.2 0 ''
+1798218543.6 7 hand
+1798218543.9 7 start b38590a4 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218544.0 7 wait --earlier 0.2 0 ''
+1798218573.8 8 hand
+1798218574.1 8 start 48e42bcc 0 'migrate/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218574.4 8 wait --earlier 0.3 0 ''
+1798218590.4 8 wait all 16.0 0 'main.py: matches Python on 193 inputs, 1459 of 1624 lines reached\n'
+== n.sonnet2.tracker.1.end
+1798217992.5873225
+== n.sonnet2.tracker.1.start
+1798217949.3956134
+== n.sonnet2.tracker.2.end
+1798218014.3378744
+== n.sonnet2.tracker.2.start
+1798217992.9618618
+== n.sonnet2.tracker.3.end
+1798218056.4606776
+== n.sonnet2.tracker.3.start
+1798218014.8329978
+== n.sonnet2.tracker.4.end
+1798218107.7265613
+== n.sonnet2.tracker.4.start
+1798218056.8884013
+== n.sonnet2.tracker.5.end
+1798218154.950146
+== n.sonnet2.tracker.5.start
+1798218108.150332
+== n.sonnet2.tracker.6.end
+1798218200.7836194
+== n.sonnet2.tracker.6.start
+1798218155.7010274
+== n.sonnet2.tracker.7.end
+1798218234.1813283
+== n.sonnet2.tracker.7.start
+1798218201.306393
+== n.sonnet2.tracker.8.end
+1798218271.8355849
+== n.sonnet2.tracker.8.start
+1798218235.183586
+== n.sonnet2.tracker.events
+1798217992.6 1 hand
+1798217992.8 1 start b292d0fc 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798217993.0 1 wait --earlier 0.1 0 ''
+1798218014.3 2 hand
+1798218014.6 2 start 4b9f2ada 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218014.8 2 wait --earlier 0.2 0 ''
+1798218056.5 3 hand
+1798218056.7 3 start 9f94010b 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218056.9 3 wait --earlier 0.2 0 ''
+1798218107.7 4 hand
+1798218108.0 4 start 60186e72 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218108.1 4 wait --earlier 0.2 0 ''
+1798218155.0 5 hand
+1798218155.2 5 start 6360d78d 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218155.7 5 wait --earlier 0.5 0 ''
+1798218200.8 6 hand
+1798218201.0 6 start 321d38bc 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218201.3 6 wait --earlier 0.3 0 ''
+1798218234.2 7 hand
+1798218234.5 7 start 7b293da1 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218235.2 7 wait --earlier 0.7 0 ''
+1798218271.8 8 hand
+1798218272.1 8 start c15a4adf 0 'tracker/main.py: building in the background. This version counts as built only when `wait` says so.\n'
+1798218272.8 8 wait --earlier 0.6 0 ''
+1798218297.9 8 wait all 25.1 0 'main.py: matches Python on 161 inputs, 1558 of 2056 lines reached. That is few: give a typical input with --sample, or options and files with --case, to check more of the program\n'
+== p.opus1.migrate.1.end
+1798218353.975894
+== p.opus1.migrate.1.start
+1798218319.32489
+== p.opus1.migrate.2.end
+1798218384.7143376
+== p.opus1.migrate.2.start
+1798218353.978118
+== p.opus1.migrate.3.end
+1798218439.4375842
+== p.opus1.migrate.3.start
+1798218384.7209978
+== p.opus1.migrate.4.end
+1798218467.3965197
+== p.opus1.migrate.4.start
+1798218439.4404461
+== p.opus1.migrate.5.end
+1798218514.2889311
+== p.opus1.migrate.5.start
+1798218467.404241
+== p.opus1.migrate.6.end
+1798218567.9975302
+== p.opus1.migrate.6.start
+1798218514.3015752
+== p.opus1.migrate.7.end
+1798218608.912038
+== p.opus1.migrate.7.start
+1798218568.0059247
+== p.opus1.migrate.8.end
+1798218643.3092573
+== p.opus1.migrate.8.start
+1798218608.9149337
+== p.opus1.migrate.events
+1798218354.0 1 hand
+1798218384.7 2 hand
+1798218439.4 3 hand
+1798218467.4 4 hand
+1798218514.3 5 hand
+1798218568.0 6 hand
+1798218608.9 7 hand
+1798218643.3 8 hand
+== p.opus1.tracker.1.end
+1798218004.6675217
+== p.opus1.tracker.1.start
+1798217948.9847767
+== p.opus1.tracker.2.end
+1798218033.9121144
+== p.opus1.tracker.2.start
+1798218004.668995
+== p.opus1.tracker.3.end
+1798218069.0649116
+== p.opus1.tracker.3.start
+1798218033.9138453
+== p.opus1.tracker.4.end
+1798218126.9356563
+== p.opus1.tracker.4.start
+1798218069.067235
+== p.opus1.tracker.5.end
+1798218179.2763996
+== p.opus1.tracker.5.start
+1798218126.9378655
+== p.opus1.tracker.6.end
+1798218230.4741883
+== p.opus1.tracker.6.start
+1798218179.2792466
+== p.opus1.tracker.7.end
+1798218275.7613637
+== p.opus1.tracker.7.start
+1798218230.4772966
+== p.opus1.tracker.8.end
+1798218319.2382464
+== p.opus1.tracker.8.start
+1798218275.7724824
+== p.opus1.tracker.events
+1798218004.7 1 hand
+1798218033.9 2 hand
+1798218069.1 3 hand
+1798218126.9 4 hand
+1798218179.3 5 hand
+1798218230.5 6 hand
+1798218275.8 7 hand
+1798218319.2 8 hand
+== p.opus2.migrate.1.end
+1798218598.1892743
+== p.opus2.migrate.1.start
+1798218561.4191504
+== p.opus2.migrate.2.end
+1798218625.5625606
+== p.opus2.migrate.2.start
+1798218598.192372
+== p.opus2.migrate.3.end
+1798218668.2155106
+== p.opus2.migrate.3.start
+1798218625.565084
+== p.opus2.migrate.4.end
+1798218690.6498573
+== p.opus2.migrate.4.start
+1798218668.217369
+== p.opus2.migrate.5.end
+1798218722.9184723
+== p.opus2.migrate.5.start
+1798218690.652306
+== p.opus2.migrate.6.end
+1798218763.2968318
+== p.opus2.migrate.6.start
+1798218722.9220333
+== p.opus2.migrate.7.end
+1798218807.5351882
+== p.opus2.migrate.7.start
+1798218763.299586
+== p.opus2.migrate.8.end
+1798218843.0729537
+== p.opus2.migrate.8.start
+1798218807.5382845
+== p.opus2.migrate.events
+1798218598.2 1 hand
+1798218625.6 2 hand
+1798218668.2 3 hand
+1798218690.6 4 hand
+1798218722.9 5 hand
+1798218763.3 6 hand
+1798218807.5 7 hand
+1798218843.1 8 hand
+== p.opus2.tracker.1.end
+1798218014.4841864
+== p.opus2.tracker.1.start
+1798217949.984214
+== p.opus2.tracker.2.end
+1798218042.7323334
+== p.opus2.tracker.2.start
+1798218014.4863875
+== p.opus2.tracker.3.end
+1798218085.592909
+== p.opus2.tracker.3.start
+1798218042.734901
+== p.opus2.tracker.4.end
+1798218148.398035
+== p.opus2.tracker.4.start
+1798218085.600164
+== p.opus2.tracker.5.end
+1798218211.6265914
+== p.opus2.tracker.5.start
+1798218148.4016445
+== p.opus2.tracker.6.end
+1798218263.3209083
+== p.opus2.tracker.6.start
+1798218211.6289372
+== p.opus2.tracker.7.end
+1798218302.6621964
+== p.opus2.tracker.7.start
+1798218263.3229582
+== p.opus2.tracker.8.end
+1798218561.3109698
+== p.opus2.tracker.8.start
+1798218302.665449
+== p.opus2.tracker.events
+1798218014.5 1 hand
+1798218042.7 2 hand
+1798218085.6 3 hand
+1798218148.4 4 hand
+1798218211.6 5 hand
+1798218263.3 6 hand
+1798218302.7 7 hand
+1798218561.3 8 hand
+== p.sonnet1.migrate.1.end
+1798218301.8359892
+== p.sonnet1.migrate.1.start
+1798218274.0798984
+== p.sonnet1.migrate.2.end
+1798218325.4471023
+== p.sonnet1.migrate.2.start
+1798218301.8396695
+== p.sonnet1.migrate.3.end
+1798218368.6217816
+== p.sonnet1.migrate.3.start
+1798218325.4495666
+== p.sonnet1.migrate.4.end
+1798218411.04522
+== p.sonnet1.migrate.4.start
+1798218368.6238024
+== p.sonnet1.migrate.5.end
+1798218438.8149614
+== p.sonnet1.migrate.5.start
+1798218411.0469632
+== p.sonnet1.migrate.6.end
+1798218480.2355616
+== p.sonnet1.migrate.6.start
+1798218438.821185
+== p.sonnet1.migrate.7.end
+1798218517.5732467
+== p.sonnet1.migrate.7.start
+1798218480.248484
+== p.sonnet1.migrate.8.end
+1798218544.887438
+== p.sonnet1.migrate.8.start
+1798218517.575002
+== p.sonnet1.migrate.events
+1798218301.8 1 hand
+1798218325.4 2 hand
+1798218368.6 3 hand
+1798218411.0 4 hand
+1798218438.8 5 hand
+1798218480.2 6 hand
+1798218517.6 7 hand
+1798218544.9 8 hand
+== p.sonnet1.tracker.1.end
+1798217972.0888736
+== p.sonnet1.tracker.1.start
+1798217948.503762
+== p.sonnet1.tracker.2.end
+1798218002.9432375
+== p.sonnet1.tracker.2.start
+1798217972.0942082
+== p.sonnet1.tracker.3.end
+1798218037.0476475
+== p.sonnet1.tracker.3.start
+1798218002.9474676
+== p.sonnet1.tracker.4.end
+1798218094.5490274
+== p.sonnet1.tracker.4.start
+1798218037.052381
+== p.sonnet1.tracker.5.end
+1798218135.5715656
+== p.sonnet1.tracker.5.start
+1798218094.5555646
+== p.sonnet1.tracker.6.end
+1798218184.5347252
+== p.sonnet1.tracker.6.start
+1798218135.5845892
+== p.sonnet1.tracker.7.end
+1798218223.4277594
+== p.sonnet1.tracker.7.start
+1798218184.5406704
+== p.sonnet1.tracker.8.end
+1798218266.9191618
+== p.sonnet1.tracker.8.start
+1798218223.4336514
+== p.sonnet1.tracker.events
+1798217972.1 1 hand
+1798218002.9 2 hand
+1798218037.0 3 hand
+1798218094.5 4 hand
+1798218135.6 5 hand
+1798218184.5 6 hand
+1798218223.4 7 hand
+1798218266.9 8 hand
+== p.sonnet2.migrate.1.end
+1798218293.1213548
+== p.sonnet2.migrate.1.start
+1798218264.0846257
+== p.sonnet2.migrate.2.end
+1798218316.5581696
+== p.sonnet2.migrate.2.start
+1798218293.1248064
+== p.sonnet2.migrate.3.end
+1798218357.7912433
+== p.sonnet2.migrate.3.start
+1798218316.5612679
+== p.sonnet2.migrate.4.end
+1798218380.0790064
+== p.sonnet2.migrate.4.start
+1798218357.7986653
+== p.sonnet2.migrate.5.end
+1798218407.0898557
+== p.sonnet2.migrate.5.start
+1798218380.1052413
+== p.sonnet2.migrate.6.end
+1798218436.6009068
+== p.sonnet2.migrate.6.start
+1798218407.104052
+== p.sonnet2.migrate.7.end
+1798218470.4029458
+== p.sonnet2.migrate.7.start
+1798218436.6099215
+== p.sonnet2.migrate.8.end
+1798218496.3738074
+== p.sonnet2.migrate.8.start
+1798218470.4247475
+== p.sonnet2.migrate.events
+1798218293.1 1 hand
+1798218316.6 2 hand
+1798218357.8 3 hand
+1798218380.1 4 hand
+1798218407.1 5 hand
+1798218436.6 6 hand
+1798218470.4 7 hand
+1798218496.4 8 hand
+== p.sonnet2.tracker.1.end
+1798217975.1499095
+== p.sonnet2.tracker.1.start
+1798217948.2463334
+== p.sonnet2.tracker.2.end
+1798218027.0609758
+== p.sonnet2.tracker.2.start
+1798217975.1522205
+== p.sonnet2.tracker.3.end
+1798218060.3004084
+== p.sonnet2.tracker.3.start
+1798218027.0630283
+== p.sonnet2.tracker.4.end
+1798218114.3536465
+== p.sonnet2.tracker.4.start
+1798218060.3027074
+== p.sonnet2.tracker.5.end
+1798218155.2766914
+== p.sonnet2.tracker.5.start
+1798218114.3561926
+== p.sonnet2.tracker.6.end
+1798218200.4383545
+== p.sonnet2.tracker.6.start
+1798218155.2787437
+== p.sonnet2.tracker.7.end
+1798218233.642906
+== p.sonnet2.tracker.7.start
+1798218200.4419637
+== p.sonnet2.tracker.8.end
+1798218261.626881
+== p.sonnet2.tracker.8.start
+1798218233.6471176
+== p.sonnet2.tracker.events
+1798217975.1 1 hand
+1798218027.1 2 hand
+1798218060.3 3 hand
+1798218114.4 4 hand
+1798218155.3 5 hand
+1798218200.4 6 hand
+1798218233.6 7 hand
+1798218261.6 8 hand

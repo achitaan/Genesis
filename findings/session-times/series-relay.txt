@@ -1,0 +1,160 @@
+== n.a.1.events
+1798201756.6 hand library
+1798201756.8 hand rules
+1798201765.4 wait library 8.5 0 'library.py: matches Python on 201 inputs, 719 of 727 lines reached\n'
+1798201768.5 wait rules 3.1 0 'rules.py: matches Python on 229 inputs, 849 of 871 lines reached\n'
+1798201768.5 done
+== n.a.2.events
+1798201807.5 hand library
+1798201829.1 hand rules
+1798201829.4 wait library 0.1 0 'library.py: matches Python on 485 inputs, 768 of 780 lines reached\n'
+1798201839.8 wait rules 10.5 0 'rules.py: matches Python on 257 inputs, 890 of 908 lines reached\n'
+1798201839.8 done
+== n.a.3.events
+1798201991.1 hand library
+1798201991.2 hand rules
+1798202006.9 wait library 15.6 0 'library.py: matches Python on 156 inputs, 837 of 842 lines reached\n'
+1798202007.9 wait rules 1.0 0 'rules.py: matches Python on 230 inputs, 932 of 944 lines reached\n'
+1798202007.9 done
+== n.a.4.events
+1798202256.2 hand library
+1798202288.4 hand rules
+1798202288.6 wait library 0.1 0 'library.py: matches Python on 232 inputs, 893 of 901 lines reached\n'
+1798202302.8 wait rules 14.2 0 'rules.py: matches Python on 247 inputs, 986 of 997 lines reached\n'
+1798202302.8 done
+== n.a.5.events
+1798202889.4 hand library
+1798202922.1 hand rules
+1798202922.3 wait library 0.1 0 'library.py: matches Python on 338 inputs, 930 of 944 lines reached\n'
+1798202931.6 wait rules 9.2 0 'rules.py: matches Python on 362 inputs, 1021 of 1033 lines reached\n'
+1798202931.6 done
+== n.a.6.events
+1798202996.2 hand library
+1798203025.8 hand rules
+1798203026.1 wait library 0.1 0 'library.py: matches Python on 258 inputs, 946 of 961 lines reached\n'
+1798203045.0 wait rules 18.9 0 'rules.py: matches Python on 124 inputs, 1090 of 1101 lines reached\n'
+1798203045.0 done
+== n.a.7.events
+1798203232.4 hand library
+1798203242.4 hand rules
+1798203243.4 wait library 0.9 0 'library.py: matches Python on 143 inputs, 1022 of 1042 lines reached\n'
+1798203254.7 wait rules 11.3 0 'rules.py: matches Python on 337 inputs, 1145 of 1156 lines reached\n'
+1798203254.7 done
+== n.a.8.events
+1798203339.4 hand library
+1798203384.0 hand rules
+1798203384.3 wait library 0.1 0 'library.py: matches Python on 266 inputs, 1077 of 1094 lines reached\n'
+1798203396.2 wait rules 11.8 0 'rules.py: matches Python on 357 inputs, 1234 of 1241 lines reached\n'
+1798203396.2 done
+== n.b.1.events
+1798201698.8 hand rules
+1798201720.4 hand library
+1798201729.5 wait library 9.0 0 'library.py: matches Python on 486 inputs, 663 of 682 lines reached\n'
+1798201729.6 wait rules 0.1 0 'rules.py: matches Python on 382 inputs, 897 of 933 lines reached\n'
+1798201729.6 done
+== n.b.2.events
+1798201828.3 hand rules
+1798201858.2 hand library
+1798201866.7 wait library 8.5 0 'library.py: matches Python on 446 inputs, 713 of 732 lines reached\n'
+1798201866.8 wait rules 0.1 0 'rules.py: matches Python on 170 inputs, 944 of 981 lines reached\n'
+1798201866.8 done
+== n.b.3.events
+1798202000.4 hand rules
+1798202027.8 hand library
+1798202037.1 wait library 9.2 0 'library.py: matches Python on 397 inputs, 786 of 801 lines reached\n'
+1798202037.2 wait rules 0.1 0 'rules.py: matches Python on 110 inputs, 1005 of 1032 lines reached\n'
+1798202037.2 done
+== n.b.4.events
+1798202233.3 hand rules
+1798202544.2 hand library
+1798202555.5 wait library 11.2 0 'library.py: matches Python on 238 inputs, 890 of 909 lines reached\n'
+1798202555.6 wait rules 0.1 0 'rules.py: matches Python on 158 inputs, 1069 of 1098 lines reached\n'
+1798202555.6 done
+== n.b.5.events
+1798202869.8 hand rules
+1798202905.9 hand library
+1798202916.7 wait library 10.7 0 'library.py: matches Python on 348 inputs, 924 of 945 lines reached\n'
+1798202916.8 wait rules 0.1 0 'rules.py: matches Python on 370 inputs, 1117 of 1143 lines reached\n'
+1798202916.8 done
+== n.b.6.events
+1798203023.7 hand rules
+1798203026.7 hand library
+1798203044.1 wait library 17.2 0 'library.py: matches Python on 102 inputs, 941 of 964 lines reached\n'
+1798203045.8 wait rules 1.7 0 'rules.py: matches Python on 134 inputs, 1203 of 1230 lines reached\n'
+1798203045.8 done
+== n.b.7.events
+1798203196.3 hand rules
+1798203225.1 hand library
+1798203239.5 wait library 14.3 0 'library.py: matches Python on 268 inputs, 1049 of 1063 lines reached\n'
+1798203239.6 wait rules 0.1 0 'rules.py: matches Python on 265 inputs, 1261 of 1290 lines reached\n'
+1798203239.6 done
+== n.b.8.events
+1798203530.1 hand rules
+1798203536.1 hand library
+1798203549.5 wait library 13.3 0 'library.py: matches Python on 191 inputs, 1091 of 1113 lines reached\n'
+1798203549.6 wait rules 0.1 0 'rules.py: matches Python on 237 inputs, 1335 of 1363 lines reached\n'
+1798203549.6 done
+== p.a.1.events
+1798201718.9 hand library
+1798201718.9 hand rules
+1798201718.9 done
+== p.a.2.events
+1798201809.3 hand library
+1798201835.1 hand rules
+1798201835.1 done
+== p.a.3.events
+1798201969.7 hand library
+1798202012.0 hand rules
+1798202012.0 done
+== p.a.4.events
+1798202791.9 hand library
+1798202820.5 hand rules
+1798202820.5 done
+== p.a.5.events
+1798202928.7 hand library
+1798202952.6 hand rules
+1798202952.6 done
+== p.a.6.events
+1798202998.2 hand library
+1798203024.9 hand rules
+1798203024.9 done
+== p.a.7.events
+1798203276.0 hand library
+1798203276.0 hand rules
+1798203276.0 done
+== p.a.8.events
+1798203351.6 hand library
+1798203390.5 hand rules
+1798203390.5 done
+== p.b.1.events
+1798201692.4 hand rules
+1798201716.5 hand library
+1798201716.5 done
+== p.b.2.events
+1798201840.0 hand rules
+1798201845.5 hand library
+1798201845.5 done
+== p.b.3.events
+1798201940.8 hand rules
+1798201968.3 hand library
+1798201968.3 done
+== p.b.4.events
+1798202238.5 hand rules
+1798202447.3 hand library
+1798202447.3 done
+== p.b.5.events
+1798202866.2 hand rules
+1798202894.5 hand library
+1798202894.5 done
+== p.b.6.events
+1798203151.6 hand rules
+1798203151.7 hand library
+1798203151.7 done
+== p.b.7.events
+1798203201.4 hand rules
+1798203231.0 hand library
+1798203231.0 done
+== p.b.8.events
+1798203436.3 hand rules
+1798203518.2 hand library
+1798203518.2 done

@@ -1,0 +1,5 @@
+book build failed: Command '[PosixPath('/home/claude/Genesis/genesis'), 'build', PosixPath('/tmp/ed-b-genesis/work/book.gen'), '-o', PosixPath('/tmp/tmpbfswfukc/app')]' died with <Signals.SIGSEGV: 11>.
+sheet 10/10 failed cases []
+seats 10/10 failed cases []
+plan 10/10 failed cases []
+3/4 programs, 30/40 checks

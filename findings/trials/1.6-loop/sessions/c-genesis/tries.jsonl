@@ -1,0 +1,21 @@
+{"at": 1797998407082680361, "task": "book", "own_input": false, "stage": "rejected", "error": "Genesis rejected solve line 2: missing result solve\n"}
+{"at": 1797998462039170598, "task": "book", "own_input": false, "stage": "ok"}
+{"at": 1797998462534495890, "task": "sheet", "own_input": false, "stage": "ok"}
+{"at": 1797998463567611710, "task": "seats", "own_input": false, "stage": "wrong"}
+{"at": 1797998463782290880, "task": "plan", "own_input": false, "stage": "ok"}
+{"at": 1797998472644527488, "task": "seats", "own_input": false, "stage": "ok"}
+{"at": 1797998472875957810, "task": "book", "own_input": true, "stage": "ok"}
+{"at": 1797998473325556435, "task": "sheet", "own_input": true, "stage": "ok"}
+{"at": 1797998474368414014, "task": "sheet", "own_input": true, "stage": "ok"}
+{"at": 1797998475509701665, "task": "seats", "own_input": true, "stage": "ok"}
+{"at": 1797998475752661461, "task": "seats", "own_input": true, "stage": "ok"}
+{"at": 1797998475979231721, "task": "plan", "own_input": true, "stage": "ok"}
+{"at": 1797998476392528718, "task": "plan", "own_input": true, "stage": "ok"}
+{"at": 1797998485389215042, "task": "book", "own_input": true, "stage": "ok"}
+{"at": 1797998485871639859, "task": "sheet", "own_input": true, "stage": "ok"}
+{"at": 1797998487196041811, "task": "seats", "own_input": true, "stage": "ok"}
+{"at": 1797998487725416202, "task": "plan", "own_input": true, "stage": "ok"}
+{"at": 1797998490173907806, "task": "book", "own_input": false, "stage": "ok"}
+{"at": 1797998490432160310, "task": "sheet", "own_input": false, "stage": "ok"}
+{"at": 1797998491470597073, "task": "seats", "own_input": false, "stage": "ok"}
+{"at": 1797998491685543408, "task": "plan", "own_input": false, "stage": "ok"}

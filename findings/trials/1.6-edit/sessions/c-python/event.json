@@ -1,0 +1,18 @@
+{
+  "start": 1797998914595331640,
+  "end": 1797998943665743607,
+  "seconds": 29.070411967,
+  "sha": {
+    "book.py": "10e3b37c0527cae2fb5ec5f7315a4da2c1e62004fd027b95bee703a312503323",
+    "plan.py": "6f1ef2fe0a52d1e62007cfbe68c4da43954955bbd7a805388e918d2775e26d5a",
+    "seats.py": "efe1275b022b793a0e06de292b160e9338c8ac6ee97a8fe6a7b6d39cec6d230e",
+    "sheet.py": "81a77cce07523f19560134892674d770950c9077c17e7c732d65ac690fef028a"
+  },
+  "tries": 5,
+  "stages": {
+    "ok": 5,
+    "rejected": 0,
+    "wrong": 0,
+    "crashed": 0
+  }
+}

@@ -1,0 +1,11 @@
+{"at": 1797999089966591141, "task": "book", "own_input": true, "stage": "ok"}
+{"at": 1797999090036415342, "task": "sheet", "own_input": true, "stage": "ok"}
+{"at": 1797999090104688760, "task": "seats", "own_input": true, "stage": "ok"}
+{"at": 1797999090176591171, "task": "plan", "own_input": true, "stage": "ok"}
+{"at": 1797999098238308655, "task": "sheet", "own_input": true, "stage": "ok"}
+{"at": 1797999098309475763, "task": "book", "own_input": false, "stage": "crashed", "error": "Traceback (most recent call last):\n  File \"/tmp/ed-d-python/work/book.py\", line 59, in <module>\n    print(book(sys.stdin.read()))\n          ~~~~^^^^^^^^^^^^^^^^^^\n  File \"/tmp/ed-d-python/work/book.py\", line 11, in book\n    rate = int(lines[0])\nValueError: invalid literal for int() with base 10: 'buy a 100 10'\n"}
+{"at": 1797999098396537421, "task": "sheet", "own_input": false, "stage": "ok"}
+{"at": 1797999098467155072, "task": "seats", "own_input": false, "stage": "ok"}
+{"at": 1797999098538698464, "task": "plan", "own_input": false, "stage": "crashed", "error": "Traceback (most recent call last):\n  File \"/tmp/ed-d-python/work/plan.py\", line 48, in <module>\n    print(plan(sys.stdin.read()))\n          ~~~~^^^^^^^^^^^^^^^^^^\n  File \"/tmp/ed-d-python/work/plan.py\", line 9, in plan\n    workers, pause = map(int, s.splitlines()[0].split())\n    ^^^^^^^^^^^^^^\nValueError: not enough values to unpack (expected 2, got 1)\n"}
+{"at": 1797999101752846297, "task": "book", "own_input": true, "stage": "ok"}
+{"at": 1797999101825786857, "task": "plan", "own_input": true, "stage": "ok"}

@@ -1,0 +1,676 @@
+== n.opus1.library.1.end
+1798196948
+== n.opus1.library.1.start
+1798196892
+== n.opus1.library.2.end
+1798197001
+== n.opus1.library.2.start
+1798196948
+== n.opus1.library.3.end
+1798197049
+== n.opus1.library.3.start
+1798197001
+== n.opus1.library.4.end
+1798197113
+== n.opus1.library.4.start
+1798197049
+== n.opus1.library.5.end
+1798197160
+== n.opus1.library.5.start
+1798197113
+== n.opus1.library.6.end
+1798197198
+== n.opus1.library.6.start
+1798197160
+== n.opus1.library.7.end
+1798197244
+== n.opus1.library.7.start
+1798197198
+== n.opus1.library.8.end
+1798197324
+== n.opus1.library.8.start
+1798197244
+== n.opus1.rules.1.end
+1798197373
+== n.opus1.rules.1.start
+1798197324
+== n.opus1.rules.2.end
+1798197411
+== n.opus1.rules.2.start
+1798197373
+== n.opus1.rules.3.end
+1798197508
+== n.opus1.rules.3.start
+1798197411
+== n.opus1.rules.4.end
+1798197553
+== n.opus1.rules.4.start
+1798197508
+== n.opus1.rules.5.end
+1798197601
+== n.opus1.rules.5.start
+1798197553
+== n.opus1.rules.6.end
+1798197643
+== n.opus1.rules.6.start
+1798197601
+== n.opus1.rules.7.end
+1798197698
+== n.opus1.rules.7.start
+1798197643
+== n.opus1.rules.8.end
+1798197749
+== n.opus1.rules.8.start
+1798197698
+== n.opus2.library.1.end
+1798197543
+== n.opus2.library.1.start
+1798197509
+== n.opus2.library.2.end
+1798197569
+== n.opus2.library.2.start
+1798197543
+== n.opus2.library.3.end
+1798197635
+== n.opus2.library.3.start
+1798197569
+== n.opus2.library.4.end
+1798197681
+== n.opus2.library.4.start
+1798197635
+== n.opus2.library.5.end
+1798197712
+== n.opus2.library.5.start
+1798197681
+== n.opus2.library.6.end
+1798197747
+== n.opus2.library.6.start
+1798197712
+== n.opus2.library.7.end
+1798197784
+== n.opus2.library.7.start
+1798197747
+== n.opus2.library.8.end
+1798197834
+== n.opus2.library.8.start
+1798197784
+== n.opus2.rules.1.end
+1798196953
+== n.opus2.rules.1.start
+1798196892
+== n.opus2.rules.2.end
+1798196991
+== n.opus2.rules.2.start
+1798196953
+== n.opus2.rules.3.end
+1798197156
+== n.opus2.rules.3.start
+1798196991
+== n.opus2.rules.4.end
+1798197225
+== n.opus2.rules.4.start
+1798197156
+== n.opus2.rules.5.end
+1798197258
+== n.opus2.rules.5.start
+1798197225
+== n.opus2.rules.6.end
+1798197309
+== n.opus2.rules.6.start
+1798197258
+== n.opus2.rules.7.end
+1798197402
+== n.opus2.rules.7.start
+1798197309
+== n.opus2.rules.8.end
+1798197504
+== n.opus2.rules.8.start
+1798197402
+== n.sonnet1.library.1.end
+1798196917
+== n.sonnet1.library.1.start
+1798196891
+== n.sonnet1.library.2.end
+1798196951
+== n.sonnet1.library.2.start
+1798196917
+== n.sonnet1.library.3.end
+1798196983
+== n.sonnet1.library.3.start
+1798196951
+== n.sonnet1.library.4.end
+1798197014
+== n.sonnet1.library.4.start
+1798196983
+== n.sonnet1.library.5.end
+1798197060
+== n.sonnet1.library.5.start
+1798197014
+== n.sonnet1.library.6.end
+1798197140
+== n.sonnet1.library.6.start
+1798197060
+== n.sonnet1.library.7.end
+1798197176
+== n.sonnet1.library.7.start
+1798197140
+== n.sonnet1.library.8.end
+1798197235
+== n.sonnet1.library.8.start
+1798197176
+== n.sonnet1.rules.1.end
+1798197268
+== n.sonnet1.rules.1.start
+1798197235
+== n.sonnet1.rules.2.end
+1798197316
+== n.sonnet1.rules.2.start
+1798197268
+== n.sonnet1.rules.3.end
+1798197393
+== n.sonnet1.rules.3.start
+1798197316
+== n.sonnet1.rules.4.end
+1798197423
+== n.sonnet1.rules.4.start
+1798197393
+== n.sonnet1.rules.5.end
+1798197465
+== n.sonnet1.rules.5.start
+1798197423
+== n.sonnet1.rules.6.end
+1798197510
+== n.sonnet1.rules.6.start
+1798197465
+== n.sonnet1.rules.7.end
+1798197554
+== n.sonnet1.rules.7.start
+1798197510
+== n.sonnet1.rules.8.end
+1798197642
+== n.sonnet1.rules.8.start
+1798197554
+== n.sonnet2.library.1.end
+1798197289
+== n.sonnet2.library.1.start
+1798197256
+== n.sonnet2.library.2.end
+1798197318
+== n.sonnet2.library.2.start
+1798197289
+== n.sonnet2.library.3.end
+1798197367
+== n.sonnet2.library.3.start
+1798197318
+== n.sonnet2.library.4.end
+1798197413
+== n.sonnet2.library.4.start
+1798197367
+== n.sonnet2.library.5.end
+1798197467
+== n.sonnet2.library.5.start
+1798197413
+== n.sonnet2.library.6.end
+1798197511
+== n.sonnet2.library.6.start
+1798197467
+== n.sonnet2.library.7.end
+1798197558
+== n.sonnet2.library.7.start
+1798197511
+== n.sonnet2.library.8.end
+1798197621
+== n.sonnet2.library.8.start
+1798197558
+== n.sonnet2.rules.1.end
+1798196923
+== n.sonnet2.rules.1.start
+1798196891
+== n.sonnet2.rules.2.end
+1798196954
+== n.sonnet2.rules.2.start
+1798196923
+== n.sonnet2.rules.3.end
+1798197043
+== n.sonnet2.rules.3.start
+1798196954
+== n.sonnet2.rules.4.end
+1798197078
+== n.sonnet2.rules.4.start
+1798197043
+== n.sonnet2.rules.5.end
+1798197120
+== n.sonnet2.rules.5.start
+1798197078
+== n.sonnet2.rules.6.end
+1798197155
+== n.sonnet2.rules.6.start
+1798197120
+== n.sonnet2.rules.7.end
+1798197203
+== n.sonnet2.rules.7.start
+1798197155
+== n.sonnet2.rules.8.end
+1798197256
+== n.sonnet2.rules.8.start
+1798197203
+== opus1.ft.0.time
+1798197119 1798197124 0 2
+== opus1.library.0.time
+1798196925 1798196945 0 4
+== opus1.library.1.time
+1798196964 1798196979 0 6
+== opus1.library.2.time
+1798196982 1798197001 0 6
+== opus1.library.3.time
+1798197025 1798197044 0 8
+== opus1.library.4.time
+1798197080 1798197105 0 10
+== opus1.library.5.time
+1798197146 1798197158 0 12
+== opus1.library.6.time
+1798197179 1798197196 0 14
+== opus1.library.7.time
+1798197218 1798197242 0 16
+== opus1.library.8.time
+1798197279 1798197313 0 18
+== opus1.rules.0.time
+1798197344 1798197371 0 4
+== opus1.rules.1.time
+1798197395 1798197409 0 6
+== opus1.rules.2.time
+1798197477 1798197504 0 8
+== opus1.rules.3.time
+1798197526 1798197550 0 10
+== opus1.rules.4.time
+1798197575 1798197598 0 12
+== opus1.rules.5.time
+1798197617 1798197641 0 14
+== opus1.rules.6.time
+1798197678 1798197695 0 16
+== opus1.rules.7.time
+1798197724 1798197744 0 18
+== opus2.big.0.time
+1798197010 1798197015 0 2
+== opus2.cls.0.time
+1798197015 1798197019 1 2
+== opus2.frac.0.time
+1798197005 1798197010 0 2
+== opus2.library.0.time
+1798197522 1798197543 0 4
+== opus2.library.1.time
+1798197559 1798197569 0 6
+== opus2.library.2.time
+1798197592 1798197612 0 8
+== opus2.library.3.time
+1798197620 1798197634 0 8
+== opus2.library.4.time
+1798197661 1798197677 0 10
+== opus2.library.5.time
+1798197698 1798197710 0 12
+== opus2.library.6.time
+1798197731 1798197744 0 14
+== opus2.library.7.time
+1798197768 1798197781 0 16
+== opus2.library.8.time
+1798197814 1798197826 0 18
+== opus2.rules.0.time
+1798196915 1798196925 0 4
+== opus2.rules.1.time
+1798196932 1798196949 0 4
+== opus2.rules.10.time
+1798197429 1798197461 0 18
+== opus2.rules.2.time
+1798196970 1798196987 0 6
+== opus2.rules.3.time
+1798197039 1798197058 0 8
+== opus2.rules.4.time
+1798197181 1798197200 0 10
+== opus2.rules.5.time
+1798197204 1798197225 0 10
+== opus2.rules.6.time
+1798197242 1798197256 0 12
+== opus2.rules.7.time
+1798197275 1798197305 0 14
+== opus2.rules.8.time
+1798197341 1798197372 0 16
+== opus2.rules.9.time
+1798197380 1798197401 0 16
+== p.opus1.library.1.end
+1798196940
+== p.opus1.library.1.start
+1798196891
+== p.opus1.library.2.end
+1798196964
+== p.opus1.library.2.start
+1798196940
+== p.opus1.library.3.end
+1798197005
+== p.opus1.library.3.start
+1798196964
+== p.opus1.library.4.end
+1798197062
+== p.opus1.library.4.start
+1798197005
+== p.opus1.library.5.end
+1798197103
+== p.opus1.library.5.start
+1798197062
+== p.opus1.library.6.end
+1798197139
+== p.opus1.library.6.start
+1798197103
+== p.opus1.library.7.end
+1798197174
+== p.opus1.library.7.start
+1798197139
+== p.opus1.library.8.end
+1798197248
+== p.opus1.library.8.start
+1798197174
+== p.opus1.rules.1.end
+1798197318
+== p.opus1.rules.1.start
+1798197248
+== p.opus1.rules.2.end
+1798197374
+== p.opus1.rules.2.start
+1798197318
+== p.opus1.rules.3.end
+1798197513
+== p.opus1.rules.3.start
+1798197374
+== p.opus1.rules.4.end
+1798197562
+== p.opus1.rules.4.start
+1798197513
+== p.opus1.rules.5.end
+1798197617
+== p.opus1.rules.5.start
+1798197562
+== p.opus1.rules.6.end
+1798197686
+== p.opus1.rules.6.start
+1798197617
+== p.opus1.rules.7.end
+1798197729
+== p.opus1.rules.7.start
+1798197686
+== p.opus1.rules.8.end
+1798197828
+== p.opus1.rules.8.start
+1798197729
+== p.opus2.library.1.end
+1798197106
+== p.opus2.library.1.start
+1798197094
+== p.opus2.library.2.end
+1798197120
+== p.opus2.library.2.start
+1798197106
+== p.opus2.library.3.end
+1798197145
+== p.opus2.library.3.start
+1798197120
+== p.opus2.library.4.end
+1798197196
+== p.opus2.library.4.start
+1798197145
+== p.opus2.library.5.end
+1798197241
+== p.opus2.library.5.start
+1798197196
+== p.opus2.library.6.end
+1798197270
+== p.opus2.library.6.start
+1798197241
+== p.opus2.library.7.end
+1798197302
+== p.opus2.library.7.start
+1798197270
+== p.opus2.library.8.end
+1798197367
+== p.opus2.library.8.start
+1798197302
+== p.opus2.rules.1.end
+1798196923
+== p.opus2.rules.1.start
+1798196892
+== p.opus2.rules.2.end
+1798196942
+== p.opus2.rules.2.start
+1798196923
+== p.opus2.rules.3.end
+1798196973
+== p.opus2.rules.3.start
+1798196942
+== p.opus2.rules.4.end
+1798196995
+== p.opus2.rules.4.start
+1798196973
+== p.opus2.rules.5.end
+1798197016
+== p.opus2.rules.5.start
+1798196995
+== p.opus2.rules.6.end
+1798197036
+== p.opus2.rules.6.start
+1798197016
+== p.opus2.rules.7.end
+1798197054
+== p.opus2.rules.7.start
+1798197036
+== p.opus2.rules.8.end
+1798197093
+== p.opus2.rules.8.start
+1798197054
+== p.sonnet1.library.1.end
+1798196913
+== p.sonnet1.library.1.start
+1798196891
+== p.sonnet1.library.2.end
+1798196928
+== p.sonnet1.library.2.start
+1798196913
+== p.sonnet1.library.3.end
+1798196946
+== p.sonnet1.library.3.start
+1798196928
+== p.sonnet1.library.4.end
+1798196964
+== p.sonnet1.library.4.start
+1798196946
+== p.sonnet1.library.5.end
+1798196983
+== p.sonnet1.library.5.start
+1798196964
+== p.sonnet1.library.6.end
+1798197006
+== p.sonnet1.library.6.start
+1798196984
+== p.sonnet1.library.7.end
+1798197028
+== p.sonnet1.library.7.start
+1798197006
+== p.sonnet1.library.8.end
+1798197077
+== p.sonnet1.library.8.start
+1798197028
+== p.sonnet1.rules.1.end
+1798197097
+== p.sonnet1.rules.1.start
+1798197077
+== p.sonnet1.rules.2.end
+1798197111
+== p.sonnet1.rules.2.start
+1798197097
+== p.sonnet1.rules.3.end
+1798197150
+== p.sonnet1.rules.3.start
+1798197111
+== p.sonnet1.rules.4.end
+1798197166
+== p.sonnet1.rules.4.start
+1798197150
+== p.sonnet1.rules.5.end
+1798197183
+== p.sonnet1.rules.5.start
+1798197166
+== p.sonnet1.rules.6.end
+1798197199
+== p.sonnet1.rules.6.start
+1798197183
+== p.sonnet1.rules.7.end
+1798197222
+== p.sonnet1.rules.7.start
+1798197199
+== p.sonnet1.rules.8.end
+1798197248
+== p.sonnet1.rules.8.start
+1798197222
+== p.sonnet2.library.1.end
+1798197104
+== p.sonnet2.library.1.start
+1798197089
+== p.sonnet2.library.2.end
+1798197117
+== p.sonnet2.library.2.start
+1798197104
+== p.sonnet2.library.3.end
+1798197136
+== p.sonnet2.library.3.start
+1798197117
+== p.sonnet2.library.4.end
+1798197153
+== p.sonnet2.library.4.start
+1798197136
+== p.sonnet2.library.5.end
+1798197171
+== p.sonnet2.library.5.start
+1798197153
+== p.sonnet2.library.6.end
+1798197206
+== p.sonnet2.library.6.start
+1798197171
+== p.sonnet2.library.7.end
+1798197229
+== p.sonnet2.library.7.start
+1798197206
+== p.sonnet2.library.8.end
+1798197276
+== p.sonnet2.library.8.start
+1798197229
+== p.sonnet2.rules.1.end
+1798196915
+== p.sonnet2.rules.1.start
+1798196893
+== p.sonnet2.rules.2.end
+1798196929
+== p.sonnet2.rules.2.start
+1798196915
+== p.sonnet2.rules.3.end
+1798196975
+== p.sonnet2.rules.3.start
+1798196929
+== p.sonnet2.rules.4.end
+1798196993
+== p.sonnet2.rules.4.start
+1798196975
+== p.sonnet2.rules.5.end
+1798197012
+== p.sonnet2.rules.5.start
+1798196993
+== p.sonnet2.rules.6.end
+1798197029
+== p.sonnet2.rules.6.start
+1798197012
+== p.sonnet2.rules.7.end
+1798197058
+== p.sonnet2.rules.7.start
+1798197029
+== p.sonnet2.rules.8.end
+1798197085
+== p.sonnet2.rules.8.start
+1798197058
+== sonnet1.library.0.time
+1798196905 1798196915 0 4
+== sonnet1.library.1.time
+1798196932 1798196949 0 6
+== sonnet1.library.10.time
+1798197642 1798197655 0 18
+== sonnet1.library.2.time
+1798196970 1798196982 0 8
+== sonnet1.library.3.time
+1798197001 1798197013 0 10
+== sonnet1.library.4.time
+1798197037 1798197058 0 12
+== sonnet1.library.5.time
+1798197078 1798197102 0 12
+== sonnet1.library.6.time
+1798197106 1798197119 0 12
+== sonnet1.library.7.time
+1798197122 1798197138 0 14
+== sonnet1.library.8.time
+1798197159 1798197173 0 16
+== sonnet1.library.9.time
+1798197209 1798197232 0 18
+== sonnet1.rules.0.time
+1798197254 1798197266 0 4
+== sonnet1.rules.1.time
+1798197283 1798197290 1 6
+== sonnet1.rules.10.time
+1798197616 1798197639 0 18
+== sonnet1.rules.11.time
+1798197655 1798197680 0 18
+== sonnet1.rules.2.time
+1798197293 1798197314 0 6
+== sonnet1.rules.3.time
+1798197334 1798197359 0 8
+== sonnet1.rules.4.time
+1798197376 1798197391 0 8
+== sonnet1.rules.5.time
+1798197410 1798197421 0 10
+== sonnet1.rules.6.time
+1798197440 1798197463 0 12
+== sonnet1.rules.7.time
+1798197482 1798197508 0 14
+== sonnet1.rules.8.time
+1798197527 1798197551 0 16
+== sonnet1.rules.9.time
+1798197580 1798197611 0 18
+== sonnet2.library.0.time
+1798197271 1798197288 0 4
+== sonnet2.library.1.time
+1798197303 1798197317 0 6
+== sonnet2.library.2.time
+1798197339 1798197366 0 8
+== sonnet2.library.3.time
+1798197394 1798197411 0 10
+== sonnet2.library.4.time
+1798197436 1798197465 0 12
+== sonnet2.library.5.time
+1798197484 1798197510 0 14
+== sonnet2.library.6.time
+1798197532 1798197556 0 16
+== sonnet2.library.7.time
+1798197597 1798197616 0 18
+== sonnet2.rules.0.time
+1798196909 1798196921 0 4
+== sonnet2.rules.1.time
+1798196940 1798196952 0 6
+== sonnet2.rules.2.time
+1798196984 1798197003 0 8
+== sonnet2.rules.3.time
+1798197024 1798197040 0 8
+== sonnet2.rules.4.time
+1798197062 1798197076 0 10
+== sonnet2.rules.5.time
+1798197097 1798197118 0 12
+== sonnet2.rules.6.time
+1798197137 1798197154 0 14
+== sonnet2.rules.7.time
+1798197181 1798197200 0 16
+== sonnet2.rules.8.time
+1798197231 1798197251 0 18
+== tmp.a.0.time
+1798197373 1798197377 0 2

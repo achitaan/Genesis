@@ -1,0 +1,7 @@
+1	move	in/a.txt	out/a.txt
+1	copy	in/b.txt	out/b.txt
+2	duplicate	in/deep/er/c.txt	out/a.txt
+5	move	in/d.txt	out/x/d.txt
+5	copy	in/e.txt	out/e.txt
+5	delete	in/f.txt	-
+9	move	in/g.txt	out/g.txt
